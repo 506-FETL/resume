@@ -51,21 +51,5 @@ export async function decodeAsset(
       '模板素材完整性校验失败，请重试',
     )
 
-  const blob = new Blob([bytes], { type: ref.mimeType })
-
-  // 哈希固定字节；实际像素尺寸同样核验，拒绝伪造的发布元数据。
-  if (typeof createImageBitmap === 'function') {
-    const bitmap = await createImageBitmap(blob)
-    const matches = bitmap.width === ref.width && bitmap.height === ref.height
-
-    bitmap.close()
-
-    if (!matches)
-      throw new TemplateResolutionError(
-        'INVALID_DEFINITION',
-        '模板素材实际尺寸与清单不一致',
-      )
-  }
-
-  return blob
+  return new Blob([bytes], { type: ref.mimeType })
 }

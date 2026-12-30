@@ -11,23 +11,23 @@ import { persistAssistantMessageUpdate } from '../../../runtime/message-persiste
 import {
   assistantRunner,
   executeAssistantRun,
-  getAssistantRun,
+  type AssistantRun,
 } from '@/modules/assistant/flows/tools/assistant-run'
 import useAssistantStore from '@/modules/assistant/store'
 
-export function replayChanges(edits: RecordedEdit[], undo: boolean) {
-  const run = getAssistantRun()
-  const ownerId = useUserStore.getState().currentUser?.id
-  const conversationId = useAssistantStore.getState().activeConversationId
+export function replayChanges(
+  run: AssistantRun,
+  edits: RecordedEdit[],
+  undo: boolean,
+) {
+  const { ownerId, conversationId } = run
 
   return replayRecordedEdits(edits, undo, {
     messages() {
       const state = useAssistantStore.getState()
 
       if (
-        !run ||
         run.controller.signal.aborted ||
-        !ownerId ||
         useUserStore.getState().currentUser?.id !== ownerId ||
         getAssistantAccountGeneration() !== run.accountGeneration ||
         state.activeConversationId !== conversationId
@@ -42,14 +42,14 @@ export function replayChanges(edits: RecordedEdit[], undo: boolean) {
     },
     apply: writeField,
     recordEvidence: (id, key, next, expected) =>
-      recordAppliedAiEvidence(id, ownerId ?? null, key, next, expected),
+      recordAppliedAiEvidence(id, ownerId, key, next, expected),
     save: (message, basis) =>
-      persistAssistantMessageUpdate(message, basis, run?.accountGeneration),
+      persistAssistantMessageUpdate(message, basis, run.accountGeneration),
   })
 }
 
 export async function runCanvasWrite(
-  work: () => Promise<void>,
+  work: (run: AssistantRun) => Promise<void>,
   targetResumeId = useAssistantStore.getState().previewResumeId ??
     resolveActiveResumeId(),
 ): Promise<void> {
@@ -72,7 +72,6 @@ export async function runCanvasWrite(
         conversationId: state.activeConversationId,
         submissionId: crypto.randomUUID(),
         targetResumeId,
-        toolName: 'canvas_change_history',
       },
       async (run) => {
         if (
@@ -88,7 +87,7 @@ export async function runCanvasWrite(
         })
 
         try {
-          await work()
+          await work(run)
         } finally {
           if (
             useAssistantStore.getState().abortController === run.controller ||

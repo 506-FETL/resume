@@ -116,7 +116,12 @@ function Location() {
 }
 
 function show(initialJobDescription?: Promise<string>) {
-  useAtsStore.setState({ advancedToolResumeContext: context })
+  useAtsStore.setState({
+    selectedResumeId: context.resumeId,
+    selectedResumeType: context.resumeType,
+  })
+
+  useAtsStore.getState().setAdvancedToolResumeContext(context)
 
   if (initialJobDescription) window.history.replaceState({}, '', '/?jobId=job')
 
@@ -135,7 +140,14 @@ afterEach(() => {
   cleanup()
   flushJobDescriptionSessions()
   useSessions.setState({ sessions: {} })
-  useAtsStore.setState({ writingDrafts: {}, advancedToolResumeContext: null })
+  useAtsStore.getState().resetToolContext()
+
+  useAtsStore.setState({
+    writingDrafts: {},
+    selectedResumeId: null,
+    selectedResumeType: null,
+  })
+
   window.history.replaceState({}, '', '/')
   localStorage.clear()
   vi.useRealTimers()

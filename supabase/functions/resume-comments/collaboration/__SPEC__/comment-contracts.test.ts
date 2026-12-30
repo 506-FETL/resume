@@ -6,6 +6,12 @@ import {
 import { createAnonymousCommentIdentity } from '../../access/anonymous-identity.ts'
 import { handleBootstrapScope } from '../../bootstrap/bootstrap-operation.ts'
 import { BootstrapInternalError } from '../../bootstrap/bootstrap-errors.ts'
+import { mapDatabaseError } from '../../threads/database-error.ts'
+import { executeCommentMutation } from '../../threads/mutations.ts'
+import {
+  broadcastCommentInvalidation,
+  deriveScopeRealtimeTopic,
+} from '../../../shared/review/resume-comment-events.ts'
 import type { AdminClient, ResolvedAccess } from '../../types.ts'
 import { handleCollaborationSessionOperation } from '../collaboration-operations.ts'
 
@@ -15,6 +21,28 @@ const resumeId = crypto.randomUUID()
 const userId = crypto.randomUUID()
 const memberLeaseId = crypto.randomUUID()
 const collaboratorSecret = crypto.randomUUID()
+
+Deno.test('评论选区与修订冲突分别提示，数据库内部错误不泄露', () => {
+  assert.equal(
+    mapDatabaseError({
+      code: '22023',
+      message: 'invalid resume comment anchor',
+    }).code,
+    'invalid_selection',
+  )
+
+  assert.equal(
+    mapDatabaseError({ code: 'P0409', message: 'stale_revision' }).code,
+    'stale_revision',
+  )
+
+  assert.equal(mapDatabaseError({ code: '40P01' }).code, 'database_deadlock')
+
+  assert.equal(
+    mapDatabaseError({ message: 'internal' }).message,
+    '评论服务暂时不可用',
+  )
+})
 
 Deno.test(
   '协作凭证只核实一次，事务拒绝已退租成员，数据库错误不误报身份失效',
@@ -309,3 +337,76 @@ Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建
     'create_resume_comment_anonymous_identity_v2',
   ])
 })
+
+Deno.test('评论已读一次提交游标，无需请求回执', async () => {
+  const threadId = crypto.randomUUID()
+  const calls: unknown[] = []
+
+  const admin = {
+    rpc(name: string, args: Record<string, unknown>) {
+      assert.equal(name, 'mark_resume_comment_read')
+      assert.equal(args.p_actor_id, userId)
+      assert(!('p_request_id' in args))
+      calls.push(args.p_thread_id)
+
+      return { data: { eventSeq: args.p_event_seq }, error: null }
+    },
+  } as unknown as AdminClient
+
+  for (const op of ['mark_read', 'mark_thread_read'] as const) {
+    const response = await executeCommentMutation({
+      req: new Request('https://example.invalid/'),
+      admin,
+      op,
+      body: { threadId, eventSeq: 3 },
+      access: {
+        kind: 'owner',
+        actorId: userId,
+        actorKind: 'user',
+        actorKey: 'user:' + userId,
+        scope: { id: scopeId },
+      } as ResolvedAccess,
+      anonymousPepper: '',
+      realtimeSecret: '',
+      timeOperation: async (_, run) => await run(),
+      success: (row) => Response.json(row),
+    })
+
+    assert.deepEqual(await response.json(), { eventSeq: 3 })
+  }
+
+  assert.deepEqual(calls, [null, threadId])
+})
+
+Deno.test(
+  '评论更新只通知当前版本频道，订阅只需要频道名和到期时间',
+  async () => {
+    const access = { scopeId, versionId: 4, secret: collaboratorSecret }
+    const topic = await deriveScopeRealtimeTopic(access)
+
+    assert.deepEqual(Object.keys(topic).sort(), ['expiresAt', 'topic'])
+
+    const calls: string[] = []
+
+    await broadcastCommentInvalidation({
+      ...access,
+      eventSeq: 2,
+      type: 'thread_created',
+      admin: {
+        channel(name) {
+          calls.push(name)
+
+          return {
+            async httpSend(event, payload) {
+              assert.equal(event, 'invalidate')
+              assert.deepEqual(payload, { eventSeq: 2, type: 'thread_created' })
+            },
+            async unsubscribe() {},
+          }
+        },
+      },
+    })
+
+    assert.deepEqual(calls, [topic.topic])
+  },
+)

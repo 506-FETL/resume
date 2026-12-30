@@ -102,6 +102,7 @@ export async function validateSubmissionFile(file: File) {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const extension = file.name.split('.').pop()?.toLowerCase()
   const decoder = new TextDecoder()
+  let pageCount = 0
   const pdf = 'application/pdf'
 
   const docx =
@@ -121,7 +122,9 @@ export async function validateSubmissionFile(file: File) {
         throwOnInvalidObject: true,
       })
 
-      if (!document.getPageCount()) throw new Error('empty_pdf')
+      pageCount = document.getPageCount()
+
+      if (!pageCount) throw new Error('empty_pdf')
     } catch {
       throw new Error('PDF 无法读取，请选择未加密的完整原文件')
     }
@@ -214,5 +217,5 @@ export async function validateSubmissionFile(file: File) {
     (byte) => byte.toString(16).padStart(2, '0'),
   ).join('')
 
-  return { bytes, hash, extension, mime: file.type }
+  return { bytes, hash, extension, mime: file.type, pageCount }
 }

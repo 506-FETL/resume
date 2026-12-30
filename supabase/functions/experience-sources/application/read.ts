@@ -43,8 +43,6 @@ export async function readExperienceSource(
     if (version.object_key)
       fail('not_text_source', '这份资料保存的是原文件，请下载原件。', 400)
 
-    await ownedSource(admin, owner, source.id)
-
     return {
       text: (versionRow as unknown as { extracted_text: string })
         .extracted_text,
@@ -61,8 +59,6 @@ export async function readExperienceSource(
 
     if (error || !original)
       fail('original_unavailable', '原文件暂时无法下载，请稍后重试。', 503)
-
-    await ownedSource(admin, owner, source.id)
 
     return new Response(original, {
       headers: {
@@ -100,8 +96,6 @@ export async function readExperienceSource(
     )
       fail('block_not_found', '引用的原文段落不存在。', 404)
   }
-
-  await ownedSource(admin, owner, source.id)
 
   return {
     source: sourceResult(

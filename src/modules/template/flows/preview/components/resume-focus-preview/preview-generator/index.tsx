@@ -83,30 +83,33 @@ export default function PreviewGenerator({
     [onError, onReady, signal],
   )
 
-  if (resource.status !== 'ready') return null
+  const definition = resource.status === 'ready' ? resource.data : null
+
+  const content = useMemo(
+    () =>
+      definition && {
+        data,
+        definition,
+        appearance,
+        projectionReferenceDate,
+        assetUrls,
+      },
+    [data, definition, appearance, projectionReferenceDate, assetUrls],
+  )
+
+  if (!content) return null
 
   return (
     <CanonicalPagedDocument
       firstPageOnly
       appearance={appearance}
-      definition={resource.data}
-      contentVersion={JSON.stringify([
-        data,
-        resource.data,
-        appearance,
-        projectionReferenceDate,
-      ])}
+      definition={content.definition}
+      contentVersion={content}
       documentRef={documentRef}
       sourceRef={setMeasurementSource}
       onStateChange={onDocumentStateChange}
     >
-      <ResumeTemplateRuntime
-        data={data}
-        definition={resource.data}
-        appearance={appearance}
-        projectionReferenceDate={projectionReferenceDate}
-        assetUrls={assetUrls}
-      />
+      <ResumeTemplateRuntime {...content} />
     </CanonicalPagedDocument>
   )
 }
@@ -119,46 +122,42 @@ async function capturePaper(
   const style = getComputedStyle(page)
   const width = parseFloat(style.width)
   const height = parseFloat(style.height)
-  const objectUrls: string[] = []
+  const copies = new Map<string, string>()
 
   clone
     .querySelectorAll('[data-resume-comment-ui]')
     .forEach((node) => node.remove())
 
-  const attributes = [clone, ...clone.querySelectorAll('*')].flatMap(
-    (element) =>
-      [...element.attributes].filter((attribute) =>
-        attribute.value.includes('blob:'),
-      ),
-  )
-
-  const urls = new Set(
-    attributes.flatMap(
-      (attribute) => attribute.value.match(/blob:[^"'\s)<>]+/g) ?? [],
-    ),
-  )
+  const images = clone.querySelectorAll<HTMLImageElement>('img[src^="blob:"]')
 
   try {
     // 模板资源会在引擎卸载后释放；成品持有自己的 URL，直到缓存淘汰。
-    for (const url of urls) {
-      const response = await fetch(url, { signal })
-      const blob = await response.blob()
+    for (const image of images) {
+      const url = image.src
+      let copy = copies.get(url)
 
-      signal.throwIfAborted()
+      if (!copy) {
+        const response = await fetch(url, { signal })
+        const blob = await response.blob()
 
-      const ownedUrl = URL.createObjectURL(blob)
+        signal.throwIfAborted()
+        copy = URL.createObjectURL(blob)
+        copies.set(url, copy)
+      }
 
-      objectUrls.push(ownedUrl)
-
-      for (const attribute of attributes)
-        attribute.value = attribute.value.replaceAll(url, ownedUrl)
+      image.src = copy
     }
 
     signal.throwIfAborted()
 
-    return { html: clone.outerHTML, width, height, objectUrls }
+    return {
+      html: clone.outerHTML,
+      width,
+      height,
+      objectUrls: [...copies.values()],
+    }
   } catch (error) {
-    objectUrls.forEach((url) => URL.revokeObjectURL(url))
+    copies.forEach((url) => URL.revokeObjectURL(url))
 
     throw error
   }

@@ -14,6 +14,7 @@ Deno.test('投递简历使用最后一个扩展名，大小写不同也能识别
   const result = await validateSubmissionFile(valid)
 
   assert.equal(result.extension, 'pdf')
+  assert.equal(result.pageCount, 1)
   assert.equal(result.mime, type)
   assert.deepEqual(result.bytes, bytes)
 

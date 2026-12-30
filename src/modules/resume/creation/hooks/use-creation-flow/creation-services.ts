@@ -6,7 +6,7 @@ import {
 } from '@/modules/tracker/flows/job-context'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { useJobContextStore } from '@/modules/tracker/store/job-context'
-import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
+import { recordKey } from '@/modules/optimization/adapters/preparation/storage'
 import { getDefaultTemplateSelection } from '@/modules/template/application/default-selection'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { useCreationDraftStore } from '@/modules/resume/creation/draft-store'
@@ -118,6 +118,13 @@ async function submitDraft({
   if (useCreationDraftStore.getState().draft !== draft)
     return { status: 'cancelled' } as const
 
+  const key = recordKey(
+    creation.mode === 'local'
+      ? offlineResumeId(creation.operationId)
+      : creation.operationId,
+    ownerId,
+  )
+
   return submitResume({
     operation: {
       template: selection.template,
@@ -133,34 +140,30 @@ async function submitDraft({
     checkpoint: (next) =>
       persist({ creation: { ...creation, submitted: true, progress: next } }),
     isCurrent: currentTarget,
-    reserve: async () => {
-      await persist({ content, creation, selectedTemplate: selection })
-
-      if (!currentTarget()) return
-
-      const resumeId =
-        creation.mode === 'local'
-          ? offlineResumeId(creation.operationId)
-          : creation.operationId
-
-      await updatePreparation(resumeId, ownerId, (record) => ({
-        ...record,
-        profile: draft.profile,
-        sourceText: draft.sourceText,
-        sourceName: draft.sourceName,
-        unassignedText: draft.unassignedText,
-      }))
-
-      if (currentTarget())
-        await persist({
+    reserve: () =>
+      persist(
+        {
+          content,
+          selectedTemplate: selection,
           creation: {
             ...creation,
             submitted: true,
             progress: { phase: 'submitted' },
           },
-        })
-    },
-    unlock: () => persist({ creation: undefined }),
+        },
+        {
+          key,
+          record: {
+            profile: draft.profile,
+            sourceText: draft.sourceText,
+            sourceName: draft.sourceName,
+            unassignedText: draft.unassignedText,
+            evidence: [],
+            resolutions: {},
+          },
+        },
+      ),
+    unlock: () => persist({ creation: undefined }, { key, record: null }),
     discard,
     bind: targetJobId
       ? async (result, recovering) => {

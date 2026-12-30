@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import {
-  updateCommentCacheReadCursor,
-  updateCommentCacheThreadReadCursor,
+  persistCommentReadCursor,
+  persistCommentThreadReadCursor,
 } from '@/modules/review/application/comment-cache-service'
 import { useResumeCommentContext } from '../../context'
 import { CommentScopeChangedError } from './helpers'
@@ -37,47 +37,24 @@ export function useCommentReadActions(
       setErrorMessage(null)
 
       try {
-        const readContext = await resolveReadContext()
+        const { cacheKey, hasServerPrincipal, isCurrent } =
+          await resolveReadContext()
 
-        const isReadContextCurrent = () => {
-          const current = store.getState()
+        if (!isCurrent()) throw new CommentScopeChangedError()
+        if (cacheKey)
+          persistCommentThreadReadCursor(cacheKey, threadId, eventSeq)
+        if (!hasServerPrincipal) return
 
-          return (
-            current.scope?.id === readContext.scopeId &&
-            current.scopeEpoch === readContext.scopeEpoch
-          )
-        }
+        const response = await client.markThreadRead(threadId, eventSeq)
 
-        if (!isReadContextCurrent()) throw new CommentScopeChangedError()
+        if (!isCurrent()) return
 
-        const { cacheKey, hasServerPrincipal } = readContext
+        const value = Number(response.data.scopeLastReadEventSeq)
 
-        if (cacheKey) {
-          await updateCommentCacheThreadReadCursor(cacheKey, threadId, eventSeq)
-        }
-        if (!isReadContextCurrent()) throw new CommentScopeChangedError()
+        if (Number.isSafeInteger(value) && value >= 0) {
+          store.getState().markReadLocally(value)
 
-        let scopeLastReadEventSeq: number | undefined
-
-        if (hasServerPrincipal) {
-          const response = await client.markThreadRead(threadId, eventSeq)
-
-          if (!isReadContextCurrent()) return
-
-          const value = Number(response.data.scopeLastReadEventSeq)
-
-          if (Number.isSafeInteger(value) && value >= 0) {
-            scopeLastReadEventSeq = value
-            store.getState().markReadLocally(value)
-          }
-        }
-        if (cacheKey && scopeLastReadEventSeq !== undefined) {
-          await updateCommentCacheThreadReadCursor(
-            cacheKey,
-            threadId,
-            eventSeq,
-            scopeLastReadEventSeq,
-          )
+          if (cacheKey) persistCommentReadCursor(cacheKey, value)
         }
       } catch (error) {
         setErrorMessage(
@@ -98,23 +75,11 @@ export function useCommentReadActions(
     setErrorMessage(null)
 
     try {
-      const readContext = await resolveReadContext()
+      const { cacheKey, hasServerPrincipal, isCurrent } =
+        await resolveReadContext()
 
-      const isReadContextCurrent = () => {
-        const current = store.getState()
-
-        return (
-          current.scope?.id === readContext.scopeId &&
-          current.scopeEpoch === readContext.scopeEpoch
-        )
-      }
-
-      if (!isReadContextCurrent()) throw new CommentScopeChangedError()
-
-      const { cacheKey, hasServerPrincipal } = readContext
-
-      if (cacheKey) await updateCommentCacheReadCursor(cacheKey, eventSeq)
-      if (!isReadContextCurrent()) throw new CommentScopeChangedError()
+      if (!isCurrent()) throw new CommentScopeChangedError()
+      if (cacheKey) persistCommentReadCursor(cacheKey, eventSeq)
       if (hasServerPrincipal) await client.markRead(eventSeq)
     } catch (error) {
       setErrorMessage(

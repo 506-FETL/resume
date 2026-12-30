@@ -137,6 +137,7 @@ export interface ShareViewResult {
   projectionReferenceDate?: string
   commentScopeId?: string
   commentPrivacy?: string
+  readAccessToken?: string
   commentAccessToken?: string
   commentAccessExpiresAt?: string
   unavailable?: boolean

@@ -53,9 +53,8 @@ export interface ReportSession {
 }
 
 type AdoptionOutcome =
-  | { status: 'saved'; resume: ResumeSchema }
-  | { status: 'account-changed' }
-  | { status: 'report-conflict' | 'sync-conflict' | 'synced' }
+  | { status: 'saved' | 'synced' }
+  | { status: 'account-changed' | 'report-conflict' | 'sync-conflict' }
   | { status: 'sync-failed'; cause: unknown }
 
 export function createSuggestionAdoption(
@@ -151,9 +150,7 @@ export function createSuggestionAdoption(
 
     session.confirm(report.id, normalized, origins)
 
-    return receipt
-      ? { status: 'saved', resume: receipt.resume }
-      : { status: 'synced' }
+    return { status: receipt ? 'saved' : 'synced' }
   }
 
   return {

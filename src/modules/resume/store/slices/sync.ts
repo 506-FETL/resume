@@ -141,6 +141,22 @@ export function createSyncSlice(
   async function flushPendingChanges(mode?: 'auto' | 'force') {
     const session = get().documentSessionId
 
+    // 慢网时等在途写入结束再取快照。期间有新输入，由它自己的防抖接手。
+    if (mode === 'auto' && saving?.session === session) {
+      const revision = get().documentChangeRevision
+
+      if (revision === saving.revision) return saving.task
+
+      // 前一稿的失败已写回 store，不能阻止新稿保存。
+      await saving.task.catch(() => undefined)
+
+      if (
+        session !== get().documentSessionId ||
+        revision !== get().documentChangeRevision
+      )
+        return
+    }
+
     // 保存中仍能输入。只在确有新修改时继续提交，切换会话后立即停止。
     do {
       clearSyncTimers()

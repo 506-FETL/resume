@@ -6,10 +6,6 @@ import { create } from 'zustand'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
 import { getDashboardCloudResumes } from '@/modules/workspace/adapters/insights-service'
-import {
-  loadDashboardInsights,
-  disconnectDashboardInsights,
-} from './hooks/dashboard-insights/resources'
 import { isOfflineResumeStoreEmpty } from '@/modules/resume/adapters/indexeddb/offline-storage'
 import { getDashboardOfflineResumes } from '@/modules/resume/adapters/indexeddb/dashboard'
 import useUserStore from '@/modules/identity/store'
@@ -62,6 +58,7 @@ const initialResource: ResumeResource = {
 
 const pending = new Map<ResumeSource, Promise<void>>()
 
+let insights: typeof import('./hooks/dashboard-insights/resources') | undefined
 let pageOpen = false
 let cloudChanged = false
 
@@ -155,7 +152,7 @@ const useIndexStore = create<IndexStore>()((set, get) => {
     leavePage() {
       pageOpen = false
       pending.clear()
-      disconnectDashboardInsights(false)
+      insights?.disconnectDashboardInsights(false)
     },
     retrySource: loadSource,
   }
@@ -171,7 +168,18 @@ function loadPageData() {
   if (currentUser || !cloud.hasLoaded) retrySource('cloud')
 
   retrySource('local')
-  loadDashboardInsights(currentUser?.id ?? null)
+
+  if (currentUser) {
+    import('./hooks/dashboard-insights/resources')
+      .then((module) => {
+        if (!pageOpen || useIndexStore.getState().accountId !== currentUser.id)
+          return
+
+        insights = module
+        insights.loadDashboardInsights(currentUser.id)
+      })
+      .catch(backgroundFailure.script)
+  }
 }
 
 useUserStore.subscribe((state, previous) => {
@@ -182,7 +190,7 @@ useUserStore.subscribe((state, previous) => {
 
   pending.clear()
   cloudChanged = false
-  disconnectDashboardInsights(true)
+  insights?.disconnectDashboardInsights(true)
 
   useIndexStore.setState({
     accountId,

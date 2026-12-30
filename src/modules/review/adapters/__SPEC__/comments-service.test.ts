@@ -77,7 +77,6 @@ test('发布前的同步只允许过期修订由调用方重读，其他错误�
 
   const input: CommentDocumentSyncInput = {
     projectionReferenceDate,
-    anchorDocument: { version: 1, projectionReferenceDate, nodes: [] },
     documentHash: 'hash',
     expectedDocumentRevision: 5,
   }
@@ -97,6 +96,8 @@ test('发布前的同步只允许过期修订由调用方重读，其他错误�
     resumeId: 'first',
     ...input,
   })
+
+  expect(body()).not.toHaveProperty('anchorDocument')
 
   const denied = await syncOwnerWorkingDocument('second', input).catch(
     (error: unknown) => error,

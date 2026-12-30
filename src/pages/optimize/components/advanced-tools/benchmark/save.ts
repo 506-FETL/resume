@@ -26,7 +26,6 @@ export async function saveExperience(
   if (!validDraft(after) || before === after) throw new Error('请先完成修改')
 
   const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-  const { resumeId, resumeType } = context
 
   const resume = await writeResumeFields(
     context,
@@ -41,18 +40,9 @@ export async function saveExperience(
     isCurrent,
   )
 
-  const state = useAtsStore.getState()
-  const active = state.advancedToolResumeContext
+  if (!resume || !isCurrent()) return false
 
-  if (
-    !resume ||
-    !isCurrent() ||
-    active?.resumeId !== resumeId ||
-    active.resumeType !== resumeType
-  )
-    return false
-
-  state.setAdvancedToolResumeContext({ ...active, resume })
-
-  return true
+  return useAtsStore
+    .getState()
+    .setAdvancedToolResumeContext({ ...context, resume })
 }

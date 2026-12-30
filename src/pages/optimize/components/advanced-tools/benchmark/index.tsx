@@ -80,7 +80,7 @@ export default function ExperienceEditor({
   }
 
   async function save() {
-    const context = useAtsStore.getState().advancedToolResumeContext
+    const context = useAtsStore.getState().getAdvancedToolResumeContext()
 
     if (!context || context.resume !== resume || !draft || !canSave || saving)
       return

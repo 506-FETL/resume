@@ -10,6 +10,8 @@
 
 ## 待核实的交付与验收
 
+[日常编辑和读取的精简](../archive/superpowers/2026-Q4/specs/2026-12-30-simplify-routines-design.md)已完成本地实现，用户审查和发布待进行。详见[实施记录](../archive/superpowers/2026-Q4/plans/2026-12-30-simplify-routines.md)。
+
 [编辑、浏览和写入的简化](../archive/superpowers/2026-Q4/specs/2026-12-29-hot-paths-design.md)见[原实施记录](../archive/superpowers/2026-Q4/plans/2026-12-29-hot-paths.md)和[两项回归与七项遗漏的修复验证](../archive/superpowers/2026-Q4/plans/2026-12-29-hot-paths-followup.md)。前端与 Edge 待审查、发布。
 
 [第三批数据库与调用端简化](../archive/superpowers/2026-Q4/specs/2026-12-30-database-simplification-design.md)已在 `resume-preview` 部署数据库和 Edge Functions，并用本地前端复验了协作恢复、撤权和分享评论的可见范围。在线 AI 等待配置密钥后再验。前端未发布，用户审查和生产发布待进行。详见[实施与验收记录](../archive/superpowers/2026-Q4/plans/2026-12-30-database-simplification.md)。

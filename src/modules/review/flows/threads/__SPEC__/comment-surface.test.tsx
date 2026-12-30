@@ -154,16 +154,25 @@ test('划词命中已有讨论时直接进入详情，支持回复指定作者�
   expect(state().activeThreadId).toBeNull()
 })
 
-test('重叠高亮只绘制一次，点击后选择目标线程，关闭与删除都要求操作对应线程', async () => {
-  const { state, fetch, body } = setup(undefined, (data) => {
-    const first = data.threads[0]
+function addOverlappingThread(data: ReturnType<typeof bootstrap>) {
+  const first = data.threads[0]
 
-    data.threads.push({
-      ...first,
-      id: 'other',
-      comments: [{ ...first.comments[0], body: '另一条意见' }],
-    })
+  data.threads.push({
+    ...first,
+    id: 'other',
+    comments: [
+      {
+        ...first.comments[0],
+        id: 'other-comment',
+        threadId: 'other',
+        body: '另一条意见',
+      },
+    ],
   })
+}
+
+test('重叠高亮只绘制一次，点击后选择目标线程，关闭与删除都要求操作对应线程', async () => {
+  const { state, fetch, body } = setup(undefined, addOverlappingThread)
 
   const hits = await screen.findAllByRole('button', { name: '查看此处评论' })
 
@@ -346,9 +355,7 @@ test('重新关联保存失败保持线程可见，重选位置后可完成', as
 })
 
 test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区、浮层、详情和面板', async () => {
-  const { state, onOpenChange } = setup(undefined, (data) => {
-    data.threads.push({ ...data.threads[0], id: 'second' })
-  })
+  const { state, onOpenChange } = setup(undefined, addOverlappingThread)
 
   const escape = () => fireEvent.keyDown(window, { key: 'Escape' })
   const select = () => act(() => state().setSelection(selection))

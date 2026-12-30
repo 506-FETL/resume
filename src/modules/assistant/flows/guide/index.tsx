@@ -42,7 +42,11 @@ const steps: GuideStep[] = [
   },
 ]
 
-export default function AssistantGuide() {
+export default function AssistantGuide({
+  canvas,
+}: {
+  canvas: HTMLElement | null
+}) {
   const enabled = useAssistantStore(
     (state) =>
       !!state.previewResumeId &&
@@ -122,7 +126,7 @@ export default function AssistantGuide() {
   const { active, index, ready, previous } = guide
 
   useEffect(() => {
-    if (!active || (index !== 1 && index !== 2)) return
+    if (!active || !canvas || (index !== 1 && index !== 2)) return
 
     let frame = 0
     let finished = false
@@ -133,7 +137,10 @@ export default function AssistantGuide() {
     const inspect = () => {
       if (finished) return
 
-      const root = findGuideTarget('[data-feature-guide-preview-status]')
+      const root = findGuideTarget(
+        '[data-feature-guide-preview-status]',
+        canvas,
+      )
 
       const status = root?.dataset.featureGuidePreviewStatus
 
@@ -142,15 +149,13 @@ export default function AssistantGuide() {
         return
       if (status !== 'ready' && status !== 'empty' && status !== 'error') return
 
-      const canvas = root.closest<HTMLElement>('[data-assistant-canvas]')
-
       const bounds = JSON.stringify([
-        canvas?.getBoundingClientRect().toJSON(),
+        canvas.getBoundingClientRect().toJSON(),
         root.getBoundingClientRect().toJSON(),
       ])
 
       const opening = canvas
-        ?.getAnimations({ subtree: true })
+        .getAnimations({ subtree: true })
         .some(
           (animation) =>
             animation.playState === 'running' &&
@@ -183,7 +188,7 @@ export default function AssistantGuide() {
 
     const observer = new MutationObserver(inspect)
 
-    observer.observe(document.body, {
+    observer.observe(canvas, {
       attributes: true,
       attributeFilter: [
         'data-feature-guide-preview-status',
@@ -201,7 +206,7 @@ export default function AssistantGuide() {
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [active, index, previous, ready])
+  }, [active, canvas, index, previous, ready])
 
   return (
     <>

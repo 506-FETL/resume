@@ -2,6 +2,8 @@ import { sha256Hex } from '../../../shared/resume-comment-core.ts'
 import { strict as assert } from 'node:assert'
 import { readPublicShare } from '../public-read.ts'
 import { readShareRequest } from '../../transport/input.ts'
+import { verifyCommentToken } from '../../../shared/review/resume-comment-auth.ts'
+import { hashPassword } from '../password.ts'
 
 const version = {
   id: 1,
@@ -28,8 +30,12 @@ async function read(
   changes: Record<string, unknown>,
   live = false,
   initialPolicy: Record<string, unknown> = {},
+  request: { password?: string; accessToken?: string } = {},
 ) {
-  const template = { templateId: 'fixture', templateVersion: 1 }
+  const template = {
+    templateId: initialPolicy.password_hash ? 'protected-fixture' : 'fixture',
+    templateVersion: 1,
+  }
 
   const content = JSON.stringify({
     schemaVersion: 3,
@@ -89,6 +95,12 @@ async function read(
     rpc(name: string) {
       calls.push(name)
 
+      if (
+        name.endsWith('_password_attempt') ||
+        name.endsWith('_password_attempts')
+      )
+        return { data: true, error: null }
+
       return { data: null, error: { code: 'P0409' } }
     },
     from(table: string) {
@@ -126,7 +138,7 @@ async function read(
 
   const req = new Request('https://example.invalid/?token=abc', {
     method: 'POST',
-    body: JSON.stringify({ refresh: true }),
+    body: JSON.stringify({ refresh: true, ...request }),
   })
 
   type Input = Parameters<typeof readPublicShare>[0]
@@ -141,13 +153,64 @@ async function read(
     json: (body, status) => Response.json(body, { status }),
   })
 
-  assert.match(
-    queries.get(live ? 'resume_config' : 'resume_share_releases')!,
-    /share:resume_shares!.*!inner\(.*show_phone/,
-  )
+  if (calls.includes(live ? 'resume_config' : 'resume_share_releases'))
+    assert.match(
+      queries.get(live ? 'resume_config' : 'resume_share_releases')!,
+      /share:resume_shares!.*!inner\(.*show_phone/,
+    )
 
   return { response, calls }
 }
+
+Deno.test(
+  '加密展示链接刷新只验阅读凭据，不占密码额度或授予评论权限，改密后失效',
+  async () => {
+    const password = 'fixture'
+
+    const hidden = {
+      purpose: 'showcase',
+      password_hash: await hashPassword(password),
+    }
+
+    const first = await read(hidden, true, hidden, { password })
+    const body = await first.response.json()
+    const accessToken = body.read_access_token
+
+    assert.equal(
+      first.calls.filter(
+        (name) => name === 'consume_resume_share_password_attempt',
+      ).length,
+      2,
+    )
+
+    assert(accessToken)
+    assert(!body.comment_access_token)
+
+    await assert.rejects(
+      verifyCommentToken(accessToken, 'share', 'fixture-only'.repeat(3)),
+    )
+
+    const refresh = await read(hidden, true, hidden, { accessToken })
+
+    assert((await refresh.response.json()).read_access_token)
+    assert(!refresh.calls.includes('consume_resume_share_password_attempt'))
+    assert(!refresh.calls.includes('resume_comment_scopes'))
+
+    const changed = { ...hidden, password_hash: 'changed' }
+    const invalid = await read(changed, true, changed, { accessToken })
+
+    assert.deepEqual(await invalid.response.json(), { needPassword: true })
+
+    const closed = await read(
+      hidden,
+      true,
+      { ...hidden, is_active: false },
+      { accessToken },
+    )
+
+    assert.equal(closed.response.status, 404)
+  },
+)
 
 function assertVisibleSections(snapshot: Record<string, unknown>) {
   assert.deepEqual(snapshot.order, [

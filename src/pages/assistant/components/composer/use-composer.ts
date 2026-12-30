@@ -136,7 +136,10 @@ export function useComposer() {
     : undefined
 
   const sendDisabled =
-    disabled || !canSend || Boolean(sendBlockedReason) || !sourceScope.ready
+    disabled ||
+    !canSend ||
+    Boolean(sendBlockedReason) ||
+    (sourceScope.explicit && !sourceScope.ready)
 
   const closeTools = () => {
     setManualToolsOpen(false)
@@ -201,7 +204,6 @@ export function useComposer() {
         ...(replying ? { confirmationFeedback: '' } : { composerDraft: '' }),
         composerReferences: [],
         composerSkillIds: [],
-        composerLibrarySources: null,
       })
 
       setNewTaskProposalId(null)

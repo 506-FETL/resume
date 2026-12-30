@@ -2,6 +2,7 @@ import type {
   AiMessage,
   PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
+import { invalidateCanvasSnapshot } from '../hooks/canvas/canvas-resources'
 import { toast } from 'sonner'
 import {
   updateMessage,
@@ -143,7 +144,7 @@ export async function acceptCloudMessage(pending: PendingMessageUpdate) {
       pendingMessageUpdates: state.pendingMessageUpdates.slice(1),
     })
 
-    state.bumpCanvasRefresh()
+    invalidateCanvasSnapshot()
 
     return
   }
@@ -165,5 +166,5 @@ export async function acceptCloudMessage(pending: PendingMessageUpdate) {
     pendingMessageUpdates: state.pendingMessageUpdates.slice(1),
   })
 
-  state.bumpCanvasRefresh()
+  invalidateCanvasSnapshot()
 }

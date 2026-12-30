@@ -96,38 +96,27 @@ export function readLocalIndex(
   query = '',
   base = cache,
 ) {
-  if (cache.localRequest) return cache.localRequest
-
-  // 与基础列表共用生命周期，写入、切换账户和离页时一起释放。
   base.localSearch ??= createOfflineResumeSearch()
 
-  const request = getOfflineResumeLibraryIndex(
+  return (cache.localRequest ??= getOfflineResumeLibraryIndex(
     query,
     getLocalGroups(base),
     base.localSearch,
   ).catch((error) => {
-    if (cache.localRequest === request) cache.localRequest = null
+    cache.localRequest = null
 
     throw error
-  })
-
-  cache.localRequest = request
-
-  return request
+  }))
 }
 
 function getLocalGroups(cache: LibraryQueryCache) {
-  if (cache.localGroups) return cache.localGroups
+  return (cache.localGroups ??= getOfflineResumeLibraryGroups().catch(
+    (error) => {
+      cache.localGroups = null
 
-  const request = getOfflineResumeLibraryGroups().catch((error) => {
-    if (cache.localGroups === request) cache.localGroups = null
-
-    throw error
-  })
-
-  cache.localGroups = request
-
-  return request
+      throw error
+    },
+  ))
 }
 
 export async function readIndex(
@@ -140,7 +129,7 @@ export async function readIndex(
   if (cache.index) return cache.index
   if (cache.indexRequest) return cache.indexRequest
 
-  const request = Promise.all([
+  cache.indexRequest = Promise.all([
     query
       ? readLocalIndex(cache, query, getQueryCache(runtime, '')).then(
           (found) => ({
@@ -161,12 +150,10 @@ export async function readIndex(
     return result
   })
 
-  cache.indexRequest = request
-
   try {
-    return await request
+    return await cache.indexRequest
   } finally {
-    if (cache.indexRequest === request) cache.indexRequest = null
+    cache.indexRequest = null
 
     trimSearchCache(runtime)
   }

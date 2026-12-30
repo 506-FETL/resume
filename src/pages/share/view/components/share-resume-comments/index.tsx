@@ -19,34 +19,37 @@ export default function ShareResumeComments({
   refreshAccess,
   onAccessInvalidated,
   ...props
-}: CommentSession & ComponentProps<typeof Comments>) {
+}: CommentSession & Omit<ComponentProps<typeof Comments>, 'currentUserId'>) {
+  const currentUserId = useCurrentUser()?.id ?? null
+
   return (
     <ResumeCommentProvider
+      key={currentUserId}
       access={access}
       documentRevision={documentRevision}
       refreshAccess={refreshAccess}
       onAccessInvalidated={onAccessInvalidated}
     >
-      <Comments {...props} />
+      <Comments {...props} currentUserId={currentUserId} />
     </ResumeCommentProvider>
   )
 }
 
 function Comments({
+  currentUserId,
   rootRef,
   sourceLabel,
   open,
   onOpenChange,
   layoutRevision,
 }: {
+  currentUserId: string | null
   rootRef: RefObject<HTMLElement | null>
   sourceLabel: string
   open: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
 }) {
-  const currentUser = useCurrentUser()
-
   const hasUnread = useResumeCommentStore((state) =>
     Object.values(state.threadReadStateById).some(
       (thread) =>
@@ -68,7 +71,7 @@ function Comments({
       <CommentSurface
         rootRef={rootRef}
         sourceLabel={sourceLabel}
-        currentUserId={currentUser?.id ?? null}
+        currentUserId={currentUserId}
         layoutRevision={layoutRevision}
         open={open}
         onOpenChange={onOpenChange}

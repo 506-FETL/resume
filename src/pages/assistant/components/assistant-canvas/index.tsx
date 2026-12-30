@@ -179,7 +179,11 @@ function CanvasInner() {
   )
 }
 
-export default function AssistantCanvas() {
+export default function AssistantCanvas({
+  ref,
+}: {
+  ref?: (node: HTMLElement | null) => void
+}) {
   const guiding = useFeatureGuidesStore(
     (state) => state.active?.id === 'assistant-quote' && state.active.step > 0,
   )
@@ -279,6 +283,7 @@ export default function AssistantCanvas() {
           onOpenAutoFocus={(event) => {
             if (guiding) event.preventDefault()
           }}
+          ref={ref}
           data-assistant-canvas
           className='flex-col! gap-0 overflow-hidden p-0 motion-reduce:transition-none'
           overlayClassName='motion-reduce:transition-none'
@@ -334,6 +339,7 @@ export default function AssistantCanvas() {
 
   return (
     <motion.aside
+      ref={ref}
       data-assistant-canvas
       initial={false}
       animate={{

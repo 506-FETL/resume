@@ -243,7 +243,7 @@ test('丢弃无依据、过期或错位的诊断，使用实际字段名和风�
   expect(result.todo_items).toEqual(result.summary.top_risks)
 })
 
-test('建议已过期、类型错误或仅含空标签时，保留诊断并要求用户填写，不能直接应用', () => {
+test('建议失效时只保存原文证据和诊断，读取后可从原文开始手填', () => {
   const catalog = buildFieldCatalog(assessment())
 
   for (const changes of [
@@ -259,11 +259,23 @@ test('建议已过期、类型错误或仅含空标签时，保留诊断并要�
     }
 
     const result = normalizeFindings({ high: [{ ...finding, fix }] }, catalog)
-    const [fallback] = result.high[0].fix.suggestions
 
-    expect(fallback.after).toContain('&lt;项目&gt; &amp; 职责')
-    expect(fallback.requiresUserInput).toBe(true)
-    expect(isSuggestionReadyToApply(fallback)).toBe(false)
+    expect(result.high[0].fix).toMatchObject({
+      steps: fix.steps,
+      suggestions: [],
+    })
+
+    const [edit] =
+      ensureAtsFindingsHaveSuggestions(result).high[0].fix.suggestions
+
+    expect(edit).toMatchObject({
+      before: original,
+      after: original,
+      requiresUserInput: true,
+    })
+
+    expect(isSuggestionReadyToApply(edit)).toBe(false)
+    expect(result.high[0].fix.suggestions).toEqual([])
   }
 })
 

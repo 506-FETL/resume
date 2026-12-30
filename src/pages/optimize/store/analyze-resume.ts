@@ -8,10 +8,7 @@ import {
   parseLlmJsonObject,
   runAtsStructured,
 } from '@/modules/model/flows/structured'
-import {
-  createAtsConfig,
-  buildAtsCreatePayload,
-} from '@/modules/optimization/adapters/reports-service'
+import { createAtsConfig } from '@/modules/optimization/adapters/reports-service'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { fetchResumeDataForAnalysis } from '../utils/resume-data'
 
@@ -100,5 +97,5 @@ export async function analyzeResume({
 
   progress('saving')
 
-  return createAtsConfig(buildAtsCreatePayload(result, resumeId))
+  return createAtsConfig({ ...result, resume_id: resumeId })
 }

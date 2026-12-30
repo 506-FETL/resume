@@ -1,5 +1,6 @@
 import type {
   CheckSeverity,
+  CheckTarget,
   ResumeCheckIssue,
 } from '@/modules/optimization/domain/checks/types'
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
@@ -15,7 +16,7 @@ interface ResumeCheckState {
   ownerId: string | null
   snapshotSignature: string
   issues: ResumeCheckIssue[]
-  aiCount: number
+  aiEvidence: CheckTarget[]
   record: PreparationRecord | null
   ruleStatus: 'checking' | 'ready' | 'error'
   ruleError: string | null
@@ -50,7 +51,7 @@ const initial = {
   ownerId: null,
   snapshotSignature: '',
   issues: [],
-  aiCount: 0,
+  aiEvidence: [],
   record: null,
   ruleStatus: 'checking' as const,
   ruleError: null,

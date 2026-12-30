@@ -60,7 +60,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
   'dashboard-data': [
     /^modules\/workspace\/(adapters\/(?!changes$)|application\/|domain\/week|contracts\/read-error)/,
     /^modules\/resume\/adapters\/indexeddb\/dashboard$/,
-    /^pages\/index\/(store|opening-cards|recent-cards|utils|hooks\/dashboard-insights\/(resource-store|jobs|resources))$/,
+    /^pages\/index\/(store|opening-cards|recent-cards|utils|hooks\/dashboard-insights\/jobs)$/,
   ],
   'ats-summary': [
     /^modules\/tracker\/(contracts\/follow-up|domain\/process\/(business-date|status|follow-up))$/,

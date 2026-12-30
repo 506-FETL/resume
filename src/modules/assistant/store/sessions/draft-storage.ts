@@ -67,8 +67,7 @@ export function writeDraft(key: string | null, state: Draft) {
     draft.pendingAssistantWrite ||
     draft.pendingMessageUpdates.length ||
     draft.queuedMessages.length ||
-    draft.composerSkillIds.length ||
-    draft.composerLibrarySources
+    draft.composerSkillIds.length
   )
     sessions.set(key, draft)
   else sessions.delete(key)

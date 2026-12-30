@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { fireEvent, render, screen, cleanup } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -18,6 +19,7 @@ import { experienceFields } from '../../benchmark/experience'
 import { saveExperience } from '../../benchmark/save'
 
 const api = vi.hoisted(() => ({
+  updated: vi.fn(),
   offline: vi.fn(),
   sync: vi.fn(),
   combined: vi.fn(),
@@ -79,7 +81,13 @@ function show(resumeType: 'online' | 'offline', multiple = false) {
     }))
 
     return (
-      <FormatterTool resumeContext={context} onResumeUpdated={setContext} />
+      <FormatterTool
+        resumeContext={context}
+        onResumeUpdated={(next) => {
+          api.updated(next)
+          setContext(next)
+        }}
+      />
     )
   }
 
@@ -171,6 +179,7 @@ it('批量编辑允许全选及取消，离线保存基于最新数据，仅返�
   fireEvent.click(button('应用所选修改'))
   expect(await screen.findByText('已保存到简历')).toBeInTheDocument()
   expect(Object.keys(patch!)).toEqual(['basics'])
+  expect(api.updated).toHaveBeenCalledOnce()
 
   expect(patch?.basics).toMatchObject({
     name: '林云',
@@ -229,6 +238,11 @@ it('离线经历写回校验条目标识和原文，写入期间切换简历不�
   const save = () => saveExperience(entry, entry.html, '新内容', context)
   const active = { ...context, resumeId: 'second' }
 
+  useAtsStore.setState({
+    selectedResumeId: context.resumeId,
+    selectedResumeType: context.resumeType,
+  })
+
   state().setAdvancedToolResumeContext(context)
 
   api.offline.mockImplementationOnce(async (_, write) =>
@@ -248,9 +262,55 @@ it('离线经历写回校验条目标识和原文，写入期间切换简历不�
       workInfo: '新内容',
     })
 
+    useAtsStore.setState({ selectedResumeId: active.resumeId })
     state().setAdvancedToolResumeContext(active)
   })
 
   expect(await save()).toBe(false)
-  expect(state().advancedToolResumeContext).toBe(active)
+  expect(state().getAdvancedToolResumeContext()).toEqual(active)
+})
+
+it('云端经历保存先更新版本时，仍用本次保存结果更新预览并结束改写', async () => {
+  const original = normalizeResumeFormData({
+    work_experience: { items: [{ companyName: '甲', workInfo: '原文' }] },
+  })
+
+  const [entry] = experienceFields(original)
+
+  const context = {
+    resumeId: 'resume',
+    resumeType: 'online',
+    resume: original,
+    atsConfig: null,
+  } as const
+
+  useAtsStore.setState({
+    selectedResumeId: context.resumeId,
+    selectedResumeType: context.resumeType,
+  })
+
+  state().setAdvancedToolResumeContext(context)
+
+  api.sync.mockImplementationOnce(async () => {
+    notifyResumeReadChanged('resume', {
+      owner: 'reader',
+      label: { resume_id: 'resume', display_name: '简历', updated_at: 'v2' },
+    })
+
+    return {
+      work_experience: {
+        ...original.work_experience,
+        items: [{ ...original.work_experience.items[0], workInfo: '新内容' }],
+      },
+    }
+  })
+
+  await expect(
+    saveExperience(entry, entry.html, '新内容', context),
+  ).resolves.toBe(true)
+
+  expect(
+    state().getAdvancedToolResumeContext()?.resume.work_experience.items[0]
+      .workInfo,
+  ).toBe('新内容')
 })

@@ -17,9 +17,7 @@ export async function invokeSubmission(
   const owner = await submissionOwner(assertUser)
   const reading = input.action === 'material' || input.action === 'download'
 
-  const fallback = reading
-    ? '无法读取投递原件，请重试'
-    : '保存未能确认，请保留本次操作编号后重试'
+  const fallback = reading ? '无法读取投递原件，请重试' : '未能确认保存结果'
 
   const body = new FormData()
 

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { encodeStateAsUpdate } from 'yjs'
+import { DOMParser, DOMSerializer } from '@tiptap/pm/model'
 import { toast } from 'sonner'
 import { encodeBytesToBase64 } from '@/lib/data/base64'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { RichFieldMirrorUpdate } from '../../../contracts/rich-text'
 import { createChannel } from '../../__SPEC__/realtime-channel'
-import { buildEditorExtensions } from '../binding/collab-extensions'
 import { buildFragmentKey } from '../document/fragment-key'
 import {
   computeRichFieldHashes,
@@ -36,14 +36,13 @@ const offline = {
 
 const workKey = buildFragmentKey('work_experience', 'items.0.workInfo', 'w')
 const selfKey = 'self_evaluation.content'
-const extensions = buildEditorExtensions()
 const get = store.getState
 
 const read = (s: RichTextCollabSession, key: string) =>
-  fragmentToHtml(s.getFieldFragment(key), extensions)
+  fragmentToHtml(s.getFieldFragment(key), s.schema)
 
 const write = (s: RichTextCollabSession, key: string, html: string) =>
-  replaceFragmentFromHtml(s.getFieldFragment(key), html, extensions)
+  replaceFragmentFromHtml(s.getFieldFragment(key), html, s.schema)
 
 function setup() {
   const hostRoom = createChannel()
@@ -210,6 +209,22 @@ it.each(['', '<p>结构中的旧副本</p>'])(
     )
   },
 )
+
+it('同一协作会话写入和读取多个富文本字段使用同一份 Schema', () => {
+  const parser = vi.spyOn(DOMParser, 'fromSchema')
+  const serializer = vi.spyOn(DOMSerializer, 'fromSchema')
+
+  try {
+    write(room.guest, selfKey, '<p>自评</p>')
+    write(room.guest, workKey, '<p><strong>经历</strong></p>')
+    expect(read(room.guest, workKey)).toBe('<p><strong>经历</strong></p>')
+    expect(parser.mock.calls[1][0]).toBe(parser.mock.calls[0][0])
+    expect(serializer.mock.calls[0][0]).toBe(parser.mock.calls[0][0])
+  } finally {
+    parser.mockRestore()
+    serializer.mockRestore()
+  }
+})
 
 it('经历结构一直未到也会保存快照，后续编辑正常保存，迟到的结构仍可补镜像', async () => {
   await room.start()

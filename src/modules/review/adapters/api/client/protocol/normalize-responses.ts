@@ -2,7 +2,6 @@ import type {
   ResumeCommentEvent,
   ResumeCommentEventType,
 } from '@/modules/review/contracts/threads.ts'
-import { CommentError } from '../../../../contracts/errors'
 import {
   normalizeAccessibleScope,
   normalizeCounts,
@@ -84,9 +83,6 @@ export function normalizeBootstrap(value: unknown): CommentBootstrapResult {
     lastReadEventSeq: asNumber(data.lastReadEventSeq),
     threadReadStates: normalizeThreadReadStates(data.threadReadStates),
     scopeRealtime: normalizeRealtimeAccess(data.scopeRealtime),
-    ownerRealtime: data.ownerRealtime
-      ? normalizeRealtimeAccess(data.ownerRealtime)
-      : null,
   }
 }
 
@@ -95,14 +91,12 @@ export function readBootstrapTelemetry({
   edgeRegion,
   responseBytes,
   clientDurations,
-  requestId,
 }: {
   result: Record<string, unknown>
   edgeRegion: string | null
   responseBytes: number | null
   clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
-  requestId: string
-}): CommentResponseTelemetry {
+}): CommentResponseTelemetry | null {
   const meta = asRecord(result.meta)
 
   if (
@@ -110,14 +104,8 @@ export function readBootstrapTelemetry({
     !isCommentAuthMode(meta.authMode) ||
     typeof meta.repair !== 'boolean' ||
     typeof meta.coldStart !== 'boolean'
-  ) {
-    throw new CommentError(
-      'unexpected',
-      '评论服务协议不兼容',
-      undefined,
-      requestId,
-    )
-  }
+  )
+    return null
 
   return {
     protocolVersion: 1,

@@ -6,7 +6,6 @@ import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { useCallback, useEffect, useState } from 'react'
 import { sha256Hex } from '@/modules/review/domain/anchors/document.ts'
 import {
-  commentDomGraphemeOffsetToPoint,
   findCommentDomBlockAtOffset,
   findCommentDomBlockByOrdinal,
   projectCommentDomNode,
@@ -84,13 +83,8 @@ export function commentAnchorToRange(
     return null
   }
 
-  const start = commentDomGraphemeOffsetToPoint(
-    startBlock.element,
-    localStart,
-    'start',
-  )
-
-  const end = commentDomGraphemeOffsetToPoint(endBlock.element, localEnd, 'end')
+  const start = startBlock.pointAt(localStart, 'start')
+  const end = endBlock.pointAt(localEnd, 'end')
 
   if (!start || !end) return null
 

@@ -385,6 +385,7 @@ test('存在构建产物时，公开入口闭包不引入工作台查询、编�
 
   for (const guestEntry of [
     'src/workspace-app.tsx',
+    'src/pages/index/components/workspace-page/index.tsx',
     'src/pages/resume/components/library-page/index.tsx',
     'src/pages/resume/components/resume-card/index.tsx',
   ]) {

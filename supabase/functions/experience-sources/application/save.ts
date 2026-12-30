@@ -15,13 +15,13 @@ export async function saveExperienceSource(
 ): Promise<unknown | Response> {
   const { validateExperienceFile } = await import('../storage/files.ts')
   const extracted = input.extracted
-  const fileMetadata = await validateExperienceFile(file, extracted)
 
-  const bytes = file
-    ? await file.arrayBuffer()
-    : new TextEncoder().encode(extracted.text).buffer
+  const { bytes, hash, metadata } = await validateExperienceFile(
+    file,
+    extracted,
+  )
 
-  const contentHash = await hashExperienceBytes(bytes)
+  const contentHash = hash ?? (await hashExperienceBytes(bytes))
 
   const requestHash = await hashExperienceRequest({
     sourceId: input.sourceId,
@@ -39,7 +39,7 @@ export async function saveExperienceSource(
     const { error } = await admin.storage
       .from(BUCKET)
       .upload(objectKey, bytes, {
-        contentType: fileMetadata.fileMime ?? 'application/octet-stream',
+        contentType: metadata.fileMime ?? 'application/octet-stream',
         upsert: false,
       })
 
@@ -64,7 +64,7 @@ export async function saveExperienceSource(
       textLength: extracted.text.length,
       blocks: extracted.blocks,
       extractorVersion: extracted.extractorVersion,
-      ...fileMetadata,
+      ...metadata,
     },
   })
 

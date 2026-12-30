@@ -19,7 +19,6 @@ export function resolveResumeAppearanceStyles(
   const weights = getResumeFontWeights(fontConfig.fontFamily)
 
   return {
-    appearance,
     font: {
       familyName: getFontFamilyName(fontConfig.fontFamily),
       fontFamily: getFontFamilyCSS(fontConfig.fontFamily),

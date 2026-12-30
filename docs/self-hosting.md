@@ -209,10 +209,10 @@ select vault.create_secret(
 );
 ```
 
-新项目的临时数据清理和星数刷新默认关闭。升级会沿用原开关。按需在 Cron 中启用任务，或单独执行对应的 SQL。
+新项目的临时数据清理和星数刷新默认关闭。升级会沿用原开关。清理任务关闭时，过期的免费导入和 JD 识别结果会失效，缓存和计数记录仍留在库中。启用免费解析后，可开启下方清理任务。若需保持总开关关闭，请用数据库管理账号定期单独执行 `select private.cleanup_expired_imports();`。每次最多回收两类请求各 5,000 条。
 
 ```sql
--- 每小时回收过期评论请求、限流记录、协作会话和已结算超过 180 天的 AI 请求
+-- 每小时回收过期的免费导入与 JD 记录、评论请求、限流记录、协作会话和已结算超过 180 天的 AI 请求
 select cron.alter_job(jobid, active := true)
 from cron.job where jobname = 'resume-backend-transient-cleanup';
 

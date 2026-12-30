@@ -4,6 +4,7 @@ declare
   entry regprocedure;
 begin
   foreach entry in array array[
+    'public.mark_resume_comment_read(uuid,uuid,text,uuid,bigint)'::regprocedure,
     'public.create_share_once(uuid,jsonb,text)'::regprocedure,
     'public.save_share_settings(uuid,uuid,bigint,jsonb)'::regprocedure,
     'public.save_experience_source(uuid,uuid,jsonb)'::regprocedure,
@@ -14,6 +15,8 @@ begin
       and not has_function_privilege('anon',entry,'execute'), 'Edge 权限不符 ' || entry;
   end loop;
   foreach entry in array array[
+    'public.publish_share_revision(bigint,uuid,bigint,jsonb,jsonb,text,text,bigint,integer,text,timestamptz,jsonb,text,date,bigint)'::regprocedure,
+    'public.delete_confirmed_tracker_job(uuid,text,text,timestamptz,bigint,uuid,timestamptz)'::regprocedure,
     'public.change_share_state(uuid,bigint,text,boolean)'::regprocedure,
     'public.send_automerge_sync_batch(uuid,jsonb[])'::regprocedure,
     'public.send_resume_yjs_packet(uuid,jsonb)'::regprocedure,
@@ -25,6 +28,8 @@ begin
   end loop;
   assert not exists (
     select from pg_proc where pronamespace='public'::regnamespace and proname in (
+      'mark_resume_comment_thread_read_v1','execute_resume_version_comment_write',
+      'truncate_ai_messages','get_share_management_page',
       'freeze_share_version','create_resume_share_release','publish_resume_share_release',
       'send_automerge_message','reserve_experience_source','finish_experience_source',
       'begin_ai_conversation_removal','move_tracker_job','record_backend_operation'
@@ -38,6 +43,11 @@ begin
     'resume-backend-ai-reconcile','resume-backend-transient-cleanup',
     'resume-github-stars-refresh','resume-submission-cleanup'
   ], '维护任务清单不符';
+  assert to_regprocedure('private.guard_profile_edit()') is null;
+  assert to_regprocedure('public.delete_confirmed_tracker_job(uuid,text,text,timestamptz,bigint,timestamptz,uuid,timestamptz)') is null;
+  assert pg_get_function_result('public.publish_share_revision'::regproc) like '%record jsonb%';
+  assert to_regclass('private.ats_progress_receipts') is null;
+  perform private.cleanup_expired_imports();
   perform private.cleanup_expired_data();
 end
 $contracts$;

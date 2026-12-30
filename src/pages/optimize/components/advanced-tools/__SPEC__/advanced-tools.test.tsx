@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import {
   act,
   cleanup,
@@ -143,4 +144,23 @@ it('刷新失败时预览仍保留，重试成功后关闭错误提示', async (
   fireEvent.click(button('重试'))
   await waitFor(() => expect(api.success).toHaveBeenCalledWith('已刷新简历'))
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('同一份简历保存后更新版本，不卸载正在处理保存结果的建议面板', async () => {
+  store.getState().acceptReport(report())
+  render(<AdvancedTools />)
+  fireEvent.click(button(/修改建议/))
+
+  const panel = await screen.findByText('建议内容')
+
+  api.load.mockImplementationOnce(() => new Promise(() => {}))
+
+  act(() =>
+    notifyResumeReadChanged('resume', {
+      owner: 'reader',
+      label: { resume_id: 'resume', display_name: '简历', updated_at: 'v2' },
+    }),
+  )
+
+  expect(screen.queryByText('建议内容')).toBe(panel)
 })

@@ -27,7 +27,6 @@ function Optimize() {
 
     if (target) {
       useAtsStore.getState().setAdvancedToolOpen(false)
-      useAtsStore.getState().setAdvancedToolResumeContext(null)
     }
 
     prepareOptimizeReport(ownerId, jobId, target ?? undefined)

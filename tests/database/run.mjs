@@ -75,6 +75,7 @@ async function installCollaboration(admin) {
     [
       ...shareMigrations,
       '20260814060000_optimize_resume_comment_bootstrap',
+      '20260815170650_add_resume_comment_thread_read_states',
       '20260818051900_add_comment_collaboration_member_lease',
       '20260822075237_optimize_resume_comment_mutations',
       '20261013092216_secure_automerge_collaboration_transport',
@@ -113,7 +114,11 @@ async function installCollaboration(admin) {
   `)
 
   await upgrade()
-  await applyInTransaction(admin, ['20261230070000_yjs_peer_priority'])
+
+  await applyInTransaction(admin, [
+    '20261230070000_yjs_peer_priority',
+    '20261230080000_comment_mutations',
+  ])
 
   const legacy = await admin.query(`
     select revoked_at is not null as ended from public.resume_comment_collaboration_sessions
@@ -380,7 +385,10 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             insert into cron.job_run_details values (999, now()-interval '10 days');
           `)
 
-          await applyInTransaction(admin, ['20261230060000_maintenance'])
+          await applyInTransaction(admin, [
+            '20261230060000_maintenance',
+            '20261230100000_admission',
+          ])
 
           await admin.query(
             await readFile(
@@ -482,7 +490,11 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           )
 
           await admin.query('RESET ROLE')
-          await applyInTransaction(admin, ['20261230010000_share_creation'])
+
+          await applyInTransaction(admin, [
+            '20261230010000_share_creation',
+            '20261230090000_share_publication',
+          ])
 
           await admin.query(
             await readFile(
@@ -569,6 +581,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         ...shareSettingsMigrations,
         '20261229114000_share_publish',
         '20261230010000_share_creation',
+        '20261230090000_share_publication',
       ],
     })
   } finally {

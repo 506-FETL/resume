@@ -1,47 +1,22 @@
 import supabase from '@/lib/transport/supabase/client'
 
-// GitHub star 计数只读取服务端维护的应用仓库缓存。
-export interface GithubStars {
-  repo: string
-  stars: number
-  fetchedAt: string
-  stale: boolean
-}
-
-interface RawGithubStars {
-  repo: string
-  stars: number
-  fetched_at: string
-  stale: boolean
-}
-
 const cacheKey = 'gresume:github-stars:v1'
 
-function parseStars(data: unknown): GithubStars | null {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+function parseStars(data: unknown) {
+  if (!data || typeof data !== 'object') return null
 
-  const raw = data as Partial<RawGithubStars>
+  const { repo, stars } = data as { repo?: string; stars?: number }
 
-  if (
-    raw.repo !== '506-fetl/resume' ||
-    !Number.isSafeInteger(raw.stars) ||
-    Number(raw.stars) < 0 ||
-    typeof raw.fetched_at !== 'string' ||
-    typeof raw.stale !== 'boolean'
-  ) {
-    return null
-  }
-
-  return {
-    repo: raw.repo,
-    stars: Number(raw.stars),
-    fetchedAt: raw.fetched_at,
-    stale: raw.stale,
-  }
+  return repo === '506-fetl/resume' &&
+    typeof stars === 'number' &&
+    Number.isSafeInteger(stars) &&
+    stars >= 0
+    ? { stars }
+    : null
 }
 
 // 公开星标跨标签短期复用，避免每次直达都与工作台列表争用连接。
-export async function getGithubStars(): Promise<GithubStars | null> {
+export async function getGithubStars() {
   try {
     const raw = localStorage.getItem(cacheKey)
 
@@ -64,18 +39,7 @@ export async function getGithubStars(): Promise<GithubStars | null> {
 
   if (stars) {
     try {
-      localStorage.setItem(
-        cacheKey,
-        JSON.stringify({
-          at: Date.now(),
-          data: {
-            repo: stars.repo,
-            stars: stars.stars,
-            fetched_at: stars.fetchedAt,
-            stale: stars.stale,
-          },
-        }),
-      )
+      localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), data }))
     } catch {
       // 缓存失败不影响已返回的数字。
     }

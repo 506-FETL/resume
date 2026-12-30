@@ -15,10 +15,13 @@ export function useCommentReadContext() {
     const authenticatedUserId = await client.getAuthenticatedUserId()
 
     return {
-      access,
-      authenticatedUserId,
-      scopeId,
-      scopeEpoch,
+      isCurrent() {
+        const current = store.getState()
+
+        return (
+          current.scope?.id === scopeId && current.scopeEpoch === scopeEpoch
+        )
+      },
       cacheKey: deriveCommentCacheKey(access, versionId, authenticatedUserId),
       hasServerPrincipal: hasServerReadPrincipal(access, authenticatedUserId),
     }

@@ -13,6 +13,8 @@ import { useResumeTemplateStore } from '@/modules/template/store'
 import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { useTemplateResumeData } from '../context/resume-data-context'
 import { getTemplateProjection } from '../template-projection'
+import { TemplateRegionContext } from '../template-region-context'
+import * as rendererModule from '../declarative-renderer/renderer'
 import { TemplateRuntimeProviders } from '../TemplateRuntimeProviders'
 import { ResumeTemplateRuntime } from '../ResumeTemplateRuntime'
 import { createTemplateRenderer } from '../declarative-renderer/renderer'
@@ -70,7 +72,7 @@ it('模板运行时复用同一日期投影，将富文本样式和评论锚点�
     <ResumeTemplateRuntime
       definition={definition}
       data={data}
-      appearance={{}}
+      appearance={DEFAULT_RESUME_APPEARANCE}
       projectionReferenceDate={referenceDate}
     />,
   )
@@ -91,6 +93,59 @@ it('模板运行时复用同一日期投影，将富文本样式和评论锚点�
   expect(paragraphs[0]).toHaveStyle({ color: 'rgb(17, 85, 119)' })
 })
 
+it('双栏测量和两张纸只展开一次完整模板，按区域显示对应内容', () => {
+  const create = vi.spyOn(rendererModule, 'createTemplateRenderer')
+  const split = structuredClone(definition)
+
+  split.page.regions = [
+    { id: 'name', width: 30, sections: [], document: [definition.document[0]] },
+    {
+      id: 'main',
+      width: 70,
+      sections: 'remaining',
+      document: [definition.document[1]],
+    },
+  ]
+
+  const content = (
+    <ResumeTemplateRuntime
+      definition={split}
+      data={sample()}
+      appearance={DEFAULT_RESUME_APPEARANCE}
+      projectionReferenceDate={referenceDate}
+    />
+  )
+
+  const { container } = render(
+    <>
+      {['measure', 'page1', 'page2'].map((page) =>
+        split.page.regions.map(({ id }) => (
+          <TemplateRegionContext key={page + id} value={id}>
+            {content}
+          </TemplateRegionContext>
+        )),
+      )}
+    </>,
+  )
+
+  expect(create).toHaveBeenCalledOnce()
+  expect(container.querySelectorAll('[data-template-region]')).toHaveLength(6)
+
+  expect(
+    container.querySelector('[data-template-region=name]'),
+  ).toHaveTextContent('测试姓名')
+
+  expect(
+    container.querySelector('[data-template-region=main]'),
+  ).not.toHaveTextContent('测试姓名')
+
+  expect(
+    container.querySelector('[data-template-region=main]'),
+  ).toHaveTextContent('第二段')
+
+  create.mockRestore()
+})
+
 it('模板数据上下文按快照隐藏标志提供可见性，过滤隐藏条目', () => {
   const data = sample()
 
@@ -98,7 +153,7 @@ it('模板数据上下文按快照隐藏标志提供可见性，过滤隐藏条�
     wrapper: ({ children }) => (
       <TemplateRuntimeProviders
         data={data}
-        appearance={{}}
+        appearance={DEFAULT_RESUME_APPEARANCE}
         projectionReferenceDate={referenceDate}
       >
         {children}

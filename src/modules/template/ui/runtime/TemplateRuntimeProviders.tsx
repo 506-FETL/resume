@@ -1,10 +1,7 @@
 import type { PropsWithChildren } from 'react'
 import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import {
-  type ResumeAppearanceConfig,
-  normalizeResumeAppearance,
-} from '@/modules/resume/contracts/schema/config/appearance'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import { use, useMemo } from 'react'
 import { ResumeThumbnailContext } from './thumbnail-context'
 import { ResumeContext } from '@/modules/template/ui/runtime/context/resume-context'
@@ -20,20 +17,19 @@ export function TemplateRuntimeProviders({
   tokens,
 }: PropsWithChildren<{
   data: TemplateResumeData
-  appearance: Partial<ResumeAppearanceConfig>
+  appearance: ResumeAppearanceConfig
   projectionReferenceDate: string
   tokens?: TemplateDefinition['tokens']
 }>) {
   const thumbnail = use(ResumeThumbnailContext)
 
   const { font, spacing, theme } = useMemo(() => {
-    const normalized = normalizeResumeAppearance(appearance)
-    const styles = resolveResumeAppearanceStyles(normalized)
+    const styles = resolveResumeAppearanceStyles(appearance)
 
     if (!tokens) return styles
 
     const primaryColor =
-      normalized.theme.theme === 'default'
+      appearance.theme.theme === 'default'
         ? tokens.primary
         : styles.theme.primaryColor
 

@@ -52,6 +52,7 @@ export async function installSubmissionWorkflow(client: Client) {
     '20261014131437_tracker_workflow_stages',
     '20261018095226_enable_independent_github_stars_refresh',
     '20261022123805_official_resume_template_resources',
+    '20261025093029_resume_import_cache_and_limits',
     '20261026103110_job_submissions_profile',
     '20261028063058_tracker_company_processes',
     '20261028075751_tracker_focus',
@@ -69,6 +70,7 @@ export async function installSubmissionWorkflow(client: Client) {
     '20261229115900_tracker_event_labels',
     '20261229120000_submission_cleanup',
     '20261230050000_tracker',
+    '20261230110000_tracker_deletion',
   ]) {
     const file = new URL(
       `../../supabase/migrations/${name}.sql`,
@@ -161,6 +163,34 @@ export async function checkSubmissionSource(
        VALUES ($1,$3,$4,'青山','前端','上海'), ($2,$3,$4,'青山','设计','上海')`,
       [job, secondJob, account, company],
     )
+
+    await client.query(`savepoint focus_change`)
+
+    const {
+      rows: [before],
+    } = await client.query(
+      'select coalesce(updated_at,created_at)::text as revision, workflow_revision from public.company where id=$1',
+      [job],
+    )
+
+    await client.query(
+      'update public.company set focused_at=now() where id=$1',
+      [job],
+    )
+
+    await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      account,
+    ])
+
+    await client.query('set local role authenticated')
+
+    const deleted = await client.query(
+      "select public.delete_confirmed_tracker_job($1,'青山','前端',$3,$2,null,null) as result",
+      [job, before.workflow_revision, before.revision],
+    )
+
+    assert.equal(deleted.rows[0].result.id, job)
+    await client.query('rollback to savepoint focus_change')
 
     await client.query('SET LOCAL ROLE service_role')
 

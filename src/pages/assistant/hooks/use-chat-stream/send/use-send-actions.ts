@@ -52,15 +52,17 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           {
             ownerId,
             conversationId: state.activeConversationId,
-            resumeId: targetResumeId,
-            scopeRevision: state.sourceScopeRevision,
           },
           references,
-          state.composerLibrarySources,
           state.messages,
         )
 
-        if (!scope) {
+        if (
+          !scope &&
+          references.some(
+            (ref) => ref.type === 'reference' && ref.kind === 'experience',
+          )
+        ) {
           toast.error('资料范围尚未读取完成，请稍后再发送。')
 
           return false
@@ -77,7 +79,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           references,
           thinking: state.deepThinking,
           targetResumeId,
-          sources: structuredClone(scope),
+          sources: scope,
           createdAt: new Date().toISOString(),
           ...(revising ? { proposalId: pending.id } : {}),
         }
@@ -138,7 +140,6 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
         confirmationFeedback: '',
         composerReferences: [],
         composerSkillIds: [],
-        composerLibrarySources: null,
       })
 
     return sent

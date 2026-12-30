@@ -181,6 +181,7 @@ export async function loadLibraryParents(
 
         try {
           const row = await client.fetchQuery({
+            networkMode: 'always',
             queryKey,
             queryFn: () =>
               isOfflineResumeId(id)

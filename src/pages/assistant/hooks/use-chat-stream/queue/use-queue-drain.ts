@@ -1,7 +1,9 @@
 import type { useRunSend } from '../send/use-run-send'
+import { loadDefaultSources } from '../../../store/source-scope'
 import { interruption } from '../response/interruption'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
+import { isCancelledError } from '@tanstack/react-query'
 import { assistantRunner as runner } from '@/modules/assistant/flows/tools/assistant-run'
 import {
   getAssistantAccountGeneration,
@@ -151,15 +153,50 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
             )
               break
 
+            let sources = next.sources
+
+            if (!sources) {
+              try {
+                sources = await loadDefaultSources(next, state.messages)
+              } catch (error) {
+                const current = useAssistantStore.getState()
+
+                if (current.queuedMessages[0] !== next || current.queuePaused)
+                  continue
+
+                throw error
+              }
+            }
+
+            // 补页期间发送会被拒绝，等历史消息合并完成再取出队首。
+            if (useAssistantStore.getState().loadingOlder)
+              await new Promise<void>((resolve) => {
+                const unsubscribe = useAssistantStore.subscribe((current) => {
+                  if (current.loadingOlder) return
+
+                  unsubscribe()
+                  resolve()
+                })
+              })
+
+            const ready = useAssistantStore.getState()
+
+            if (
+              ready.queuedMessages[0] !== next ||
+              ready.queuePaused ||
+              ready.loadingMessages
+            )
+              continue
+
             useAssistantStore.setState({
-              queuedMessages: state.queuedMessages.slice(1),
+              queuedMessages: ready.queuedMessages.slice(1),
             })
 
             const outcome = await runSend(
               next.text,
               next.references,
               undefined,
-              next,
+              { ...next, sources },
             )
 
             const current = useAssistantStore.getState()
@@ -186,6 +223,8 @@ export function useQueueDrain(runSend: ReturnType<typeof useRunSend>) {
             useAssistantStore.setState({ runPhase: 'idle' })
         })
         .catch((error) => {
+          if (isCancelledError(error)) return
+
           useAssistantStore.setState({ queuePaused: true, runPhase: 'idle' })
           toast.error('发送已暂停', { description: getErrorMessage(error) })
         })

@@ -2,7 +2,6 @@ import type { useQueueDrain } from '../queue/use-queue-drain'
 import { loadRunSources } from '@/modules/assistant/flows/run-sources'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { recordAssistantRunCompaction } from '@/modules/assistant/flows/tools/assistant-run'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { resolveSubmissionScope } from '../../../store/source-scope'
 import {
@@ -43,11 +42,8 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
       {
         ownerId,
         conversationId,
-        resumeId: targetResumeId,
-        scopeRevision: state.sourceScopeRevision,
       },
       state.composerReferences,
-      state.composerLibrarySources,
       state.messages,
     )
 
@@ -80,10 +76,6 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
               if (!ownsView()) controller.abort()
             })
 
-            const unsubscribeUser = useUserStore.subscribe(() => {
-              if (!ownsView()) controller.abort()
-            })
-
             useAssistantStore.setState({
               runPhase: 'compacting',
               abortController: controller,
@@ -105,11 +97,10 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
                   resumeId: targetResumeId,
                   sources: runSources,
                   forceCompaction: true,
-                  onCompaction: recordAssistantRunCompaction,
                 },
               )
 
-              if (controller.signal.aborted || !ownsView()) return 'interrupted'
+              if (!ownsView()) return 'interrupted'
 
               if (result.summary) {
                 useAssistantStore.setState({
@@ -124,7 +115,7 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
                 else toast.info('较早对话已压缩，无需再次整理')
               } else toast.info('还没有需要压缩的较早对话，最近 4 轮会完整保留')
             } catch (error) {
-              if (controller.signal.aborted || !ownsView()) return 'interrupted'
+              if (!ownsView()) return 'interrupted'
 
               if (error instanceof QuotaExceededError) openUpgradeDialog()
               else
@@ -135,7 +126,6 @@ export function useCompaction(drainQueue: ReturnType<typeof useQueueDrain>) {
               return 'paused'
             } finally {
               unsubscribe()
-              unsubscribeUser()
               useAssistantStore.getState().finishConversationRun(conversationId)
 
               if (useAssistantStore.getState().abortController === controller)

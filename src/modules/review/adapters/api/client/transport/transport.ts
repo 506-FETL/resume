@@ -147,20 +147,21 @@ export async function requestComment<T>(
     )
   }
 
-  const hasTelemetryEnvelope =
-    result.protocolVersion === 1 &&
-    Object.keys(asRecord(result.meta)).length > 0
+  if (op === 'bootstrap_scope' && result.protocolVersion !== 1)
+    throw new CommentError(
+      'unexpected',
+      '评论服务协议不兼容',
+      undefined,
+      responseRequestId,
+    )
 
   const telemetry =
-    op === 'bootstrap_scope' || hasTelemetryEnvelope
+    import.meta.env.DEV && result.meta
       ? readBootstrapTelemetry({
           result,
           edgeRegion: response.headers.get('x-sb-edge-region')?.trim() || null,
-          responseBytes: import.meta.env.DEV
-            ? new TextEncoder().encode(responseText).byteLength
-            : null,
+          responseBytes: new TextEncoder().encode(responseText).byteLength,
           clientDurations,
-          requestId: responseRequestId,
         })
       : null
 

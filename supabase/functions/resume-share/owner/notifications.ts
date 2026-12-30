@@ -1,9 +1,5 @@
 import type { AdminClient, SavedShareSettings } from '../types.ts'
-import {
-  deriveScopeRealtimeTopic,
-  deriveOwnerRealtimeTopic,
-  broadcastCommentInvalidation,
-} from '../../shared/review/resume-comment-events.ts'
+import { broadcastCommentInvalidation } from '../../shared/review/resume-comment-events.ts'
 
 export async function notifyShareCommentSettings({
   admin,
@@ -43,18 +39,11 @@ export async function notifyShareCommentSettings({
 
   if (eventError) throw eventError
 
-  const topics = await Promise.all([
-    deriveScopeRealtimeTopic({
-      scopeId: scope.id,
-      versionId: share.version_id,
-      secret: realtimeSecret,
-    }),
-    deriveOwnerRealtimeTopic({ userId, secret: realtimeSecret }),
-  ])
-
   await broadcastCommentInvalidation({
     admin,
-    topics: topics.map((item) => item.topic),
+    scopeId: scope.id,
+    versionId: share.version_id,
+    secret: realtimeSecret,
     eventSeq: Number(eventSeqValue),
     type: 'settings_changed',
   })

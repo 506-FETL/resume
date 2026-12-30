@@ -5,9 +5,15 @@ import { useTemplateSwitchStore } from '../../template-switch/store'
 
 let activeSubscribers = 0
 
-/** 挂载于编辑器常驻设置入口；订阅回调同步运行，阻止旧会话的应用与撤销。 */
+/** 只在选择模板或保留撤销记录时跟踪当前文档。 */
 export function useTemplateSwitchSession() {
+  const active = useTemplateSwitchStore(
+    (state) => state.open || !!state.undoRecord,
+  )
+
   useEffect(() => {
+    if (!active) return
+
     activeSubscribers += 1
 
     const synchronize = () =>
@@ -15,7 +21,17 @@ export function useTemplateSwitchSession() {
 
     synchronize()
 
-    const unsubscribeForm = useResumeStore.subscribe(synchronize)
+    const unsubscribeForm = useResumeStore.subscribe((next, prev) => {
+      if (
+        next.templateBinding !== prev.templateBinding ||
+        next.documentSessionId !== prev.documentSessionId ||
+        next.isInitialized !== prev.isInitialized ||
+        next.currentResumeId !== prev.currentResumeId ||
+        next.mode !== prev.mode
+      )
+        synchronize()
+    })
+
     const unsubscribeReview = useResumeReviewStore.subscribe(synchronize)
 
     return () => {
@@ -36,5 +52,5 @@ export function useTemplateSwitchSession() {
           })
       })
     }
-  }, [])
+  }, [active])
 }

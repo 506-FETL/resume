@@ -30,7 +30,8 @@ import useTrackerStore from '../../../store'
 import WorkflowDateField from '../workflow-date-field'
 
 export function SubmissionForm(props: SubmissionFormProps) {
-  const { requestId, correctingRecord, opener } = props
+  const { opener, fallbackFocus, ...form } = props
+  const { correctingRecord } = form
 
   const {
     correcting,
@@ -44,8 +45,8 @@ export function SubmissionForm(props: SubmissionFormProps) {
     setKind,
     resumeId,
     pickResume,
-    versionId,
-    setVersionId,
+    version,
+    pickVersion,
     file,
     setFile,
     date,
@@ -65,13 +66,13 @@ export function SubmissionForm(props: SubmissionFormProps) {
     refreshSaved,
     save,
     query,
-  } = useSubmissionForm(props)
+  } = useSubmissionForm(form)
 
   return (
     <Dialog
       open={open}
       onOpenChange={(open) => {
-        if (!open && !busy && !uncertain) close()
+        if (!open && !busy) close()
       }}
     >
       <DialogContent
@@ -79,7 +80,9 @@ export function SubmissionForm(props: SubmissionFormProps) {
         onCloseAutoFocus={(event) => {
           event.preventDefault()
 
-          const target = opener?.isConnected ? opener : returnFocusRef.current
+          const target = opener?.isConnected
+            ? opener
+            : (fallbackFocus?.() ?? returnFocusRef.current)
 
           if (target instanceof HTMLElement && target.isConnected)
             target.focus({ preventScroll: true })
@@ -89,7 +92,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
               ?.focus({ preventScroll: true })
         }}
         className='flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-lg'
-        showCloseButton={!busy && !uncertain}
+        showCloseButton={!busy}
       >
         <DialogHeader className='shrink-0 pr-7'>
           <DialogTitle>{correcting ? '更正原件' : '记录投递'}</DialogTitle>
@@ -211,15 +214,19 @@ export function SubmissionForm(props: SubmissionFormProps) {
                     key={resumeId}
                     id='submission-version'
                     resumeId={resumeId}
-                    value={versionId}
-                    onChange={(option) => setVersionId(option.value)}
+                    value={version?.value ?? ''}
+                    label={version?.label}
+                    onChange={pickVersion}
                   />
                   <p className='text-xs text-muted-foreground'>
                     未保存的编辑不会进入留档。
                   </p>
                 </div>
               )}
-              {kind === 'file' && (
+              {kind === 'file' && uncertain && file && (
+                <p className='break-all text-xs'>投递原件：{file.name}</p>
+              )}
+              {kind === 'file' && !uncertain && (
                 <div className='space-y-2'>
                   <Label htmlFor='submission-file'>
                     PDF / DOCX，每份不超过 10 MB
@@ -257,19 +264,14 @@ export function SubmissionForm(props: SubmissionFormProps) {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
-          {uncertain && (
-            <p className='break-all text-xs text-muted-foreground'>
-              本次操作编号：{requestId}
-            </p>
-          )}
         </div>
         <DialogFooter className='shrink-0 border-t pt-4'>
-          <Button
-            variant='outline'
-            disabled={busy || uncertain}
-            onClick={close}
-          >
-            {savedRecord || revisionConflict ? '关闭' : '取消'}
+          <Button variant='outline' disabled={busy} onClick={close}>
+            {uncertain
+              ? '暂时关闭'
+              : savedRecord || revisionConflict
+                ? '关闭'
+                : '取消'}
           </Button>
           {uncertain && !correcting && (
             <Button variant='outline' disabled={busy} onClick={query}>
@@ -287,7 +289,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
                   : uncertain
                     ? correctingRecord
                       ? '重试更正'
-                      : '使用原编号重试'
+                      : '重试保存'
                     : correctingRecord
                       ? '保存更正'
                       : '确认已投递'}

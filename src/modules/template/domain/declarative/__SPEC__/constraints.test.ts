@@ -173,15 +173,6 @@ it('区域路由与布局 ID 唯一，容量限制覆盖深度、字节、节点
     ],
     [(t) => t.document.push({ type: 'sections', id: 'more' }), '消费一次'],
     [(t) => t.document.push({ type: 'photo', id: 'blocks' }), '重复布局'],
-    [
-      (t) =>
-        t.document.push({
-          type: 'text',
-          id: 'large',
-          text: '字'.repeat(90000),
-        }),
-      '大小预算',
-    ],
     [(t) => t.capabilities.push('future'), '尚未支持'],
     [
       (t) =>

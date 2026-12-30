@@ -1,7 +1,7 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import { latestResumes } from '../../opening-cards'
 import type { Resume } from '../../types'
-import { useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { DashboardLayout } from '@/modules/workspace/dashboard/layout'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -32,7 +32,8 @@ import { TodoCard } from '../todo'
 import {
   useDashboardExtras,
   useDashboardInsights,
-  useDashboardResources,
+  guestResources,
+  type DashboardResources,
   useDashboardTimeline,
 } from '../../insights'
 import useIndexStore from '../../store'
@@ -70,7 +71,33 @@ function LoginStatus() {
   )
 }
 
+// 游客只读取本地简历，登录后才加载统计查询。
+const AccountDashboard = lazy(async () => {
+  const { useDashboardResources } =
+    await import('../../hooks/dashboard-insights/resources')
+
+  return {
+    default: function AccountDashboard() {
+      const resources = useDashboardResources()
+
+      return <DashboardContent resources={resources} />
+    },
+  }
+})
+
 export default function DashboardPage() {
+  const signedIn = useUserStore((state) => !!state.currentUser)
+
+  if (!signedIn) return <DashboardContent resources={guestResources} />
+
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <AccountDashboard />
+    </Suspense>
+  )
+}
+
+function DashboardContent({ resources }: { resources: DashboardResources }) {
   const mobile = useIsMobile()
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
@@ -102,8 +129,6 @@ export default function DashboardPage() {
     !accountMatches ||
     (cloudState.loading && !cloudState.hasLoaded) ||
     (localState.loading && !localState.hasLoaded)
-
-  const resources = useDashboardResources()
 
   const insights = useDashboardInsights(
     cloudHasLoaded ? cloudState.total : undefined,

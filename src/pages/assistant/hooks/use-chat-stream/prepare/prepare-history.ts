@@ -7,11 +7,8 @@ import {
   listMessages,
   insertMessage,
 } from '@/modules/assistant/application/conversations-service'
-import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore, {
-  cancelActiveAssistantRun,
-} from '@/modules/assistant/store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export async function prepareSendHistory(
   rewrite: HistoryRewrite,
@@ -23,17 +20,7 @@ export async function prepareSendHistory(
   const initialConversationId = initialState.activeConversationId!
   const initialUserId = execution.ownerId
   const controller = execution.controller
-  const { ownsCurrentRun, finishConversationRun } = lifecycle
-  let identityChanged = false
-
-  const unsubscribe = useUserStore.subscribe((state) => {
-    if (state.currentUser?.id !== initialUserId) {
-      identityChanged = true
-
-      if (useAssistantStore.getState().abortController === controller)
-        cancelActiveAssistantRun()
-    }
-  })
+  const { ownsView, ownsCurrentRun, finishConversationRun } = lifecycle
 
   try {
     const result = await rewriteHistory(
@@ -67,8 +54,7 @@ export async function prepareSendHistory(
     const sameView =
       state.activeConversationId === initialConversationId &&
       state.conversationViewVersion === initialState.conversationViewVersion &&
-      !identityChanged &&
-      useUserStore.getState().currentUser?.id === initialUserId
+      ownsView()
 
     const canSend = ownsCurrentRun(initialConversationId) && sameView
 
@@ -112,7 +98,5 @@ export async function prepareSendHistory(
     finishConversationRun()
 
     return null
-  } finally {
-    unsubscribe()
   }
 }

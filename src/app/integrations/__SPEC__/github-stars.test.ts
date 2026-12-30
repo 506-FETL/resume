@@ -45,3 +45,14 @@ test('缺失、失败和无效结果都不缓存', async () => {
   expect((await getGithubStars())?.stars).toBe(14)
   expect(rpc).toHaveBeenCalledTimes(4)
 })
+
+test('只读取展示需要的仓库和计数，零颗星也是有效数据', async () => {
+  rpc
+    .mockResolvedValueOnce({ data: { repo: 'other', stars: 42 } })
+    .mockResolvedValueOnce({ data: { repo: data.repo, stars: 0 } })
+
+  expect(await getGithubStars()).toBeNull()
+  expect(await getGithubStars()).toEqual({ stars: 0 })
+  expect(await getGithubStars()).toEqual({ stars: 0 })
+  expect(rpc).toHaveBeenCalledTimes(2)
+})

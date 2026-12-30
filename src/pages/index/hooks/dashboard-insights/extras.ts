@@ -50,13 +50,16 @@ export function useDashboardExtras(
     [scores],
   )
 
+  const today = new Date().setHours(0, 0, 0, 0)
+
   const activity = useMemo(() => {
-    const days = dashboardDayStarts(new Date())
+    // 跨周后未取回的数据保持未知，不能用旧缓存推断本周为零。
+    const days = dashboardDayStarts(new Date(today))
       .slice(0, 7)
       .map((day) => {
         const key = day.toISOString()
-        const editCount = editsReady ? (edits[key] ?? 0) : null
-        const applyCount = jobsReady ? (jobs.weeklyApplies[key] ?? 0) : null
+        const editCount = editsReady ? (edits[key] ?? null) : null
+        const applyCount = jobsReady ? (jobs.weeklyApplies[key] ?? null) : null
 
         return {
           label: WEEKDAY_LABELS[day.getDay()],
@@ -68,7 +71,7 @@ export function useDashboardExtras(
       })
 
     return days
-  }, [jobs, edits, jobsReady, editsReady])
+  }, [today, jobs, edits, jobsReady, editsReady])
 
   return {
     funnel,

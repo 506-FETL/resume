@@ -1,4 +1,3 @@
-import type { Extensions } from '@tiptap/core'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { RichFieldMirrorUpdate } from '../../../contracts/rich-text'
 import { buildFragmentKey } from './fragment-key'
@@ -13,7 +12,6 @@ export function collectHostMirrorUpdates(
   session: RichTextCollabSession,
   dirtyKeys: ReadonlySet<string>,
   currentData: FormDataMap,
-  extensions: Extensions,
 ) {
   // Yjs 与 Automerge 分开传输，尚未收到条目结构的键留给下一次镜像。
   const unmatched = new Set(dirtyKeys)
@@ -36,7 +34,7 @@ export function collectHostMirrorUpdates(
       unmatched.delete(key)
 
       const fragment = session.getFieldFragment(key)
-      const nextHtml = fragmentToHtml(fragment, extensions)
+      const nextHtml = fragmentToHtml(fragment, session.schema)
 
       if (hashRichHtml(nextHtml) !== hashRichHtml(currentHtml)) {
         updates.push({

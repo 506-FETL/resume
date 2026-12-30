@@ -15,7 +15,10 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { loadCanvasBoard } from '../../../hooks/canvas/canvas-resources'
+import {
+  loadCanvasBoard,
+  jobsKey,
+} from '../../../hooks/canvas/canvas-resources'
 import useAssistantStore from '@/modules/assistant/store'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -42,11 +45,11 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['assistant-board', owner, page],
+    queryKey: [...jobsKey, owner, 'board', page],
     queryFn: () => loadCanvasBoard(page),
     enabled: !!owner && canvasVisible && activeTab === 'board',
     placeholderData: (previous, query) =>
-      query?.queryKey[1] === owner ? previous : undefined,
+      query?.queryKey[2] === owner ? previous : undefined,
   })
 
   useEffect(() => {

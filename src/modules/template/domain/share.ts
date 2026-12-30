@@ -44,15 +44,13 @@ export function parseSharedTemplateDefinition(
 }
 
 export function serializeTemplateForShare(
-  input: TemplateDefinition,
+  definition: TemplateDefinition,
 ): PublishedTemplateManifest {
-  const definition = parseTemplateDefinition(input)
-
-  return structuredClone({
+  return {
     schemaVersion: 3,
     templateId: definition.templateId,
     templateVersion: definition.version,
-    definition,
+    definition: structuredClone(definition),
     assets: structuredClone(definition.assets),
-  })
+  }
 }

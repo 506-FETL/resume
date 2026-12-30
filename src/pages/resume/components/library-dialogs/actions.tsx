@@ -5,15 +5,12 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { isResumeLibrary } from '@/routes/policy'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import useResumeListStore from '@/modules/resume/library/store'
 import useQuickShare from '@/modules/share/store/quick-dialog'
-import useCurrentResumeStore from '@/modules/resume/store/current'
-import { useDeriveJd } from '../../hooks/use-derive-jd'
+import type { VariantTask } from './variant-dialog'
 import type { JobContext } from '@/modules/tracker/store/job-context'
 import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import {
@@ -37,8 +34,6 @@ export function LibraryActions({
   const {
     libraryGeneration,
     showSyncDialog,
-    libraryParents,
-    libraryOptions,
     derivePendingFor,
     deriveRequestId,
     openDeriveFor,
@@ -48,8 +43,6 @@ export function LibraryActions({
     useShallow((s) => ({
       libraryGeneration: s.libraryGeneration,
       showSyncDialog: s.showSyncDialog,
-      libraryParents: s.libraryParents,
-      libraryOptions: s.libraryOptions,
       derivePendingFor: s.derivePendingFor,
       deriveRequestId: s.deriveRequestId,
       openDeriveFor: s.openDeriveFor,
@@ -58,9 +51,7 @@ export function LibraryActions({
     })),
   )
 
-  const setCurrentResume = useCurrentResumeStore((s) => s.setCurrentResume)
   const shareOpenForResumeId = useQuickShare((s) => s.target?.resumeId)
-  const navigate = useNavigate()
   const location = useLocation()
   const active = isResumeLibrary(location.pathname)
 
@@ -73,13 +64,9 @@ export function LibraryActions({
     [active, jobContext, libraryGeneration],
   )
 
-  const [otherTask, setOtherTask] = useState<{
-    visit: typeof visit
-    requestId: number
-    jobId?: string
-    jdText?: string
-    retryDraftId?: string
-  } | null>(null)
+  const [otherTask, setOtherTask] = useState<
+    (VariantTask & { visit: typeof visit; requestId: number }) | null
+  >(null)
 
   const progress =
     otherTask?.visit === visit &&
@@ -87,8 +74,6 @@ export function LibraryActions({
     derivePendingFor
       ? otherTask
       : null
-
-  const variantJob = progress ? null : jobContext
 
   const currentVisitRef = useRef<typeof visit | null>(null)
 
@@ -135,39 +120,6 @@ export function LibraryActions({
   const deriveDialogParentId =
     derivePendingFor ?? retainedDeriveParentIdRef.current
 
-  const pendingResume = useMemo(
-    () =>
-      derivePendingFor
-        ? (resumes.find((r) => r.resume_id === derivePendingFor) ??
-          libraryParents[derivePendingFor] ??
-          libraryOptions.find((r) => r.resume_id === derivePendingFor) ??
-          null)
-        : null,
-    [derivePendingFor, resumes, libraryParents, libraryOptions],
-  )
-
-  // 本机稿可由不同账户使用。仅明确重试时读取它保存的职位描述。
-  const local =
-    pendingResume?.isOffline ||
-    isOfflineResumeId(deriveDialogParentId ?? undefined)
-
-  const bindingJob = local ? null : variantJob
-
-  const descriptionId =
-    !local &&
-    !jobContext &&
-    !progress &&
-    (pendingResume?.linked_jd_excerpt ||
-      pendingResume?.linked_jd_text ||
-      pendingResume?.derived_status)
-      ? derivePendingFor
-      : null
-
-  const deriveJd = useDeriveJd(
-    active ? (progress?.retryDraftId ?? descriptionId) : null,
-    Boolean(progress?.retryDraftId),
-  )
-
   if (!active) return null
 
   function closeVariant() {
@@ -210,40 +162,19 @@ export function LibraryActions({
           open={Boolean(derivePendingFor)}
           onClose={closeVariant}
         >
-          {(JdVariantDialog, opener) => (
-            <JdVariantDialog
+          {(VariantDialog, opener) => (
+            <VariantDialog
               returnFocusTo={
                 opener?.closest('[data-creation-job-source]')
                   ? creationOpener
                   : opener
               }
               open={Boolean(derivePendingFor)}
-              onOpenChange={(o) => {
-                if (!o) closeVariant()
-              }}
+              onClose={closeVariant}
               parentResumeId={deriveDialogParentId}
-              sourceResume={pendingResume}
-              recentJds={[]}
-              initialJd={
-                progress?.jdText ?? variantJob?.jdText ?? deriveJd.text
-              }
-              retryDraft={deriveJd.retryDraft}
-              initialJdLoading={deriveJd.loading}
-              initialJdError={deriveJd.error}
-              onRetryInitialJd={deriveJd.retry}
-              jobId={bindingJob?.id}
-              taskJobId={progress?.jobId ?? variantJob?.id}
-              onOpenResume={(draftId) => {
-                const target = resumes.find((r) => r.resume_id === draftId)
-
-                setCurrentResume(draftId, target?.type ?? 'default')
-
-                navigate(
-                  bindingJob
-                    ? jobContextUrl('/resume/editor', bindingJob.id)
-                    : '/resume/editor',
-                )
-              }}
+              resumes={resumes}
+              jobContext={jobContext}
+              task={progress}
             />
           )}
         </LibraryVariantDialog>

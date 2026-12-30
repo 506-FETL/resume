@@ -51,6 +51,7 @@ export default function ExportContent({
         record,
         snapshotSignature,
         ruleStatus,
+        aiEvidence,
         issues,
         sourceStatus,
         proofreadStatus,
@@ -59,6 +60,7 @@ export default function ExportContent({
         record,
         snapshotSignature,
         ruleStatus,
+        aiEvidence,
         issues,
         sourceStatus,
         proofreadStatus,
@@ -75,35 +77,33 @@ export default function ExportContent({
 
   const snapshot = useEditorSnapshot(enabled && initialized)
 
-  const snapshotSignature = snapshot ? JSON.stringify(snapshot) : ''
-  const snapshotKey = JSON.stringify([identity, snapshotSignature])
-
-  const localCheck = useMemo(() => {
-    if (!snapshot) return null
-
-    try {
-      return {
-        result: checkResume(snapshot, record ?? EMPTY_RECORD),
-        failed: false,
-      }
-    } catch {
-      return { result: null, failed: true }
-    }
-  }, [snapshot, record])
+  const snapshotSignature = useMemo(
+    () => (snapshot ? JSON.stringify(snapshot) : ''),
+    [snapshot],
+  )
 
   const currentChecks =
     sameIdentity && checks.snapshotSignature === snapshotSignature
 
+  const localCheck = useMemo(() => {
+    if (!snapshot || currentChecks) return null
+
+    try {
+      return checkResume(snapshot, record ?? EMPTY_RECORD)
+    } catch {
+      return null
+    }
+  }, [snapshot, currentChecks, record])
+
   const rulesFailed =
-    !!localCheck?.failed ||
-    (currentChecks && checks.ruleStatus === 'error') ||
-    clickFailure === snapshotKey
+    (currentChecks ? checks.ruleStatus === 'error' : snapshot && !localCheck) ||
+    (clickFailure !== null && clickFailure === identity + snapshotSignature)
 
-  const additionalIssues = currentChecks
-    ? checks.issues.filter((issue) => issue.source !== 'rule')
-    : []
+  const issues = currentChecks ? checks.issues : (localCheck?.issues ?? [])
 
-  const issues = [...(localCheck?.result?.issues ?? []), ...additionalIssues]
+  const aiEvidence = currentChecks
+    ? checks.aiEvidence
+    : (localCheck?.aiEvidence ?? [])
 
   const snapshotReady = !!snapshot && !!resumeId && !reviewActive
   const blocked = !open || busy || !snapshotReady
@@ -136,7 +136,6 @@ export default function ExportContent({
     if (format === 'word' && !exporter.sourceRef?.current) return
 
     const latestSnapshot = current.getPersistedSnapshot()
-    const latestSignature = JSON.stringify(latestSnapshot)
 
     const latestChecks = useResumeCheckStore.getState()
 
@@ -146,7 +145,7 @@ export default function ExportContent({
     try {
       checkResume(latestSnapshot, latestRecord ?? EMPTY_RECORD)
     } catch {
-      setClickFailure(JSON.stringify([currentIdentity, latestSignature]))
+      setClickFailure(currentIdentity + JSON.stringify(latestSnapshot))
       toast.warning('暂时无法完成检查，仍会继续导出')
     }
 
@@ -176,7 +175,7 @@ export default function ExportContent({
           <>
             <ExportSummary
               issues={issues}
-              aiEvidence={localCheck?.result?.aiEvidence ?? []}
+              aiEvidence={aiEvidence}
               rules={rules}
               source={sourceStatus}
               proofread={sameIdentity ? checks.proofreadStatus : 'idle'}

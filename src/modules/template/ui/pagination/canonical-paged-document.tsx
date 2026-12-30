@@ -1,16 +1,17 @@
 import type { PropsWithChildren, Ref } from 'react'
 import type { ResumeDocumentStateChange } from './types'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
 import {
-  type ResumeAppearanceConfig,
-  normalizeResumeAppearance,
-} from '@/modules/resume/contracts/schema/config/appearance'
+  getFontFamilyCSS,
+  getFontFamilyName,
+  getResumeFontWeights,
+} from '@/modules/resume/contracts/schema/config/font'
 import { useCallback, use, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TemplatePageBackground } from '@/modules/template/ui/runtime/template-page-background'
 import { ResumeThumbnailContext } from '@/modules/template/ui/runtime/thumbnail-context'
 import { TemplateRegionContext } from '@/modules/template/ui/runtime/template-region-context'
-import { resolveResumeAppearanceStyles } from '../../application/runtime/resolve-appearance'
 import { resolveTemplatePage } from '@/modules/template/domain/declarative/page'
 import { A4_PAGE_HEIGHT, A4_PAGE_WIDTH } from './const'
 import { usePaginationPlan } from './use-pagination-plan'
@@ -18,8 +19,8 @@ import { serializeLayoutSignature } from './utils'
 
 interface CanonicalPagedDocumentProps {
   definition: TemplateDefinition
-  appearance?: Partial<ResumeAppearanceConfig> | null
-  contentVersion: string
+  appearance: ResumeAppearanceConfig
+  contentVersion: object
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
   onStateChange?: ResumeDocumentStateChange
@@ -44,28 +45,18 @@ export default function CanonicalPagedDocument({
   commentOverlayRoot = false,
   firstPageOnly = false,
 }: PropsWithChildren<CanonicalPagedDocumentProps>) {
-  const { appearance: resolvedAppearance, font } = useMemo(
-    () =>
-      resolveResumeAppearanceStyles(
-        normalizeResumeAppearance(appearance ?? {}),
-      ),
-    [appearance],
-  )
-
+  const { fontFamily } = appearance.font
   const thumbnail = use(ResumeThumbnailContext)
-  const familyName = thumbnail ? 'system-ui' : font.familyName
+  const familyName = thumbnail ? 'system-ui' : getFontFamilyName(fontFamily)
 
   const plan = useMemo(
-    () => resolveTemplatePage(definition, resolvedAppearance),
-    [definition, resolvedAppearance],
+    () => resolveTemplatePage(definition, appearance),
+    [definition, appearance],
   )
 
   const fontWeights = useMemo(
-    () =>
-      Array.from(
-        new Set([font.normalWeight, font.mediumWeight, font.boldWeight]),
-      ),
-    [font.boldWeight, font.mediumWeight, font.normalWeight],
+    () => Array.from(new Set(Object.values(getResumeFontWeights(fontFamily)))),
+    [fontFamily],
   )
 
   const [page, setPage] = useState<HTMLDivElement | null>(null)
@@ -112,7 +103,7 @@ export default function CanonicalPagedDocument({
   ])
 
   const fontStyle = {
-    fontFamily: thumbnail ? familyName : font.fontFamily,
+    fontFamily: thumbnail ? familyName : getFontFamilyCSS(fontFamily),
     fontSynthesis: 'none' as const,
   }
 
@@ -229,7 +220,7 @@ export default function CanonicalPagedDocument({
           >
             <TemplatePageBackground
               definition={definition}
-              appearance={resolvedAppearance}
+              appearance={appearance}
               pageIndex={index}
             />
             <div

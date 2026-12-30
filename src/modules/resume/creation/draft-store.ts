@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import {
   DraftChanged,
   openImportDraft,
+  type DraftPreparation,
 } from '@/modules/resume/creation/adapters/drafts'
 
 interface CreationDraftState {
@@ -18,7 +19,10 @@ interface CreationDraftState {
   saving: boolean
   load: (scope: string) => Promise<void>
   patch: (patch: Partial<ImportDraft>) => void
-  persist: (patch?: Partial<ImportDraft>) => Promise<void>
+  persist: (
+    patch?: Partial<ImportDraft>,
+    preparation?: DraftPreparation,
+  ) => Promise<void>
   discard: () => Promise<void>
 }
 
@@ -90,7 +94,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
 
     get().persist(patch).catch(backgroundFailure.save)
   },
-  persist: (patch) => {
+  persist: (patch, preparation) => {
     const { scope, ready } = get()
     const active = slot
 
@@ -101,16 +105,16 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
       ? { ...get().draft, ...patch, updatedAt: new Date().toISOString() }
       : get().draft
 
-    // 退出原操作必须先落盘，失败后仍允许按原号核实。
-    const releasing = Boolean(get().draft.creation && !draft.creation)
+    // 提交和退出操作只在本地事务成功后切换，普通输入立即显示。
+    const waitForSave = preparation || (get().draft.creation && !draft.creation)
 
-    if (patch && !releasing) set({ draft })
+    if (patch && !waitForSave) set({ draft })
 
     const version = ++editVersion
 
     set({ saving: true })
 
-    const pending = saveQueue.then(() => active.save(draft))
+    const pending = saveQueue.then(() => active.save(draft, preparation))
 
     saveQueue = pending.catch(backgroundFailure.save)
 
@@ -120,7 +124,7 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
           set({
             saving: false,
             saveError: null,
-            ...(releasing ? { draft } : {}),
+            ...(waitForSave ? { draft } : {}),
           })
       },
       (cause: unknown) => {

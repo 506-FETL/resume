@@ -7,10 +7,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { useTemplateImageStore } from '@/modules/template/store/images'
 import { useTemplateAssets } from '@/modules/template/ui/runtime/use-template-assets'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import {
-  asTemplateError,
-  parseTemplateDefinition,
-} from '@/modules/template/domain/definition-schema'
+import { asTemplateError } from '@/modules/template/domain/definition-schema'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { IDLE_RESOURCE, useResumeTemplateStore } from '@/modules/template/store'
 
@@ -36,7 +33,7 @@ export function useResolvedResumeTemplate({
         return {
           immediate: {
             status: 'ready',
-            data: parseTemplateDefinition(definition),
+            data: definition,
           },
         }
 

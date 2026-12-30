@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { toast } from 'sonner'
+import { onlineManager } from '@tanstack/react-query'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import { useJobContextStore as jobs } from '@/modules/tracker/store/job-context'
 import user, { type SupabaseUser } from '@/modules/identity/store'
@@ -509,4 +510,40 @@ test('重试失败副本必须拿到和原文一起读取的有效修订，切�
 
   expect(result.current.text).toBe('')
   expect(result.current.retryDraft).toBeUndefined()
+})
+
+test('同一份岗位描述并行打开只读一次', async () => {
+  api.cloud.mockResolvedValue({ linked_jd_text: '同一岗位' })
+
+  const { result } = renderHook(() => [
+    useDeriveJd('shared'),
+    useDeriveJd('shared'),
+  ])
+
+  await waitFor(() =>
+    expect(result.current.map((item) => item.text)).toEqual([
+      '同一岗位',
+      '同一岗位',
+    ]),
+  )
+
+  expect(api.cloud).toHaveBeenCalledOnce()
+})
+
+test('断网时本地副本仍能读取岗位描述和重试修订', async () => {
+  api.local.mockResolvedValue({ linked_jd_text: '本地岗位', updated_at: 'r1' })
+  onlineManager.setOnline(false)
+
+  try {
+    const { result } = renderHook(() => useDeriveJd('local-draft', true))
+
+    await waitFor(() => expect(result.current.text).toBe('本地岗位'))
+
+    expect(result.current.retryDraft).toEqual({
+      draftId: 'local-draft',
+      revision: 'r1',
+    })
+  } finally {
+    onlineManager.setOnline(true)
+  }
 })

@@ -5,12 +5,10 @@ import type {
 } from '../types'
 import type { AiMessagePart } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { sourceScopeQuery } from '../../../store/source-scope'
 import { referenceLabel } from '@/modules/assistant/application/references'
-import {
-  recordAssistantRunCompaction,
-  recordAssistantRunToolResult,
-  type AssistantRun,
-} from '@/modules/assistant/flows/tools/assistant-run'
+import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
 import { keepUnsavedReply } from '../../../runtime/message-persistence'
 import {
   refreshConversation,
@@ -41,7 +39,6 @@ export async function streamAssistantResponse(
   let draft: AiMessagePart[] = []
   let rafId: number | null = null
   let finalUsage: { input: number; output: number; total: number } | null = null
-  const toolStates = new Map<string, string>()
 
   const visible = () => {
     const state = useAssistantStore.getState()
@@ -77,35 +74,18 @@ export async function streamAssistantResponse(
       },
       onLinked() {
         if (ownsCurrentRun(conversationId))
-          useAssistantStore.setState((state) => ({
-            sourceScopeRevision: state.sourceScopeRevision + 1,
-          }))
+          workspaceQueryClient.resetQueries({
+            queryKey: sourceScopeQuery({ ownerId, conversationId }, true)
+              .queryKey,
+          })
       },
       onCompaction(event) {
-        recordAssistantRunCompaction(event)
-
         if (ownsCurrentRun(conversationId))
           useAssistantStore.setState({
             runPhase: event.phase === 'start' ? 'compacting' : 'generating',
           })
       },
       onParts(parts) {
-        for (const part of parts) {
-          if (
-            part.type !== 'tool-call' ||
-            toolStates.get(part.toolCallId) === part.state
-          )
-            continue
-
-          toolStates.set(part.toolCallId, part.state)
-
-          recordAssistantRunToolResult({
-            toolName: part.toolName,
-            state: part.state,
-            toolCallId: part.toolCallId,
-          })
-        }
-
         draft = parts
 
         if (rafId != null) return

@@ -145,7 +145,7 @@ export async function updateShareSettings({
 
   if (!passwordProvided && !Object.keys(patch).length)
     return json({ error: 'missing_settings' }, 400)
-  if (!(await verifyShareOwnership(admin, shareId, userId)))
+  if (passwordProvided && !(await verifyShareOwnership(admin, shareId, userId)))
     return json({ error: 'not_found' }, 404)
   if (!(await consumeOwnerWriteLimit(admin, userId)))
     return json({ error: 'rate_limited' }, 429)

@@ -75,7 +75,6 @@ export const counts = { unresolved: 1, resolved: 0, detached: 0 }
 
 export const realtime = {
   topic: 'live',
-  token: 'local',
   expiresAt: new Date(Date.now() + 900000).toISOString(),
 }
 
@@ -96,7 +95,6 @@ export const raw = {
   ],
   threads: [thread],
   scopeRealtime: realtime,
-  ownerRealtime: { ...realtime, topic: 'owner' },
   lastReadEventSeq: 1,
   threadReadStates: [
     { threadId: thread.id, lastReadEventSeq: 1, latestCommentEventSeq: 6 },

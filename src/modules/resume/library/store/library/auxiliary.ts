@@ -19,55 +19,30 @@ import type {
   ResumeLibrarySlice,
 } from './types'
 
-async function readAuxiliaryItems(
+async function readCloudItems(
   cache: LibraryQueryCache,
   ownerId: string | null,
   filter: 'all' | 'pending',
   current: () => boolean,
-  onTasks: (items: ResumeItem[], offline: boolean) => void,
 ) {
-  const reads = [readCloudItems(), readLocalItems(cache, filter, current)]
+  const items: ResumeItem[] = []
 
-  // 一个来源断线时，先到的任务仍可重试或丢弃。候选选择器须等两侧齐备。
-  const settled = await Promise.allSettled(
-    reads.map(async (read, index) => {
-      const rows = await read
+  while (
+    ownerId &&
+    current() &&
+    items.length < (cache.index?.cloud[filter] ?? Infinity)
+  ) {
+    const batch =
+      filter === 'all'
+        ? await getResumeLibraryOptionsPage(ownerId, items.length)
+        : await getResumeLibraryPage(ownerId, filter, items.length)
 
-      if (filter === 'pending' && current()) onTasks(rows, index === 1)
+    items.push(...batch)
 
-      return rows
-    }),
-  )
-
-  return settled
-    .flatMap((result) => {
-      if (result.status === 'rejected') throw result.reason
-
-      return result.value
-    })
-    .sort(compareResumes)
-
-  async function readCloudItems() {
-    const items: ResumeItem[] = []
-
-    // 数量尚未就绪时，以不足一批的返回确认该来源已读完。
-    while (
-      ownerId &&
-      current() &&
-      items.length < (cache.index?.cloud[filter] ?? Infinity)
-    ) {
-      const batch =
-        filter === 'all'
-          ? await getResumeLibraryOptionsPage(ownerId, items.length)
-          : await getResumeLibraryPage(ownerId, filter, items.length)
-
-      items.push(...batch)
-
-      if (batch.length < RESUME_LIBRARY_PAGE_SIZE) break
-    }
-
-    return items
+    if (batch.length < RESUME_LIBRARY_PAGE_SIZE) break
   }
+
+  return items
 }
 
 async function readLocalItems(
@@ -102,6 +77,44 @@ export function createAuxiliaryActions(
   ResumeLibrarySlice,
   'loadLibraryOptions' | 'loadLibraryPendingItems' | 'loadLibraryOfflineOptions'
 > {
+  // 待处理任务按来源先到先显示，另一侧失败时仍能操作已到的任务。
+  async function readPending(
+    cache: LibraryQueryCache,
+    ownerId: string | null,
+    active: () => boolean,
+  ) {
+    function publish(rows: ResumeItem[], offline: boolean) {
+      if (active()) {
+        rememberLibraryItems(set, get, rows)
+
+        set((state) => ({
+          libraryPendingItems: [
+            ...state.libraryPendingItems.filter(
+              (row) => Boolean(row.isOffline) !== offline,
+            ),
+            ...rows,
+          ].sort(compareResumes),
+        }))
+      }
+
+      return rows
+    }
+
+    const [cloud, local] = await Promise.allSettled([
+      readCloudItems(cache, ownerId, 'pending', active).then((rows) =>
+        publish(rows, false),
+      ),
+      readLocalItems(cache, 'pending', active).then((rows) =>
+        publish(rows, true),
+      ),
+    ])
+
+    if (cloud.status === 'rejected') throw cloud.reason
+    if (local.status === 'rejected') throw local.reason
+
+    return cloud.value.concat(local.value).sort(compareResumes)
+  }
+
   async function load(kind: 'options' | 'pending' | 'offline', force = false) {
     const revision = runtime.revision
     let queryKey: readonly unknown[] | undefined
@@ -138,48 +151,50 @@ export function createAuxiliaryActions(
 
       if (force) client.removeQueries({ queryKey })
 
-      const items = await client.fetchQuery({
-        queryKey,
-        staleTime: Infinity,
-        queryFn: ({ signal }) => {
-          const active = () => current() && !signal.aborted
-          const cache = getQueryCache(runtime, '')
-          const complete = readCompleteLibraryItems(cache)
+      const cache = getQueryCache(runtime, '')
+      const complete = readCompleteLibraryItems(cache)
 
-          if (kind === 'offline')
-            return (
-              complete?.filter((item) => item.isOffline) ??
-              readLocalItems(cache, 'all', active)
-            )
-          if (complete)
-            return kind === 'options'
-              ? complete
-              : complete.filter(
-                  (item) =>
-                    item.derived_status === 'generating' ||
-                    item.derived_status === 'failed',
-                )
+      const offline = () =>
+        client.fetchQuery({
+          networkMode: 'always',
+          queryKey: ['resume-library', ownerId, revision, 'offline'],
+          staleTime: force ? 0 : Infinity,
+          queryFn: ({ signal }) =>
+            complete?.filter((item) => item.isOffline) ??
+            readLocalItems(cache, 'all', () => current() && !signal.aborted),
+        })
 
-          return readAuxiliaryItems(
-            cache,
-            ownerId,
-            kind === 'options' ? 'all' : 'pending',
-            active,
-            (rows, offline) => {
-              rememberLibraryItems(set, get, rows)
+      const items =
+        kind === 'offline'
+          ? await offline()
+          : await client.fetchQuery({
+              networkMode: 'always',
+              queryKey,
+              staleTime: Infinity,
+              queryFn: async ({ signal }) => {
+                const active = () => current() && !signal.aborted
 
-              set((state) => ({
-                libraryPendingItems: [
-                  ...state.libraryPendingItems.filter(
-                    (row) => Boolean(row.isOffline) !== offline,
-                  ),
-                  ...rows,
-                ].sort(compareResumes),
-              }))
-            },
-          )
-        },
-      })
+                if (complete)
+                  return kind === 'options'
+                    ? complete
+                    : complete.filter(
+                        (item) =>
+                          item.derived_status === 'generating' ||
+                          item.derived_status === 'failed',
+                      )
+
+                if (kind === 'options') {
+                  const [cloud, local] = await Promise.all([
+                    readCloudItems(cache, ownerId, 'all', active),
+                    offline(),
+                  ])
+
+                  return cloud.concat(local).sort(compareResumes)
+                }
+
+                return readPending(cache, ownerId, active)
+              },
+            })
 
       if (!current() || client.getQueryData(queryKey) !== items) return
 

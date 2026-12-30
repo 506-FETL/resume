@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/playwright/test'
 import { setupNetwork } from '../../support/playwright/network'
-import { signIn } from '../../support/playwright/auth'
+import { ownerId, signIn } from '../../support/playwright/auth'
 import { api, visit } from './tracker-workspace-data'
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -36,6 +36,232 @@ test('跟进按日期排列，翻页后可打开详情并回到原来的事项',
   await expect(page.getByRole('dialog')).toContainText('山谷笔记')
   await page.keyboard.press('Escape')
   await expect(item).toBeFocused()
+})
+
+test('投递回执未知时可以按 Esc 暂时退出，重开后沿用原输入和操作号', async ({
+  page,
+}) => {
+  const attempts: string[] = []
+  let recorded: { id: string; jobId: string; channel: string } | undefined
+
+  await page.route('**/rest/v1/job_submissions?*', (route) =>
+    route.fulfill({
+      json: recorded
+        ? [
+            {
+              id: recorded.id,
+              job_id: recorded.jobId,
+              user_id: ownerId,
+              channel: recorded.channel,
+              is_primary: true,
+              material_kind: 'pending',
+            },
+          ]
+        : [],
+    }),
+  )
+
+  await page.route('**/rest/v1/company?*', (route) =>
+    recorded
+      ? route.fulfill({
+          json: [
+            {
+              status: 'applied',
+              workflow_revision: 1,
+              activities: [],
+              stage_details: [],
+              interview_sub_stages: [],
+              job_submissions: [{ id: recorded.id, is_primary: true }],
+            },
+          ],
+        })
+      : route.fallback(),
+  )
+
+  await page.route('**/functions/v1/job-submissions*', async (route) => {
+    const request = route.request()
+
+    const body = new Response(new Uint8Array(request.postDataBuffer()!), {
+      headers: request.headers(),
+    })
+
+    const form = await body.formData()
+
+    const input = JSON.parse(String(form.get('input')))
+
+    attempts.push(input.id)
+
+    // 第二次实际已写入，但网关仍未收到成功回执。
+    if (attempts.length === 2) recorded = input
+
+    await route.fulfill({ status: 503, json: { error: '服务暂时不可用' } })
+  })
+
+  await visit(page)
+
+  await page
+    .getByRole('region', { name: '跟进安排' })
+    .getByRole('button', { name: /询问进度/ })
+    .click()
+
+  await page.getByRole('tab', { name: '阶段详情' }).click()
+
+  const open = page.getByRole('button', { name: '记录投递', exact: true })
+  const dialog = page.getByRole('dialog', { name: '记录投递' })
+  const channel = dialog.getByLabel(/投递渠道/)
+  const query = dialog.getByRole('button', { name: '查询保存结果' })
+
+  await open.click()
+  await channel.fill('内推')
+  await dialog.getByRole('button', { name: '确认已投递' }).click()
+  await expect(query).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  const resume = page.getByRole('button', { name: '继续核实' })
+  const details = page.getByRole('region', { name: '投递详情' })
+
+  await expect(details).toContainText('投递保存结果待核实')
+  await expect(details).not.toContainText('尚未记录投递')
+  await expect(open).toHaveCount(0)
+  await expect(resume).toBeFocused()
+  await resume.click()
+  await expect(channel).toHaveValue('内推')
+  await query.click()
+  await expect(dialog.getByText(/暂未查到本次记录/)).toBeVisible()
+  await dialog.getByRole('button', { name: '重试保存' }).click()
+  await expect(query).toBeEnabled()
+  await dialog.getByRole('button', { name: '暂时关闭' }).click()
+  await expect(dialog).toBeHidden()
+  await resume.click()
+  await query.click()
+  await expect(dialog).toBeHidden()
+  await expect(details).toContainText('内推')
+  await expect(resume).toHaveCount(0)
+  expect(attempts[0]).toBeTruthy()
+  expect(attempts).toEqual([attempts[0], attempts[0]])
+})
+
+test('窄屏更正原件暂时关闭后，隐藏旧文件并从详情核实原请求', async ({
+  page,
+}) => {
+  const id = crypto.randomUUID()
+  let attempts = 0
+
+  await page.route('**/rest/v1/job_submissions?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+
+    return route.fulfill({
+      json: [
+        {
+          id,
+          job_id: params.get('job_id')?.slice(3),
+          user_id: ownerId,
+          is_primary: true,
+          material_kind: 'file',
+          file_name: '旧原件.pdf',
+          file_mime: 'application/pdf',
+          supplemented_at: null,
+        },
+      ],
+    })
+  })
+
+  await page.route('**/functions/v1/job-submissions*', async (route) => {
+    const request = route.request()
+
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), {
+      headers: request.headers(),
+    }).formData()
+
+    const input = JSON.parse(String(form.get('input')))
+
+    expect(input).toMatchObject({
+      action: 'correct-material',
+      id,
+      expectedSupplementedAt: null,
+    })
+
+    expect((form.get('file') as File).name).toBe('新原件.pdf')
+    attempts++
+
+    if (attempts === 1)
+      return route.fulfill({ status: 503, json: { error: '暂时不可用' } })
+
+    return route.fulfill({
+      json: {
+        id,
+        job_id: input.jobId,
+        user_id: ownerId,
+        is_primary: true,
+        material_kind: 'file',
+        file_name: '新原件.pdf',
+        file_mime: 'application/pdf',
+        supplemented_at: new Date().toISOString(),
+      },
+    })
+  })
+
+  await visit(page, 390)
+
+  // WebKit 的路由拦截结果省略文件字节，直接读取交给 fetch 的两份原件。
+  const uploads = await page.evaluateHandle(() => {
+    const files: File[] = []
+    const send = window.fetch
+
+    window.fetch = (input, init) => {
+      const file = init?.body instanceof FormData && init.body.get('file')
+
+      if (file instanceof File) files.push(file)
+
+      return send(input, init)
+    }
+
+    return files
+  })
+
+  await page
+    .getByRole('region', { name: '跟进安排' })
+    .getByRole('button', { name: /询问进度/ })
+    .click()
+
+  await page.getByRole('tab', { name: '阶段详情' }).click()
+  await page.getByRole('button', { name: '投递原件操作' }).click()
+  await page.getByRole('menuitem', { name: '更正原件' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '更正原件' })
+
+  await dialog.getByRole('combobox', { name: /原件来源/ }).click()
+  await page.getByRole('option', { name: '上传原件' }).click()
+
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: '新原件.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('new contents'),
+  })
+
+  await dialog.getByRole('button', { name: '保存更正' }).click()
+  await dialog.getByRole('button', { name: '暂时关闭' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('原件更正结果待核实')).toBeVisible()
+  await expect(page.getByText('旧原件.pdf')).toHaveCount(0)
+
+  const resume = page.getByRole('button', { name: '继续核实' })
+
+  await expect(resume).toBeFocused()
+  await resume.click()
+  await expect(dialog).toContainText('新原件.pdf')
+  await dialog.getByRole('button', { name: '重试更正' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('新原件.pdf')).toBeVisible()
+  await expect(resume).toHaveCount(0)
+  expect(attempts).toBe(2)
+
+  expect(
+    await uploads.evaluate((files) =>
+      Promise.all(files.map((file) => file.text())),
+    ),
+  ).toEqual(['new contents', 'new contents'])
 })
 
 test('看板按列翻动，拖到录用需确认，取消回焦，结束列可反向收起', async ({

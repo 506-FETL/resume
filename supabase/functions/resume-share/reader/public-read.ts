@@ -16,11 +16,7 @@ import {
 } from '../../shared/review/resume-comment-auth.ts'
 import { sha256, getClientAddress, verifyPassword } from './password.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
-import {
-  deriveScopeRealtimeTopic,
-  deriveOwnerRealtimeTopic,
-  broadcastCommentInvalidation,
-} from '../../shared/review/resume-comment-events.ts'
+import { broadcastCommentInvalidation } from '../../shared/review/resume-comment-events.ts'
 import {
   redactShareContacts,
   canReadShareComments,
@@ -110,7 +106,7 @@ export async function readPublicShare({
     try {
       const credential = await verifyCommentToken(
         accessToken,
-        'share',
+        ['share', 'reader'],
         commentTokenSecret,
       )
 
@@ -239,23 +235,16 @@ export async function readPublicShare({
           ensureScope: ensureShareCommentScope,
           onSync: (scopeId, versionId, eventSeq) => {
             scheduleBackground(
-              (async () => {
-                const secret =
+              broadcastCommentInvalidation({
+                admin,
+                scopeId,
+                versionId,
+                secret:
                   Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ??
-                  commentTokenSecret
-
-                const topics = await Promise.all([
-                  deriveScopeRealtimeTopic({ scopeId, versionId, secret }),
-                  deriveOwnerRealtimeTopic({ userId: data.user_id, secret }),
-                ])
-
-                await broadcastCommentInvalidation({
-                  admin,
-                  topics: topics.map((item) => item.topic),
-                  eventSeq,
-                  type: 'document_synced',
-                })
-              })(),
+                  commentTokenSecret,
+                eventSeq,
+                type: 'document_synced',
+              }),
               'live_share_comment_notification_failed',
             )
           },
@@ -318,22 +307,35 @@ export async function readPublicShare({
   const issuedAt = Math.floor(Date.now() / 1_000)
   const expiresAtSeconds = issuedAt + 15 * 60
 
+  const credential = {
+    version: 1,
+    issuedAt,
+    expiresAt: expiresAtSeconds,
+    shareId: data.id,
+    passwordGeneration,
+  } as const
+
   const commentAccessToken = commentScope
     ? await signCommentToken(
         {
-          version: 1,
+          ...credential,
           kind: 'share',
-          issuedAt,
-          expiresAt: expiresAtSeconds,
-          shareId: data.id,
           versionId: version.id,
           releaseId: currentRelease.id,
           scopeId: commentScope.id,
-          passwordGeneration,
         },
         commentTokenSecret,
       )
     : undefined
+
+  // 隐藏评论的加密链接只复用密码验证结果，不能用阅读凭据访问评论。
+  const readAccessToken =
+    !commentScope && data.password_hash
+      ? await signCommentToken(
+          { ...credential, kind: 'reader' },
+          commentTokenSecret,
+        )
+      : undefined
 
   // 当前链接解析已保存配置；历史链接保留发布快照。相同内容不重复传输大对象。
   return json({
@@ -358,7 +360,8 @@ export async function readPublicShare({
       version.projection_reference_date,
     comment_scope_id: commentScope?.id,
     comment_privacy: commentPrivacy,
-    ...(commentsVisible ? { comment_access_token: commentAccessToken } : {}),
+    comment_access_token: commentAccessToken,
+    read_access_token: readAccessToken,
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),
   } satisfies GetResult)
 }

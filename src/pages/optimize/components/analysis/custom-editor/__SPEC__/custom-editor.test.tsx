@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
+import { buildFallbackSuggestion } from '@/modules/optimization/domain/ats/result/fallback-suggestion'
 import type { Suggestion, ValueType, AfterValue } from '@/pages/optimize/types'
 import CustomEditor from '..'
 import SuggestionEditCard, { ValueEditor } from '../card'
@@ -197,6 +198,49 @@ it('单个技能变更后仍为对象，列表变更保留数组', async () => {
 
   fireEvent.click(button('移除技能 React'))
   expect(change).toHaveBeenLastCalledWith([])
+})
+
+it('没有改写内容时，空白起止日期能直接补填并采纳', async () => {
+  const date = buildFallbackSuggestion(
+    {
+      locate: {
+        ...suggestion.locate,
+        path: 'work_experience.items.0.workDuration',
+      },
+      rawValue: ['', ''],
+    },
+    '补充工作时间',
+  )
+
+  const onChange = vi.fn()
+
+  render(
+    <SuggestionEditCard
+      suggestion={date}
+      onChange={onChange}
+      onReset={vi.fn()}
+      isModified={false}
+    />,
+  )
+
+  fireEvent.click(button('编辑'))
+  fireEvent.click(await screen.findByRole('button', { name: '选择开始时间' }))
+
+  const today = new Date()
+  const first = today.getFullYear() + '年' + (today.getMonth() + 1) + '月1日'
+
+  fireEvent.click(
+    await screen.findByRole('button', { name: new RegExp(first) }),
+  )
+
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(onChange.mock.lastCall?.[0].requiresUserInput).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox', { name: '至今' }))
+
+  expect(onChange.mock.lastCall?.[0]).toMatchObject({
+    after: [expect.stringMatching(/-01$/), '至今'],
+    requiresUserInput: false,
+  })
 })
 
 it('日期预览标出缺失的起始日期和至今，编辑时可分别修改', () => {

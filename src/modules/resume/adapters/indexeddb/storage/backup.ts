@@ -33,10 +33,10 @@ const backupSchema = z.object({
   }),
 })
 
-export function parseBackup(json: string) {
+export function parseBackup(input: unknown) {
   try {
     const { display_name, description, type, data } = backupSchema.parse(
-      JSON.parse(json),
+      typeof input === 'string' ? JSON.parse(input) : input,
     )
 
     const appearance = {
@@ -69,17 +69,17 @@ export function serializeBackup(
 ) {
   const { display_name, description, type, data } = source
 
-  const json = JSON.stringify({
+  const backup = {
     format: 'gresume-v1',
     display_name,
     description,
     type,
     data,
-  })
+  }
 
-  parseBackup(json)
+  parseBackup(backup)
 
-  return json
+  return JSON.stringify(backup)
 }
 
 export async function importOfflineResume(json: string, signal?: AbortSignal) {

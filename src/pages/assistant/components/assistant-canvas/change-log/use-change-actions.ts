@@ -1,3 +1,4 @@
+import { invalidateCanvasSnapshot } from '../../../hooks/canvas/canvas-resources'
 import { replayChanges, runCanvasWrite } from './writes'
 import type { CanvasChange, CanvasModel } from '../../../types'
 import { useState } from 'react'
@@ -6,8 +7,6 @@ import useAssistantStore from '@/modules/assistant/store'
 import { retryToolCall } from '../../../tool-retry'
 
 export function useChangeActions(model: CanvasModel) {
-  const bumpCanvasRefresh = useAssistantStore((s) => s.bumpCanvasRefresh)
-
   const running = useAssistantStore(
     (state) =>
       state.runPhase !== 'idle' ||
@@ -47,15 +46,15 @@ export function useChangeActions(model: CanvasModel) {
     const action = undo ? '撤销' : '重新应用'
     const setBusy = undo ? setUndoAllPending : setReapplyPending
 
-    return runCanvasWrite(async () => {
+    return runCanvasWrite(async (run) => {
       if (single) setPendingId(single.id)
       else setBusy(true)
 
       try {
-        const result = await replayChanges(selected, undo)
+        const result = await replayChanges(run, selected, undo)
         const count = result.completed.length
 
-        if (count || result.applied) bumpCanvasRefresh()
+        if (count || result.applied) invalidateCanvasSnapshot()
         if (result.stopped) {
           const title = model.writes.find(
             (item) => item.id === result.stopped,

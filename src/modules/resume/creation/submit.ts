@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CreatedTemplateResume,
   CreationProgress,
@@ -68,7 +69,8 @@ export async function submitResume({
 
           if (!isCurrent()) return
 
-          await recordPreparationEvidence(
+          // 恢复时先取回示例。登记待写入内容后，编辑器可在后台继续保存。
+          recordPreparationEvidence(
             target.resumeId,
             target.ownerId,
             DEFAULT_ORDER.flatMap((section) =>
@@ -79,7 +81,7 @@ export async function submitResume({
               ),
             ),
             '简历已创建，示例检查记录保存失败，请在导出前重试',
-          )
+          ).catch(backgroundFailure.save)
         }
       : undefined,
   })

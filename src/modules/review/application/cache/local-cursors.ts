@@ -23,14 +23,9 @@ export function createLocalCursors(local: CachePorts['local']) {
   function persistCommentReadCursor(key: CommentCacheKey, eventSeq: number) {
     try {
       const storageKey = `${READ_CURSOR_PREFIX}${serializeCommentCacheKey(key)}`
-      const current = Number(local()?.getItem(storageKey))
 
-      const next = Math.max(
-        Number.isSafeInteger(current) ? current : 0,
-        eventSeq,
-      )
-
-      local()?.setItem(storageKey, String(next))
+      if (eventSeq > readCommentReadCursor(key))
+        local()?.setItem(storageKey, String(eventSeq))
     } catch {
       // 私密模式或存储额度不足时仍可依靠内存状态与服务端回执。
     }
@@ -109,7 +104,7 @@ export function createLocalCursors(local: CachePorts['local']) {
     }
   }
 
-  function removeThreadCursors(principalKey: string) {
+  function removeReadCursors(principalKey: string) {
     try {
       const storage = local()
 
@@ -121,8 +116,9 @@ export function createLocalCursors(local: CachePorts['local']) {
         const storageKey = storage.key(index)
 
         if (
-          storageKey?.startsWith(THREAD_READ_CURSOR_PREFIX) &&
-          storageKey.endsWith(principalSuffix)
+          storageKey?.endsWith(principalSuffix) &&
+          (storageKey.startsWith(READ_CURSOR_PREFIX) ||
+            storageKey.startsWith(THREAD_READ_CURSOR_PREFIX))
         ) {
           storage.removeItem(storageKey)
         }
@@ -138,6 +134,6 @@ export function createLocalCursors(local: CachePorts['local']) {
     readCommentThreadReadCursors,
     persistCommentThreadReadCursor,
     pruneCommentThreadReadCursors,
-    removeThreadCursors,
+    removeReadCursors,
   }
 }

@@ -1,9 +1,9 @@
 /* global Deno */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import {
-  authenticateSupabaseUser,
+  verifiedUserId,
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
@@ -11,14 +11,9 @@ import { modelProfile } from '../shared/model-profile.ts'
 import { validateJobProfile } from './core.ts'
 
 Deno.serve(async (request: Request) => {
-  if (request.method === 'OPTIONS')
-    return corsPreflightResponse(request, 'allowlist')
+  if (request.method === 'OPTIONS') return corsPreflightResponse()
 
-  const headers = createRequestContext(
-    request,
-    'job-profile',
-    'allowlist',
-  ).responseHeaders()
+  const headers = createRequestContext(request, 'job-profile').responseHeaders()
 
   headers.set('Content-Type', 'application/json; charset=utf-8')
   headers.set('Cache-Control', 'no-store')
@@ -26,8 +21,7 @@ Deno.serve(async (request: Request) => {
   const respond = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers })
 
-  if (request.method !== 'POST' || !isOriginAllowed(request, 'allowlist'))
-    return respond({ error: '请求无效' }, 400)
+  if (request.method !== 'POST') return respond({ error: '请求无效' }, 400)
 
   const url = Deno.env.get('SUPABASE_URL') ?? ''
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(38_000)])
@@ -47,27 +41,9 @@ Deno.serve(async (request: Request) => {
   let lease: { userId: string; hash: string; id: string } | null = null
 
   try {
-    const { userId } = await authenticateSupabaseUser({
-      request,
-      client: admin,
-      supabaseUrl: url,
-    })
+    const userId = await verifiedUserId(request, admin, url)
 
-    if (!userId) return respond({ error: '请先登录' }, 401)
-
-    const jwt = request.headers.get('Authorization')!.slice(7).trim()
-
-    const { data: identity, error: identityError } =
-      await admin.auth.getUser(jwt)
-
-    if (
-      identityError ||
-      !identity.user ||
-      identity.user.id !== userId ||
-      identity.user.is_anonymous ||
-      (!identity.user.email_confirmed_at && !identity.user.phone_confirmed_at)
-    )
-      return respond({ error: '请先完成账号验证' }, 401)
+    if (!userId) return respond({ error: '请先登录并完成账号验证' }, 401)
 
     const body = (await readBoundedJson(
       request.body,
@@ -115,18 +91,11 @@ Deno.serve(async (request: Request) => {
         profile: validateJobProfile(admission.mapping, text),
         cached: true,
       })
-    if (admission.state !== 'reserved')
-      return respond(
-        {
-          error:
-            admission.state === 'processing'
-              ? '相同 JD 正在识别，请稍后重试'
-              : admission.state === 'rate_limited'
-                ? '今日免费识别次数已用完，可继续手动填写'
-                : '本次识别暂不可用，可继续手动填写',
-        },
-        admission.state === 'processing' ? 409 : 429,
-      )
+    if (admission.state === 'processing')
+      return respond({ error: '相同 JD 正在识别，请稍后重试' }, 409)
+    if (admission.state === 'rate_limited')
+      return respond({ error: '今日免费识别次数已用完，可继续手动填写' }, 429)
+    if (admission.state !== 'reserved') throw new Error('识别请求未获确认')
 
     lease = { userId, hash, id: admission.leaseId }
 
@@ -161,8 +130,11 @@ Deno.serve(async (request: Request) => {
     if (!upstream.ok) throw new Error('识别服务暂不可用')
 
     const model = (await readBoundedJson(upstream.body, 32_000, signal)) as {
-      choices?: { message?: { content?: string } }[]
+      choices?: { finish_reason?: string; message?: { content?: string } }[]
     }
+
+    if (model.choices?.[0]?.finish_reason !== 'stop')
+      throw new Error('识别结果不完整')
 
     const profile = validateJobProfile(
       JSON.parse(model.choices?.[0]?.message?.content ?? ''),

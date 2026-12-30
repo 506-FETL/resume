@@ -4,10 +4,7 @@ import type {
   TemplateSource,
 } from '@/modules/template/contracts/source'
 import { resolveTemplateReference } from '../../domain/binding'
-import {
-  parseTemplateDefinition,
-  TemplateResolutionError,
-} from '../../domain/definition-schema'
+import { TemplateResolutionError } from '../../domain/definition-schema'
 
 export async function resolveTemplate(
   source: TemplateSource,
@@ -16,9 +13,7 @@ export async function resolveTemplate(
 ): Promise<TemplateDefinition> {
   const ref = resolveTemplateReference(binding)
 
-  const definition = parseTemplateDefinition(
-    await source.getTemplateVersion(ref, options),
-  )
+  const definition = await source.getTemplateVersion(ref, options)
 
   if (
     definition.templateId !== ref.templateId ||

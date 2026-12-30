@@ -21,6 +21,7 @@ const api = vi.hoisted(() => ({
   refresh: vi.fn(),
   load: vi.fn(),
   store: vi.fn(),
+  prepare: vi.fn(),
   save: vi.fn(),
   evidence: vi.fn(),
   open: vi.fn(),
@@ -73,7 +74,7 @@ vi.mock('@/modules/resume/creation/template/browser-persistence', () => ({
 }))
 
 vi.mock('@/modules/resume/creation/template/prepare', () => ({
-  prepareTemplateResume: async () => ({ snapshot: {} }),
+  prepareTemplateResume: api.prepare,
 }))
 
 vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
@@ -157,6 +158,8 @@ beforeEach(() => {
   api.mobile = false
   api.failed = false
   api.read.mockResolvedValue({ listed: true, item })
+  api.prepare.mockResolvedValue({ snapshot: {} })
+  api.evidence.mockResolvedValue(undefined)
   page.setState(page.getInitialState())
   creation.setState(creation.getInitialState())
 })
@@ -232,6 +235,116 @@ test('手机端抽屉分包失败时允许重试，Esc 取消后回到目录首�
   expect(root.querySelector('button')).toHaveFocus()
 })
 
+test('连续编辑后立即离开输入框，只保存一次最终草稿', async () => {
+  await details()
+
+  const name = screen.getByLabelText('简历名称')
+
+  fireEvent.change(name, { target: { value: '开发' } })
+  fireEvent.change(name, { target: { value: '开发简历' } })
+  fireEvent.blur(name)
+
+  await waitFor(() =>
+    expect(api.store).toHaveBeenCalledWith('account:u:style@1', {
+      displayName: '开发简历',
+      description: '',
+    }),
+  )
+
+  expect(api.store).toHaveBeenCalledOnce()
+})
+
+test('输入框仍有焦点时按 Esc 退出，切换模板后仍能恢复最后的修改', async () => {
+  const saved = new Map<string, unknown>()
+
+  api.load.mockImplementation(async (key) => saved.get(key))
+  api.store.mockImplementation(async (key, draft) => saved.set(key, draft))
+  await details()
+
+  const name = screen.getByLabelText('简历名称')
+
+  act(() => name.focus())
+  fireEvent.change(name, { target: { value: '市场策划' } })
+  fireEvent.keyDown(name, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  await creation.getState().load('account:u:other@1')
+  await creation.getState().load('account:u:style@1')
+  expect(creation.getState().draft.displayName).toBe('市场策划')
+  expect(api.store).toHaveBeenCalledOnce()
+})
+
+test('停笔后焦点仍在输入框，刷新后重新打开原模板能恢复最后一笔', async () => {
+  const saved = new Map<string, unknown>()
+
+  api.load.mockImplementation(async (key) => saved.get(key))
+  api.store.mockImplementation(async (key, draft) => saved.set(key, draft))
+  await details()
+
+  const name = screen.getByLabelText('简历名称')
+
+  act(() => name.focus())
+  fireEvent.change(name, { target: { value: '校园' } })
+  fireEvent.change(name, { target: { value: '校园招聘' } })
+  expect(api.store).not.toHaveBeenCalled()
+  await waitFor(() => expect(api.store).toHaveBeenCalledOnce())
+  expect(name).toHaveFocus()
+
+  await act(async () => {
+    creation.setState(creation.getInitialState())
+    await creation.getState().load('account:other:style@1')
+    expect(creation.getState().draft.displayName).toBe('示例简历')
+    await creation.getState().load('account:u:style@1')
+  })
+
+  expect(name).toHaveValue('校园招聘')
+})
+
+test.each(['成功', '失败'])(
+  '普通创建清理失败、补记进度%s，重试不再读取和登记示例',
+  async (checkpoint) => {
+    api.save.mockImplementationOnce(async ({ operationId }) => {
+      const result = {
+        resumeId: operationId,
+        mode: 'cloud',
+        type: 'default',
+        displayName: '已保存',
+      }
+
+      api.readResult.mockResolvedValue(result)
+
+      return { status: 'created', result, prepared: { snapshot: {} } }
+    })
+
+    api.store
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('清理失败'))
+
+    if (checkpoint === '失败')
+      api.store.mockRejectedValueOnce(new Error('无法写入'))
+
+    await details()
+    fireEvent.click(button('创建简历'))
+
+    await screen.findByText(
+      checkpoint === '失败' ? /无法保存清理进度/ : /草稿未清除/,
+    )
+
+    expect(api.open).not.toHaveBeenCalled()
+    expect(api.evidence).toHaveBeenCalledOnce()
+
+    const id = api.save.mock.calls[0][0].operationId
+
+    fireEvent.click(button('确认创建结果'))
+    await waitFor(() => expect(api.open).toHaveBeenCalledWith(id, 'default'))
+    expect(api.readResult).toHaveBeenCalledOnce()
+    expect(api.save).toHaveBeenCalledOnce()
+    expect(api.prepare).not.toHaveBeenCalled()
+    expect(api.evidence).toHaveBeenCalledOnce()
+    expect(api.store).toHaveBeenLastCalledWith('account:u:style@1', null)
+  },
+)
+
 test('提交前失败解除锁定，回执丢失时复用原操作，确认成功才清草稿和导航', async () => {
   api.save
     .mockResolvedValueOnce({ status: 'not-written', reason: Error('模板失效') })
@@ -265,7 +378,7 @@ test('提交前失败解除锁定，回执丢失时复用原操作，确认成�
   expect(first.operationId).not.toBe(id)
   expect(creation.getState().draft.operation).toEqual(second)
 
-  api.readResult.mockResolvedValueOnce(null).mockResolvedValueOnce({
+  api.readResult.mockResolvedValueOnce(null).mockResolvedValue({
     resumeId: id,
     mode: 'cloud',
     type: 'default',
@@ -278,6 +391,13 @@ test('提交前失败解除锁定，回执丢失时复用原操作，确认成�
   expect(api.open).not.toHaveBeenCalled()
   expect(api.evidence).not.toHaveBeenCalled()
   expect(creation.getState().draft.operation).toEqual(second)
+  api.prepare.mockRejectedValueOnce(new Error('示例资源未加载'))
+  fireEvent.click(button('确认创建结果'))
+  await screen.findByText(/简历已创建，示例检查记录尚未保存/)
+  expect(creation.getState().draft.operation).toEqual(second)
+  expect(api.evidence).not.toHaveBeenCalled()
+  expect(api.open).not.toHaveBeenCalled()
+
   fireEvent.click(button('确认创建结果'))
   await waitFor(() => expect(api.open).toHaveBeenCalledWith(id, 'default'))
 
@@ -285,7 +405,7 @@ test('提交前失败解除锁定，回执丢失时复用原操作，确认成�
 
   const target = { operationId: id, resumeId: id, ownerId: 'u', mode: 'cloud' }
 
-  expect(api.readResult.mock.calls).toEqual([[target], [target]])
+  expect(api.readResult.mock.calls).toEqual([[target], [target], [target]])
 
   expect(second).toMatchObject({
     displayName: '开发简历',

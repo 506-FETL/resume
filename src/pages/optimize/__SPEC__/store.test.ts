@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { it, expect, vi, afterEach } from 'vitest'
+import { onlineManager } from '@tanstack/react-query'
 import useUserStore from '@/modules/identity/store'
 import useAtsStore from '../store'
+import { useReviewSource } from '../hooks/use-review-source'
 import { renderHook, waitFor, act, cleanup } from '@testing-library/react'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { findResumeOption, resumeOptionQuery } from '../store/resume-options'
@@ -77,6 +79,7 @@ const label = {
 
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   account('reader')
   state().resetReports()
   state().resetResumeOptions()
@@ -85,10 +88,41 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-it('未选择目标或未登录不会发起检测或读取简历', async () => {
-  await expect(state().loadAdvancedToolContext('editor')).rejects.toThrow(
-    '请先在上方选择',
+it('断网仍可读取本地简历列表、选中项和正文', async () => {
+  onlineManager.setOnline(false)
+
+  const local = { ...label, resume_id: 'local-resume' }
+
+  api.list.mockResolvedValueOnce({ items: [local], hasMore: false })
+  api.label.mockResolvedValueOnce(local)
+  api.load.mockResolvedValueOnce(resume)
+
+  useAtsStore.setState({
+    selectedResumeId: local.resume_id,
+    selectedResumeType: 'offline',
+  })
+
+  const detail = state().loadSelectedResumeOption(
+    local.resume_id,
+    'offline',
+    'reader',
   )
+
+  const list = client.fetchInfiniteQuery(resumeOptionQuery('offline'))
+
+  expect(api.list).toHaveBeenCalledOnce()
+  expect(api.label).toHaveBeenCalledOnce()
+  await Promise.all([detail, list])
+  expect(findResumeOption(local.resume_id, 'offline')).toMatchObject(local)
+
+  const view = renderHook(() => useReviewSource())
+
+  await waitFor(() => expect(view.result.current.context?.resume).toBe(resume))
+  expect(api.load).toHaveBeenCalledWith(local.resume_id, true)
+})
+
+it('未选择目标或未登录不会发起检测或读取简历', async () => {
+  await expect(state().reloadToolContext()).rejects.toThrow('请先在上方选择')
 
   await state().startAnalysis()
   expect(api.error).toHaveBeenCalledWith('请先选择一份简历')
@@ -104,19 +138,22 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
   select()
   api.load.mockResolvedValueOnce(resume)
 
-  const { loadAdvancedToolContext: load } = state()
-  const first = load('v1')
+  useAtsStore.setState({ selectedResumeOption: label })
 
-  const duplicate = load('v1')
+  const first = renderHook(() => useReviewSource())
+  const duplicate = renderHook(() => useReviewSource())
 
-  expect(await first).toMatchObject({ resumeId: 'resume', atsConfig: null })
-  expect((await duplicate)?.resume).toBe(resume)
-  state().acceptReport(report())
+  await waitFor(() =>
+    expect(first.result.current.context).toMatchObject({
+      resumeId: 'resume',
+      atsConfig: null,
+    }),
+  )
 
-  const reused = await load('v1')
-
-  expect(reused?.atsConfig?.id).toBe(1)
-  expect(reused?.resume).toBe(resume)
+  expect(duplicate.result.current.context?.resume).toBe(resume)
+  act(() => state().acceptReport(report()))
+  expect(first.result.current.context?.atsConfig?.id).toBe(1)
+  expect(first.result.current.context?.resume).toBe(resume)
   expect(api.load).toHaveBeenCalledOnce()
 
   let resolve!: (value: typeof resume) => void
@@ -129,16 +166,25 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
 
   state().setWritingDraft('first', { before: '甲', after: '乙' })
 
-  const refresh = load('v2')
+  act(() =>
+    useAtsStore.setState({
+      selectedResumeOption: { ...label, updated_at: 'v2' },
+    }),
+  )
 
-  account('other')
-  account('reader')
-  resolve(resume)
-  expect(await refresh).toBeNull()
+  await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2))
+
+  act(() => {
+    account('other')
+    account('reader')
+    resolve(resume)
+  })
+
+  expect(first.result.current.context).toBeNull()
+  expect(state().getAdvancedToolResumeContext()).toBeNull()
 
   expect(state()).toMatchObject({
     selectedResumeId: null,
-    advancedToolResumeContext: null,
     writingDrafts: {},
     currentAtsConfig: null,
   })

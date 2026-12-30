@@ -18,8 +18,6 @@ export const LibraryTasksDialog = deferDialog(
 )
 
 export const LibraryVariantDialog = deferDialog(
-  () =>
-    import('@/modules/optimization/flows/components/jd-variant/components/generator-dialog'),
+  () => import('./variant-dialog'),
   '创建岗位版本',
-  'JdVariantDialog',
 )

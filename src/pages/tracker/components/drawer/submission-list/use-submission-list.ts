@@ -1,4 +1,7 @@
-import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
+import type {
+  JobSubmission,
+  SubmissionTarget,
+} from '@/modules/tracker/contracts/submissions'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -6,7 +9,7 @@ import {
   submissionMaterialQuery,
   submissionHistoryQuery,
 } from '@/modules/tracker/store/submissions'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { resolveJobSubmission } from '@/modules/tracker/adapters/material-service'
 import {
@@ -15,9 +18,10 @@ import {
   isTrackerAccountScopeCurrent,
 } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
+import { usePendingSubmissions } from '../../../store/pending-submissions'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
-export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
+export function useSubmissionList(jobId: string, compact: boolean) {
   const reduce = useReducedMotion()
   const account = useTrackerStore((state) => state.accountScope)
   const resource = useQuery(submissionsQuery(account, jobId))
@@ -31,10 +35,8 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     revisionId?: string
   } | null>(null)
 
-  const [materialEdit, setMaterialEdit] = useState<{
-    record: JobSubmission
-    requestId: string
-  } | null>(null)
+  const pending = usePendingSubmissions((state) => state[jobId])
+  const [formTarget, setFormTarget] = useState<SubmissionTarget | null>(null)
 
   const [details, setDetails] = useState<JobSubmission | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -51,7 +53,16 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
   const legacy = data && data.kind !== 'none' ? data.legacy : []
   const rows = !data ? null : primary ? [primary, ...legacy] : legacy
   const primaryId = primary?.id
-  const compact = Boolean(onViewDetails)
+
+  useEffect(() => {
+    if (!primary || !pending?.session.acceptListed(primary)) return
+
+    usePendingSubmissions.setState({ [jobId]: undefined })
+
+    pending.session.refresh().then((result) => {
+      if (result.kind === 'refresh-required') setError(result.message)
+    })
+  }, [jobId, pending, primary])
 
   const historyQuery = useQuery({
     ...submissionHistoryQuery(account, primaryId ?? ''),
@@ -119,8 +130,9 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     legacyTriggerRef,
     viewing,
     setViewing: openMaterial,
-    materialEdit,
-    setMaterialEdit,
+    pending,
+    formTarget,
+    setFormTarget,
     details,
     setDetails,
     historyOpen,
@@ -134,7 +146,6 @@ export function useSubmissionList(jobId: string, onViewDetails?: () => void) {
     primary,
     legacy,
     rows,
-    compact,
     history,
     historyError,
     choose,

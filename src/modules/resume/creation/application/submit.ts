@@ -7,7 +7,6 @@ import type {
   TemplateCreationDraft,
 } from '../contracts/creation'
 import {
-  CreationLookupFailedError,
   CreationOutcomeUnknownError,
   CreationWriteRejected,
 } from '../contracts/creation'
@@ -86,10 +85,7 @@ export async function createResume({
 
     return { status: 'created', result, prepared }
   } catch (reason) {
-    if (
-      reason instanceof CreationLookupFailedError ||
-      reason instanceof CreationWriteRejected
-    )
+    if (reason instanceof CreationWriteRejected)
       return { status: 'not-written', reason }
 
     return { status: 'uncertain', reason }
@@ -200,11 +196,7 @@ export async function submitCreation(
     try {
       await input.reserve()
     } catch (reason) {
-      if (!isCurrent()) return cancelled
-
-      await input.unlock()
-
-      return { status: 'not-written', reason }
+      return isCurrent() ? { status: 'not-written', reason } : cancelled
     }
 
     if (!isCurrent()) return cancelled
@@ -248,13 +240,13 @@ export async function submitCreation(
         }
       : cancelled
 
-  if (!progress || progress.phase === 'submitted') {
+  if (input.recordEvidence && (!progress || progress.phase === 'submitted')) {
     try {
-      await input.recordEvidence?.(target, prepared)
+      await input.recordEvidence(target, prepared)
     } catch (cause) {
       return pending(
         'progress',
-        '简历已创建，示例检查记录尚未保存。请核实后重试。',
+        '简历已创建，示例检查记录尚未保存。请重试确认。',
         cause,
       )
     }
@@ -262,26 +254,26 @@ export async function submitCreation(
     if (!isCurrent()) return cancelled
   }
 
-  if (progress?.phase !== 'cleanup') {
-    // 先落盘已创建的事实。持久化失败不得继续修改岗位。重试时先对照原草稿的修订。
-    try {
-      await input.checkpoint({
-        phase: needsBinding ? 'binding' : 'cleanup',
-        ownerId,
-        resumeId,
-      })
-    } catch (cause) {
-      return pending(
-        'progress',
-        '简历已创建，但本机未能保存处理进度，请重试核实。',
-        cause,
-      )
-    }
-  }
-
-  if (!isCurrent()) return cancelled
-
   if (needsBinding && bind) {
+    // 只有岗位关联会产生第二笔业务写入。普通创建可直接清理草稿。
+    if (progress?.phase !== 'binding') {
+      try {
+        await input.checkpoint({
+          phase: 'binding',
+          ownerId,
+          resumeId,
+        })
+      } catch (cause) {
+        return pending(
+          'progress',
+          '简历已创建，但本机未能保存处理进度，请重试核实。',
+          cause,
+        )
+      }
+    }
+
+    if (!isCurrent()) return cancelled
+
     try {
       await bind(result, Boolean(progress))
     } catch (cause) {
@@ -310,6 +302,19 @@ export async function submitCreation(
   try {
     await input.discard()
   } catch (cause) {
+    // 普通创建只在清理失败时补记进度，重试不用再加载示例。
+    if (isCurrent() && !needsBinding && progress?.phase !== 'cleanup') {
+      try {
+        await input.checkpoint({ phase: 'cleanup', ownerId, resumeId })
+      } catch (error) {
+        return pending(
+          'cleanup',
+          '简历已创建，但本机无法保存清理进度，请重试确认。',
+          error,
+        )
+      }
+    }
+
     return pending(
       'cleanup',
       '简历已创建，草稿未清除。重试只会核实简历并清理草稿。',

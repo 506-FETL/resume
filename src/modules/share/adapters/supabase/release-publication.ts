@@ -11,7 +11,8 @@ import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
 } from '../../contracts/share.types'
-import { getResumeShareRecord } from './records'
+import { toRecord } from './records'
+import { clearLegacyPasswordIntent } from './pending-activation'
 
 export const SHARE_PUBLISH_TIMEOUT_MS = 15_000
 
@@ -88,6 +89,8 @@ export async function publishResumeShareRelease(
     if (error?.code === 'P0409')
       throw new ShareSettingsConflict('简历版本已变化，请刷新后重新发布')
     if (error?.code === 'PS409') throw new ShareSettingsConflict()
+    if (error && !error.code && (status === 0 || status >= 500))
+      throw new ShareChangeUnconfirmed(error)
     if (error) throw error
 
     scope.assertCurrent()
@@ -95,20 +98,20 @@ export async function publishResumeShareRelease(
     const receipt =
       Array.isArray(data) && data.length === 1 ? data[0] : undefined
 
-    if (!receipt?.release_id || !Number.isSafeInteger(receipt.release_no))
-      throw new Error('未收到有效的分享发布回执，请刷新核实')
-
-    const record = await getResumeShareRecord(shareId, controller.signal).catch(
-      (cause) => {
-        scope.assertCurrent()
-
-        if (cause?.code === 'PGRST116') throw new ShareSettingsConflict()
-
-        throw new ShareChangeUnconfirmed(cause)
-      },
+    if (
+      !receipt?.record ||
+      !receipt.release_id ||
+      !Number.isSafeInteger(receipt.release_no)
     )
+      throw new ShareChangeUnconfirmed()
 
-    scope.assertCurrent(record.user_id)
+    let record: ResumeShareRecord
+
+    try {
+      record = toRecord(receipt.record)
+    } catch (cause) {
+      throw new ShareChangeUnconfirmed(cause)
+    }
 
     if (record.settings_revision !== share.settings_revision + 1)
       throw new ShareSettingsConflict()
@@ -120,7 +123,9 @@ export async function publishResumeShareRelease(
       record.currentRelease.releaseNo !== receipt.release_no ||
       !confirmsVersion(record, release)
     )
-      throw new Error('分享当前版本与发布回执不一致，请刷新核实')
+      throw new ShareChangeUnconfirmed()
+
+    if (record.has_password) clearLegacyPasswordIntent(shareId)
 
     return record
   } catch (error) {

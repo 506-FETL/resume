@@ -29,7 +29,6 @@ import {
 import { readStoredBoolean, writeStoredBoolean } from './sessions/storage'
 import { readAssistantCanvasPreferences } from './preferences/canvas-preferences'
 import { createComposerSlice } from './slices/composer-slice'
-import { recordAssistantRunPhase } from './run-history'
 
 const initialCanvasPreferences = readAssistantCanvasPreferences()
 
@@ -62,7 +61,7 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
     preserveView?: boolean
   } | null
   bootstrapAttempt: number
-  bootstrapGeneration: number | null
+  bootstrapped: boolean
   streaming: boolean
   streamingText: string
   streamingParts: AiMessagePart[]
@@ -90,7 +89,6 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
     viewVersion: number
     messageCount: number
   } | null
-  canvasRefreshTick: number
   previewResumeId: string | null
   pendingConversationId: string | null
   conversationLoadRequestId: string | null
@@ -133,7 +131,6 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   setCanvasTabPinned: (v: boolean) => void
   setUsageForMessage: (id: string, usage: TokenUsage) => void
   setStreamingUsage: (usage: TokenUsage | null) => void
-  bumpCanvasRefresh: () => void
   setPreviewResumeId: (id: string | null) => void
   setTargetMessageId: (id: string | null) => void
   setAbortController: (controller: AbortController | null) => void
@@ -151,7 +148,7 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   initializing: true,
   bootstrapError: null,
   bootstrapAttempt: 0,
-  bootstrapGeneration: null,
+  bootstrapped: false,
   streaming: false,
   streamingText: '',
   streamingParts: [],
@@ -183,7 +180,6 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   usageByMessageId: {},
   streamingUsage: null,
   contextCompaction: null,
-  canvasRefreshTick: 0,
   previewResumeId: null,
   pendingConversationId: null,
   conversationLoadRequestId: null,
@@ -324,8 +320,6 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
       usageByMessageId: { ...state.usageByMessageId, [id]: usage },
     })),
   setStreamingUsage: (usage) => set({ streamingUsage: usage }),
-  bumpCanvasRefresh: () =>
-    set((state) => ({ canvasRefreshTick: state.canvasRefreshTick + 1 })),
   setPreviewResumeId: (id) => set({ previewResumeId: id }),
   setTargetMessageId: (id) => set({ targetMessageId: id }),
   setAbortController: (controller) => set({ abortController: controller }),
@@ -384,11 +378,6 @@ export function cancelActiveAssistantRun(): void {
     runPhase: state.abortController ? 'settling' : 'idle',
   })
 }
-
-useAssistantStore.subscribe((state, previous) => {
-  if (state.runPhase !== previous.runPhase)
-    recordAssistantRunPhase(state.runPhase)
-})
 
 export default useAssistantStore
 

@@ -309,10 +309,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
                         <SubmissionList
                           key={`submissions-${selectedJob.id}`}
                           jobId={selectedJob.id}
-                          onViewDetails={() => {
-                            handleTabChange('interview')
-                            setViewingStage('applied')
-                          }}
+                          compact
                         />
                       </div>
                     )}

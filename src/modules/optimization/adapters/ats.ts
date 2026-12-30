@@ -2,6 +2,7 @@ import type {
   ReadResumeReportSelection,
   ResumeReportLabel,
 } from '@/modules/resume/contracts/report-projections'
+import { pick } from 'es-toolkit/object'
 import { analysisChanges } from '@/modules/optimization/application/changes'
 import type {
   AtsCreatePayload,
@@ -152,10 +153,19 @@ export async function createAtsConfig(payload: AtsCreatePayload) {
     throw new Error('用户未登录')
   }
 
-  const { sanitizeAtsPersistInput } = await import('./ats-payload')
-  const safePayload = sanitizeAtsPersistInput(payload)
+  const safePayload = pick(payload, [
+    'resume_id',
+    'todo_items',
+    'version',
+    'meta',
+    'readabilityIndex',
+    'fixChecklist',
+    'summary',
+    'scores',
+    'findings',
+  ])
 
-  if (!safePayload.resume_id) {
+  if (typeof safePayload.resume_id !== 'string' || !safePayload.resume_id) {
     throw new Error('缺少 resume_id，无法保存 ATS 报告')
   }
 

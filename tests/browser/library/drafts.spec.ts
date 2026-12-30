@@ -54,6 +54,52 @@ test('改用空白稿前可以保留已输入的导入草稿', async ({ page }) 
   await expect(dialog.getByRole('heading', { name: '选择示例' })).toBeVisible()
 })
 
+test('另一个窗口修改导入草稿后，旧窗口提交不留下孤立的原文', async ({
+  page,
+}) => {
+  await page.goto('/workspace')
+  await page.getByRole('button', { name: '导入旧简历' }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  const button = (name: string) =>
+    dialog.getByRole('button', { name, exact: true })
+
+  await button('粘贴文字').click()
+
+  await dialog
+    .getByRole('textbox', { name: '简历内容' })
+    .fill(sample.join('\n'))
+
+  await button('导入').click()
+  await button('选择模板').click()
+  await button('选择验收模板').click()
+  await button('下一步').click()
+  await expect(button('创建简历')).toBeEnabled()
+
+  await page.evaluate(async () => {
+    const path = '/src/modules/resume/creation/adapters/drafts.ts'
+    const other = await (await import(path)).openImportDraft('guest')
+
+    await other.save({ ...other.draft, displayName: '最新草稿' })
+  })
+
+  await button('创建简历').click()
+  await expect(dialog.getByText(/这份草稿已在其他窗口修改/)).toBeVisible()
+
+  const saved = await page.evaluate(async () => {
+    const path = '/src/lib/data/preparation-database.ts'
+    const db = await (await import(path)).preparationDatabase()
+
+    return {
+      name: (await db.get('drafts', 'guest')).displayName,
+      records: await db.count('records'),
+    }
+  })
+
+  expect(saved).toEqual({ name: '最新草稿', records: 0 })
+})
+
 test('下载的备份能恢复为另一份本地简历，错误文件不写库', async ({ page }) => {
   await page.goto('/resume')
 

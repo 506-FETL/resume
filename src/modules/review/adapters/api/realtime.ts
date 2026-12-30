@@ -31,7 +31,6 @@ function readInvalidation(value: unknown): CommentRealtimeInvalidation | null {
 
 export class ResumeCommentRealtimeSubscription implements CommentUpdates {
   private readonly client: Pick<ResumeCommentClient, 'issueRealtimeToken'>
-  private readonly accessKind: 'owner' | 'scope'
   private channel: RealtimeChannel | null = null
   private topic: string | null = null
   private channelStatus: 'connecting' | 'live' | 'offline' = 'offline'
@@ -40,12 +39,8 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
   private callbacks: CommentRealtimeCallbacks | null = null
   private generation = 0
 
-  constructor(
-    client: Pick<ResumeCommentClient, 'issueRealtimeToken'>,
-    accessKind: 'owner' | 'scope' = 'scope',
-  ) {
+  constructor(client: Pick<ResumeCommentClient, 'issueRealtimeToken'>) {
     this.client = client
-    this.accessKind = accessKind
   }
 
   connect(access: CommentRealtimeAccess, callbacks: CommentRealtimeCallbacks) {
@@ -161,10 +156,7 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
 
       if (generation !== this.generation || !this.callbacks) return
 
-      const access =
-        this.accessKind === 'owner'
-          ? response.data.ownerRealtime
-          : response.data.scopeRealtime
+      const access = response.data.scopeRealtime
 
       if (!access) throw new Error('Realtime access is unavailable')
 

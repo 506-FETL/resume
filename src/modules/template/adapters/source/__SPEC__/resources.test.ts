@@ -34,9 +34,10 @@ const envelope = {
   content_base64: 'YWJj',
 }
 
-it('素材引用、实际内容与解码尺寸需同时一致，校验失败也释放位图', async () => {
-  const close = vi.fn()
-  const bitmap = vi.fn().mockResolvedValue({ close, width: 16, height: 10 })
+it('素材来源核对引用和原始字节，图片解码与尺寸检查只留在图片加载处', async () => {
+  const bitmap = vi
+    .fn()
+    .mockResolvedValue({ close: vi.fn(), width: 16, height: 10 })
 
   vi.stubGlobal('createImageBitmap', bitmap)
 
@@ -53,18 +54,10 @@ it('素材引用、实际内容与解码尺寸需同时一致，校验失败也�
     decodeAsset({ ...envelope, content_base64: 'YWJk' }, asset),
   ).rejects.toThrow('完整性')
 
-  bitmap.mockResolvedValueOnce({ close, width: 10, height: 16 })
-  await expect(decodeAsset(envelope, asset)).rejects.toThrow('实际尺寸')
-  expect(close).toHaveBeenCalledTimes(2)
+  expect(bitmap).not.toHaveBeenCalled()
 })
 
-it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新才重解码', async () => {
-  const bitmap = vi
-    .fn()
-    .mockResolvedValue({ close: vi.fn(), width: 16, height: 10 })
-
-  vi.stubGlobal('createImageBitmap', bitmap)
-
+it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新才重新取回', async () => {
   const transport = vi.fn().mockResolvedValue([envelope])
 
   const source = createRemoteTemplateSource({
@@ -79,7 +72,7 @@ it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新�
 
   const third = await source.getAsset(asset)
 
-  expect(bitmap).toHaveBeenCalledOnce()
+  expect(transport).toHaveBeenCalledOnce()
   expect(first).toBe(second)
   expect(first).toBe(third)
 
@@ -88,7 +81,7 @@ it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新�
   )
 
   await source.getAsset(asset, { force: true })
-  expect(bitmap).toHaveBeenCalledTimes(2)
+  expect(transport).toHaveBeenCalledTimes(2)
 })
 
 it('模板名、目录、筛选项和素材按独立引用读取，缺失的精确版本不回退', async () => {

@@ -215,6 +215,10 @@ export async function checkAtsProgress(
 
   await client.query('rollback to savepoint pending_ticket')
   await upgrade(repair)
+
+  const retire = '20261230120000_retire_ats'
+
+  await upgrade(retire)
   assert.deepEqual(await pending(), tasks, '升级保留仍需补记的原操作')
 
   assert.equal(
@@ -225,7 +229,16 @@ export async function checkAtsProgress(
   assert.deepEqual(await pending(), [])
 
   await client.query('rollback to savepoint old_protocol')
-  await upgrade(repair)
+  await upgrade(repair, retire)
+
+  assert.equal(
+    (
+      await client.query(
+        "select to_regprocedure('public.pending_ats_progress(bigint,uuid)') is null as retired",
+      )
+    ).rows[0].retired,
+    true,
+  )
 
   await conflict(confirm)
   await login(other)

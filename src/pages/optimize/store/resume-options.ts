@@ -30,6 +30,7 @@ export function resumeOptionQuery(
 ) {
   return infiniteQueryOptions({
     queryKey: ['ats-options', source, owner],
+    networkMode: source === 'offline' ? 'always' : 'online',
     initialPageParam: 0,
     queryFn: ({
       pageParam,
@@ -176,6 +177,7 @@ export function createAtsResumeOptions(
           findResumeOption(id, source) ??
           (await client.fetchQuery({
             queryKey: ['ats-options', source, owner, 'label', id],
+            networkMode: source === 'offline' ? 'always' : 'online',
             queryFn: () => readSelectedResumeOption(id, source, owner),
           }))
 

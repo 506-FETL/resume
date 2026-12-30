@@ -1,17 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { listRecentResumeOptions } from '@/modules/resume/adapters/supabase/preview-options'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { getOfflineResumeOptions } from '@/modules/resume/adapters/indexeddb/options'
 import { listAssistantJobOverviews } from '@/modules/tracker/adapters/jobs-service'
 import useUserStore from '@/modules/identity/store'
 import type { ComposerContextResult, ComposerReferenceState } from '../../types'
-import { useCanvasResources } from '../canvas/canvas-resources'
+import { resumeKey, jobsKey } from '../canvas/canvas-resources'
 
-async function loadResumes() {
-  const owner = await getCurrentUser()
+async function loadResumes(owner: string | undefined) {
   const limit = 20
 
-  const cloud = owner ? await listRecentResumeOptions(owner.id, limit) : []
+  const cloud = owner ? await listRecentResumeOptions(owner, limit) : []
 
   const local =
     cloud.length < limit
@@ -32,73 +30,39 @@ async function loadJobs() {
 
 function useReferenceOptions<T>(
   open: boolean,
-  generation: number,
-  revision: number,
-  load: () => Promise<T[]>,
+  queryKey: readonly unknown[],
+  queryFn: () => Promise<T[]>,
 ) {
-  const [attempt, setAttempt] = useState(0)
-
-  const [state, setState] = useState<ComposerReferenceState<T>>({
-    generation: -1,
-    items: [],
-    status: 'idle',
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey,
+    queryFn,
+    enabled: open,
   })
 
-  const requestedRef = useRef('')
-  const key = `${generation}:${revision}:${attempt}`
+  const view: ComposerReferenceState<T> = {
+    items: data ?? [],
+    status: error ? 'error' : isPending ? (open ? 'loading' : 'idle') : 'ready',
+  }
 
-  useEffect(() => {
-    if (!open || requestedRef.current === key) return
-
-    requestedRef.current = key
-
-    setState((previous) => ({
-      generation,
-      items: previous.generation === generation ? previous.items : [],
-      status: 'loading',
-    }))
-
-    load().then(
-      (items) => {
-        if (
-          requestedRef.current === key &&
-          useCanvasResources.getState().generation === generation
-        )
-          setState({ generation, items, status: 'ready' })
-      },
-      () => {
-        if (
-          requestedRef.current === key &&
-          useCanvasResources.getState().generation === generation
-        )
-          setState((previous) => ({ ...previous, status: 'error' }))
-      },
-    )
-  }, [open, key, generation, load])
-
-  const view: ComposerReferenceState<T> =
-    state.generation === generation
-      ? state
-      : { generation, items: [], status: open ? 'loading' : 'idle' }
-
-  return { view, retry: () => setAttempt((value) => value + 1) }
+  return { view, retry: refetch }
 }
 
 export function useComposerContext(open: boolean): ComposerContextResult {
   const authStatus = useUserStore((state) => state.authStatus)
-  const generation = useCanvasResources((state) => state.generation)
-  const resumeRevision = useCanvasResources((state) => state.resumeRevision)
-  const boardRevision = useCanvasResources((state) => state.boardRevision)
+  const owner = useUserStore((state) => state.currentUser?.id)
   const active = open && authStatus !== 'unknown'
 
   const resumes = useReferenceOptions(
     active,
-    generation,
-    resumeRevision,
-    loadResumes,
+    [...resumeKey, owner, 'options'],
+    () => loadResumes(owner),
   )
 
-  const jobs = useReferenceOptions(active, generation, boardRevision, loadJobs)
+  const jobs = useReferenceOptions(
+    active,
+    [...jobsKey, owner, 'options'],
+    loadJobs,
+  )
 
   return {
     resumes: resumes.view,

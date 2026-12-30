@@ -12,6 +12,23 @@ import library from '@/modules/resume/library/store'
 import share from '@/modules/share/store'
 import quick, { getQuickResumeId } from '@/modules/share/store/quick-dialog'
 import { LibraryActions } from '../library-dialogs/actions'
+import VariantDialog from '../library-dialogs/variant-dialog'
+import type { JdVariantDialogProps } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
+
+vi.mock(
+  '@/modules/optimization/flows/components/jd-variant/components/generator-dialog',
+  () => ({
+    JdVariantDialog: ({
+      initialJd,
+      jobId,
+      retryDraft,
+    }: JdVariantDialogProps) => (
+      <span data-retry={JSON.stringify(retryDraft)}>
+        {initialJd}，{jobId ?? '不关联'}
+      </span>
+    ),
+  }),
+)
 
 vi.mock('../library-dialogs/dialogs', () => ({
   LibraryShareDialog: () => null,
@@ -46,15 +63,7 @@ vi.mock('../library-dialogs/dialogs', () => ({
     children,
     open,
   }: ComponentProps<typeof LibraryVariantDialog>) =>
-    open &&
-    children(
-      ({ initialJd, jobId, retryDraft }) => (
-        <span data-retry={JSON.stringify(retryDraft)}>
-          {initialJd}，{jobId ?? '不关联'}
-        </span>
-      ),
-      null,
-    ),
+    open && children(VariantDialog, null),
 }))
 
 const job = {

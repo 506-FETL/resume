@@ -1,53 +1,29 @@
-import { invalidateCanvasResumes } from './canvas-resume'
-import { create } from 'zustand'
 import { refreshQueries, workspaceQueryClient } from '@/lib/data/query-client'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { listAssistantJobOverviews } from '@/modules/tracker/adapters/jobs-service'
 import useTrackerStore from '@/modules/tracker/store'
 import useUserStore from '@/modules/identity/store'
 
-export const useCanvasResources = create(() => ({
-  generation: 0,
-  resumeRevision: 0,
-  boardRevision: 0,
-}))
-
-let owner = useUserStore.getState().currentUser?.id ?? null
-
 const BOARD_PAGE_SIZE = 20
+const canvas = 'assistant-canvas'
 
-export function invalidateCanvasSnapshot(resumeId?: string) {
-  invalidateCanvasResumes(resumeId)
+export const resumeKey = [canvas, 'resume'] as const
 
-  useCanvasResources.setState((state) => ({
-    resumeRevision: state.resumeRevision + 1,
-  }))
+export const jobsKey = [canvas, 'jobs'] as const
+
+export function invalidateCanvasSnapshot() {
+  refreshQueries({ queryKey: resumeKey })
 }
 
-export function invalidateCanvasBoard() {
-  refreshQueries({ queryKey: ['assistant-board', owner] })
-
-  useCanvasResources.setState((state) => ({
-    boardRevision: state.boardRevision + 1,
-  }))
-}
-
-useUserStore.subscribe((state) => {
-  const nextOwner = state.currentUser?.id ?? null
-
-  if (nextOwner === owner) return
-
-  workspaceQueryClient.removeQueries({ queryKey: ['assistant-board'] })
-  owner = nextOwner
-  invalidateCanvasSnapshot()
-  invalidateCanvasBoard()
-  useCanvasResources.setState((state) => ({ generation: state.generation + 1 }))
+useUserStore.subscribe((state, previous) => {
+  if (state.currentUser?.id !== previous.currentUser?.id)
+    workspaceQueryClient.removeQueries({ queryKey: [canvas] })
 })
 
 subscribeResumeReadChanges(invalidateCanvasSnapshot)
 
 useTrackerStore.subscribe((state, previous) => {
-  if (state.jobs !== previous.jobs) invalidateCanvasBoard()
+  if (state.jobs !== previous.jobs) refreshQueries({ queryKey: jobsKey })
 })
 
 export async function loadCanvasBoard(page: number) {

@@ -1,8 +1,17 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest'
-import { createDashboardResource } from '../resource-store'
+import {
+  loadDashboardInsights,
+  disconnectDashboardInsights,
+  useDashboardResources,
+} from '../resources'
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
+import { renderHook, act, waitFor } from '@testing-library/react'
 import { EMPTY_DASHBOARD_JOBS } from '../jobs'
 import { workspaceQueries } from '@/modules/workspace/adapters/insights-service'
-import type { WorkspaceInsights } from '@/modules/workspace/contracts/insights'
 
 const rpc = vi.hoisted(() => vi.fn())
 
@@ -170,11 +179,7 @@ test('保留拒绝访问、超时和批量接口不可用的原始错误，不�
 test.each([401, 403])(
   '版本动态单独重试收到 %i 时清除旧结果，临时故障仍可保留',
   async (status) => {
-    const versionsResource = createDashboardResource<
-      WorkspaceInsights['versions']
-    >([])
-
-    const state = versionsResource.useResource.getState
+    useUserStore.getState().setCurrentUser({ id: 'u' } as SupabaseUser)
 
     rpc
       .mockResolvedValueOnce({
@@ -193,19 +198,25 @@ test.each([401, 403])(
         status,
       })
 
-    versionsResource.load(workspaceQueries('u').versions)
-    await vi.waitFor(() => expect(state().data).toEqual([version]))
-    state().retry()
-    await vi.waitFor(() => expect(state().error).toBeTruthy())
-    expect(state().data).toEqual([version])
+    loadDashboardInsights('u')
 
-    state().retry()
-    await vi.waitFor(() => expect(state().loading).toBe(false))
-    expect(state().error).toBeTruthy()
-    expect(state().data).toEqual([])
+    const { result, unmount } = renderHook(
+      () => useDashboardResources().versions,
+    )
+
+    await waitFor(() => expect(result.current.data).toEqual([version]))
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.error).toBeTruthy())
+    expect(result.current.data).toEqual([version])
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.hasLoaded).toBe(false))
+    expect(result.current.error).toBeTruthy()
+    expect(result.current.data).toEqual([])
     expect(rpc).toHaveBeenCalledTimes(3)
+    unmount()
+    disconnectDashboardInsights(true)
 
-    for (const [name, args] of rpc.mock.calls) {
+    for (const [name, args] of rpc.mock.calls.slice(1)) {
       expect(name).toBe('get_workspace_insights')
       expect(args.p_sections).toEqual(['versions'])
     }

@@ -79,7 +79,7 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   pg_catalog.pg_get_functiondef(
-    'public.execute_resume_version_comment_write(text,uuid,text,uuid,text,uuid,jsonb)'::regprocedure
+    'public.execute_resume_comment_mutation_v1(text,uuid,text,uuid,text,uuid,jsonb,text,uuid)'::regprocedure
   ) LIKE '%pg_advisory_xact_lock%',
   'comment mutation locks its idempotency identity first'
 );
@@ -90,18 +90,18 @@ SELECT extensions.ok(
       'public.execute_resume_comment_mutation_v1(text,uuid,text,uuid,text,uuid,jsonb,text,uuid)'::regprocedure
     )
   ) < position(
-    'execute_resume_version_comment_write' IN pg_catalog.pg_get_functiondef(
+    'INSERT INTO public.resume_comment_threads' IN pg_catalog.pg_get_functiondef(
       'public.execute_resume_comment_mutation_v1(text,uuid,text,uuid,text,uuid,jsonb,text,uuid)'::regprocedure
     )
   ),
-  'aggregated mutation checks the rate limit before entering the canonical writer'
+  'comment mutation checks the rate limit before writing the thread'
 );
 
 SELECT extensions.ok(
   pg_catalog.pg_get_functiondef(
     'public.execute_resume_comment_mutation_v1(text,uuid,text,uuid,text,uuid,jsonb,text,uuid)'::regprocedure
-  ) NOT LIKE '%pg_advisory_xact_lock%',
-  'aggregated mutation leaves request locking to the canonical writer'
+  ) NOT LIKE '%public.resume_comment_read_states%',
+  'writing a comment cannot move the scope read cursor'
 );
 
 SELECT extensions.ok(
@@ -117,9 +117,9 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   pg_catalog.pg_get_functiondef(
-    'public.mark_resume_comment_thread_read_v1(uuid,uuid,text,uuid,text,uuid,bigint)'::regprocedure
-  ) LIKE '%pg_advisory_xact_lock%',
-  'thread read mutation locks its idempotency identity first'
+    'public.mark_resume_comment_read(uuid,uuid,text,uuid,bigint)'::regprocedure
+  ) NOT LIKE '%resume_comment_requests%',
+  'read cursors are monotone without request receipts'
 );
 
 SELECT extensions.ok(
@@ -142,11 +142,7 @@ SELECT extensions.ok(
     'public.sync_resume_version_comment_document_pre_lock_order_v1(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)',
     'EXECUTE'
   )
-  AND NOT has_function_privilege(
-    'service_role',
-    'public.execute_resume_version_comment_write_pre_request_lock_v1(text,uuid,text,uuid,text,uuid,jsonb)',
-    'EXECUTE'
-  ),
+  AND to_regprocedure('public.execute_resume_version_comment_write_pre_request_lock_v1(text,uuid,text,uuid,text,uuid,jsonb)') IS NULL,
   'service role cannot bypass the canonical wrappers'
 );
 

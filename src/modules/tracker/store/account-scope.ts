@@ -32,7 +32,6 @@ export function captureJobDeletion(
     position: job.position,
     created_at: job.created_at,
     updated_at: job.updated_at,
-    focused_at: job.focused_at,
     workflow_revision: job.workflow_revision,
     primary_submission_id: job.primary_submission_id,
     material_updated_at: job.material_updated_at,

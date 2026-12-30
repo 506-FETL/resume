@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button'
 import {
   loadMoreConversations,
   retryAssistantConversationList,
-  useConversationReadScope,
 } from '../../hooks/conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore from '@/modules/assistant/store'
+import useAssistantStore, {
+  getAssistantAccountGeneration,
+} from '@/modules/assistant/store'
 import { ConversationItem } from './conversation-item'
 import { readableConversationTitle } from '../../composer-references'
 
@@ -110,7 +111,7 @@ export default function ConversationList({
   }
 
   const handleRename = async (id: string, expected: string, title: string) => {
-    const scope = useConversationReadScope.getState()
+    const generation = getAssistantAccountGeneration()
 
     try {
       const updated = await updateConversation(id, {
@@ -119,13 +120,13 @@ export default function ConversationList({
         title,
       })
 
-      if (scope !== useConversationReadScope.getState()) return false
+      if (generation !== getAssistantAccountGeneration()) return false
 
       useAssistantStore.getState().upsertConversation(updated, 'metadata')
 
       return true
     } catch (error) {
-      if (scope === useConversationReadScope.getState())
+      if (generation === getAssistantAccountGeneration())
         toast.error('重命名失败', { description: getErrorMessage(error) })
 
       return false

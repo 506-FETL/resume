@@ -188,10 +188,6 @@ export type AtsWritableFieldKey =
 
 export type AtsWritableFields = Pick<AtsEvaluationResult, AtsWritableFieldKey>
 
-export type AtsPersistPatch = Partial<AtsWritableFields> & {
-  resume_id?: AtsEvaluationResult['resume_id']
-}
-
 export type AtsCreatePayload = Partial<AtsWritableFields> & {
   resume_id: AtsEvaluationResult['resume_id']
 }

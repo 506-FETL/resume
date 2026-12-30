@@ -2,7 +2,7 @@ import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/hi
 import { inspectConversationRemoval } from '@/modules/assistant/application/conversations-service'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/utils/error'
-import { useConversationReadScope } from '../../hooks/conversation/conversation-reads'
+import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import type { AiConversation } from '@/modules/assistant/contracts/types'
 import { Check, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -45,19 +45,19 @@ export function ConversationItem({
   const requestRemoval = async () => {
     if (deleting) return
 
-    const scope = useConversationReadScope.getState()
+    const generation = getAssistantAccountGeneration()
 
     setDeleting(true)
 
     try {
       const intent = await inspectConversationRemoval(conversation)
 
-      if (scope !== useConversationReadScope.getState()) return
+      if (generation !== getAssistantAccountGeneration()) return
       if (!intent) throw new Error('会话已不存在，请刷新列表。')
 
       setRemoval(intent)
     } catch (error) {
-      if (scope === useConversationReadScope.getState())
+      if (generation === getAssistantAccountGeneration())
         toast.error(getErrorMessage(error))
     } finally {
       setDeleting(false)

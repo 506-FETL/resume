@@ -1,4 +1,4 @@
-export { useDashboardResources } from './hooks/dashboard-insights/resources'
+export { guestResources } from './hooks/dashboard-insights/jobs'
 
 export { useDashboardInsights } from './hooks/dashboard-insights/insights'
 

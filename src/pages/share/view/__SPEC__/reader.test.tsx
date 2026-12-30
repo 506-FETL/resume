@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { definition } from '../../../../../tests/support/playwright/template'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import type { useCommentRealtime } from '@/modules/review/flows/threads/hooks/use-comment-realtime'
@@ -47,10 +48,6 @@ vi.mock('@/lib/transport/supabase/client', () => ({
       getSession: async () => ({ data: { session: null } }),
     },
   },
-}))
-
-vi.mock('@/modules/identity/flows/hooks/use-current-user', () => ({
-  default: () => null,
 }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
@@ -123,13 +120,14 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  user.getState().setCurrentUser(null)
   realtime.mockReset()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   Reflect.deleteProperty(Element.prototype, 'getAnimations')
 })
 
-test('首读失败可重试，空白密码无法提交，区分网络失败、错误密码和限流，验证成功后在刷新时沿用密码', async () => {
+test('区分网络失败、空白密码、错误密码和限流，凭据过期可自动验证，取消设密后清除密码', async () => {
   fetchShare
     .mockRejectedValueOnce(new Error('离线'))
     .mockResolvedValueOnce({ needPassword: true })
@@ -139,6 +137,11 @@ test('首读失败可重试，空白密码无法提交，区分网络失败、�
       needPassword: true,
       wrongPassword: true,
       rateLimited: true,
+    })
+    .mockResolvedValueOnce({
+      ...view,
+      readAccessToken: 'expired',
+      commentAccessExpiresAt: '2000-01-01',
     })
 
   renderReader()
@@ -168,6 +171,47 @@ test('首读失败可重试，空白密码无法提交，区分网络失败、�
       expect.objectContaining({ refresh: true, knownContentRevision: 'one' }),
     ),
   )
+
+  fireEvent(window, new Event('focus'))
+
+  await waitFor(() =>
+    expect(fetchShare).toHaveBeenLastCalledWith(
+      'local',
+      undefined,
+      expect.objectContaining({ refresh: true, accessToken: undefined }),
+    ),
+  )
+})
+
+test('加密展示链接用短期凭据刷新，不重传密码或打开评论', async () => {
+  fetchShare
+    .mockResolvedValueOnce({ needPassword: true })
+    .mockResolvedValueOnce({
+      ...view,
+      readAccessToken: 'reader',
+      commentAccessExpiresAt: '2030-01-01',
+    })
+    .mockResolvedValueOnce({ needPassword: true })
+
+  renderReader()
+
+  fireEvent.change(await screen.findByLabelText('访问密码'), {
+    target: { value: '本地测试' },
+  })
+
+  await click('查看简历')
+  await screen.findByText('候选人')
+  expect(screen.queryByRole('button', { name: '展开评论' })).toBeNull()
+  fireEvent(window, new Event('focus'))
+  await screen.findByLabelText('访问密码')
+
+  expect(fetchShare).toHaveBeenLastCalledWith(
+    'local',
+    undefined,
+    expect.objectContaining({ refresh: true, accessToken: 'reader' }),
+  )
+
+  expect(screen.queryByText('候选人')).toBeNull()
 })
 
 test('等当前文档排版就绪才可导出，缩放可切回适宽，访问失效后撤下简历和工具栏', async () => {
@@ -200,6 +244,45 @@ test('等当前文档排版就绪才可导出，缩放可切回适宽，访问�
   fireEvent(window, new Event('focus'))
   await screen.findByText('链接不可用')
   expect(screen.queryByText('候选人')).toBeNull()
+})
+
+test('令牌轮换保留分享评论草稿，换账号和退出清除草稿与已读状态', async () => {
+  const login = (id: string | null) =>
+    user.getState().setCurrentUser(id ? ({ id } as SupabaseUser) : null)
+
+  login('a')
+  fetchShare.mockResolvedValue({ ...view, ...access })
+  renderReader()
+  await screen.findByRole('button', { name: '展开评论' })
+
+  const session = () => realtime.mock.lastCall![0]
+  const state = () => session().store.getState()
+
+  act(() => state().setDraft('thread', '私人草稿'))
+
+  fetchShare.mockResolvedValueOnce({
+    ...view,
+    ...access,
+    commentAccessToken: 'rotated',
+  })
+
+  await act(async () => {
+    await session().refreshAccess!()
+  })
+
+  expect(state().draftsByThreadKey.thread).toBe('私人草稿')
+
+  for (const account of ['b', null]) {
+    act(() => {
+      state().setDraft('thread', '未发送')
+      state().markReadLocally(8)
+    })
+
+    expect(state().lastReadEventSeq).toBe(8)
+    act(() => login(account))
+    expect(state().draftsByThreadKey).toEqual({})
+    expect(state().lastReadEventSeq).toBe(0)
+  }
 })
 
 test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权限撤销后要求重新验证', async () => {

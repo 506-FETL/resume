@@ -13,7 +13,7 @@ import {
 } from '../../contracts/errors'
 import { SubmissionRefreshError } from '../workflow/errors'
 
-interface SubmissionDraft {
+export interface SubmissionDraft {
   kind: SubmissionMaterialKind
   resumeId: string
   versionId: string
@@ -256,7 +256,7 @@ export function createSubmissionSession(
 
       const hint = correctingRecord
         ? '输入已保留，可重试更正。'
-        : '输入已保留，请先查询结果，再使用本次编号重试。'
+        : '输入已保留，请先查询保存结果。'
 
       return {
         kind: 'uncertain',
@@ -282,7 +282,7 @@ export function createSubmissionSession(
       if (!found)
         return {
           kind: 'uncertain',
-          message: '暂未查到本次保存结果，可使用原编号重试。',
+          message: '暂未查到本次记录，请重试保存。',
         }
 
       confirm(found, rows)
@@ -295,5 +295,16 @@ export function createSubmissionSession(
     }
   }
 
-  return { save, query, refresh }
+  // 列表已读到本次新增记录时只需补读岗位。更正前后记录 ID 相同，仍须重试原请求。
+  function acceptListed(record: JobSubmission) {
+    if (confirmed || correctingRecord || !ports.current() || !matches(record))
+      return false
+
+    confirmed = record
+    pending = undefined
+
+    return true
+  }
+
+  return { save, query, refresh, acceptListed }
 }

@@ -39,6 +39,10 @@ for (const width of [1280, 390]) {
         }),
       )
 
+      await page.route(api + 'ai_messages?*', (route) =>
+        route.fulfill({ json: [] }),
+      )
+
       await page.route(api + 'rpc/inspect_ai_conversation_removal', (route) =>
         route.fulfill({
           json: {
@@ -68,7 +72,7 @@ for (const width of [1280, 390]) {
       )
 
       await page.goto('/assistant')
-      await page.getByRole('button', { name: /切换对话/ }).click()
+      await page.getByRole('button', { name: '切换对话：面试准备' }).click()
 
       const manage = page.getByRole('button', { name: '管理「面试准备」' })
       const dialog = page.getByRole('alertdialog')

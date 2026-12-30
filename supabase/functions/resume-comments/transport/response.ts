@@ -5,7 +5,7 @@ import type { CommentApiError } from '../../shared/review/resume-comment-schema.
 let nextRequestIsColdStart = true
 
 export function createCommentResponses(req: Request) {
-  const context = createRequestContext(req, 'resume-comments', 'allowlist')
+  const context = createRequestContext(req, 'resume-comments')
   const requestStartedAt = performance.now()
   const coldStart = nextRequestIsColdStart
 
@@ -103,7 +103,6 @@ export function createCommentResponses(req: Request) {
   }
 
   return {
-    context,
     requestId,
     coldStart,
     recordTiming,

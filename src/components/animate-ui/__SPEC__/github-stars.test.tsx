@@ -1,21 +1,9 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor } from '@testing-library/react'
-import { createRef } from 'react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, it, expect, vi } from 'vitest'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import {
-  GithubStars,
-  GithubStarsIcon,
-  GithubStarsLogo,
-  GithubStarsNumber,
-  GithubStarsParticles,
-} from '../../../app/integrations/github-stars-button'
-import { Slot } from '../primitives/animate/slot'
+import StarCount from '@/app/layout/workspace/header/star-count'
 import { SlidingNumber } from '../primitives/texts/sliding-number'
-
-const read = vi.hoisted(() => vi.fn())
-
-vi.mock('@/app/integrations/github-stars', () => ({ getGithubStars: read }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: vi.fn(() => true),
@@ -32,87 +20,32 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('读取到星标后才展示，减少动效直接显示最新值并禁用粒子', async () => {
-  read.mockResolvedValueOnce({ stars: 123 })
-
-  const { container } = render(
-    <GithubStars asChild>
-      <a href='#project'>
-        <GithubStarsParticles count={3} data-testid='particle'>
-          <GithubStarsIcon icon={GithubStarsLogo} />
-        </GithubStarsParticles>
-        <GithubStarsNumber />
-      </a>
-    </GithubStars>,
-  )
-
-  expect(screen.queryByRole('link')).toBeNull()
-  expect(await screen.findByRole('link')).toHaveTextContent('123')
-
-  await waitFor(() =>
-    expect(
-      container.querySelector('[data-slot=github-stars-icon]'),
-    ).toHaveAttribute('data-complete', 'true'),
-  )
-
-  expect(screen.queryByTestId('particle')).toBeNull()
-})
-
-it('回退到显式值后忽略旧请求的迟到结果', async () => {
-  let resolve!: (value: { stars: number }) => void
-
-  read.mockImplementationOnce(
-    () =>
-      new Promise((done) => {
-        resolve = done
-      }),
-  )
-
-  const view = (value?: number) => (
-    <GithubStars value={value}>
-      <GithubStarsNumber />
-    </GithubStars>
-  )
-
-  const { rerender } = render(view())
-
-  await waitFor(() => expect(read).toHaveBeenCalledOnce())
-  rerender(view(12))
-  await act(async () => resolve({ stars: 123 }))
-  expect(screen.getByText('12')).toBeInTheDocument()
-  expect(screen.queryByText('123')).toBeNull()
-})
-
-it('请求失败保持隐藏，明确的零值正常展示，允许动效时生成指定数量粒子', async () => {
-  read.mockRejectedValueOnce(new Error('网络失败'))
-
-  const { rerender, container } = render(
-    <GithubStars>
-      <GithubStarsNumber />
-    </GithubStars>,
-  )
-
-  await waitFor(() => expect(read).toHaveBeenCalledOnce())
-  expect(container).toBeEmptyDOMElement()
-
-  rerender(
-    <GithubStars value={0}>
-      <GithubStarsNumber />
-    </GithubStars>,
-  )
+it('仓库星标直接使用导航栏的计数，减少动效时不滚动，零值也显示', () => {
+  const { container, rerender } = render(<StarCount stars={0} />)
 
   expect(screen.getByText('0')).toBeInTheDocument()
+  expect(container.querySelector('[data-slot=sliding-number]')).toBeNull()
+
+  rerender(<StarCount stars={123} />)
+  expect(screen.getByText('123')).toBeInTheDocument()
+
+  expect(
+    container.querySelector('[data-slot=github-stars-icon]'),
+  ).toHaveAttribute('data-complete', 'true')
+})
+
+it('普通动效下先显示滚动数字，星标按进度填充', () => {
   vi.mocked(useReducedMotion).mockReturnValue(false)
 
-  rerender(
-    <GithubStars value={0}>
-      <GithubStarsParticles data-testid='particle' side='right' count={4}>
-        <GithubStarsLogo />
-      </GithubStarsParticles>
-    </GithubStars>,
-  )
+  const { container } = render(<StarCount stars={42} />)
 
-  expect(screen.getAllByTestId('particle')).toHaveLength(4)
+  expect(
+    container.querySelectorAll('[data-slot=sliding-number-roller]'),
+  ).toHaveLength(2)
+
+  expect(
+    container.querySelector('[data-slot=github-stars-icon]'),
+  ).toHaveAttribute('data-complete', 'false')
 })
 
 it('滚动数字保留分组和小数位，同一目标所有位稳定后只通知一次', async () => {
@@ -147,24 +80,4 @@ it('滚动数字保留分组和小数位，同一目标所有位稳定后只通�
 
   rerender(view(1234.56))
   expect(complete).toHaveBeenCalledExactlyOnceWith(1234.56)
-})
-
-it('Slot 将子元素和外层引用绑定到同一节点，合并样式并在卸载清空引用', () => {
-  const internal = createRef<HTMLButtonElement>()
-  const outer = vi.fn()
-
-  const { unmount } = render(
-    <Slot ref={outer} className='outer' style={{ opacity: 0.8 }}>
-      <button ref={internal} className='inner' style={{ margin: 2 }}>
-        打开
-      </button>
-    </Slot>,
-  )
-
-  expect(outer).toHaveBeenCalledWith(internal.current)
-  expect(internal.current).toHaveClass('outer', 'inner')
-  expect(internal.current).toHaveStyle({ opacity: '0.8', margin: '2px' })
-  unmount()
-  expect(outer).toHaveBeenLastCalledWith(null)
-  expect(internal.current).toBeNull()
 })

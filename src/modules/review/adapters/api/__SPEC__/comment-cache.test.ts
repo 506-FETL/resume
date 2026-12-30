@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  deleteCommentCache,
+  invalidateCommentSnapshot,
   readCommentCache,
 } from '@/modules/review/application/comment-cache-service'
 import { createCommentCache } from '../../../application/cache'
@@ -118,21 +118,13 @@ test('缓存不落实时令牌，延迟快照不能回滚已读游标，已删�
   expect(await cache.readCommentCache(key)).toBeNull()
   await cache.writeCommentCache(key, snapshot)
 
-  const threadUpdate = cache.updateCommentCacheThreadReadCursor(
-    key,
-    'thread',
-    6,
-    3,
-  )
+  cache.persistCommentThreadReadCursor(key, 'thread', 6)
 
   expect(cache.readCommentThreadReadCursors(key)[0].lastReadEventSeq).toBe(6)
 
-  await Promise.all([
-    threadUpdate,
-    cache.updateCommentCacheReadCursor(key, 5),
-    cache.updateCommentCacheReadCursor(key, 2),
-    cache.writeCommentCache(key, snapshot),
-  ])
+  cache.persistCommentReadCursor(key, 5)
+  cache.persistCommentReadCursor(key, 2)
+  await cache.writeCommentCache(key, snapshot)
 
   const value = (await cache.readCommentCache(key))!.value
 
@@ -153,7 +145,8 @@ test('登出清除本账户所有版本，阻止排队中的旧写入复活，�
 
   for (const k of [key, { ...key, versionId: 4 }, other]) {
     await cache.writeCommentCache(k, snapshot)
-    await cache.updateCommentCacheThreadReadCursor(k, 'thread', 4)
+    cache.persistCommentReadCursor(k, 5)
+    cache.persistCommentThreadReadCursor(k, 'thread', 4)
   }
 
   const fence = cache.captureCommentCacheWriteFence()
@@ -162,6 +155,8 @@ test('登出清除本账户所有版本，阻止排队中的旧写入复活，�
   await cache.deleteCommentCacheForPrincipal(key.principalKey)
   expect(await queued).toBe(false)
   expect(await cache.writeCommentCache(key, snapshot, fence)).toBe(false)
+  expect(cache.readCommentReadCursor(key)).toBe(0)
+  expect(cache.readCommentReadCursor(other)).toBe(5)
   expect(cache.readCommentThreadReadCursors(key)).toEqual([])
   expect(cache.readCommentThreadReadCursors(other)).toHaveLength(1)
   expect([...entries.keys()]).toEqual([serializeCommentCacheKey(other)])
@@ -183,9 +178,9 @@ test('本地已读领先时在联网后补报，删除无效线程，写操作�
 
   cache.rememberCommentVersionHint(owner, 3)
   await cache.writeCommentCache(key, bootstrap())
-  await cache.updateCommentCacheReadCursor(key, 5)
-  await cache.updateCommentCacheThreadReadCursor(key, 'thread', 6)
-  await cache.updateCommentCacheThreadReadCursor(key, 'removed', 2)
+  cache.persistCommentReadCursor(key, 5)
+  cache.persistCommentThreadReadCursor(key, 'thread', 6)
+  cache.persistCommentThreadReadCursor(key, 'removed', 2)
   await hydrateCache()
   expect(store.getState().lastReadEventSeq).toBe(5)
 
@@ -213,13 +208,42 @@ test('本地已读领先时在联网后补报，删除无效线程，写操作�
   expect(live).toHaveBeenCalledTimes(2)
 })
 
-test('分享访问跳过历史正文缓存，不把新的可见正文写回同版本缓存', async () => {
+test('本地缓存无法读取时直接使用在线评论并连接实时更新', async () => {
   const { fetch } = network()
+  const store = createResumeCommentStore()
+  const live = vi.fn()
+
+  const flow = createCommentBootstrap(
+    new ResumeCommentClient(owner),
+    store,
+    () => false,
+    live,
+  )
+
+  fetch.mockResolvedValueOnce(response(raw))
+
+  const unavailable = vi
+    .spyOn((await cacheStorage.open())!, 'read')
+    .mockRejectedValue(new Error('无法读取 IndexedDB'))
+
+  try {
+    await flow.bootstrap()
+    expect(unavailable).not.toHaveBeenCalled()
+    expect(store.getState().orderedThreadIds).toEqual(['thread'])
+    expect(live).toHaveBeenCalledWith(raw.scopeRealtime)
+  } finally {
+    unavailable.mockRestore()
+  }
+})
+
+test('分享不读写协作正文，隐藏的讨论返回协作后仍能补报已读', async () => {
+  const { fetch, body } = network()
   const store = createResumeCommentStore()
   const client = new ResumeCommentClient({ ...share, commentsEnabled: false })
   const cacheKey = cache.deriveCommentCacheKey(share, undefined, 'me')!
 
   await cache.writeCommentCache(cacheKey, bootstrap())
+  cache.persistCommentThreadReadCursor(cacheKey, 'thread', 6)
 
   const flow = createCommentBootstrap(client, store, () => false, vi.fn())
 
@@ -237,6 +261,39 @@ test('分享访问跳过历史正文缓存，不把新的可见正文写回同�
   expect((await cache.readCommentCache(cacheKey))?.value.threads).toHaveLength(
     1,
   )
+
+  expect(fetch).toHaveBeenCalledOnce()
+
+  const collaborator = new ResumeCommentClient({
+    kind: 'collaborator',
+    userId: 'me',
+    versionId: 3,
+    sessionId: 'session',
+    resumeId: 'resume',
+    role: 'editor',
+    accessToken: 'test',
+  })
+
+  const returning = createResumeCommentStore()
+
+  fetch.mockResolvedValueOnce(response(raw)).mockResolvedValueOnce(response({}))
+
+  await createCommentBootstrap(
+    collaborator,
+    returning,
+    () => false,
+    vi.fn(),
+  ).bootstrap()
+
+  expect(returning.getState().threadReadStateById.thread.lastReadEventSeq).toBe(
+    6,
+  )
+
+  expect(body(2)).toMatchObject({
+    op: 'mark_thread_read',
+    threadId: 'thread',
+    eventSeq: 6,
+  })
 })
 
 test('引导请求未完成时失效的缓存不能被迟到回执重新写入', async () => {
@@ -260,7 +317,7 @@ test('引导请求未完成时失效的缓存不能被迟到回执重新写入',
 
   const pending = flow.bootstrap()
 
-  await deleteCommentCache(key)
+  invalidateCommentSnapshot(owner, bootstrap().scope)
   respond(response(raw))
   await pending
   expect(store.getState().scope?.id).toBe('scope')

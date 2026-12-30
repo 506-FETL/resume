@@ -150,6 +150,36 @@ test('本地规则已有相同目标时去重校对提示，按快照合并排�
   expect(check).toHaveBeenCalledOnce()
 })
 
+test('输入中间稿不序列化，停笔后只为最终正文计算一次检查签名', () => {
+  const { rerender } = renderHook(useResumeChecks)
+  const intermediate = snapshot('1234')
+  const final = snapshot('1234567')
+  const stringify = vi.spyOn(JSON, 'stringify')
+
+  io.form.getPersistedSnapshot.mockReturnValue(intermediate)
+  rerender()
+  io.form.getPersistedSnapshot.mockReturnValue(final)
+  rerender()
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === intermediate),
+  ).toHaveLength(0)
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === final),
+  ).toHaveLength(0)
+
+  act(() => {
+    vi.advanceTimersByTime(250)
+  })
+
+  act(() => checks.setState({ layoutIssues: [layout] }))
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === final),
+  ).toHaveLength(1)
+})
+
 test('连续修改时立即标记校对过期，停笔后只检查最终正文，不沿用旧排版和校对', async () => {
   const check = vi.spyOn(contentCheck, 'checkResume')
   const { rerender } = renderHook(useResumeChecks)

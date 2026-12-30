@@ -112,14 +112,3 @@ export class CreationWriteRejected extends Error {
     this.name = 'CreationWriteRejected'
   }
 }
-
-/** 仅表示本次调用在初次查询时终止，尚未尝试插入。 */
-export class CreationLookupFailedError extends Error {
-  constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : '创建前查询失败，请重试', {
-      cause,
-    })
-
-    this.name = 'CreationLookupFailedError'
-  }
-}

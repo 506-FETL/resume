@@ -106,7 +106,6 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
               accessibleScopes: [],
               lastReadEventSeq: 0,
               scopeRealtime: {
-                token: 'test',
                 topic: 'test',
                 expiresAt: new Date(Date.now() + 900000).toISOString(),
               },

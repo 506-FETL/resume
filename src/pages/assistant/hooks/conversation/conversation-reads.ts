@@ -1,5 +1,4 @@
 import { backgroundFailure } from '@/lib/diagnostics'
-import { create } from 'zustand'
 import type {
   ConversationCursor,
   ConversationPage,
@@ -10,43 +9,28 @@ import {
   resetConversationReads,
 } from '@/modules/assistant/application/conversations-service'
 import useUserStore from '@/modules/identity/store'
-import useAssistantStore, {
-  cancelActiveAssistantRun,
-} from '@/modules/assistant/store'
+import useAssistantStore from '@/modules/assistant/store'
 import { mergeConversations } from '@/modules/assistant/store/slices/history-slice'
 import { readLastConversationId } from '@/modules/assistant/store'
 
-export const useConversationReadScope = create(() => ({
-  owner: useUserStore.getState().currentUser?.id ?? null,
-  generation: 0,
-}))
-
 let appliedPage: ConversationPage | undefined
 
-useUserStore.subscribe((state) => {
-  const owner = state.currentUser?.id ?? null
-
-  if (owner === useConversationReadScope.getState().owner) return
+useUserStore.subscribe((state, previous) => {
+  if (state.accountRevision === previous.accountRevision) return
 
   appliedPage = undefined
   resetConversationReads()
-  cancelActiveAssistantRun()
   useAssistantStore.getState().setConversations([])
   useAssistantStore.getState().setConversationView(null, [], {})
 
   useAssistantStore.setState({
-    bootstrapGeneration: null,
+    bootstrapped: false,
     initializing: true,
     nextConversationCursor: null,
     loadingMoreConversations: false,
     searchOpen: false,
     conversationListError: false,
   })
-
-  useConversationReadScope.setState((scope) => ({
-    owner,
-    generation: scope.generation + 1,
-  }))
 })
 
 function preloadAssistantText() {
@@ -56,7 +40,7 @@ function preloadAssistantText() {
 }
 
 export function loadAssistantMessages(id: string, restore = false) {
-  const owner = useConversationReadScope.getState().owner
+  const owner = useUserStore.getState().currentUser?.id
 
   if (!owner) return Promise.reject(new Error('用户未登录'))
 
@@ -64,16 +48,15 @@ export function loadAssistantMessages(id: string, restore = false) {
 }
 
 export function preloadAssistantHistory() {
-  const { owner } = useConversationReadScope.getState()
+  const owner = useUserStore.getState().currentUser?.id
 
   if (!owner) return
 
   const active = useAssistantStore.getState()
 
-  const target =
-    active.bootstrapGeneration === null
-      ? readLastConversationId()
-      : active.activeConversationId
+  const target = !active.bootstrapped
+    ? readLastConversationId()
+    : active.activeConversationId
 
   Promise.allSettled([
     loadAssistantConversations(owner),
@@ -82,17 +65,17 @@ export function preloadAssistantHistory() {
 }
 
 export async function loadMoreConversations(cursor: ConversationCursor) {
-  const scope = useConversationReadScope.getState()
+  const owner = useUserStore.getState().currentUser?.id
   const state = useAssistantStore.getState()
 
-  if (!scope.owner || state.loadingMoreConversations) return
+  if (!owner || state.loadingMoreConversations) return
 
   useAssistantStore.setState({ loadingMoreConversations: true })
 
   try {
-    const page = await loadAssistantConversations(scope.owner, cursor)
+    const page = await loadAssistantConversations(owner, cursor)
 
-    if (scope !== useConversationReadScope.getState()) return
+    if (owner !== useUserStore.getState().currentUser?.id) return
 
     useAssistantStore.setState((current) => {
       if (current.nextConversationCursor !== cursor) return {}
@@ -106,7 +89,7 @@ export async function loadMoreConversations(cursor: ConversationCursor) {
       }
     })
   } finally {
-    if (scope === useConversationReadScope.getState())
+    if (owner === useUserStore.getState().currentUser?.id)
       useAssistantStore.setState({ loadingMoreConversations: false })
   }
 }
@@ -142,12 +125,12 @@ export function applyAssistantConversationPage(
 }
 
 export async function retryAssistantConversationList() {
-  const scope = useConversationReadScope.getState()
+  const owner = useUserStore.getState().currentUser?.id
   const state = useAssistantStore.getState()
 
-  if (!scope.owner || state.loadingConversations) return
+  if (!owner || state.loadingConversations) return
   if (
-    state.bootstrapGeneration === null &&
+    !state.bootstrapped &&
     state.bootstrapError &&
     !state.bootstrapError.conversationId
   ) {
@@ -159,12 +142,12 @@ export async function retryAssistantConversationList() {
   useAssistantStore.setState({ loadingConversations: true })
 
   try {
-    const page = await loadAssistantConversations(scope.owner)
+    const page = await loadAssistantConversations(owner)
 
-    if (scope === useConversationReadScope.getState())
+    if (owner === useUserStore.getState().currentUser?.id)
       applyAssistantConversationPage(page, true)
   } catch {
-    if (scope === useConversationReadScope.getState())
+    if (owner === useUserStore.getState().currentUser?.id)
       useAssistantStore.setState({
         loadingConversations: false,
         conversationListError: true,

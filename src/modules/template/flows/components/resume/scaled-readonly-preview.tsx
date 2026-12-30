@@ -1,11 +1,13 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
-import { useResumeStyles } from '@/modules/resume/rich-text/hooks/use-resume-styles'
 import type { Ref } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
-import { memo, useLayoutEffect } from 'react'
+import {
+  normalizeResumeAppearance,
+  type ResumeAppearanceConfig,
+} from '@/modules/resume/contracts/schema/config/appearance'
+import { memo, useLayoutEffect, useMemo } from 'react'
 import { ResumeTemplateRuntime } from '@/modules/template/ui/runtime/ResumeTemplateRuntime'
 import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/schema/config/font'
@@ -41,7 +43,10 @@ function ScaledReadonlyPreview({
     assetUrls: suppliedAssetUrls,
   })
 
-  const { appearance: effectiveAppearance } = useResumeStyles(appearance)
+  const effectiveAppearance = useMemo(
+    () => normalizeResumeAppearance(appearance),
+    [appearance],
+  )
 
   const error = resource.status === 'error' ? resource.error.message : null
 
@@ -57,7 +62,21 @@ function ScaledReadonlyPreview({
     }
   }, [resource.status, error, onDocumentStateChange])
 
-  if (resource.status !== 'ready')
+  const resolved = resource.status === 'ready' ? resource.data : null
+
+  const content = useMemo(
+    () =>
+      resolved && {
+        data,
+        definition: resolved,
+        appearance: effectiveAppearance,
+        projectionReferenceDate,
+        assetUrls,
+      },
+    [data, resolved, effectiveAppearance, projectionReferenceDate, assetUrls],
+  )
+
+  if (!content)
     return (
       <div className='mx-auto w-full max-w-[794px]'>
         <TemplateResourceStatus error={error ?? undefined} onRetry={retry} />
@@ -66,26 +85,15 @@ function ScaledReadonlyPreview({
 
   return (
     <ScaledResumeDocument
-      definition={resource.data}
+      definition={content.definition}
       appearance={effectiveAppearance}
-      contentVersion={JSON.stringify([
-        data,
-        resource.data,
-        effectiveAppearance,
-        projectionReferenceDate,
-      ])}
+      contentVersion={content}
       documentRef={documentRef}
       sourceRef={sourceRef}
       onStateChange={onDocumentStateChange}
       className={className}
     >
-      <ResumeTemplateRuntime
-        data={data}
-        definition={resource.data}
-        appearance={effectiveAppearance}
-        projectionReferenceDate={projectionReferenceDate}
-        assetUrls={assetUrls}
-      />
+      <ResumeTemplateRuntime {...content} />
     </ScaledResumeDocument>
   )
 }

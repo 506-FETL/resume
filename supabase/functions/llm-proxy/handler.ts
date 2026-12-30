@@ -8,7 +8,7 @@ import {
   OPERATION,
   MAX_BODY_BYTES,
 } from './protocol/constants.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createAdminClient } from './client.ts'
 import { createQuotaLedger, quotaHeaders } from './settlement/ledger.ts'
 import type { ReservationResult } from './protocol/types.ts'
@@ -24,25 +24,14 @@ import { createCompleteResponse } from './response/complete-response.ts'
 import { createStreamingResponse } from './response/streaming-response.ts'
 
 export async function handleLLMRequest(request: Request) {
-  const context = createRequestContext(request, FUNCTION_NAME, 'allowlist')
+  const context = createRequestContext(request, FUNCTION_NAME)
 
   if (request.method === 'OPTIONS') {
-    const response = corsPreflightResponse(request, 'allowlist')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', context.requestId)
 
     return response
-  }
-  if (!isOriginAllowed(request, 'allowlist')) {
-    context.log({
-      level: 'warn',
-      event: 'request_rejected',
-      operation: OPERATION,
-      status: 403,
-      errorCode: 'origin_forbidden',
-    })
-
-    return context.json({ error: 'origin_forbidden' }, 403)
   }
   if (request.method !== 'POST')
     return context.json({ error: 'not_found' }, 404)

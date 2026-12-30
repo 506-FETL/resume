@@ -49,7 +49,6 @@ export type CommentAccessContext =
 export interface CommentRealtimeAccess {
   topic: string
   expiresAt: string
-  token: string
 }
 
 export interface CommentScopeSnapshot {
@@ -64,7 +63,6 @@ export interface CommentScopeSnapshot {
 
 export interface CommentBootstrapResult extends CommentScopeSnapshot {
   scopeRealtime: CommentRealtimeAccess
-  ownerRealtime: CommentRealtimeAccess | null
 }
 
 // 只投影可展示和缓存的评论事实，实时订阅凭据由连接持有。
@@ -128,14 +126,10 @@ export interface CommentResponseTelemetry {
   clientDurations: Partial<Record<CommentBootstrapClientStage, number>>
 }
 
-export interface CommentApiSuccess<
-  T,
-  TTelemetry extends CommentResponseTelemetry | null =
-    CommentResponseTelemetry | null,
-> {
+export interface CommentApiSuccess<T> {
   data: T
   eventSeq: number
   requestId: string | null
   serverTiming: string | null
-  telemetry: TTelemetry
+  telemetry: CommentResponseTelemetry | null
 }

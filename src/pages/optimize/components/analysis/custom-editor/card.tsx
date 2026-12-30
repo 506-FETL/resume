@@ -247,6 +247,7 @@ function SuggestionEditCard({
           >
             <ValueEditor
               value={internalValue}
+              kind={suggestion.kind}
               valueType={suggestion.valueType}
               onChange={handleValueChange}
             />
@@ -303,10 +304,12 @@ function SuggestionEditCard({
 
 export function ValueEditor({
   value,
+  kind,
   valueType,
   onChange,
 }: {
   value: AfterValue
+  kind?: Suggestion['kind']
   valueType: ValueType
   onChange: (newValue: AfterValue) => void
 }) {
@@ -336,8 +339,6 @@ export function ValueEditor({
     )
   }
 
-  const detectedType = detectValueType(value)
-
   if (valueType === 'html_string') {
     return (
       <SimpleEditor
@@ -347,7 +348,12 @@ export function ValueEditor({
     )
   }
 
-  const Editor = EDITOR_MAP[detectedType]
+  const editorType =
+    kind === 'normalize_date' || valueType === 'date_range'
+      ? 'date_range'
+      : detectValueType(value)
+
+  const Editor = EDITOR_MAP[editorType]
 
   if (Editor) {
     return <Editor value={value} onChange={onChange} />

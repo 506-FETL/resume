@@ -15,16 +15,16 @@ import {
   CONVERSATION_SEARCH_MIN_LENGTH,
 } from '../../const'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import { useConversationReadScope } from '../../hooks/conversation/conversation-reads'
+import useUserStore from '@/modules/identity/store'
 import { useConversationSearch } from '../../hooks/conversation/use-conversation-search'
 import useAssistantStore from '@/modules/assistant/store'
 import SearchEmpty from './search-empty'
 import ConversationSearchResult from './search-result'
 
 export default function ConversationSearch() {
-  const generation = useConversationReadScope((scope) => scope.generation)
+  const owner = useUserStore((state) => state.currentUser?.id)
 
-  return <SearchDialog key={generation} />
+  return <SearchDialog key={owner} />
 }
 
 function SearchDialog() {
@@ -55,7 +55,6 @@ function SearchDialog() {
     loadingMore,
     loadMore,
     retry,
-    reset,
   } = useConversationSearch(searchOpen)
 
   const normalizedQuery = query.trim()
@@ -64,10 +63,10 @@ function SearchDialog() {
   useEffect(() => {
     if (searchOpen) return
 
-    const timer = window.setTimeout(reset, 200)
+    const timer = window.setTimeout(() => setQuery(''), 200)
 
     return () => window.clearTimeout(timer)
-  }, [reset, searchOpen])
+  }, [setQuery, searchOpen])
 
   return (
     <CommandDialog

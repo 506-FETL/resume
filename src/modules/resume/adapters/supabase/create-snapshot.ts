@@ -1,5 +1,6 @@
 import { resumeChanges } from '@/modules/resume/application/changes'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
+import { CreationWriteRejected } from '@/modules/resume/creation/contracts/creation'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { renderFields, readRenderedSnapshot } from './render-record'
@@ -41,7 +42,13 @@ export async function findPreparedCloudResume(prepared: CreationTarget) {
 export async function createResumeFromSnapshot(
   prepared: PreparedResumeCreation,
 ) {
-  const user = await assertCreationOwner(prepared)
+  const user = await assertCreationOwner(prepared).catch((cause) => {
+    // 此时还没发出 INSERT，允许修复登录状态后重新提交。
+    throw new CreationWriteRejected(
+      cause instanceof Error ? cause.message : '无法确认登录状态，请重试',
+      cause,
+    )
+  })
 
   const fields = renderFields(prepared.snapshot)
 

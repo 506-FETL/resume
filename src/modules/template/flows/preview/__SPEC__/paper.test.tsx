@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
+import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { EditorOpening } from '../components/editor-opening'
 import ResumeFocusPreview from '../components/resume-focus-preview'
 import PreviewGenerator from '../components/resume-focus-preview/preview-generator'
+import ScaledReadonlyPreview from '../../components/resume/scaled-readonly-preview'
+import ScaledResumeDocument from '@/modules/template/ui/pagination/scaled-resume-document'
+import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import { warmPreviewFont } from '@/modules/template/ui/preview/preview-font'
 import { resumePreviewKey } from '../preview-types'
 
@@ -12,7 +16,7 @@ const { settings, retryTemplate, preview, release } = vi.hoisted(() => {
   const release = vi.fn()
 
   return {
-    settings: { error: false, page: true, resumeId: 'r' },
+    settings: { error: false, page: true, resumeId: 'r', definition: {} },
     retryTemplate: vi.fn(),
     preview: {
       acquire: vi.fn(() => release),
@@ -37,7 +41,7 @@ vi.mock(
     useResolvedResumeTemplate: () => ({
       resource: settings.error
         ? { status: 'error', error: new Error('模板读取失败') }
-        : { status: 'ready', data: {} },
+        : { status: 'ready', data: settings.definition },
       retry: retryTemplate,
     }),
   }),
@@ -47,12 +51,12 @@ vi.mock('@/modules/template/ui/runtime/ResumeTemplateRuntime', () => ({
   ResumeTemplateRuntime: () => null,
 }))
 
-vi.mock('@/modules/template/ui/runtime/context/resume-data-context', () => ({
-  buildTemplateResumeData: () => ({}),
+vi.mock('@/modules/template/ui/pagination/scaled-resume-document', () => ({
+  default: vi.fn(() => null),
 }))
 
-vi.mock('@/modules/resume/contracts/schema/config/appearance', () => ({
-  normalizeResumeAppearance: () => ({}),
+vi.mock('@/modules/template/ui/runtime/context/resume-data-context', () => ({
+  buildTemplateResumeData: () => ({}),
 }))
 
 vi.mock('@/modules/template/ui/pagination/canonical-paged-document', () => ({
@@ -69,7 +73,8 @@ vi.mock('@/modules/template/ui/pagination/canonical-paged-document', () => ({
       <div ref={sourceRef} data-source='' />
       {settings.page && (
         <div data-resume-page='' style={{ width: 700, height: 990 }}>
-          <img src='blob:one' alt='头像' />
+          <img src='blob:one' alt='头像' title='示例 blob:one' />
+          <span title='blob:说明'>简历</span>
           <img src='blob:one' alt='头像副本' />
           <img src='blob:two' alt='图标' />
           <div data-resume-comment-ui=''>不应出现的评论</div>
@@ -100,6 +105,7 @@ const props = () => ({
 const revoke = vi.fn()
 
 beforeEach(() => {
+  settings.definition = {}
   settings.error = false
   settings.page = true
   settings.resumeId = 'r'
@@ -148,9 +154,64 @@ test('只捕获一次纸张，去掉评论并按原地址去重，缓存独立�
   })
 
   expect(paper.html).not.toContain('评论')
+  expect(paper.html).toContain('title="示例 blob:one"')
+  expect(paper.html).toContain('title="blob:说明"')
   expect(paper.html.match(/blob:owned1/g)).toHaveLength(2)
   expect(fetch).toHaveBeenCalledTimes(2)
   expect(revoke).not.toHaveBeenCalled()
+})
+
+test('预览分页不序列化模板正文', () => {
+  const toJSON = vi.fn()
+
+  settings.definition = { toJSON }
+
+  const input = props()
+  const { rerender } = render(<PreviewGenerator {...input} />)
+
+  rerender(<PreviewGenerator {...input} retry={false} />)
+  expect(toJSON).not.toHaveBeenCalled()
+})
+
+test('只读预览的样式类变化复用分页，正文、外观、日期和模板变更各自触发更新', () => {
+  const toJSON = vi.fn()
+  const data = { toJSON } as unknown as TemplateResumeData
+  const spacing = { ...DEFAULT_RESUME_APPEARANCE.spacing, pageMargin: 28 }
+
+  const input = {
+    data,
+    appearance: { spacing },
+    projectionReferenceDate: '2026-12-23',
+  }
+
+  const { rerender } = render(<ScaledReadonlyPreview {...input} />)
+
+  const page = () => vi.mocked(ScaledResumeDocument).mock.lastCall![0]
+  const version = () => page().contentVersion
+
+  const initial = version()
+
+  expect(page().appearance).toEqual({ ...DEFAULT_RESUME_APPEARANCE, spacing })
+  expect(initial).toMatchObject({ appearance: page().appearance })
+  rerender(<ScaledReadonlyPreview {...input} className='visible' />)
+  expect(version()).toBe(initial)
+
+  for (const [index, change] of [
+    { data: { ...data } },
+    { appearance: {} },
+    { projectionReferenceDate: '2026-12-24' },
+    { definition: {} },
+  ].entries()) {
+    const previous = version()
+
+    if (change.definition) settings.definition = change.definition
+    else Object.assign(input, change)
+
+    rerender(<ScaledReadonlyPreview {...input} className={String(index)} />)
+    expect(version()).not.toBe(previous)
+  }
+
+  expect(toJSON).not.toHaveBeenCalled()
 })
 
 test('第二张图片读取失败只释放已经复制的第一张，不缓存不完整预览', async () => {

@@ -94,6 +94,7 @@ test('从工作台进入只消费检查参数，提交时重新检查最新快�
   })
 
   expect(screen.getByTestId('query').textContent).toBe('?jobId=j')
+  expect(api.check).not.toHaveBeenCalled()
 
   api.check.mockImplementationOnce(() => {
     throw Error()
@@ -137,6 +138,8 @@ test('分页未准备好时保留格式选择，禁止提交', async () => {
 })
 
 test('退出弹窗后定位本轮未核实的第一处示例', async () => {
+  checks.setState({ snapshotSignature: 'older' })
+
   api.check.mockReturnValue({
     issues: [
       {

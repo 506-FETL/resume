@@ -1,9 +1,5 @@
-import { isCancelledError } from '@tanstack/react-query'
-import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import type {
-  AdvancedToolKey,
-  ResumeToolContext,
-} from '@/modules/optimization/ui/tools/types'
+import { createReviewSource } from './review-source'
+import type { AdvancedToolKey } from '@/modules/optimization/ui/tools/types'
 import type { AtsProgress } from '../types'
 import { toast } from 'sonner'
 import { create } from 'zustand'
@@ -18,6 +14,7 @@ const INITIAL_PROGRESS: AtsProgress = { status: 'idle' }
 interface AtsStore
   extends
     AtsReportsState,
+    ReturnType<typeof createReviewSource>,
     ReturnType<typeof createAtsReports>,
     ReturnType<typeof createAtsResumeOptions> {
   // Analysis state
@@ -35,113 +32,12 @@ interface AtsStore
 
   advancedToolActiveTool: AdvancedToolKey | null
   advancedToolOpen: boolean
-  advancedToolLoadingContext: boolean
-  advancedToolResumeContext: ResumeToolContext | null
-  advancedToolContextSource: string | null
-  loadAdvancedToolContext: (
-    source: string,
-    force?: boolean,
-  ) => Promise<ResumeToolContext | null>
-  resetToolContext: () => void
-  invalidateToolContext: () => void
   setAdvancedToolActiveTool: (tool: AdvancedToolKey | null) => void
   setAdvancedToolOpen: (open: boolean) => void
-  setAdvancedToolLoadingContext: (loading: boolean) => void
-  setAdvancedToolResumeContext: (context: ResumeToolContext | null) => void
 }
 
 const useAtsStore = create<AtsStore>()((set, get) => {
   const reportActions = createAtsReports(set, get)
-  let activeToolKey: string | null = null
-
-  const loadAdvancedToolContext = (
-    source: string,
-    force = false,
-  ): Promise<ResumeToolContext | null> => {
-    const {
-      selectedResumeId: resumeId,
-      selectedResumeType: resumeType,
-      currentAtsConfig,
-      advancedToolResumeContext: cached,
-    } = get()
-
-    if (!resumeId || !resumeType)
-      return Promise.reject(new Error('请先在上方选择要处理的简历'))
-
-    const atsConfig =
-      currentAtsConfig?.resume_id === resumeId ? currentAtsConfig : null
-
-    const key = JSON.stringify([resumeId, resumeType, source])
-
-    activeToolKey = key
-
-    if (
-      !force &&
-      source &&
-      cached?.resumeId === resumeId &&
-      cached.resumeType === resumeType &&
-      get().advancedToolContextSource === source
-    ) {
-      const context =
-        cached.atsConfig === atsConfig ? cached : { ...cached, atsConfig }
-
-      if (context !== cached) set({ advancedToolResumeContext: context })
-
-      return Promise.resolve(context)
-    }
-
-    const isCurrent = reportActions.isReportAccountCurrent()
-
-    const queryKey = [
-      'ats-tools',
-      useUserStore.getState().currentUser?.id,
-      resumeId,
-      resumeType,
-      source,
-    ]
-
-    return client
-      .fetchQuery({
-        queryKey,
-        staleTime: force || !source ? 0 : undefined,
-        queryFn: async () => {
-          const { fetchResumeDataForAnalysis } =
-            await import('../utils/resume-data')
-
-          return fetchResumeDataForAnalysis(resumeId, resumeType === 'offline')
-        },
-      })
-      .then((resume) => {
-        if (
-          !isCurrent() ||
-          activeToolKey !== key ||
-          get().selectedResumeId !== resumeId ||
-          get().selectedResumeType !== resumeType
-        )
-          return null
-
-        const report = get().currentAtsConfig
-
-        const context = {
-          resumeId,
-          resumeType,
-          resume,
-          atsConfig: report?.resume_id === resumeId ? report : null,
-        }
-
-        set({
-          advancedToolResumeContext: context,
-          advancedToolContextSource: source,
-        })
-
-        return context
-      })
-      .catch((error) => {
-        if (!isCurrent() || isCancelledError(error)) return null
-
-        throw error
-      })
-  }
 
   const setAnalysisState = (newState: Partial<AtsProgress>) => {
     set((state) => ({
@@ -261,36 +157,19 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     setAnalysisOpen: (analysisOpen) => set({ analysisOpen }),
 
     ...reportActions,
+    ...createReviewSource(get),
     ...createAtsResumeOptions(set, get),
     startAnalysis,
 
     writingDrafts: {},
     advancedToolActiveTool: null,
     advancedToolOpen: false,
-    advancedToolLoadingContext: false,
-    advancedToolResumeContext: null,
-    advancedToolContextSource: null,
     setWritingDraft: (key, text) =>
       set((state) => ({
         writingDrafts: { ...state.writingDrafts, [key]: text },
       })),
-    loadAdvancedToolContext,
-    invalidateToolContext: () => {
-      activeToolKey = null
-      client.removeQueries({ queryKey: ['ats-tools'] })
-      set({ advancedToolContextSource: null })
-    },
-    resetToolContext: () => {
-      activeToolKey = null
-      client.removeQueries({ queryKey: ['ats-tools'] })
-      set({ advancedToolResumeContext: null, advancedToolContextSource: null })
-    },
     setAdvancedToolActiveTool: (tool) => set({ advancedToolActiveTool: tool }),
     setAdvancedToolOpen: (open) => set({ advancedToolOpen: open }),
-    setAdvancedToolLoadingContext: (loading) =>
-      set({ advancedToolLoadingContext: loading }),
-    setAdvancedToolResumeContext: (context) =>
-      set({ advancedToolResumeContext: context }),
   }
 })
 
@@ -307,8 +186,6 @@ useUserStore.subscribe((state, previous) => {
     writingDrafts: {},
     advancedToolActiveTool: null,
     advancedToolOpen: false,
-    advancedToolLoadingContext: false,
-    advancedToolResumeContext: null,
   })
 })
 
@@ -322,12 +199,7 @@ subscribeResumeReadChanges((resumeId, receipt) => {
 
   state.invalidateResumeOptions(resumeId, confirmed)
 
-  if (
-    !resumeId ||
-    state.selectedResumeId === resumeId ||
-    state.advancedToolResumeContext?.resumeId === resumeId
-  )
-    state.invalidateToolContext()
+  if (!confirmed) state.invalidateToolContext(resumeId)
 })
 
 export default useAtsStore

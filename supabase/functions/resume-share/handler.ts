@@ -7,10 +7,10 @@ import { readPublicShare } from './reader/public-read.ts'
 import { SupabaseAuthenticationError } from '../shared/auth/supabase-auth.ts'
 
 export async function handleShareRequest(req: Request) {
-  const context = createRequestContext(req, 'resume-share', 'public')
+  const context = createRequestContext(req, 'resume-share')
 
   if (req.method === 'OPTIONS') {
-    const response = corsPreflightResponse(req, 'public')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', context.requestId)
 

@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateSwitchStore as picker } from '../../../template-switch/store'
 import { useResumeReviewStore as review } from '../../../review-store'
 import DialogBody from '../components/dialog-body'
+import { useTemplateSwitchSession } from '../../../hooks/templates/use-template-switch-session'
 
 const data = vi.hoisted(() => {
   const template = {
@@ -136,6 +144,37 @@ afterEach(() => {
   useResumeStore.setState(useResumeStore.getInitialState(), true)
   picker.setState(picker.getInitialState(), true)
   review.setState({ active: false })
+})
+
+test('模板弹窗关闭时不订阅编辑，打开时仅同步模板和文档切换', () => {
+  state().closeDialog()
+
+  const synchronize = vi.spyOn(state(), 'synchronizeSession')
+  const { unmount } = renderHook(useTemplateSwitchSession)
+
+  act(() =>
+    useResumeStore.setState({ basics: { ...form().basics, name: '输入' } }),
+  )
+
+  expect(synchronize).not.toHaveBeenCalled()
+
+  act(() => {
+    state().openDialog()
+  })
+
+  synchronize.mockClear()
+
+  act(() =>
+    useResumeStore.setState({ basics: { ...form().basics, name: '编辑' } }),
+  )
+
+  expect(synchronize).not.toHaveBeenCalled()
+  act(() => useResumeStore.setState({ templateBinding: candidate }))
+  expect(state().conflictBinding).toEqual(candidate)
+  act(() => useResumeStore.setState({ currentResumeId: 'another' }))
+  expect(state().open).toBe(false)
+  unmount()
+  synchronize.mockRestore()
 })
 
 test('新旧版本并列，排版失败可以重试，成功后允许放大、应用和撤销', () => {

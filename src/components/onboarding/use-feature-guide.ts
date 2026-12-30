@@ -1,4 +1,3 @@
-import type { Driver } from 'driver.js/headless'
 import {
   useCallback,
   useEffect,
@@ -13,7 +12,7 @@ import { findGuideTarget, useGuideAnchor } from './use-guide-anchor'
 import type { FeatureGuideOptions, GuideController } from './types'
 
 export function useFeatureGuide(options: FeatureGuideOptions): GuideController {
-  const { id, enabled, contextKey } = options
+  const { id, enabled, contextKey, steps } = options
   const sessionId = useId()
   const account = useUserStore((state) => state.currentUser?.id ?? 'guest')
   const authKnown = useUserStore((state) => state.authStatus !== 'unknown')
@@ -22,70 +21,120 @@ export function useFeatureGuide(options: FeatureGuideOptions): GuideController {
     state.dismissed[account]?.includes(id),
   )
 
-  const occupied = useFeatureGuidesStore((state) =>
-    Boolean(state.active && state.active.session !== sessionId),
-  )
-
-  const optionsRef = useRef(options)
-  const driverRef = useRef<Driver | null>(null)
-  const stopReasonRef = useRef<'dismiss' | 'context'>('context')
-  const busyRef = useRef(false)
-  const [active, setActive] = useState(false)
-  const [highlighted, setHighlighted] = useState<HTMLElement | null>(null)
-  const [index, setIndex] = useState(0)
-  const [targetIndex, setTargetIndex] = useState(0)
+  const current = useFeatureGuidesStore((state) => state.active)
+  const occupied = !!current && current.session !== sessionId
+  const eligible = enabled && authKnown && !occupied && !dismissed
+  const active = eligible && current?.session === sessionId
+  const index = active ? current.step : 0
+  const anchor = useGuideAnchor(steps[index].target, eligible, id, index)
   const [presentedIndex, setPresentedIndex] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [focusStep, setFocusStep] = useState(false)
-
-  const step = options.steps[targetIndex] ?? options.steps[0]
-  const eligible = enabled && authKnown && !occupied && !dismissed
-  const anchor = useGuideAnchor(step.target, eligible, id, targetIndex)
-
-  const target =
-    anchor.target ??
-    (anchor.pending &&
-    highlighted?.isConnected &&
-    highlighted.matches(step.target)
-      ? highlighted
-      : null)
-
-  const canStart = eligible && (active || Boolean(anchor.target))
   const entryRef = useRef<HTMLElement | null>(null)
-
-  if (targetIndex === 0 && anchor.target) entryRef.current = anchor.target
-
-  const interrupt = useCallback(() => driverRef.current?.destroy(), [])
+  const optionsRef = useRef(options)
 
   optionsRef.current = options
 
-  const ready = useCallback(() => {
-    busyRef.current = false
-    setBusy(false)
-  }, [])
+  // 下一步可能先打开抽屉或挂载选区。保留上一步卡片，等新目标出现后再移动。
+  const previousAnchorRef = useRef<{
+    target: HTMLElement
+    index: number
+  } | null>(null)
+
+  const previousAnchor = previousAnchorRef.current
+
+  const waiting =
+    active &&
+    !anchor.target &&
+    !!previousAnchor &&
+    previousAnchor.index !== index
+
+  const target = waiting ? previousAnchor.target : anchor.target
+  const targetIndex = waiting ? previousAnchor.index : index
+
+  const suspended =
+    !enabled || occupied || anchor.blocked || (active && !target)
+
+  useLayoutEffect(() => {
+    if (!anchor.target) return
+    if (index === 0) entryRef.current = anchor.target
+
+    previousAnchorRef.current = { target: anchor.target, index }
+
+    if (!active) useFeatureGuidesStore.getState().move(id, sessionId, 0)
+  }, [active, anchor.target, id, index, sessionId])
+
+  useLayoutEffect(() => {
+    if (!suspended) return
+
+    setPresentedIndex(null)
+    setFocusStep(false)
+  }, [suspended])
+
+  const stop = useCallback(
+    (reason: 'dismiss' | 'context') => {
+      const store = useFeatureGuidesStore.getState()
+
+      if (store.active?.session !== sessionId) return
+
+      previousAnchorRef.current = null
+      setPresentedIndex(null)
+      setBusy(false)
+      setFocusStep(false)
+      store.release()
+      optionsRef.current.onStop?.(reason)
+    },
+    [sessionId],
+  )
+
+  const interrupt = useCallback(() => stop('context'), [stop])
+  const ready = useCallback(() => setBusy(false), [])
+
+  useLayoutEffect(
+    () => interrupt,
+    [account, contextKey, eligible, id, interrupt],
+  )
+
+  useEffect(() => {
+    if (!waiting) return
+
+    const timer = setTimeout(interrupt, 6000)
+
+    return () => clearTimeout(timer)
+  }, [waiting, interrupt])
 
   const close = useCallback(() => {
-    stopReasonRef.current = 'dismiss'
-
     if (isGuideUi(document.activeElement)) {
-      const entry = entryRef.current?.isConnected
+      const trigger = entryRef.current?.isConnected
         ? entryRef.current
         : findGuideTarget(optionsRef.current.steps[0].target)
 
-      entry?.focus({
-        preventScroll: true,
-      })
+      trigger?.focus({ preventScroll: true })
     }
 
     useFeatureGuidesStore.getState().dismiss(account, id)
-    driverRef.current?.destroy()
-  }, [account, id])
+    stop('dismiss')
+  }, [account, id, stop])
 
   const changeStep = useCallback(
     (direction: 1 | -1) => {
-      const tour = driverRef.current
+      const store = useFeatureGuidesStore.getState()
 
-      if (!tour || busyRef.current) return
+      if (store.active?.session !== sessionId) return
+
+      const currentIndex = store.active.step
+      const nextIndex = currentIndex + direction
+      const { steps, prepare } = optionsRef.current
+
+      if (nextIndex < 0) return
+      if (
+        direction === 1 &&
+        (nextIndex >= steps.length || steps[currentIndex].terminal)
+      ) {
+        close()
+
+        return
+      }
 
       if (isGuideUi(document.activeElement)) {
         setFocusStep(true)
@@ -95,136 +144,24 @@ export function useFeatureGuide(options: FeatureGuideOptions): GuideController {
           ?.focus({ preventScroll: true })
       }
 
-      const currentIndex = tour.getActiveIndex() ?? 0
-      const nextIndex = currentIndex + direction
-      const current = optionsRef.current
-
-      if (nextIndex < 0) return
-      if (
-        direction === 1 &&
-        (nextIndex >= current.steps.length ||
-          current.steps[currentIndex]?.terminal)
-      ) {
-        close()
+      if (prepare?.(nextIndex) === false) {
+        interrupt()
 
         return
       }
 
-      busyRef.current = true
-      setBusy(true)
+      setBusy(!!steps[nextIndex].animated)
       setPresentedIndex(null)
-
-      Promise.resolve()
-        .then(() => {
-          if (driverRef.current !== tour) return
-
-          useFeatureGuidesStore.getState().setStep(sessionId, nextIndex)
-
-          return current.prepare?.(nextIndex)
-        })
-        .then((continueTour) => {
-          if (driverRef.current !== tour) return
-          if (continueTour === false) {
-            interrupt()
-
-            return
-          }
-
-          setIndex(nextIndex)
-          tour.moveTo(nextIndex)
-        })
-        .catch(() => {
-          if (driverRef.current === tour) interrupt()
-        })
+      store.move(id, sessionId, nextIndex)
     },
-    [close, interrupt, sessionId],
+    [close, id, interrupt, sessionId],
   )
 
   const next = useCallback(() => changeStep(1), [changeStep])
   const previous = useCallback(() => changeStep(-1), [changeStep])
 
-  useEffect(() => {
-    if (!canStart) return
-
-    let cancelled = false
-    let tour: Driver | null = null
-    const state = useFeatureGuidesStore.getState()
-
-    if (!state.claim(id, sessionId)) return
-
-    const stop = () => {
-      if (driverRef.current !== tour) return
-
-      driverRef.current = null
-      setHighlighted(null)
-      setActive(false)
-      setIndex(0)
-      setTargetIndex(0)
-      setPresentedIndex(null)
-      ready()
-      optionsRef.current.onStop?.(stopReasonRef.current)
-      useFeatureGuidesStore.getState().release(sessionId)
-    }
-
-    import('driver.js/headless')
-      .then(({ driver }) => {
-        if (cancelled) return
-
-        tour = driver({
-          scrollIntoView: false,
-          steps: optionsRef.current.steps.map((step, i) => ({
-            element: () =>
-              i === 0 && entryRef.current?.isConnected
-                ? entryRef.current
-                : findGuideTarget(step.target)!,
-          })),
-          waitForElement: 6000,
-          onHighlighted: (element, _step, { index: currentIndex }) => {
-            if (cancelled || !(element instanceof HTMLElement)) return
-
-            setHighlighted(element)
-            setIndex(currentIndex ?? 0)
-            setTargetIndex(currentIndex ?? 0)
-            setActive(true)
-
-            if (!optionsRef.current.steps[currentIndex ?? 0]?.animated) ready()
-          },
-          onElementMissing: () => tour?.destroy(),
-          onDestroyed: stop,
-        })
-
-        driverRef.current = tour
-        stopReasonRef.current = 'context'
-        setIndex(0)
-        setPresentedIndex(null)
-        setFocusStep(false)
-        ready()
-        tour.drive()
-      })
-      .catch(() => useFeatureGuidesStore.getState().release(sessionId))
-
-    return () => {
-      cancelled = true
-      tour?.destroy()
-      useFeatureGuidesStore.getState().release(sessionId)
-    }
-  }, [account, canStart, contextKey, id, ready, sessionId])
-
-  const suspended =
-    !enabled ||
-    occupied ||
-    anchor.blocked ||
-    (active && !dismissed && !target && index === targetIndex)
-
-  useLayoutEffect(() => {
-    if (!suspended) return
-
-    setPresentedIndex(null)
-    setFocusStep(false)
-  }, [suspended])
-
   return {
-    active: active && !dismissed,
+    active,
     target,
     blocked: anchor.blocked,
     suspended,
@@ -232,10 +169,10 @@ export function useFeatureGuide(options: FeatureGuideOptions): GuideController {
     index,
     targetIndex,
     presentedIndex,
-    busy,
+    busy: busy || waiting,
     focusStep,
-    step,
-    count: options.steps.length,
+    step: steps[targetIndex],
+    count: steps.length,
     next,
     previous,
     presented: setPresentedIndex,

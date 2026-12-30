@@ -21,18 +21,18 @@ import SubmissionFileRow from '../submission-file-row'
 
 const Preview = deferDialog(() => import('../submission-preview'), '投递原件')
 
-const Correction = deferDialog(
+const Submission = deferDialog(
   () => import('../submission-dialog'),
-  '更正投递记录',
+  '投递记录',
   'SubmissionForm',
 )
 
 export default function SubmissionList({
   jobId,
-  onViewDetails,
+  compact = false,
 }: {
   jobId: string
-  onViewDetails?: () => void
+  compact?: boolean
 }) {
   const {
     reduce,
@@ -43,8 +43,9 @@ export default function SubmissionList({
     legacyTriggerRef,
     viewing,
     setViewing,
-    materialEdit,
-    setMaterialEdit,
+    pending,
+    formTarget,
+    setFormTarget,
     details,
     setDetails,
     historyOpen,
@@ -58,11 +59,10 @@ export default function SubmissionList({
     primary,
     legacy,
     rows,
-    compact,
     history,
     historyError,
     choose,
-  } = useSubmissionList(jobId, onViewDetails)
+  } = useSubmissionList(jobId, compact)
 
   const readonlyRecord = (row: JobSubmission) => (
     <article
@@ -92,10 +92,20 @@ export default function SubmissionList({
       aria-label={compact ? '投递原件' : '投递详情'}
       className='min-w-0 space-y-4 px-1 py-1 outline-none'
     >
-      {!compact && (
+      {(!compact || pending) && (
         <div className='flex items-center justify-between gap-3'>
-          <h3 className='text-base font-semibold'>投递详情</h3>
-          {primary ? (
+          <h3 className='text-base font-semibold'>
+            {compact ? '投递原件' : '投递详情'}
+          </h3>
+          {pending ? (
+            <Button
+              ref={editTriggerRef}
+              size='sm'
+              onClick={() => setFormTarget(pending.target)}
+            >
+              继续核实
+            </Button>
+          ) : primary ? (
             <Button
               ref={editTriggerRef}
               size='sm'
@@ -108,12 +118,14 @@ export default function SubmissionList({
           ) : rows?.length === 0 && !resource.isFetching ? (
             <Button
               size='sm'
-              onClick={() =>
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true })
+
                 useTrackerStore
                   .getState()
                   .requestSubmission(jobId)
                   .catch(reportWorkflowDialogFailure)
-              }
+              }}
             >
               记录投递
             </Button>
@@ -122,18 +134,26 @@ export default function SubmissionList({
       )}
       <AnimatedContent
         animationKey={
-          readError
-            ? 'error'
-            : !rows
-              ? 'loading'
-              : primary
-                ? `primary-${primary.id}`
-                : rows.length
-                  ? 'resolve'
-                  : 'empty'
+          pending
+            ? 'pending'
+            : readError
+              ? 'error'
+              : !rows
+                ? 'loading'
+                : primary
+                  ? `primary-${primary.id}`
+                  : rows.length
+                    ? 'resolve'
+                    : 'empty'
         }
       >
-        {readError ? (
+        {pending ? (
+          <p role='status' className='text-sm text-muted-foreground'>
+            {pending.target.correctingRecord
+              ? '原件更正结果待核实'
+              : '投递保存结果待核实'}
+          </p>
+        ) : readError ? (
           <Alert variant='destructive'>
             <AlertTitle>
               {compact ? '投递原件加载失败' : '投递详情加载失败'}
@@ -177,8 +197,9 @@ export default function SubmissionList({
                 record={primary}
                 onPreview={() => setViewing({ record: primary })}
                 onCorrect={() =>
-                  setMaterialEdit({
-                    record: primary,
+                  setFormTarget({
+                    jobId,
+                    correctingRecord: primary,
                     requestId: crypto.randomUUID(),
                   })
                 }
@@ -370,23 +391,22 @@ export default function SubmissionList({
           )
         }
       </Preview>
-      <Correction
-        open={Boolean(materialEdit)}
-        onClose={() => setMaterialEdit(null)}
+      <Submission
+        open={Boolean(formTarget)}
+        onClose={() => setFormTarget(null)}
       >
         {(Content, opener) =>
-          materialEdit && (
+          formTarget && (
             <Content
-              key={materialEdit.requestId}
-              jobId={jobId}
-              requestId={materialEdit.requestId}
-              correctingRecord={materialEdit.record}
+              key={formTarget.requestId}
+              {...formTarget}
               opener={opener}
-              onClose={() => setMaterialEdit(null)}
+              fallbackFocus={() => editTriggerRef.current ?? sectionRef.current}
+              onClose={() => setFormTarget(null)}
             />
           )
         }
-      </Correction>
+      </Submission>
       {details && (
         <SubmissionDetails
           record={details}

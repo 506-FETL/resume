@@ -2,7 +2,7 @@ import type {
   ExampleRef,
   TemplateCatalogItem,
 } from '@/modules/template/contracts/source'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { creationDestination } from '@/modules/resume/creation/contracts/creation'
 import { preparationScope } from '@/lib/data/preparation-database'
@@ -26,8 +26,6 @@ export function useTemplateCreation(
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const pendingRef = useRef(false)
-  const mountedRef = useRef(true)
   const sessionRef = useRef(0)
   const template = catalogTemplateRef(item)
   const resourceKey = templateKey(template)
@@ -82,81 +80,32 @@ export function useTemplateCreation(
   })
 
   useLayoutEffect(() => {
-    sessionRef.current += 1
-    pendingRef.current = false
     setLoading(false)
     setError(null)
-  }, [key, previewOpen, authStatus, accountRevision])
 
-  useLayoutEffect(() => {
     if (details && previewOpen && authStatus !== 'unknown')
       useTemplateCreationDraftStore.getState().load(key)
-  }, [key, details, previewOpen, authStatus])
-
-  useEffect(() => {
-    mountedRef.current = true
-
-    const invalidate = () => {
-      sessionRef.current += 1
-      pendingRef.current = false
-      setLoading(false)
-      setError(null)
-    }
-
-    const unsubscribeUser = useUserStore.subscribe((next, previous) => {
-      if (
-        next.accountRevision !== previous.accountRevision ||
-        next.authStatus !== previous.authStatus
-      )
-        invalidate()
-    })
-
-    const unsubscribePage = useTemplatePageStore.subscribe((next, previous) => {
-      if (
-        next.previewOpen !== previous.previewOpen ||
-        next.previewStep !== previous.previewStep ||
-        next.previewTarget !== previous.previewTarget ||
-        next.selectedTemplateId !== previous.selectedTemplateId ||
-        next.selectedExamples !== previous.selectedExamples
-      )
-        invalidate()
-    })
 
     return () => {
-      mountedRef.current = false
-      unsubscribeUser()
-      unsubscribePage()
+      sessionRef.current += 1
     }
-  }, [])
+  }, [key, details, previewOpen, authStatus, accountRevision])
 
   const isExampleReady = (example: ExampleRef) =>
     definitionReady && exampleReady && exampleKey(example) === selectedKey
 
   async function create(example: ExampleRef) {
-    if (pendingRef.current || !ready || !details || !previewOpen) return
+    if (loading || !ready || !details || !previewOpen) return
 
     const session = sessionRef.current
 
-    const isCurrent = () => {
-      const user = useUserStore.getState()
-      const page = useTemplatePageStore.getState()
-
-      return (
-        mountedRef.current &&
-        sessionRef.current === session &&
-        user.accountRevision === accountRevision &&
-        (user.currentUser?.id ?? null) === ownerId &&
-        useTemplateCreationDraftStore.getState().key === key &&
-        page.previewOpen &&
-        page.previewStep === 'details' &&
-        page.selectedTemplateId === item.templateId &&
-        page.previewTarget?.currentVersion === item.currentVersion
-      )
-    }
+    const isCurrent = () =>
+      sessionRef.current === session &&
+      useUserStore.getState().accountRevision === accountRevision &&
+      useTemplateCreationDraftStore.getState().key === key
 
     if (!isCurrent()) return
 
-    pendingRef.current = true
     setLoading(true)
     setError(null)
 
@@ -182,10 +131,7 @@ export function useTemplateCreation(
       if (isCurrent())
         setError(reason instanceof Error ? reason.message : '创建失败，请重试')
     } finally {
-      if (isCurrent()) {
-        pendingRef.current = false
-        setLoading(false)
-      }
+      if (isCurrent()) setLoading(false)
     }
   }
 
@@ -194,7 +140,7 @@ export function useTemplateCreation(
 
     if (
       !operation ||
-      pendingRef.current ||
+      loading ||
       !state.ready ||
       state.key !== key ||
       state.draft.operation !== operation ||
@@ -204,7 +150,6 @@ export function useTemplateCreation(
 
     const session = sessionRef.current
 
-    pendingRef.current = true
     setLoading(true)
     setError(null)
 
@@ -213,10 +158,7 @@ export function useTemplateCreation(
     } catch {
       if (session === sessionRef.current) setError('无法结束本次创建，请重试。')
     } finally {
-      if (session === sessionRef.current) {
-        pendingRef.current = false
-        setLoading(false)
-      }
+      if (session === sessionRef.current) setLoading(false)
     }
   }
 

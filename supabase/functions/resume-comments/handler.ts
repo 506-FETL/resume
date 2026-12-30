@@ -1,5 +1,5 @@
 import { createCommentResponses } from './transport/response.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import {
   CommentApiError,
   readCommentOp,
@@ -20,17 +20,17 @@ import {
   assertResolvedSharePasswordGeneration,
 } from './bootstrap/bootstrap-rpc.ts'
 import { createAnonymousCommentIdentity } from './access/anonymous-identity.ts'
-import { listCommentEvents, issueTopics } from './transport/events.ts'
+import { listCommentEvents } from './transport/events.ts'
+import { deriveScopeRealtimeTopic } from '../shared/review/resume-comment-events.ts'
 import { syncCommentDocument } from './collaboration/document-sync.ts'
 import { executeCommentMutation } from './threads/mutations.ts'
 import { BootstrapInternalError } from './bootstrap/bootstrap-errors.ts'
-import { mapDatabaseError } from './threads/write-payload.ts'
+import { mapDatabaseError } from './threads/database-error.ts'
 
 export async function handleCommentRequest(req: Request) {
   const responses = createCommentResponses(req)
 
   const {
-    context,
     requestId,
     coldStart,
     recordTiming,
@@ -42,22 +42,11 @@ export async function handleCommentRequest(req: Request) {
   } = responses
 
   if (req.method === 'OPTIONS') {
-    const response = corsPreflightResponse(req, 'allowlist')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', requestId)
 
     return response
-  }
-  if (!isOriginAllowed(req, 'allowlist')) {
-    context.log({
-      level: 'warn',
-      event: 'request_rejected',
-      operation: responses.operation,
-      status: 403,
-      errorCode: 'origin_forbidden',
-    })
-
-    return context.json({ error: 'origin_forbidden' }, 403)
   }
   if (req.method !== 'POST') {
     return finalize(
@@ -218,13 +207,13 @@ export async function handleCommentRequest(req: Request) {
     }
 
     if (op === 'issue_realtime_token') {
-      const realtime = await issueTopics({
-        access,
-        realtimeSecret,
-        tokenSecret,
+      const scopeRealtime = await deriveScopeRealtimeTopic({
+        scopeId: access.scope.id,
+        versionId: access.versionId,
+        secret: realtimeSecret,
       })
 
-      return finalize(success(realtime, access.scope.next_event_seq))
+      return finalize(success({ scopeRealtime }, access.scope.next_event_seq))
     }
 
     if (op === 'sync_working_document') {
@@ -253,7 +242,6 @@ export async function handleCommentRequest(req: Request) {
         realtimeSecret,
         success: send,
         timeOperation,
-        recordTiming,
       }),
     )
   } catch (error) {

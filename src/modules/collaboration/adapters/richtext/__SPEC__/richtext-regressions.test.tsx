@@ -12,7 +12,6 @@ import { buildEditorExtensions } from '../binding/collab-extensions'
 import {
   computeRichFieldHashes,
   replaceFragmentFromHtml,
-  seedFragmentFromHtml,
 } from '../document/seed'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
@@ -116,7 +115,7 @@ describe('富文本协作衔接缺陷回归', () => {
     replaceFragmentFromHtml(
       session.getFieldFragment('self_evaluation.content'),
       '<p>旧稿</p>',
-      buildEditorExtensions(),
+      session.schema,
     )
 
     rpc.mockClear()
@@ -148,10 +147,10 @@ describe('富文本协作衔接缺陷回归', () => {
     guestProvider.connect()
     guestRoom.status('SUBSCRIBED')
 
-    seedFragmentFromHtml(
+    replaceFragmentFromHtml(
       guestSession.getFieldFragment('self_evaluation.content'),
       '<p>已有段落</p>',
-      buildEditorExtensions(),
+      guestSession.schema,
     )
 
     useRichText.getState().start({
@@ -194,16 +193,16 @@ describe('富文本协作衔接缺陷回归', () => {
 
     const persistedSession = new RichTextCollabSession()
 
-    seedFragmentFromHtml(
+    replaceFragmentFromHtml(
       persistedSession.getFieldFragment('self_evaluation.content'),
       '<p>保留历史自评</p>',
-      buildEditorExtensions(),
+      persistedSession.schema,
     )
 
-    seedFragmentFromHtml(
+    replaceFragmentFromHtml(
       persistedSession.getFieldFragment('hobbies.description'),
       '<p>旧爱好</p>',
-      buildEditorExtensions(),
+      persistedSession.schema,
     )
 
     const persistedHashes = computeRichFieldHashes({
@@ -469,7 +468,7 @@ describe('富文本协作衔接缺陷回归', () => {
       replaceFragmentFromHtml(
         guestSession.getFieldFragment('self_evaluation.content'),
         '<p>访客新编辑</p>',
-        buildEditorExtensions(),
+        guestSession.schema,
       )
     })
 

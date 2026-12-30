@@ -87,21 +87,8 @@ export async function executeSend(
   const userMessageId = execution.submissionId
   const assistantMessageId = crypto.randomUUID()
   const controller = execution.controller
-  let identityChanged = false
-
-  const unsubscribeIdentity = useUserStore.subscribe((state) => {
-    if (state.currentUser?.id !== initialUserId) {
-      identityChanged = true
-      controller.abort()
-    }
-  })
-
-  execution.completion
-    .finally(unsubscribeIdentity)
-    .catch(backgroundFailure.cleanup)
 
   const ownsView = () =>
-    !identityChanged &&
     getAssistantAccountGeneration() === execution.accountGeneration &&
     useUserStore.getState().currentUser?.id === initialUserId
 
@@ -127,7 +114,6 @@ export async function executeSend(
       ownsView() &&
       state.abortController === controller &&
       !controller.signal.aborted &&
-      useUserStore.getState().currentUser?.id === initialUserId &&
       (!expectedConversationId ||
         state.activeConversationId === expectedConversationId)
     )

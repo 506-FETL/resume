@@ -13,7 +13,7 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
   async function apply(suggestions: Suggestion[]) {
     const state = useAtsStore.getState()
     const report = state.currentAtsConfig
-    const context = state.advancedToolResumeContext
+    const context = state.getAdvancedToolResumeContext()
 
     if (!report || report.id !== reportId || saving) return
     if (!context || context.resumeId !== report.resume_id) {

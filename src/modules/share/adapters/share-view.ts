@@ -36,6 +36,7 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
       projection_reference_date?: string
       comment_scope_id?: string
       comment_privacy?: string
+      read_access_token?: string
       comment_access_token?: string
       comment_access_expires_at?: string
     } | null
@@ -88,6 +89,7 @@ export function createSharedResumeReader(readTemplate: ReadPublishedTemplate) {
       projectionReferenceDate: body.projection_reference_date,
       commentScopeId: body.comment_scope_id,
       commentPrivacy: body.comment_privacy,
+      readAccessToken: body.read_access_token,
       commentAccessToken: body.comment_access_token,
       commentAccessExpiresAt: body.comment_access_expires_at,
     }

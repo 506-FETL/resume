@@ -56,28 +56,26 @@ function fixture() {
   return { cache, commits, now }
 }
 
-it('同一版本按实际落盘顺序给快照和两类已读游标加时间，读取不延长缓存寿命', async () => {
+it('已读游标独立保存，不重写正文快照或延长缓存寿命', async () => {
   const { cache, commits, now } = fixture()
 
-  now.mockReturnValueOnce(100).mockReturnValueOnce(120).mockReturnValueOnce(140)
+  now.mockReturnValue(100)
 
-  const first = cache.writeCommentCache(key, bootstrap())
-  const second = cache.updateCommentCacheReadCursor(key, 4)
-  const third = cache.updateCommentCacheThreadReadCursor(key, 'thread', 6, 5)
+  await cache.writeCommentCache(key, bootstrap())
+  cache.persistCommentReadCursor(key, 5)
+  cache.persistCommentThreadReadCursor(key, 'thread', 6)
 
-  expect(cache.readCommentReadCursor(key)).toBe(4)
+  expect(cache.readCommentReadCursor(key)).toBe(5)
   expect(cache.readCommentThreadReadCursors(key)[0].lastReadEventSeq).toBe(6)
-  expect(commits).toEqual([])
-
-  await Promise.all([first, second, third])
-  expect(commits).toEqual([100, 120, 140])
+  expect(commits).toEqual([100])
 
   const entry = await cache.readCommentCache(key)
 
-  expect(entry).toMatchObject({ cachedAt: 140, value: { lastReadEventSeq: 5 } })
+  expect(entry).toMatchObject({ cachedAt: 100, value: { lastReadEventSeq: 5 } })
+  expect(entry?.value.threadReadStates[0].lastReadEventSeq).toBe(6)
   expect(entry?.value).not.toHaveProperty('scopeRealtime')
   expect(entry?.value).not.toHaveProperty('ownerRealtime')
-  expect(now).toHaveBeenCalledTimes(3)
+  expect(now).toHaveBeenCalledTimes(1)
 })
 
 it('被登出作废的写入和无快照的游标更新都不产生新的缓存时间', async () => {
@@ -87,8 +85,8 @@ it('被登出作废的写入和无快照的游标更新都不产生新的缓存�
 
   await cache.deleteCommentCacheForPrincipal(key.principalKey)
   await expect(delayed).resolves.toBe(false)
-  await cache.updateCommentCacheReadCursor(key, 3)
-  await cache.updateCommentCacheThreadReadCursor(key, 'thread', 4)
+  cache.persistCommentReadCursor(key, 3)
+  cache.persistCommentThreadReadCursor(key, 'thread', 4)
   expect(await cache.readCommentCache(key)).toBeNull()
   expect(commits).toEqual([])
   expect(now).not.toHaveBeenCalled()

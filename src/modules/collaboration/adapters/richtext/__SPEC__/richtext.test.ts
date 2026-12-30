@@ -11,7 +11,7 @@ import {
   type AwarenessLikeState,
 } from '../caret/caret-dedupe'
 import { buildEditorExtensions } from '../binding/collab-extensions'
-import { hashRichHtml, seedFragmentFromHtml } from '../document/seed'
+import { hashRichHtml } from '../document/seed'
 import useRichText, { useRichTextCollab } from '../../../store/editor-session'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
@@ -147,10 +147,6 @@ it('首次共享按字段注入富文本，重连有同伴时等待同步，提�
   const content = session.getFieldFragment('self_evaluation.content')
 
   expect(content.toString()).toContain('<bold>自评</bold>')
-
-  expect(seedFragmentFromHtml(content, '替换', buildEditorExtensions())).toBe(
-    false,
-  )
 
   expect(
     session.getFieldFragment(

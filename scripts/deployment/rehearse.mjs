@@ -79,6 +79,33 @@ async function rehearse(files, count) {
       ],
     )
 
+    const retireLegacy = files
+      .slice(count)
+      .includes('20261230130000_retire_unused.sql')
+
+    if (retireLegacy) {
+      await client.query(
+        "insert into public.ai_usage_logs(user_id,action,cost) values($1,'upgrade',2)",
+        [user],
+      )
+
+      await client.query(
+        "insert into public.resume_templates(user_id,family_id,name,manifest) values($1,'upgrade','旧模板','{}')",
+        [user],
+      )
+
+      await client.query(
+        `with scope as (
+          insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,version_id,anchor_document,document_hash,projection_reference_date)
+          select 'version',user_id,resume_id,current_version_id,'{"nodes":[]}',repeat('a',64),current_date
+          from public.resume_config where resume_id=$1 returning id,version_id
+        )
+        insert into public.resume_comment_scope_version_migrations(legacy_scope_id,version_id,canonical_scope_id)
+        select id,version_id,id from scope`,
+        [resume],
+      )
+    }
+
     copy(files.slice(count))
     process.stdout.write('在隔离库执行待发布的迁移\n')
     cli('db', 'push', '--skip-vault', '--yes')
@@ -144,7 +171,68 @@ async function rehearse(files, count) {
 
     await client.query('select revision from public.ai_messages limit 1')
     await client.query('select board_rank from public.company limit 1')
+
+    if (retireLegacy) {
+      const lookup = `select name,cost from public.resume_templates join public.ai_usage_logs using(user_id)
+        where family_id='upgrade' and action='upgrade'`
+
+      assert.deepEqual(
+        (await client.query(lookup)).rows,
+        [{ name: '旧模板', cost: 2 }],
+        '本人应能读取原模板和用量',
+      )
+
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        randomUUID(),
+      ])
+
+      assert.equal(
+        (
+          await client.query(
+            'select count(*)::int as total from public.resume_templates',
+          )
+        ).rows[0].total,
+        0,
+        '不能读取其他账号的旧模板',
+      )
+
+      assert.equal(
+        (
+          await client.query(
+            'select count(*)::int as total from public.ai_usage_logs',
+          )
+        ).rows[0].total,
+        0,
+        '不能读取其他账号的用量',
+      )
+
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        user,
+      ])
+    }
+
     await client.query('reset role')
+
+    if (retireLegacy) {
+      const mapping = await client.query(
+        `select legacy_scope_id=canonical_scope_id as retained,
+        has_table_privilege('authenticated','public.resume_comment_scope_version_migrations','select') as exposed
+        from public.resume_comment_scope_version_migrations`,
+      )
+
+      assert.deepEqual(
+        mapping.rows,
+        [{ retained: true, exposed: false }],
+        '旧评论映射必须保留且不能被用户直接读取',
+      )
+    } else {
+      const legacy = await client.query(
+        `select name from unnest(array['ai_usage_logs','resume_templates','resume_comment_scope_version_migrations']) as name
+        where to_regclass('public.'||name) is not null`,
+      )
+
+      assert.deepEqual(legacy.rows, [], '重建时应清除空的旧表')
+    }
 
     await client.query(
       readFileSync(new URL('./verify-upgrade.sql', import.meta.url), 'utf8'),

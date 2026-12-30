@@ -8,8 +8,8 @@ import CanonicalPagedDocument from './canonical-paged-document'
 
 interface ScaledResumeDocumentProps {
   definition: TemplateDefinition
-  appearance?: Partial<ResumeAppearanceConfig> | null
-  contentVersion: string
+  appearance: ResumeAppearanceConfig
+  contentVersion: object
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
   onStateChange?: ResumeDocumentStateChange

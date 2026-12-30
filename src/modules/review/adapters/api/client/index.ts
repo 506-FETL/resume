@@ -25,7 +25,6 @@ import type {
   CommentBootstrapResult,
   CommentDocumentSyncResult,
   CommentRealtimeAccess,
-  CommentResponseTelemetry,
   CommentThreadListResult,
 } from '../../../contracts/protocol'
 import { asArray, asNumber } from './protocol/values'
@@ -78,30 +77,19 @@ export class ResumeCommentClient implements CommentClient {
     return cachedAuthUserId ?? null
   }
 
-  async bootstrapScope(): Promise<
-    CommentApiSuccess<CommentBootstrapResult, CommentResponseTelemetry>
-  > {
+  async bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>> {
     const response = await this.request<unknown>('bootstrap_scope')
-
-    if (!response.telemetry) {
-      throw new CommentError(
-        'unexpected',
-        '评论服务协议不兼容',
-        undefined,
-        response.requestId ?? undefined,
-      )
-    }
 
     const normalizeStartedAt = import.meta.env.DEV ? performance.now() : 0
     const data = normalizeBootstrap(response.data)
 
     if (this.access.kind === 'owner') this.resolvedOwnerScopeId = data.scope.id
 
-    if (import.meta.env.DEV)
+    if (response.telemetry)
       response.telemetry.clientDurations.normalize =
         performance.now() - normalizeStartedAt
 
-    return { ...response, data, telemetry: response.telemetry }
+    return { ...response, data }
   }
 
   async listThreads(
@@ -189,16 +177,10 @@ export class ResumeCommentClient implements CommentClient {
     }
   }
 
-  issueRealtimeToken(): Promise<
-    CommentApiSuccess<{
-      scopeRealtime: CommentRealtimeAccess
-      ownerRealtime: CommentRealtimeAccess | null
-    }>
-  > {
-    return this.request<{
-      scopeRealtime: CommentRealtimeAccess
-      ownerRealtime: CommentRealtimeAccess | null
-    }>('issue_realtime_token')
+  issueRealtimeToken() {
+    return this.request<{ scopeRealtime: CommentRealtimeAccess }>(
+      'issue_realtime_token',
+    )
   }
 
   createAnonymousIdentity(
@@ -314,11 +296,14 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   markRead(eventSeq: number) {
-    return this.writeRaw('mark_read', { eventSeq })
+    return this.request<Record<string, unknown>>('mark_read', { eventSeq })
   }
 
   markThreadRead(threadId: string, eventSeq: number) {
-    return this.writeRaw('mark_thread_read', { threadId, eventSeq })
+    return this.request<Record<string, unknown>>('mark_thread_read', {
+      threadId,
+      eventSeq,
+    })
   }
 
   private async mutate<TInput extends Record<string, unknown>>(

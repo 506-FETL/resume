@@ -172,6 +172,7 @@ export default function FindingCard({
             ) : (
               <ValueEditor
                 key={revision}
+                kind={suggestion.kind}
                 valueType={suggestion.valueType}
                 value={value}
                 onChange={onValueChange}

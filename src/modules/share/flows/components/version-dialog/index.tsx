@@ -1,5 +1,8 @@
 import { backgroundFailure } from '@/lib/diagnostics'
-import { ShareSettingsConflict } from '@/modules/share/contracts/publication'
+import {
+  ShareChangeUnconfirmed,
+  ShareSettingsConflict,
+} from '@/modules/share/contracts/publication'
 import type { VersionDialogSelection } from '../../types'
 import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type { CurrentResumeShareSnapshotProvider } from '@/modules/share/contracts/share.types'
@@ -164,7 +167,10 @@ export default function VersionDialog({
       closeVersionDialog()
     } catch (error) {
       if (generation !== readShareGeneration()) return
-      if (error instanceof ShareSettingsConflict) {
+      if (
+        error instanceof ShareSettingsConflict ||
+        error instanceof ShareChangeUnconfirmed
+      ) {
         closeVersionDialog()
         toast.error(error.message)
 

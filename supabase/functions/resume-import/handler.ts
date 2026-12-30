@@ -4,11 +4,7 @@ import {
   readBoundedJson,
   type ImportErrorCode,
 } from '../shared/http/bounded-json.ts'
-import {
-  buildCorsHeaders,
-  corsPreflightResponse,
-  isOriginAllowed,
-} from '../shared/http/cors.ts'
+import { buildCorsHeaders, corsPreflightResponse } from '../shared/http/cors.ts'
 import {
   IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,
@@ -27,7 +23,7 @@ import type { ModelProfile } from '../shared/model-profile.ts'
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
   | { state: 'reserved'; leaseId: string }
-  | { state: 'rate_limited' | 'processing' | 'unavailable' }
+  | { state: 'rate_limited' | 'processing' }
 
 export interface ImportDependencies {
   apiKey: string
@@ -66,10 +62,9 @@ export async function handleImportRequest(
   request: Request,
   dependencies: ImportDependencies,
 ): Promise<Response> {
-  if (request.method === 'OPTIONS')
-    return corsPreflightResponse(request, 'allowlist')
+  if (request.method === 'OPTIONS') return corsPreflightResponse()
 
-  const headers = buildCorsHeaders(request, 'allowlist')
+  const headers = buildCorsHeaders()
 
   headers.set('Content-Type', 'application/json; charset=utf-8')
   headers.set('Cache-Control', 'no-store')
@@ -80,8 +75,7 @@ export async function handleImportRequest(
   const fail = (code: ImportErrorCode) =>
     respond({ error: code }, ERROR_STATUS[code])
 
-  if (!isOriginAllowed(request, 'allowlist') || request.method !== 'POST')
-    return fail('invalid_request')
+  if (request.method !== 'POST') return fail('invalid_request')
 
   const controller = new AbortController()
   const abort = () => controller.abort()

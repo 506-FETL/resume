@@ -174,13 +174,8 @@ export function ensureAtsFindingsHaveSuggestions(
     if (!matchingEvidence) return null
 
     const fallback = buildFallbackSuggestion(
-      {
-        locate,
-        rawValue: matchingEvidence.rawValue,
-        requiredWithinEntry: true,
-      },
-      fixSummary,
-      steps,
+      { locate, rawValue: matchingEvidence.rawValue },
+      steps[0] || fixSummary,
     )
 
     if (origins)

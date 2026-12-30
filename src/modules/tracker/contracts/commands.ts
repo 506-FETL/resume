@@ -11,7 +11,6 @@ export type JobDeletionTarget = Pick<
   | 'created_at'
   | 'updated_at'
   | 'workflow_revision'
-  | 'focused_at'
   | 'primary_submission_id'
   | 'material_updated_at'
 > & { scope: TrackerAccountScope }

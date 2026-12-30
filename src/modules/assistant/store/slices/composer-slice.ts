@@ -30,7 +30,6 @@ export interface ComposerSlice {
   composerReferences: AiUserReference[]
   composerUploadCount: number
   composerSkillIds: string[]
-  composerLibrarySources: ExperienceSourceRelation[] | null
   confirmationFeedback: string
   queuedMessages: AssistantSubmission[]
   pendingAssistantWrite: AiMessage | null
@@ -38,7 +37,6 @@ export interface ComposerSlice {
   draftStorageFailed: boolean
   queuePaused: boolean
   runPhase: AssistantRunPhase
-  sourceScopeRevision: number
   explicitPreviewResumeId: string | null
   focusComposerOnCanvasClose: boolean
   sourceViewer: {
@@ -75,7 +73,6 @@ export type Draft = Pick<
   | 'composerDraft'
   | 'composerReferences'
   | 'composerSkillIds'
-  | 'composerLibrarySources'
   | 'queuedMessages'
   | 'pendingAssistantWrite'
   | 'pendingMessageUpdates'
@@ -85,7 +82,6 @@ export const emptyDraft = (): Draft => ({
   composerDraft: '',
   composerReferences: [],
   composerSkillIds: [],
-  composerLibrarySources: null,
   queuedMessages: [],
   pendingAssistantWrite: null,
   pendingMessageUpdates: [],
@@ -98,7 +94,6 @@ export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({
   draftStorageFailed: false,
   queuePaused: true,
   runPhase: 'idle',
-  sourceScopeRevision: 0,
   explicitPreviewResumeId: null,
   focusComposerOnCanvasClose: false,
   sourceViewer: null,

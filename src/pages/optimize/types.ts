@@ -31,7 +31,6 @@ export type {
   AtsEvaluationResult,
   AtsWritableFieldKey,
   AtsWritableFields,
-  AtsPersistPatch,
   AtsCreatePayload,
   AtsLlmDraft,
 } from '@/modules/optimization/contracts/ats'

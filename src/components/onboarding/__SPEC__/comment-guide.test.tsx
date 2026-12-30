@@ -4,6 +4,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react'
@@ -11,10 +12,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useFeatureGuidesStore as store } from '@/store/feature-guides'
 import CommentGuide from '@/modules/review/flows/guide'
 import CommentDemo from '@/modules/review/flows/demo'
+import AssistantGuide from '@/modules/assistant/flows/guide'
 import { gsap } from '../motion'
 import SelectionDemo from '../selection'
 import { pickGuideSelection, readGuideRects } from '../selection/geometry'
-import { findGuideTarget } from '../use-guide-anchor'
+import { findGuideTarget, useGuideAnchor } from '../use-guide-anchor'
+import { useFeatureGuide } from '../use-feature-guide'
 
 vi.mock('@/modules/identity/store', () => ({
   default: (select: (s: object) => unknown) =>
@@ -22,6 +25,23 @@ vi.mock('@/modules/identity/store', () => ({
 }))
 
 const media = vi.hoisted(() => ({ reduced: true }))
+
+vi.mock('@/modules/assistant/store', () => {
+  const state = {
+    layoutMode: 'drawer',
+    previewResumeId: 'resume',
+    messages: [{}],
+    setCanvasActiveTab: vi.fn(),
+    setCanvasMobileOpen: vi.fn(),
+  }
+
+  return {
+    default: Object.assign(
+      (select: (value: object) => unknown) => select(state),
+      { getState: () => state },
+    ),
+  }
+})
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => media.reduced,
@@ -234,6 +254,74 @@ test('评论演示按实际正文走完选字、发送和高亮，关闭后回�
   expect(store.getState().active).toBeNull()
 })
 
+test('无关折叠状态变化不重扫页面，隐藏和恢复引导入口仍会更新', async () => {
+  const entry = document.createElement('button')
+  const other = document.createElement('div')
+
+  entry.id = 'guide-entry'
+  root.append(entry, other)
+
+  const { result } = renderHook(() =>
+    useGuideAnchor('#guide-entry', true, 'comments', 0),
+  )
+
+  expect(result.current.target).toBe(entry)
+
+  const scan = vi.spyOn(document, 'querySelectorAll')
+
+  await act(async () => {
+    other.dataset.state = 'open'
+  })
+
+  expect(scan).not.toHaveBeenCalledWith('#guide-entry')
+  scan.mockRestore()
+
+  await act(async () => {
+    entry.hidden = true
+  })
+
+  expect(result.current.target).toBeNull()
+
+  await act(async () => {
+    entry.hidden = false
+  })
+
+  expect(result.current.target).toBe(entry)
+})
+
+test('手机引用演示返回上一步，重新打开画布后仍能划词', async () => {
+  const canvas = document.createElement('aside')
+
+  canvas.getAnimations = () => []
+  canvas.innerHTML =
+    '<header data-feature-guide-canvas-header></header><div data-feature-guide-preview-status="ready"><p data-comment-node-key="work">' +
+    sentence +
+    '</p></div>'
+
+  root.append(canvas)
+
+  root.insertAdjacentHTML(
+    'beforeend',
+    '<button id="assistant-canvas-trigger"></button><div data-composer></div>',
+  )
+
+  const { rerender } = render(<AssistantGuide canvas={canvas} />)
+
+  await advance('看看')
+  await screen.findByText('在画布里找到原文')
+  await advance('下一步')
+  await advance('演示引用')
+  await screen.findByText('带着原文提问')
+  rerender(<AssistantGuide canvas={null} />)
+  canvas.remove()
+  await advance('上一步')
+  root.append(canvas)
+  rerender(<AssistantGuide canvas={canvas} />)
+  await screen.findByText('划出要修改的内容')
+  await advance('演示引用')
+  expect(await screen.findByText('带着原文提问')).toBeVisible()
+})
+
 test('缺少正文时提前结束，跳过隐藏和禁用的入口', async () => {
   root.innerHTML =
     '<button data-resume-comment-trigger hidden></button><button data-resume-comment-trigger disabled></button>'
@@ -292,3 +380,63 @@ test.each([true, false])(
     expect(close).toHaveBeenCalledOnce()
   },
 )
+
+test('切步等待新目标，弹层遮挡时暂停，切换简历后从入口重新开始', async () => {
+  const first = document.createElement('button')
+
+  first.dataset.guideEntry = ''
+  root.append(first)
+
+  const onStop = vi.fn()
+
+  const steps = ['[data-guide-entry]', '[data-guide-detail]'].map((target) => ({
+    target,
+    title: target,
+    description: target,
+  }))
+
+  const { result, rerender } = renderHook(
+    (contextKey: string) =>
+      useFeatureGuide({
+        id: 'comments',
+        enabled: true,
+        contextKey,
+        steps,
+        onStop,
+      }),
+    { initialProps: 'first' },
+  )
+
+  await waitFor(() => expect(result.current.active).toBe(true))
+  expect(result.current.target).toBe(first)
+  act(() => result.current.next())
+  await waitFor(() => expect(result.current.index).toBe(1))
+  expect(result.current.target).toBe(first)
+  expect(result.current.targetIndex).toBe(0)
+
+  const detail = document.createElement('button')
+
+  detail.dataset.guideDetail = ''
+  root.append(detail)
+  await waitFor(() => expect(result.current.target).toBe(detail))
+  expect(result.current.targetIndex).toBe(1)
+
+  const layer = document.createElement('div')
+
+  layer.dataset.slot = 'dialog-content'
+
+  vi.spyOn(layer, 'getClientRects').mockReturnValue([
+    page,
+  ] as unknown as DOMRectList)
+
+  root.append(layer)
+  await waitFor(() => expect(result.current.suspended).toBe(true))
+  layer.remove()
+  await waitFor(() => expect(result.current.target).toBe(detail))
+
+  rerender('second')
+  await waitFor(() => expect(result.current.target).toBe(first))
+  expect(result.current.index).toBe(0)
+  expect(onStop).toHaveBeenCalledWith('context')
+  expect(store.getState().dismissed).toEqual({})
+})

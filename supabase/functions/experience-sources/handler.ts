@@ -1,4 +1,4 @@
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import {
@@ -14,13 +14,11 @@ import { handleExperienceInput } from './application/operations.ts'
 import { ownedSource } from './storage/repository.ts'
 
 export async function handleExperienceRequest(request: Request) {
-  if (request.method === 'OPTIONS')
-    return corsPreflightResponse(request, 'allowlist')
+  if (request.method === 'OPTIONS') return corsPreflightResponse()
 
   const headers = createRequestContext(
     request,
     'experience-sources',
-    'allowlist',
   ).responseHeaders()
 
   headers.set('Cache-Control', 'no-store')
@@ -34,7 +32,7 @@ export async function handleExperienceRequest(request: Request) {
       },
     })
 
-  if (request.method !== 'POST' || !isOriginAllowed(request, 'allowlist'))
+  if (request.method !== 'POST')
     return respond({ code: 'invalid_request', error: '请求无效。' }, 400)
 
   try {

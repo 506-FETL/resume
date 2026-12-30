@@ -9,13 +9,27 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { openSubmission } from '@/modules/tracker/flows/submission'
 import type { SubmissionResult } from '@/modules/tracker/application/commands/submission-session'
+import {
+  usePendingSubmissions,
+  type FormDraft,
+} from '../../../store/pending-submissions'
+import type { TrackerOption } from '../../../lib/use-tracker-options'
 import { useTrackerResumeName } from '../../../lib/resume-resources'
 import useTrackerStore from '../../../store'
 
-export function useSubmissionForm(props: SubmissionFormProps) {
-  const { jobId, correctingRecord, onClose } = props
+export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
+  const { jobId, correctingRecord } = target
   const correcting = Boolean(correctingRecord)
-  const [session] = useState(() => openSubmission(props))
+
+  const [previous] = useState(() => {
+    const pending = usePendingSubmissions.getState()[jobId]
+
+    return pending?.target.correctingRecord?.id === correctingRecord?.id
+      ? pending
+      : undefined
+  })
+
+  const [session] = useState(() => previous?.session ?? openSubmission(target))
 
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
@@ -35,29 +49,32 @@ export function useSubmissionForm(props: SubmissionFormProps) {
     state.jobs.find((row) => row.id === jobId),
   )
 
-  const [kind, setKind] = useState<SubmissionMaterialKind>(
-    correcting ? 'platform' : 'pending',
+  const [draft, setDraft] = useState<FormDraft>(
+    () =>
+      previous?.draft ?? {
+        kind: correcting ? 'platform' : 'pending',
+        resumeId: job?.resume_id ?? '',
+        pickedName: '',
+        date: trackerBusinessDate(new Date()),
+        channel: '',
+        note: '',
+        reason: '',
+      },
   )
 
-  const [resumeId, setResumeId] = useState(job?.resume_id ?? '')
-  const [pickedName, setPickedName] = useState('')
-  const [versionId, setVersionId] = useState('')
+  const update = (fields: Partial<FormDraft>) =>
+    setDraft((current) => ({ ...current, ...fields }))
 
   const name = useTrackerResumeName(
-    resumeId,
-    kind === 'platform' && !pickedName,
+    draft.resumeId,
+    draft.kind === 'platform' && !draft.pickedName,
   )
 
-  const [file, setFile] = useState<File>()
-  const [date, setDate] = useState(() => trackerBusinessDate(new Date()))
-  const [channel, setChannel] = useState('')
-  const [note, setNote] = useState('')
-  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(previous?.message ?? null)
 
   const [issue, setIssue] = useState<'uncertain' | 'revision-conflict' | null>(
-    null,
+    previous ? 'uncertain' : null,
   )
 
   const [savedRecord, setSavedRecord] = useState<JobSubmission | null>(null)
@@ -73,6 +90,18 @@ export function useSubmissionForm(props: SubmissionFormProps) {
 
       if (result.kind === 'stale') return
 
+      usePendingSubmissions.setState({
+        [jobId]:
+          result.kind === 'uncertain'
+            ? {
+                target: previous?.target ?? target,
+                session,
+                draft,
+                message: result.message,
+              }
+            : undefined,
+      })
+
       setIssue(
         result.kind === 'uncertain' || result.kind === 'revision-conflict'
           ? result.kind
@@ -87,51 +116,29 @@ export function useSubmissionForm(props: SubmissionFormProps) {
     }
   }
 
-  const save = () =>
-    run(() =>
-      session.save({
-        kind,
-        resumeId,
-        versionId,
-        file,
-        date,
-        channel,
-        note,
-        reason,
-      }),
-    )
-
   return {
+    ...draft,
     correcting,
     reduce,
     returnFocusRef,
     open,
     close,
     job,
-    resumeName: pickedName || name.data,
-    kind,
-    setKind: (next: SubmissionMaterialKind) => {
-      setVersionId('')
-      setKind(next)
-    },
-    resumeId,
-    pickResume: (option: { value: string; label: string }) => {
-      setResumeId(option.value)
-      setPickedName(option.label)
-      setVersionId('')
-    },
-    versionId,
-    setVersionId,
-    file,
-    setFile,
-    date,
-    setDate,
-    channel,
-    setChannel,
-    note,
-    setNote,
-    reason,
-    setReason,
+    resumeName: draft.pickedName || name.data,
+    setKind: (kind: SubmissionMaterialKind) =>
+      update({ kind, version: undefined }),
+    pickResume: (option: TrackerOption) =>
+      update({
+        resumeId: option.value,
+        pickedName: option.label,
+        version: undefined,
+      }),
+    pickVersion: (version: TrackerOption) => update({ version }),
+    setFile: (file?: File) => update({ file }),
+    setDate: (date: string) => update({ date }),
+    setChannel: (channel: string) => update({ channel }),
+    setNote: (note: string) => update({ note }),
+    setReason: (reason: string) => update({ reason }),
     busy,
     error,
     setError,
@@ -139,7 +146,10 @@ export function useSubmissionForm(props: SubmissionFormProps) {
     revisionConflict: issue === 'revision-conflict',
     savedRecord,
     refreshSaved: () => run(session.refresh),
-    save,
+    save: () =>
+      run(() =>
+        session.save({ ...draft, versionId: draft.version?.value ?? '' }),
+      ),
     query: () => run(session.query),
   }
 }

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import {
-  commentDomGraphemeOffsetToPoint as point,
   commentDomPointToGraphemeOffset as offset,
+  projectCommentDomNode,
 } from '@/modules/review/ui/anchors/dom-projection'
 import { commentAnchorToRange } from '../hooks/use-highlight-geometry'
 
@@ -50,22 +50,56 @@ test('长段末尾的批注定位不逐字克隆 DOM，改动原文后仍能重�
   expect(clone).not.toHaveBeenCalled()
 })
 
+test('同一轮重排中的多个批注共用段落文本和内联边界', () => {
+  const p = block('甲<b>乙</b>丙')
+  const projection = { ...projectCommentDomNode(p), nodeTextHash: 'same' }
+
+  const anchor = {
+    nodeKey: 'work/id/text',
+    startGraphemeOffset: 0,
+    endGraphemeOffset: 1,
+    blockOrdinal: 0,
+    exactQuote: '甲',
+    prefix: '',
+    suffix: '乙',
+    nodeTextHash: 'same',
+    createdAtContentHash: '',
+  }
+
+  expect(commentAnchorToRange(p, anchor, projection)?.range.toString()).toBe(
+    '甲',
+  )
+
+  const value = vi.spyOn(p.firstChild!, 'nodeValue', 'get')
+
+  const next = commentAnchorToRange(
+    p,
+    { ...anchor, endGraphemeOffset: 2, exactQuote: '甲乙', suffix: '丙' },
+    projection,
+  )
+
+  expect(value).not.toHaveBeenCalled()
+  value.mockRestore()
+  expect(next?.range.toString()).toBe('甲乙')
+})
+
 test('起点靠后，终点靠前，保留首尾、换行和内联节点的边界', () => {
   const p = block('甲<b>👩‍💻</b><br>乙')
+  const point = projectCommentDomNode(p).blocks[0].pointAt
   const first = p.firstChild
   const emoji = p.querySelector('b')!.firstChild
 
-  expect(point(p, 0, 'start')).toEqual({ container: first, offset: 0 })
-  expect(point(p, 0, 'end')).toEqual({ container: p, offset: 0 })
-  expect(point(p, 1, 'start')).toEqual({ container: emoji, offset: 0 })
-  expect(point(p, 1, 'end')).toEqual({ container: first, offset: 1 })
-  expect(point(p, 2, 'start')).toEqual({ container: p, offset: 2 })
-  expect(point(p, 2, 'end')).toEqual({ container: emoji, offset: 5 })
-  expect(point(p, 3, 'end')).toEqual({ container: p, offset: 3 })
-  expect(point(p, 4, 'start')).toEqual({ container: p, offset: 4 })
-  expect(point(p, 4, 'end')).toEqual({ container: p.lastChild, offset: 1 })
+  expect(point(0, 'start')).toEqual({ container: first, offset: 0 })
+  expect(point(0, 'end')).toEqual({ container: p, offset: 0 })
+  expect(point(1, 'start')).toEqual({ container: emoji, offset: 0 })
+  expect(point(1, 'end')).toEqual({ container: first, offset: 1 })
+  expect(point(2, 'start')).toEqual({ container: p, offset: 2 })
+  expect(point(2, 'end')).toEqual({ container: emoji, offset: 5 })
+  expect(point(3, 'end')).toEqual({ container: p, offset: 3 })
+  expect(point(4, 'start')).toEqual({ container: p, offset: 4 })
+  expect(point(4, 'end')).toEqual({ container: p.lastChild, offset: 1 })
 
-  for (const index of [-1, 1.5, 5]) expect(point(p, index, 'end')).toBeNull()
+  for (const index of [-1, 1.5, 5]) expect(point(index, 'end')).toBeNull()
 })
 
 test.each([
@@ -78,10 +112,11 @@ test.each([
   ['甲<b>乙</b>丙', 3],
 ] as const)('归一化后正反映射一致 %s', (html, size) => {
   const p = block(html)
+  const point = projectCommentDomNode(p).blocks[0].pointAt
 
   for (let i = 0; i <= size; i++) {
     for (const side of ['start', 'end'] as const) {
-      const target = point(p, i, side)!
+      const target = point(i, side)!
 
       expect(offset(p, target.container, target.offset)).toBe(i)
     }

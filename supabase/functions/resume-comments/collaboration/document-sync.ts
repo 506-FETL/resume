@@ -8,11 +8,7 @@ import {
   isRecord,
 } from '../../shared/review/resume-comment-schema.ts'
 import type { ResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
-import {
-  sha256Hex,
-  stableStringify,
-  relocateResumeCommentAnchor,
-} from '../../shared/resume-comment-core.ts'
+import { relocateResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
 import { confirmedWorkingProjection } from './working-projection.ts'
 import { readReplay, enforceRateLimit } from '../access/write-access.ts'
 import { loadThreads, loadThreadCounts } from '../threads/queries.ts'
@@ -53,7 +49,6 @@ export async function syncCommentDocument({
   }
 
   const requestId = readRequestId(body)
-  const anchorDocument = body.anchorDocument
   const documentHash = readRequiredString(body, 'documentHash', 64)
 
   const projectionReferenceDate = readRequiredString(
@@ -68,11 +63,8 @@ export async function syncCommentDocument({
   )
 
   if (
-    !isRecord(anchorDocument) ||
     !/^\d{4}-\d{2}-\d{2}$/u.test(projectionReferenceDate) ||
-    !/^[0-9a-f]{64}$/u.test(documentHash) ||
-    sha256Hex(stableStringify(anchorDocument)) !== documentHash ||
-    anchorDocument.projectionReferenceDate !== projectionReferenceDate
+    !/^[0-9a-f]{64}$/u.test(documentHash)
   ) {
     throw new CommentApiError('stale_document', '简历评论文档校验失败', 409)
   }

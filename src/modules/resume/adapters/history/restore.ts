@@ -13,13 +13,6 @@ import type {
 } from '../../application/restore-version'
 import { frozenVersion } from './frozen-version'
 
-const version = frozenVersion.extend({
-  user_id: z.uuid(),
-  resume_id: z.uuid(),
-  source_type: z.enum(['restore', 'autosave']),
-  content_hash: z.string(),
-})
-
 async function assertOwner(ownerId: string) {
   if ((await readSessionOwner())?.id !== ownerId)
     throw new Error('账号已切换，请回到原账号核对恢复记录')
@@ -191,32 +184,34 @@ async function commitRestore(
 
   if (data.replayed === true) return { status: 'replayed' }
 
-  const restored = version.safeParse(data.restored)
-  const backup = version.nullable().safeParse(data.backup)
+  const version = (source: 'restore' | 'autosave', hash: string) =>
+    frozenVersion.extend({
+      user_id: z.literal(ownerId),
+      resume_id: z.literal(resumeId),
+      source_type: z.literal(source),
+      content_hash: z.literal(hash),
+    })
 
-  if (
-    data.replayed !== false ||
-    !restored.success ||
-    !backup.success ||
-    restored.data.resume_id !== resumeId ||
-    restored.data.user_id !== ownerId ||
-    restored.data.source_type !== 'restore' ||
-    restored.data.content_hash !== command.contentHash ||
-    (backup.data === null) !== (command.backupHash === null) ||
-    (backup.data &&
-      (backup.data.resume_id !== resumeId ||
-        backup.data.user_id !== ownerId ||
-        backup.data.source_type !== 'autosave' ||
-        backup.data.content_hash !== command.backupHash))
-  )
+  const receipt = z
+    .object({
+      replayed: z.literal(false),
+      restored: version('restore', command.contentHash),
+      backup:
+        command.backupHash === null
+          ? z.null()
+          : version('autosave', command.backupHash),
+    })
+    .safeParse(data)
+
+  if (!receipt.success)
     return { status: 'unconfirmed', error: new Error(unknown) }
 
   try {
     return {
       status: 'committed',
       current: confirmResumeSave(data.current, resumeId, true),
-      restored: restored.data,
-      backup: backup.data,
+      restored: receipt.data.restored,
+      backup: receipt.data.backup,
     }
   } catch (cause) {
     return {

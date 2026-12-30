@@ -15,7 +15,6 @@ const list = vi.hoisted(() => vi.fn())
 
 vi.mock('@/modules/share/adapters/supabase/records', () => ({
   listResumeShares: list,
-  getResumeShareRecord: vi.fn(),
 }))
 
 vi.mock('@/modules/share/adapters/supabase/management', () => ({

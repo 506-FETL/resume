@@ -113,7 +113,6 @@ for (const width of [1440, 390]) {
               accessibleScopes: [],
               lastReadEventSeq: 0,
               scopeRealtime: {
-                token: 'test',
                 topic: 'test',
                 expiresAt: new Date(Date.now() + 900000).toISOString(),
               },

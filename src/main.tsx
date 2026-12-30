@@ -1,16 +1,17 @@
-import { prepareWorkspaceTransport } from './app/runtime/supabase'
-import { startDiagnostics, record, backgroundFailure } from './lib/diagnostics'
-import { StrictMode } from 'react'
 import { FinishOpening } from '@/app/first-open/finish-opening'
-import { preload } from 'react-dom'
-import type { prepareFirstResume } from '@/routes/workspace/first-resume'
-import { authSession } from '@/modules/identity/flows/components/auth-session/load'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
-import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
+import { authSession } from '@/modules/identity/flows/components/auth-session/load'
 import { describeRoute } from '@/routes/policy'
-import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
+import { preloadPage, selectWorkspaceVisit } from '@/routes/visit'
+import type { prepareFirstResume } from '@/routes/workspace/first-resume'
+import { StrictMode } from 'react'
+import { preload } from 'react-dom'
+import { prepareWorkspaceTransport } from './app/runtime/supabase'
+import { backgroundFailure, record, startDiagnostics } from './lib/diagnostics'
 
+// 启动诊断
 startDiagnostics()
 
 // 渲染器下载时即可启动身份、数据和路由加载，避免所有页面等待 React DOM 解析。

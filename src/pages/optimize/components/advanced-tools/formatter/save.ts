@@ -21,6 +21,7 @@ export async function saveChanges(
   switch (result.status) {
     case 'account-changed':
       return false
+    case 'saved':
     case 'synced':
       return useAtsStore.getState().currentAtsConfig?.id === report.id
     case 'sync-failed':
@@ -32,10 +33,7 @@ export async function saveChanges(
 
       const reads = await Promise.allSettled([
         state.reloadCurrentReport(),
-        state.loadAdvancedToolContext(
-          state.advancedToolContextSource ?? '',
-          true,
-        ),
+        state.reloadToolContext(),
       ])
 
       if (!isCurrent()) return false
@@ -49,14 +47,5 @@ export async function saveChanges(
 
     case 'report-conflict':
       throw new Error('简历已保存，报告已变化。请重新读取报告。')
-    case 'saved': {
-      const current = useAtsStore.getState().currentAtsConfig
-
-      if (current?.id !== report.id) return false
-
-      onUpdated({ ...context, resume: result.resume, atsConfig: current })
-
-      return true
-    }
   }
 }

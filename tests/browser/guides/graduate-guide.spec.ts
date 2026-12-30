@@ -88,6 +88,35 @@ for (const width of [375, 1366]) {
       await expect(use).toBeFocused()
       await use.press('Enter')
       await title.fill('校园运营申请')
+      await title.press('Escape')
+      await expect(dialog).toBeHidden()
+
+      await page.goto('/template?preview=default')
+      await use.click()
+      await expect(title).toHaveValue('校园运营申请')
+
+      const description = dialog.getByRole('textbox', { name: '描述（选填）' })
+
+      await description.fill('应届生投递')
+
+      await expect
+        .poll(() =>
+          page.evaluate(async (key) => {
+            const path = '/src/modules/resume/creation/adapters/drafts.ts'
+            const { openTemplateCreationDraft } = await import(path)
+            const { draft } = await openTemplateCreationDraft(key)
+
+            return draft?.description
+          }, `guest:${metadata.templateId}@${metadata.currentVersion}`),
+        )
+        .toBe('应届生投递')
+
+      await expect(description).toBeFocused()
+      await page.reload()
+      await page.goto('/template?preview=default')
+      await use.click()
+      await expect(title).toHaveValue('校园运营申请')
+      await expect(description).toHaveValue('应届生投递')
 
       await dialog
         .getByRole('button', { name: '创建简历', exact: true })

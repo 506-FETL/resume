@@ -120,7 +120,6 @@ export async function deleteCompany(
         p_position: target.position,
         p_updated_at: target.updated_at || target.created_at,
         p_workflow_revision: revision,
-        p_focused_at: target.focused_at,
         p_submission_id: target.primary_submission_id ?? null,
         p_material_updated_at: target.material_updated_at ?? null,
       },

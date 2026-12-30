@@ -31,7 +31,7 @@ export function createBootstrapCache(
   const {
     readCommentReadCursor,
     readCommentThreadReadCursors,
-    removeThreadCursors,
+    removeReadCursors,
   } = cursors
 
   async function readCommentCache(key: CommentCacheKey) {
@@ -140,7 +140,7 @@ export function createBootstrapCache(
   async function deleteCommentCacheForPrincipal(principalKey: string) {
     advanceCommentCacheMutationGeneration()
 
-    removeThreadCursors(principalKey)
+    removeReadCursors(principalKey)
 
     const database = open()
 

@@ -4,7 +4,7 @@ import type { ImportReservation } from './handler.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { IMPORT_MAPPING_VERSION } from '../shared/resume-import-contract.ts'
 import {
-  authenticateSupabaseUser,
+  verifiedUserId,
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { ImportError } from '../shared/http/bounded-json.ts'
@@ -48,27 +48,7 @@ Deno.serve(async (request: Request) => {
       if (!admin) throw new ImportError('unavailable')
 
       try {
-        const identity = await authenticateSupabaseUser({
-          request: incoming,
-          client: admin,
-          supabaseUrl: url,
-        })
-
-        if (!identity.userId) return null
-
-        const jwt = incoming.headers.get('Authorization')!.slice(7).trim()
-        const { data, error } = await admin.auth.getUser(jwt)
-
-        if (
-          error ||
-          !data.user ||
-          data.user.id !== identity.userId ||
-          data.user.is_anonymous ||
-          (!data.user.email_confirmed_at && !data.user.phone_confirmed_at)
-        )
-          return null
-
-        return identity.userId
+        return await verifiedUserId(incoming, admin, url)
       } catch (error) {
         if (error instanceof SupabaseAuthenticationError) return null
 

@@ -9,7 +9,9 @@ import {
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
+  ShareChangeUnconfirmed,
   SharePasswordRequired,
+  SharePublishTimeout,
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
@@ -395,6 +397,23 @@ test('设置弹窗打开后收到新修订，提交仍绑定原记录，冲突�
   expect(state.closeSettingsDialog).toHaveBeenCalledOnce()
   expect(toast.success).not.toHaveBeenCalled()
 })
+
+test.each([new ShareChangeUnconfirmed(), new SharePublishTimeout()])(
+  '发布结果未确认时退出旧修订弹窗，先核实链接状态（%s）',
+  async (error) => {
+    state.versionDialogOpen = true
+    state.publishRelease.mockRejectedValueOnce(error)
+
+    render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
+      wrapper: QueryProvider,
+    })
+
+    await click('发布所选版本')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(error.message))
+    expect(state.closeVersionDialog).toHaveBeenCalledOnce()
+    expect(toast.success).not.toHaveBeenCalled()
+  },
+)
 
 test('检查原版本失败可重试，确认已删除后禁用发布，重新选择其他版本后可发布', async () => {
   state.versionDialogOpen = true

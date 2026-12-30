@@ -9,7 +9,7 @@ import {
 } from './bootstrap-rpc.ts'
 import { bootstrapProtocolError } from './bootstrap-errors.ts'
 import { loadShareCommentView } from '../access/share-privacy.ts'
-import { issueTopics } from '../transport/events.ts'
+import { deriveScopeRealtimeTopic } from '../../shared/review/resume-comment-events.ts'
 
 export async function handleBootstrapScope({
   admin,
@@ -105,16 +105,11 @@ export async function handleBootstrapScope({
 
   const payload = view ? view.project(result.bootstrap) : result.bootstrap
 
-  const realtime = await timeOperation('realtime_token', () =>
-    issueTopics({
-      access: {
-        kind: result.access.kind,
-        scope: { id: result.bootstrap.scope.id },
-        userId: result.access.userId,
-        versionId: result.access.versionId,
-      },
-      realtimeSecret,
-      tokenSecret,
+  const scopeRealtime = await timeOperation('realtime_token', () =>
+    deriveScopeRealtimeTopic({
+      scopeId: result.bootstrap.scope.id,
+      versionId: result.access.versionId,
+      secret: realtimeSecret,
     }),
   )
 
@@ -122,7 +117,7 @@ export async function handleBootstrapScope({
     ok: true,
     protocolVersion: 1,
     meta: { authMode, repair: repaired, coldStart },
-    data: { ...payload, ...realtime },
+    data: { ...payload, scopeRealtime },
     eventSeq: result.eventSeq,
   })
 

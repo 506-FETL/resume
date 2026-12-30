@@ -23,11 +23,6 @@ export function validateTemplateDefinition(
   definition: TemplateDefinition,
 ): void {
   if (
-    new TextEncoder().encode(JSON.stringify(definition)).byteLength >
-    TEMPLATE_LIMITS.definitionBytes
-  )
-    throw new TemplateValidationError('limit', '模板定义超过大小预算')
-  if (
     definition.capabilities.some(
       (capability) =>
         !(SUPPORTED_TEMPLATE_CAPABILITIES as readonly string[]).includes(

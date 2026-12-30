@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import useUserStore from '@/modules/identity/store'
 import type { AiConversation } from '@/modules/assistant/contracts/types'
 import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
 import {
@@ -16,20 +17,18 @@ import {
 import {
   applyAssistantConversationPage,
   loadAssistantMessages,
-  useConversationReadScope,
 } from './conversation/conversation-reads'
 
 export function useAssistantBootstrap() {
-  const scope = useConversationReadScope()
+  const owner = useUserStore((s) => s.currentUser?.id)
   const attempt = useAssistantStore((state) => state.bootstrapAttempt)
 
   useEffect(() => {
     const initial = useAssistantStore.getState()
-    const owner = scope.owner
     let live = true
 
     const ownsAccount = () =>
-      live && scope === useConversationReadScope.getState()
+      live && owner === useUserStore.getState().currentUser?.id
 
     const ownsView = () =>
       ownsAccount() &&
@@ -39,7 +38,7 @@ export function useAssistantBootstrap() {
         useAssistantStore.getState().conversationLoadRequestId
 
     const preserve =
-      initial.bootstrapGeneration === scope.generation &&
+      initial.bootstrapped &&
       (!initial.loadingMessages ||
         (initial.pendingConversationId === initial.activeConversationId &&
           !initial.conversationLoadRequestId)) &&
@@ -97,7 +96,7 @@ export function useAssistantBootstrap() {
     const complete = () => {
       useAssistantStore.setState({
         initializing: false,
-        bootstrapGeneration: scope.generation,
+        bootstrapped: true,
       })
     }
 
@@ -239,5 +238,5 @@ export function useAssistantBootstrap() {
       live = false
       cancelActiveAssistantRun()
     }
-  }, [scope, attempt])
+  }, [owner, attempt])
 }

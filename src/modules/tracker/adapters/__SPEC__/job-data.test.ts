@@ -302,7 +302,6 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     p_position: '开发',
     p_updated_at: job.updated_at,
     p_workflow_revision: 4,
-    p_focused_at: null,
     p_submission_id: null,
     p_material_updated_at: null,
   })

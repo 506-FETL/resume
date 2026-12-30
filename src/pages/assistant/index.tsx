@@ -53,6 +53,8 @@ function AssistantWorkspace({ owner }: { owner: string }) {
         .dismissed[owner]?.includes('assistant-quote'),
   )
 
+  const [canvas, setCanvas] = useState<HTMLElement | null>(null)
+
   const rootRef = useAssistantLayout()
 
   useExperienceHandoff()
@@ -106,13 +108,13 @@ function AssistantWorkspace({ owner }: { owner: string }) {
           </motion.div>
         </div>
       </div>
-      <AssistantCanvas />
+      <AssistantCanvas ref={showGuide ? setCanvas : undefined} />
       <ConversationSearch />
       <SourceViewer />
       {showGuide && hasPreview && (
         <ErrorBoundary fallback={null}>
           <Suspense fallback={null}>
-            <AssistantGuide />
+            <AssistantGuide canvas={canvas} />
           </Suspense>
         </ErrorBoundary>
       )}

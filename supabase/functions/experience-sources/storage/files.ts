@@ -17,7 +17,10 @@ export async function validateExperienceFile(
         '粘贴文字不能附带原文件。',
       )
 
-    return { fileName: null, fileMime: null, fileSize: null }
+    return {
+      bytes: new TextEncoder().encode(extracted.text).buffer,
+      metadata: { fileName: null, fileMime: null, fileSize: null },
+    }
   }
   if (
     !file ||
@@ -38,9 +41,12 @@ export async function validateExperienceFile(
 
   if (extracted.kind === 'file')
     return {
-      fileName: file.name,
-      fileMime: file.type || 'application/octet-stream',
-      fileSize: file.size,
+      bytes: await file.arrayBuffer(),
+      metadata: {
+        fileName: file.name,
+        fileMime: file.type || 'application/octet-stream',
+        fileSize: file.size,
+      },
     }
 
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
@@ -69,34 +75,36 @@ export async function validateExperienceFile(
     spreadsheet: EXPERIENCE_SPREADSHEET_MIMES[extension],
   }[extracted.kind]
 
+  const metadata = { fileName: file.name, fileMime: mime, fileSize: file.size }
+
   try {
     if (extracted.kind === 'pdf' || extracted.kind === 'docx') {
       const { validateSubmissionFile } =
         await import('../../shared/submission/submission-file.ts')
 
-      await validateSubmissionFile(new File([file], file.name, { type: mime }))
+      const { pageCount, bytes, hash } = await validateSubmissionFile(
+        file.type === mime ? file : new File([file], file.name, { type: mime }),
+      )
 
-      if (extracted.kind === 'pdf') {
-        const { PDFDocument } = await import('npm:pdf-lib@1.17.1')
-        const document = await PDFDocument.load(await file.arrayBuffer())
+      if (
+        extracted.kind === 'pdf' &&
+        (pageCount > 30 ||
+          extracted.blocks.some((block) => (block.page ?? 0) > pageCount))
+      )
+        throw new Error('PDF 页数或段落页码无效，请保留 30 页以内的内容。')
 
-        if (
-          document.getPageCount() > 30 ||
-          extracted.blocks.some(
-            (block) => (block.page ?? 0) > document.getPageCount(),
-          )
-        )
-          throw new Error('PDF 页数或段落页码无效，请保留 30 页以内的内容。')
-      }
-    } else if (
+      return { bytes: bytes.buffer, hash, metadata }
+    }
+
+    const bytes = await file.arrayBuffer()
+
+    if (
       extracted.kind === 'image' ||
       (extracted.kind === 'spreadsheet' && extension !== 'csv')
     ) {
       const { fileTypeFromBuffer } = await import('npm:file-type@22.3.0')
 
-      const detected = await fileTypeFromBuffer(
-        new Uint8Array(await file.arrayBuffer()),
-      )
+      const detected = await fileTypeFromBuffer(new Uint8Array(bytes))
 
       const isLegacyExcel =
         extension === 'xls' &&
@@ -105,9 +113,7 @@ export async function validateExperienceFile(
       if (!isLegacyExcel && detected?.mime !== mime)
         throw new Error('文件内容与扩展名不符，请选择完整的原文件。')
     } else {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(
-        await file.arrayBuffer(),
-      )
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
 
       if (
         text.includes('\0') ||
@@ -116,12 +122,12 @@ export async function validateExperienceFile(
       )
         throw new Error('原文件文字与提取内容不一致，请重新读取。')
     }
+
+    return { bytes, metadata }
   } catch (error) {
     throw new ExperienceRequestError(
       'invalid_file',
       error instanceof Error ? error.message : '原文件无法读取，请重新选择。',
     )
   }
-
-  return { fileName: file.name, fileMime: mime, fileSize: file.size }
 }

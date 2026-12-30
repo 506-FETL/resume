@@ -18,6 +18,8 @@ import {
 import { ensureCloudResumeTemplateBinding } from '@/modules/resume/library/adapters/cloud-documents'
 import { deleteOwnedResumes } from '../deletion'
 import { browserResumePersistence } from '@/modules/resume/creation/template/browser-persistence'
+import { persistPreparedResume } from '@/modules/resume/creation/template/persist'
+import { CreationWriteRejected } from '@/modules/resume/creation/contracts/creation'
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import {
   changeCreationAccount,
@@ -139,18 +141,34 @@ it('读取后切换账户不能继续同步，分析上传只回读正文和标�
   )
 })
 
+const prepared = {
+  operationId: id,
+  resumeId: id,
+  ownerId: owner,
+  mode: 'cloud' as const,
+  displayName: '名称',
+  description: '描述',
+  snapshot,
+}
+
+it.each(['失效', '读取失败'])(
+  '云端创建前会话%s，明确未写入，无需再查创建结果',
+  async (failure) => {
+    if (failure === '失效')
+      db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+    else db.auth.getSession.mockRejectedValueOnce(new Error('无法读取会话'))
+
+    await expect(
+      persistPreparedResume(prepared, browserResumePersistence),
+    ).rejects.toBeInstanceOf(CreationWriteRejected)
+
+    expect(db.auth.getSession).toHaveBeenCalledOnce()
+    expect(db.from).not.toHaveBeenCalled()
+  },
+)
+
 it('创建和首次加载使用服务端返回的快照，严格限定发起账户与操作编号', async () => {
   changeCreationAccount(owner)
-
-  const prepared = {
-    operationId: id,
-    resumeId: id,
-    ownerId: owner,
-    mode: 'cloud' as const,
-    displayName: '名称',
-    description: '描述',
-    snapshot,
-  }
 
   await expect(
     createResumeFromSnapshot({ ...prepared, ownerId: 'other' }),

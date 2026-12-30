@@ -17,7 +17,6 @@ const generatedComponentFiles = [
   'src/components/ui/**/*.{js,jsx,ts,tsx}',
   'src/components/animate-ui/**/*.{js,jsx,ts,tsx}',
   'src/components/rich-text/{ui,ui-primitive}/**/*.{js,jsx,ts,tsx}',
-  'src/app/integrations/github-stars-button.tsx',
 ]
 
 export default defineConfig([

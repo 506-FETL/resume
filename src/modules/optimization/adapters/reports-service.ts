@@ -8,8 +8,6 @@ export {
   setChecklistProgress,
 } from '@/modules/optimization/adapters/ats'
 
-export { buildAtsCreatePayload } from '@/modules/optimization/adapters/ats-payload'
-
 export const readLatestAtsSelection = bindLatestAtsSelection(
   readResumeReportSelection,
 )

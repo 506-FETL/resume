@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { checkResumeLayout } from '@/modules/optimization/application/content-check'
 import useResumeStore from '@/modules/resume/store/form'
 import { useResumeCheckStore } from '../../store/checks'
@@ -24,12 +25,12 @@ export function useCheckLayout(
       const issues = checkResumeLayout(
         snapshot,
         documentState.status === 'ready' ? rootRef.current : null,
+        signature,
       )
 
       const previous = useResumeCheckStore.getState()
 
-      const unchanged =
-        JSON.stringify(previous.layoutIssues) === JSON.stringify(issues)
+      const unchanged = isEqual(previous.layoutIssues, issues)
 
       if (unchanged && previous.layoutSnapshotSignature === signature) return
 

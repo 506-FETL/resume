@@ -63,8 +63,6 @@ export function useHistoryActions(
           : peekSourceScope({
               ownerId,
               conversationId: state.activeConversationId,
-              resumeId: targetResumeId,
-              scopeRevision: state.sourceScopeRevision,
             })
 
       if (!sources) {

@@ -46,7 +46,6 @@ export interface ComposerJobReference {
 }
 
 export interface ComposerReferenceState<T> {
-  generation: number
   items: T[]
   status: 'idle' | 'loading' | 'ready' | 'error'
 }

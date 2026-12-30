@@ -54,9 +54,14 @@ export function useShareView(
 
       const request = async () => {
         try {
+          const accessToken =
+            previous.phase === 'ready' && previous.accessExpiresAt > Date.now()
+              ? previous.accessToken
+              : undefined
+
           const result = await fetchSharedResume(
             token,
-            password ?? session.password,
+            password ?? (accessToken ? undefined : session.password),
             {
               refresh,
               opening: opening?.response,
@@ -66,10 +71,7 @@ export function useShareView(
                 previous.phase === 'ready'
                   ? previous.contentRevision
                   : undefined,
-              accessToken:
-                previous.phase === 'ready'
-                  ? previous.commentAccess?.context.accessToken
-                  : undefined,
+              accessToken,
             },
           )
 
@@ -78,7 +80,7 @@ export function useShareView(
 
           session.failures = 0
 
-          if (result.needPassword || result.unavailable)
+          if (!result.readAccessToken && !result.commentAccessToken)
             session.password = undefined
           else if (password !== undefined) session.password = password
 

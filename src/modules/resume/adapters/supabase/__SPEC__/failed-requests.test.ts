@@ -370,7 +370,6 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
         created_at: '2026-12-11',
         updated_at: '2026-12-11',
         workflow_revision: 0,
-        focused_at: null,
         primary_submission_id: null,
         material_updated_at: null,
         scope: { userId: 'owner', generation: 1 },

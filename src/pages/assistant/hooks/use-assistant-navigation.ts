@@ -2,6 +2,7 @@ import type { AssistantRouteState, OpenConversationOptions } from '../types'
 import { useCallback, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import useUserStore from '@/modules/identity/store'
 import { useSidebar } from '@/components/ui/sidebar'
 import {
   forgetAssistantReturnPath,
@@ -15,14 +16,12 @@ import {
   loadConversationSummary,
 } from '@/modules/assistant/application/conversations-service'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
-import {
-  loadAssistantMessages,
-  useConversationReadScope,
-} from './conversation/conversation-reads'
+import { loadAssistantMessages } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import useAssistantStore, {
   cancelActiveAssistantRun,
+  getAssistantAccountGeneration,
 } from '@/modules/assistant/store'
 import {
   clearLastConversationId,
@@ -75,14 +74,14 @@ export function useAssistantNavigation(bindShortcuts = false) {
       options: OpenConversationOptions = {},
     ): Promise<boolean> => {
       const state = useAssistantStore.getState()
-      const scope = useConversationReadScope.getState()
+      const owner = useUserStore.getState().currentUser?.id
 
       const hasPositionTarget = Object.prototype.hasOwnProperty.call(
         options,
         'targetMessageId',
       )
 
-      if (!scope.owner) return false
+      if (!owner) return false
       if (state.activeConversationId === id && !hasPositionTarget) {
         if (state.pendingConversationId && state.pendingConversationId !== id)
           useAssistantStore.setState({
@@ -125,11 +124,10 @@ export function useAssistantNavigation(bindShortcuts = false) {
         const sameConversation = state.activeConversationId === id
 
         const ownView = () =>
-          scope === useConversationReadScope.getState() &&
           useAssistantStore.getState().conversationLoadRequestId === requestId
 
         const [conversation, page] = await Promise.all([
-          known ?? loadConversationSummary(scope.owner, id),
+          known ?? loadConversationSummary(owner, id),
           sameConversation
             ? { messages: state.messages, hasMore: state.hasMoreMessages }
             : loadAssistantMessages(id),
@@ -149,7 +147,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
           target !== CONVERSATION_BOTTOM_TARGET &&
           !page.messages.some((message) => message.id === target)
         ) {
-          historicalMatch = await getHistoricalMessage(scope.owner, id, target)
+          historicalMatch = await getHistoricalMessage(owner, id, target)
 
           if (!ownView()) return false
           if (!historicalMatch)
@@ -179,7 +177,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
         return true
       } catch (error) {
         if (
-          scope === useConversationReadScope.getState() &&
           useAssistantStore.getState().conversationLoadRequestId === requestId
         ) {
           useAssistantStore.setState({
@@ -226,7 +223,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
   const deleteAndSelectConversation = useCallback(
     async (intent: ConversationRemovalIntent) => {
       const { id } = intent
-      const scope = useConversationReadScope.getState()
+      const generation = getAssistantAccountGeneration()
 
       const { conversations, activeConversationId } =
         useAssistantStore.getState()
@@ -245,7 +242,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
         await deleteConversation(intent)
 
-        if (scope !== useConversationReadScope.getState()) return
+        if (generation !== getAssistantAccountGeneration()) return
 
         const stillSelected =
           useAssistantStore.getState().activeConversationId === id
@@ -261,7 +258,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
         if (candidate) await openConversation(candidate.id)
         else useAssistantStore.getState().setConversationView(null, [], {})
       } catch (error) {
-        if (scope !== useConversationReadScope.getState()) return
+        if (generation !== getAssistantAccountGeneration()) return
 
         if (intent.attachmentCount)
           useExperienceSourcesStore.getState().invalidate()
@@ -287,7 +284,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
   const loadOlderMessages = useCallback(async () => {
     const s = useAssistantStore.getState()
-    const scope = useConversationReadScope.getState()
 
     if (
       s.loadingOlder ||
@@ -309,7 +305,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
       const current = useAssistantStore.getState()
 
       return (
-        scope === useConversationReadScope.getState() &&
         current.activeConversationId === convId &&
         current.conversationViewVersion === s.conversationViewVersion
       )

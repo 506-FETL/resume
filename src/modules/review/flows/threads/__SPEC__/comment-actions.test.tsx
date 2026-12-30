@@ -131,7 +131,7 @@ test.each(['http', 'realtime'])(
         }),
       )
 
-      await act(() => actions().refreshThreads(9))
+      await act(() => actions().refreshThreads())
     }
 
     if (first === 'realtime') await echo()
@@ -147,6 +147,13 @@ test.each(['http', 'realtime'])(
     expect(state().activeThreadId).toBe('new')
     expect(state().commentRenderKeys[id]).toBe(commentId)
     expect(state().threadReadStateById.new.lastReadEventSeq).toBe(9)
+
+    expect(
+      getUnreadCommentThreadIds(
+        state().threadReadStateById,
+        state().lastReadEventSeq,
+      ),
+    ).toEqual(['thread'])
   },
 )
 

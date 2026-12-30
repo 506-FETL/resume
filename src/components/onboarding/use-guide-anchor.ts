@@ -34,8 +34,8 @@ export function guidePositionContext(target: HTMLElement) {
   return target.closest('[data-assistant-chat] > header') ?? target
 }
 
-export function findGuideTarget(selector: string) {
-  return Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+export function findGuideTarget(selector: string, root: ParentNode = document) {
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).find(
     (node) => {
       if (!isAvailable(node)) return false
 
@@ -62,92 +62,64 @@ export function useGuideAnchor(
   const [state, setState] = useState<{
     selector: string
     target: HTMLElement | null
-    pending: boolean
     blocked: boolean
-  }>({ selector, target: null, blocked: false, pending: true })
+  }>({ selector, target: null, blocked: false })
 
   useLayoutEffect(() => {
     if (!enabled) return
 
-    const minimumIntersection = 0.01
-    const candidates = new Map<HTMLElement, boolean | null>()
+    let candidates: HTMLElement[] = []
     let layers: HTMLElement[] = []
+    const visible = new Set<Element>()
+
+    const structuralAttributes = [
+      'data-state',
+      'data-feature-guide-selection',
+      'open',
+      'hidden',
+    ]
 
     const publish = () => {
       const allowed = (node: HTMLElement) =>
         layers.every((layer) => layer.contains(node))
 
-      const blocked =
-        layers.length > 0 && !Array.from(candidates.keys()).some(allowed)
+      const blocked = layers.length > 0 && !candidates.some(allowed)
 
       const target =
-        Array.from(candidates).find(
-          ([node, intersects]) =>
-            intersects && allowed(node) && isAvailable(node),
-        )?.[0] ?? null
-
-      const pending = !target && Array.from(candidates.values()).includes(null)
+        candidates.find(
+          (node) => visible.has(node) && allowed(node) && isAvailable(node),
+        ) ?? null
 
       setState((previous) =>
         previous.selector === selector &&
         previous.target === target &&
-        previous.blocked === blocked &&
-        previous.pending === pending
+        previous.blocked === blocked
           ? previous
-          : { selector, target, blocked, pending },
+          : { selector, target, blocked },
       )
     }
 
-    // 浏览器同时计算视口和所有滚动祖先的裁切；离屏的手柄继续被观察。
+    // 视口及滚动容器共同决定目标可见范围。
     const intersection = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const node = entry.target as HTMLElement
-
-          if (candidates.has(node))
-            candidates.set(node, entry.intersectionRatio >= minimumIntersection)
+          if (entry.intersectionRatio >= 0.01) visible.add(entry.target)
+          else visible.delete(entry.target)
         }
 
         publish()
       },
-      { threshold: [0, minimumIntersection] },
+      { threshold: 0.01 },
     )
 
-    // visibility 会保留布局尺寸，不一定触发 IntersectionObserver。
-    const appearance = new MutationObserver(publish)
-
     const scan = () => {
-      for (const node of candidates.keys()) {
-        if (node.isConnected && node.matches(selector)) continue
+      const next = Array.from(document.querySelectorAll<HTMLElement>(selector))
+
+      for (const node of candidates) {
+        if (next.includes(node)) continue
 
         intersection.unobserve(node)
-        candidates.delete(node)
-      }
-
-      for (const node of document.querySelectorAll<HTMLElement>(selector)) {
-        if (candidates.has(node)) continue
-
-        candidates.set(node, null)
-        intersection.observe(node)
-      }
-
-      appearance.disconnect()
-
-      const ancestors = new Set<Element>()
-
-      for (const candidate of candidates.keys()) {
-        let node: Element | null = candidate
-
-        while (node && !ancestors.has(node)) {
-          ancestors.add(node)
-
-          appearance.observe(node, {
-            attributes: true,
-            attributeFilter: ['class', 'style'],
-          })
-
-          node = node.parentElement
-        }
+        visible.delete(node)
       }
 
       layers = Array.from(
@@ -165,6 +137,37 @@ export function useGuideAnchor(
         )
       })
 
+      observer.disconnect()
+
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributeFilter: structuralAttributes,
+      })
+
+      // 仅目标和祖先的样式、禁用状态变化需要检查，跳过页面其余动效。
+      for (const node of next) {
+        if (!candidates.includes(node)) intersection.observe(node)
+
+        for (
+          let parent: HTMLElement | null = node;
+          parent && parent !== document.body;
+          parent = parent.parentElement
+        ) {
+          observer.observe(parent, {
+            attributeFilter: [
+              'style',
+              'class',
+              'inert',
+              'disabled',
+              'aria-hidden',
+              'aria-disabled',
+            ],
+          })
+        }
+      }
+
+      candidates = next
       publish()
     }
 
@@ -172,53 +175,47 @@ export function useGuideAnchor(
 
     const affectsTargets = (node: Node) =>
       node instanceof Element &&
-      (node.matches(relevant) || Boolean(node.querySelector(relevant)))
+      (node.matches(relevant) || !!node.querySelector(relevant))
 
     const observer = new MutationObserver((records) => {
-      if (
-        records.some((record) =>
-          record.type === 'childList'
-            ? [...record.addedNodes, ...record.removedNodes].some(
-                affectsTargets,
-              )
-            : record.target instanceof Element &&
-              (record.target.matches(relevant) ||
-                Array.from(candidates.keys()).some((node) =>
-                  record.target.contains(node),
-                )),
-        )
-      )
-        scan()
-    })
+      let changed = false
 
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [
-        'inert',
-        'hidden',
-        'disabled',
-        'aria-hidden',
-        'aria-disabled',
-        'data-state',
-        'data-feature-guide-selection',
-        'open',
-      ],
+      for (const record of records) {
+        if (record.type === 'childList') {
+          if (
+            [...record.addedNodes, ...record.removedNodes].some(affectsTargets)
+          )
+            return scan()
+
+          continue
+        }
+
+        const node = record.target as HTMLElement
+
+        if (!structuralAttributes.includes(record.attributeName!))
+          changed = true
+        else if (
+          node.matches(relevant) ||
+          candidates.includes(node) ||
+          layers.includes(node) ||
+          (record.attributeName === 'hidden' && node.querySelector(relevant))
+        )
+          return scan()
+      }
+
+      if (changed) publish()
     })
 
     scan()
 
     return () => {
       observer.disconnect()
-      appearance.disconnect()
       intersection.disconnect()
     }
   }, [enabled, id, index, selector])
 
   return {
-    pending: state.selector !== selector || state.pending,
     target: enabled && state.selector === selector ? state.target : null,
-    blocked: enabled && state.blocked,
+    blocked: enabled && state.selector === selector && state.blocked,
   }
 }

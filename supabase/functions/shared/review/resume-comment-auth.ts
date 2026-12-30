@@ -4,7 +4,7 @@ const encoder = new TextEncoder()
 
 export interface CommentTokenBase {
   version: 1
-  kind: 'share' | 'collaborator' | 'realtime'
+  kind: 'share' | 'collaborator' | 'reader'
   issuedAt: number
   expiresAt: number
 }
@@ -30,17 +30,14 @@ export interface CollaboratorCommentAccessToken extends CommentTokenBase {
   memberLeaseId: string
 }
 
-export interface RealtimeCommentAccessToken extends CommentTokenBase {
-  kind: 'realtime'
-  topic: string
-  scopeId?: string
-  userId?: string
-}
-
 export type CommentAccessToken =
   | ShareCommentAccessToken
   | CollaboratorCommentAccessToken
-  | RealtimeCommentAccessToken
+  | (CommentTokenBase & {
+      kind: 'reader'
+      shareId: string
+      passwordGeneration: string
+    })
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -101,7 +98,7 @@ function readTokenPayload(value: unknown): CommentAccessToken {
   if (
     !isRecord(value) ||
     value.version !== 1 ||
-    !['share', 'collaborator', 'realtime'].includes(String(value.kind)) ||
+    !['share', 'collaborator', 'reader'].includes(String(value.kind)) ||
     !Number.isInteger(value.issuedAt) ||
     !Number.isInteger(value.expiresAt)
   ) {
@@ -115,7 +112,7 @@ export async function verifyCommentToken<
   TKind extends CommentAccessToken['kind'],
 >(
   token: string,
-  expectedKind: TKind,
+  expectedKind: TKind | readonly TKind[],
   secret: string,
 ): Promise<Extract<CommentAccessToken, { kind: TKind }>> {
   const [encodedPayload, encodedSignature, extra] = token.split('.')
@@ -152,8 +149,13 @@ export async function verifyCommentToken<
   const payload = readTokenPayload(payloadValue)
   const now = Math.floor(Date.now() / 1_000)
 
+  const matches =
+    typeof expectedKind === 'string'
+      ? payload.kind === expectedKind
+      : expectedKind.some((kind) => kind === payload.kind)
+
   if (
-    payload.kind !== expectedKind ||
+    !matches ||
     payload.issuedAt > now + 30 ||
     payload.expiresAt <= now ||
     payload.expiresAt - payload.issuedAt > 15 * 60

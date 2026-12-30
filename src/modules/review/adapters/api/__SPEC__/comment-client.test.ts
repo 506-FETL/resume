@@ -113,6 +113,7 @@ test('初始化保留正文顺序、旧版里程碑和作者信息，后续请�
 
   expect(body(2)).not.toHaveProperty('scopeId')
   expect(body(2)).toMatchObject({ versionId: 4, eventSeq: 5 })
+  expect(body(2)).not.toHaveProperty('requestId')
 })
 
 test('分页期间切换账户和版本不会拼接新旧评论，删除的线程不再出现在结果中', async () => {
@@ -198,7 +199,9 @@ test('区分响应协议、重复已读记录、限流、无效正文和网络�
   const client = new ResumeCommentClient(owner)
 
   fetch
-    .mockResolvedValueOnce(Response.json({ ok: true, data: raw }))
+    .mockResolvedValueOnce(
+      Response.json({ ok: true, protocolVersion: 2, data: raw }),
+    )
     .mockResolvedValueOnce(
       response({
         ...raw,
@@ -313,14 +316,18 @@ test('生产环境校验响应协议并提交数据，跳过字节重编码与�
   fetch.mockResolvedValueOnce(response(raw))
 
   fetch.mockResolvedValueOnce(
-    Response.json({ ok: true, data: raw, eventSeq: 1 }),
+    Response.json({ ok: true, protocolVersion: 1, data: raw, eventSeq: 1 }),
   )
 
   const { data, telemetry } = await client.bootstrapScope()
 
-  expect(telemetry).toMatchObject({ responseBytes: null, clientDurations: {} })
+  expect(telemetry).toBeNull()
   expect(marker.measureSync('store_commit', () => data.scope.id)).toBe('scope')
   expect(marker.end({ telemetry })).toBeNull()
   expect(getCommentPerformanceSnapshot()).toEqual([])
-  await expect(client.bootstrapScope()).rejects.toThrow('评论服务协议不兼容')
+
+  await expect(client.bootstrapScope()).resolves.toMatchObject({
+    data: { scope: { id: 'scope' } },
+    telemetry: null,
+  })
 })

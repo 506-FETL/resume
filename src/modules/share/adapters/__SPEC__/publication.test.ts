@@ -35,7 +35,9 @@ import {
   IncompleteShareCreation,
 } from '../../contracts/publication'
 
-const receipt = [{ release_id: 'batch', release_no: 3 }]
+const receipt = (record: unknown) => [
+  { release_id: 'batch', release_no: 3, record },
+]
 
 const release = {
   id: 'batch',
@@ -63,7 +65,7 @@ afterEach(() => {
 })
 
 it('退登再登录可发布同一链接的新版本，之前的回执不会串用', async () => {
-  const pending = deferred<{ data: typeof receipt }>()
+  const pending = deferred<{ data: ReturnType<typeof receipt> }>()
   const requests = createShareRequests()
   const capture = () => requests.capture(() => 'owner')
 
@@ -91,23 +93,27 @@ it('退登再登录可发布同一链接的新版本，之前的回执不会串�
     },
   }
 
-  result(receipt)
-
-  result({
-    ...row,
-    version_id: 9,
-    version: { id: 9, document_revision: 1 },
-    current_release: { ...release, source_version_no: 3, source_version_id: 9 },
-  })
+  result(
+    receipt({
+      ...row,
+      version_id: 9,
+      version: { id: 9, document_revision: 1 },
+      current_release: {
+        ...release,
+        source_version_no: 3,
+        source_version_id: 9,
+      },
+    }),
+  )
 
   await expect(publish(next)).resolves.toMatchObject({
     versionId: 9,
     currentReleaseId: 'batch',
   })
 
-  pending.resolve({ data: receipt })
+  pending.resolve({ data: receipt(row) })
   await expect(first).rejects.toThrow('登录状态已变更')
-  expect(db.from).toHaveBeenCalledOnce()
+  expect(db.from).not.toHaveBeenCalled()
 
   expect(db.rpc.mock.calls.map(([, p]) => p.p_version_id)).toEqual([8, 9])
 
@@ -130,20 +136,34 @@ it('更新分享时原稿版本已变化，提示重新发布并刷新分享状�
   expect(db.from).not.toHaveBeenCalled()
 })
 
-it('缺失回执不查询，读回的批次、目标、账户、修订不符均不报告成功', async () => {
+it.each([0, 503])(
+  '重新发布时连接中断或服务不可用（%i）须核实结果',
+  async (status) => {
+    resolveRequest.mockReturnValueOnce({
+      status,
+      error: { code: '', message: '无法获取回执' },
+    })
+
+    await expect(
+      publishResumeShareRelease(created, frozen, context()),
+    ).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
+  },
+)
+
+it('发布一次往返，回执中的批次、目标、账户、修订不符均不报告成功', async () => {
   const publish = () => publishResumeShareRelease(created, frozen, context())
 
   result([])
-  await expect(publish()).rejects.toThrow('有效的分享发布回执')
+  await expect(publish()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(db.from).not.toHaveBeenCalled()
 
-  result(receipt)
-  result({ ...row, settings_revision: created.settings_revision + 2 })
+  result(receipt({ ...row, settings_revision: created.settings_revision + 2 }))
   await expect(publish()).rejects.toBeInstanceOf(ShareSettingsConflict)
 
   for (const changes of [
     { id: 'other' },
     { user_id: 'other' },
+    { current_release: null },
     { version: { id: 8, document_revision: 2 } },
     { version: { id: 9 }, version_id: 9 },
     {
@@ -153,9 +173,8 @@ it('缺失回执不查询，读回的批次、目标、账户、修订不符均�
     { current_release: { ...release, release_no: 4 } },
     { current_release: { ...release, source_version_id: 9 } },
   ]) {
-    result(receipt)
-    result({ ...row, ...changes })
-    await expect(publish()).rejects.toThrow('发布回执不一致')
+    result(receipt({ ...row, ...changes }))
+    await expect(publish()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   }
 })
 

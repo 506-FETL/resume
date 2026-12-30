@@ -10,18 +10,13 @@ import {
   readRequiredString,
   normalizeCommentBody,
 } from '../../shared/review/resume-comment-schema.ts'
-import type {
-  CommentTimeOperation,
-  BootstrapTimingName,
-} from '../bootstrap/bootstrap-types.ts'
+import type { CommentTimeOperation } from '../bootstrap/bootstrap-types.ts'
 import {
   requireActor,
-  readReplay,
   requireWrite,
   hashNetworkKey,
   getClientAddress,
 } from '../access/write-access.ts'
-import { writePayload } from './write-payload.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
 import { notifyWrite, resolveCommentEventType } from '../transport/events.ts'
 
@@ -35,7 +30,6 @@ export async function executeCommentMutation({
   realtimeSecret,
   success,
   timeOperation,
-  recordTiming,
 }: {
   req: Request
   admin: AdminClient
@@ -46,11 +40,8 @@ export async function executeCommentMutation({
   realtimeSecret: string
   success: (data: unknown, eventSeq: number) => Response
   timeOperation: CommentTimeOperation
-  recordTiming: (name: BootstrapTimingName, duration: number) => void
 }): Promise<Response> {
   requireActor(access)
-
-  const requestId = readRequestId(body)
 
   if (access.kind === 'share') {
     const expectedReleaseId = readUuid(body, 'releaseId')
@@ -68,70 +59,33 @@ export async function executeCommentMutation({
     }
   }
 
-  const replay = ['mark_thread_read', 'mark_read'].includes(op)
-    ? await readReplay(admin, access.actorKey!, requestId)
-    : null
-
-  if (op === 'mark_thread_read') {
-    if (replay) {
-      if (!isRecord(replay))
-        throw new CommentApiError('unexpected', '评论已读响应无效', 500)
-
-      return success(replay, Number(replay.eventSeq))
-    }
-
-    const threadId = readUuid(body, 'threadId')
-    const eventSeq = readNonNegativeInteger(body, 'eventSeq')
-
-    const { data, error } = await admin.rpc(
-      'mark_resume_comment_thread_read_v1',
-      {
-        p_scope_id: access.scope.id,
-        p_thread_id: threadId,
-        p_actor_kind: access.actorKind,
-        p_actor_id: access.actorId,
-        p_actor_key: access.actorKey,
-        p_request_id: requestId,
-        p_event_seq: eventSeq,
-      },
-    )
+  if (op === 'mark_read' || op === 'mark_thread_read') {
+    const { data, error } = await admin.rpc('mark_resume_comment_read', {
+      p_scope_id: access.scope.id,
+      p_thread_id:
+        op === 'mark_thread_read' ? readUuid(body, 'threadId') : null,
+      p_actor_kind: access.actorKind,
+      p_actor_id: access.actorId,
+      p_event_seq: readNonNegativeInteger(body, 'eventSeq'),
+    })
 
     if (error) throw error
+    if (!isRecord(data))
+      throw new CommentApiError('unexpected', '评论已读响应无效', 500)
 
     return success(data, Number(data.eventSeq))
   }
 
-  const payload = writePayload(body, access)
+  const requestId = readRequestId(body)
 
-  if (op === 'mark_read') {
-    if (replay) {
-      if (!isRecord(replay))
-        throw new CommentApiError('unexpected', '评论重试响应无效', 500)
-
-      return success(replay, Number(replay.eventSeq))
-    }
-
-    payload.eventSeq = readNonNegativeInteger(body, 'eventSeq')
-
-    const result = await admin.rpc('execute_resume_version_comment_write', {
-      p_op: op,
-      p_scope_id: access.scope.id,
-      p_actor_kind: access.actorKind,
-      p_actor_id: access.actorId,
-      p_actor_key: access.actorKey,
-      p_request_id: requestId,
-      p_payload: payload,
-    })
-
-    if (result.error) throw result.error
-    if (!isRecord(result.data))
-      throw new CommentApiError('unexpected', '评论已读响应无效', 500)
-
-    return success(result.data, Number(result.data.eventSeq))
+  const payload: Record<string, unknown> = {
+    manageAll: access.canManageAll,
+    legacyAnonymousId: access.legacyAnonymousId,
   }
 
   if (['create_thread', 'relink_anchor'].includes(op)) {
     payload.anchor = readCommentAnchor(body.anchor)
+    payload.originalPageIndex = body.originalPageIndex
     payload.documentHash = readRequiredString(body, 'documentHash', 64)
   }
   if (['create_thread', 'create_reply', 'edit_comment'].includes(op))
@@ -187,22 +141,6 @@ export async function executeCommentMutation({
   if (mutationResult.error) throw mutationResult.error
   if (!isRecord(mutationResult.data))
     throw new CommentApiError('unexpected', '评论响应无效', 500)
-
-  const databaseTimings = isRecord(mutationResult.data.timings)
-    ? mutationResult.data.timings
-    : {}
-
-  for (const timingName of [
-    'replay',
-    'rate_limit',
-    'write_rpc',
-    'hydrate',
-  ] as const) {
-    const duration = Number(databaseTimings[timingName])
-
-    if (Number.isFinite(duration) && duration >= 0)
-      recordTiming(timingName, duration)
-  }
 
   if (mutationResult.data.status === 'rate_limited') {
     throw new CommentApiError(

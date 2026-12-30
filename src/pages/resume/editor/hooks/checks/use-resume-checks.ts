@@ -1,6 +1,6 @@
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
-import type { ResumeCheckResult } from '@/modules/optimization/domain/checks/types'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { checkResume } from '@/modules/optimization/application/content-check'
 import { derivedEvidence } from '@/modules/optimization/adapters/evidence-service'
@@ -39,14 +39,12 @@ export function useResumeChecks() {
 
   const snapshot = useEditorSnapshot(initialized)
 
-  const snapshotSignature = snapshot ? JSON.stringify(snapshot) : ''
-  const inputKey = JSON.stringify([identity, snapshotSignature])
-  const settledInput = useDebouncedValue(inputKey, INPUT_CHECK_DELAY)
+  const settled = useDebouncedValue(snapshot, INPUT_CHECK_DELAY)
 
-  const rulesCacheRef = useRef<{
-    key: string
-    result: ResumeCheckResult
-  } | null>(null)
+  const snapshotSignature = useMemo(
+    () => (settled ? JSON.stringify(settled) : ''),
+    [settled],
+  )
 
   useEffect(() => {
     const state = useResumeCheckStore.getState()
@@ -54,17 +52,16 @@ export function useResumeChecks() {
     if (
       state.identity !== identity ||
       !state.proofreadSignature ||
-      state.proofreadSignature === snapshotSignature
+      state.proofreadStatus === 'stale' ||
+      state.proofreadStatus === 'idle' ||
+      state.proofreadSignature ===
+        (snapshot === settled ? snapshotSignature : JSON.stringify(snapshot))
     )
       return
 
     if (state.proofreadStatus === 'running') cancelProofreading('stale')
-    else if (
-      state.proofreadStatus !== 'idle' &&
-      state.proofreadStatus !== 'stale'
-    )
-      useResumeCheckStore.setState({ proofreadStatus: 'stale' })
-  }, [identity, snapshotSignature])
+    else useResumeCheckStore.setState({ proofreadStatus: 'stale' })
+  }, [identity, snapshot, settled, snapshotSignature])
 
   useEffect(() => {
     if (review) cancelProofreading()
@@ -74,7 +71,6 @@ export function useResumeChecks() {
     if (!resumeId) return
 
     cancelProofreading()
-    rulesCacheRef.current = null
     useResumeCheckStore.getState().reset(identity, resumeId, ownerId)
 
     return () => {
@@ -91,146 +87,131 @@ export function useResumeChecks() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revision])
 
-  useEffect(() => {
-    if (!resumeId || !initialized || !snapshot || settledInput !== inputKey)
-      return
+  const checked = useMemo(() => {
+    if (!resumeId || !initialized || !snapshot || snapshot !== settled)
+      return null
 
-    const state = useResumeCheckStore.getState()
-
-    if (state.identity !== identity) return
-
-    const sourceError = preparation.error ?? derived.error
-    const sourceLoading = preparation.loading || derived.loading
     const base = preparation.record ?? emptyRecord
 
-    const record = {
-      ...base,
-      evidence: [
-        ...new Map(
-          [
-            ...derivedEvidence(derived.metadata, snapshot),
-            ...base.evidence,
-          ].map((item) => [item.id, item]),
-        ).values(),
-      ],
+    try {
+      const record = {
+        ...base,
+        evidence: [
+          ...new Map(
+            [
+              ...derivedEvidence(derived.metadata, snapshot),
+              ...base.evidence,
+            ].map((item) => [item.id, item]),
+          ).values(),
+        ],
+      }
+
+      return { record, result: checkResume(snapshot, record) }
+    } catch (error) {
+      return {
+        error: error instanceof Error ? error.message : '检查未完成，请重试',
+      }
     }
+    // 主动重试需重新执行本地规则，排版和校对变化只合并结果。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    resumeId,
+    initialized,
+    snapshot,
+    settled,
+    preparation.record,
+    derived.metadata,
+    revision,
+  ])
+
+  useEffect(() => {
+    const state = useResumeCheckStore.getState()
+
+    if (!checked || state.identity !== identity) return
+
+    const sourceError = preparation.error ?? derived.error
+
+    const sourceStatus = sourceError
+      ? 'error'
+      : preparation.loading || derived.loading
+        ? 'loading'
+        : 'ready'
+
+    if (!checked.result) {
+      useResumeCheckStore.setState({
+        snapshotSignature,
+        issues: [],
+        aiEvidence: [],
+        ruleStatus: 'error',
+        ruleError: checked.error,
+        sourceStatus,
+        sourceError,
+      })
+
+      return
+    }
+
+    const { result, record } = checked
 
     const outdated =
       !!state.proofreadSignature &&
       state.proofreadSignature !== snapshotSignature
 
-    if (outdated && state.proofreadStatus === 'running')
-      cancelProofreading('stale')
+    const aiIssues = outdated
+      ? []
+      : proofreadIssues.map((issue) => ({
+          ...issue,
+          resolved: record.resolutions[issue.id]?.signature === issue.signature,
+        }))
 
-    try {
-      // 排版结果变化只重新合并，不重复执行文字、日期及来源规则。
-      const rulesKey = JSON.stringify([
-        identity,
-        snapshotSignature,
-        record.evidence,
-        record.resolutions,
-        revision,
-      ])
+    const ruleTargets = new Set(
+      result.issues.flatMap((issue) =>
+        issue.targets.map((target) =>
+          JSON.stringify([target.section, target.path, target.quote]),
+        ),
+      ),
+    )
 
-      if (rulesCacheRef.current?.key !== rulesKey)
-        rulesCacheRef.current = {
-          key: rulesKey,
-          result: checkResume(snapshot, record),
-        }
-
-      const result = rulesCacheRef.current.result
-
-      const aiIssues = outdated
-        ? []
-        : proofreadIssues.map((issue) => ({
-            ...issue,
-            resolved:
-              record.resolutions[issue.id]?.signature === issue.signature,
-          }))
-
-      const ruleTargets = new Set(
-        result.issues.flatMap((issue) =>
-          issue.targets.map((target) =>
+    const distinctAiIssues = aiIssues.filter(
+      (issue) =>
+        !issue.targets.every((target) =>
+          ruleTargets.has(
             JSON.stringify([target.section, target.path, target.quote]),
           ),
         ),
-      )
+    )
 
-      const distinctAiIssues = aiIssues.filter(
-        (issue) =>
-          !issue.targets.every((target) =>
-            ruleTargets.has(
-              JSON.stringify([target.section, target.path, target.quote]),
-            ),
-          ),
-      )
-
-      const issues = [
-        ...result.issues,
-        ...distinctAiIssues,
-        ...(state.layoutSnapshotSignature === snapshotSignature
-          ? layoutIssues
-          : []
-        ).map((issue) => ({
+    const issues = [
+      ...result.issues,
+      ...distinctAiIssues,
+      ...(layoutSignature === snapshotSignature ? layoutIssues : []).map(
+        (issue) => ({
           ...issue,
           resolved: record.resolutions[issue.id]?.signature === issue.signature,
-        })),
-      ]
+        }),
+      ),
+    ]
 
-      useResumeCheckStore.setState({
-        snapshotSignature,
-        issues:
-          JSON.stringify(issues) === JSON.stringify(state.issues)
-            ? state.issues
-            : issues,
-        aiCount: result.aiEvidence.length,
-        record,
-        sourceStatus: sourceError
-          ? 'error'
-          : sourceLoading
-            ? 'loading'
-            : 'ready',
-        sourceError,
-        ruleStatus: 'ready',
-        ruleError: null,
-        ...(outdated && state.proofreadStatus !== 'idle'
-          ? { proofreadStatus: 'stale' as const }
-          : {}),
-      })
-    } catch (error) {
-      useResumeCheckStore.setState({
-        snapshotSignature,
-        issues: [],
-        ruleStatus: 'error',
-        ruleError:
-          error instanceof Error ? error.message : '检查未完成，请重试',
-        sourceStatus: sourceError
-          ? 'error'
-          : sourceLoading
-            ? 'loading'
-            : 'ready',
-        sourceError,
-      })
-    }
-    // 停笔后仅检查当前快照，排版变化复用文字规则结果。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    useResumeCheckStore.setState({
+      snapshotSignature,
+      issues: isEqual(issues, state.issues) ? state.issues : issues,
+      aiEvidence: result.aiEvidence,
+      record,
+      sourceStatus,
+      sourceError,
+      ruleStatus: 'ready',
+      ruleError: null,
+    })
   }, [
     identity,
-    resumeId,
-    initialized,
     snapshotSignature,
-    inputKey,
-    settledInput,
-    derived.metadata,
-    preparation.record,
+    checked,
     preparation.loading,
-    preparation.refreshing,
     preparation.error,
     derived.loading,
     derived.error,
     proofreadIssues,
     layoutIssues,
     layoutSignature,
-    revision,
   ])
 }

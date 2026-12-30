@@ -17,7 +17,6 @@ import { getAssistantAccountGeneration } from '@/modules/assistant/store'
 import {
   assistantRunner,
   executeAssistantRun,
-  recordAssistantRunToolResult,
 } from '@/modules/assistant/flows/tools/assistant-run'
 import { persistAssistantMessageUpdate } from './runtime/message-persistence'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
@@ -72,27 +71,17 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
         conversationId: message.conversationId,
         submissionId: toolCallId,
         targetResumeId: part.targetResumeId ?? null,
-        toolName: part.toolName,
       },
       async (run) => {
         const controller = run.controller
-        let identityChanged = false
 
         const ownsView = () =>
-          !identityChanged &&
           useUserStore.getState().currentUser?.id === ownerId &&
           getAssistantAccountGeneration() === accountGeneration &&
           useAssistantStore.getState().conversationViewVersion ===
             viewVersion &&
           useAssistantStore.getState().activeConversationId ===
             message.conversationId
-
-        const unsubscribe = useUserStore.subscribe((current) => {
-          if (current.currentUser?.id === ownerId) return
-
-          identityChanged = true
-          controller.abort()
-        })
 
         const patch = (patch: Partial<ToolCallPart>) => {
           updatedMessage = {
@@ -110,11 +99,7 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
               .replaceMessage(message.id, updatedMessage)
         }
 
-        if (!ownsView()) {
-          unsubscribe()
-
-          return
-        }
+        if (!ownsView()) return
 
         useAssistantStore.setState({
           abortController: controller,
@@ -259,12 +244,6 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
 
           patch({ result, state: getToolResultState(result) })
 
-          recordAssistantRunToolResult({
-            toolName: part.toolName,
-            toolCallId,
-            state: getToolResultState(result),
-          })
-
           if (getToolResultState(result) === 'error')
             toast.error('重试仍失败，请查看工具结果')
         } catch (error) {
@@ -281,12 +260,6 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
             state: cancelled ? 'cancelled' : 'error',
           })
 
-          recordAssistantRunToolResult({
-            toolName: part.toolName,
-            toolCallId,
-            state: cancelled ? 'cancelled' : 'error',
-          })
-
           if (!cancelled) toast.error('重试失败，请查看工具结果')
         } finally {
           if (ownsView()) useAssistantStore.setState({ runPhase: 'saving' })
@@ -298,7 +271,6 @@ export async function retryToolCall(toolCallId: string): Promise<boolean> {
           )
 
           canContinue = saved && !controller.signal.aborted && ownsView()
-          unsubscribe()
 
           useAssistantStore
             .getState()

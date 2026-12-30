@@ -42,23 +42,14 @@ export function createCommentBootstrap(
 
     if (isStopped()) return
 
-    marker.mergeClientDurations(response.telemetry.clientDurations)
+    if (response.telemetry)
+      marker.mergeClientDurations(response.telemetry.clientDurations)
 
     const authenticatedUserId = await authenticatedUserIdPromise
 
     if (isStopped()) return
 
     const access = client.getAccessContext()
-
-    const refresh = beginCommentRefresh(
-      access,
-      authenticatedUserId,
-      response.data,
-    )
-
-    const cached = refresh.cached ? await refresh.cached : null
-
-    if (isStopped()) return
 
     const currentState = store.getState()
     const sameScope = currentState.scope?.id === response.data.scope.id
@@ -89,7 +80,11 @@ export function createCommentBootstrap(
       return
     }
 
-    const readState = refresh.accept(cached)
+    const readState = beginCommentRefresh(
+      access,
+      authenticatedUserId,
+      response.data,
+    )
 
     marker.measureSync('store_commit', () => {
       store.getState().replaceScope({

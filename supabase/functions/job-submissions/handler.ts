@@ -1,4 +1,4 @@
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import {
   createClient,
@@ -25,7 +25,7 @@ const DATABASE_REJECTIONS = new Set([
   'PS409',
 ])
 
-const UNCONFIRMED = '保存未能确认，请保留本次操作编号后重试'
+const UNCONFIRMED = '未能确认保存结果'
 
 function isRevisionTime(value: unknown) {
   return (
@@ -68,13 +68,11 @@ async function removeUnusedUpload(
 }
 
 export async function handleSubmissionRequest(request: Request) {
-  if (request.method === 'OPTIONS')
-    return corsPreflightResponse(request, 'allowlist')
+  if (request.method === 'OPTIONS') return corsPreflightResponse()
 
   const headers = createRequestContext(
     request,
     'job-submissions',
-    'allowlist',
   ).responseHeaders()
 
   headers.set('Cache-Control', 'no-store')
@@ -88,8 +86,7 @@ export async function handleSubmissionRequest(request: Request) {
       },
     })
 
-  if (request.method !== 'POST' || !isOriginAllowed(request, 'allowlist'))
-    return respond({ error: '请求无效' }, 400)
+  if (request.method !== 'POST') return respond({ error: '请求无效' }, 400)
 
   const url = Deno.env.get('SUPABASE_URL') ?? ''
 

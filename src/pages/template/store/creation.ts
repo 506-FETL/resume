@@ -1,4 +1,3 @@
-import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CreateTemplateResumeInput,
   TemplateCreationDraft,
@@ -23,7 +22,7 @@ interface TemplateCreationState {
     operation: CreateTemplateResumeInput | undefined,
     progress?: CreationProgress,
   ) => Promise<void>
-  persist: (release?: boolean) => Promise<void>
+  persist: () => Promise<void>
   discard: () => Promise<void>
 }
 
@@ -32,120 +31,74 @@ const emptyDraft = (): TemplateCreationDraft => ({
   description: '',
 })
 
-let saveQueue = Promise.resolve()
-let generation = 0
-let revision = 0
-let slot: Awaited<ReturnType<typeof openTemplateCreationDraft>> | undefined
-
 export const useTemplateCreationDraftStore = create<TemplateCreationState>(
-  (set, get) => ({
-    key: null,
-    ready: false,
-    draft: emptyDraft(),
-    saveError: null,
-    load: async (key) => {
-      const current = get()
+  (set, get) => {
+    let slot: Awaited<ReturnType<typeof openTemplateCreationDraft>> | undefined
 
-      if (current.key === key && (current.ready || !current.saveError)) return
+    // 同一 IndexedDB 存储区的读写事务按提交顺序执行。
+    async function save(next: TemplateCreationDraft | null) {
+      const { ready, draft } = get()
 
-      const request = ++generation
-
-      set({ key, ready: false, draft: emptyDraft(), saveError: null })
+      if (!ready || !slot) throw new Error('草稿尚未读取成功')
 
       try {
-        await saveQueue
+        await slot.save(next)
+      } catch (cause) {
+        const changed = cause instanceof DraftChanged
 
-        const opened = await openTemplateCreationDraft(key)
+        if (get().draft === draft)
+          set(
+            changed
+              ? { ready: false, saveError: cause.message }
+              : { saveError: '简历信息未能保存到本设备，请重试。' },
+          )
 
-        if (request === generation) {
+        throw changed ? cause : new Error('简历信息保存失败，请重试')
+      }
+
+      if (get().draft === draft)
+        set({ draft: next ?? emptyDraft(), saveError: null })
+    }
+
+    return {
+      key: null,
+      ready: false,
+      draft: emptyDraft(),
+      saveError: null,
+      load: async (key) => {
+        const current = get()
+
+        if (current.key === key && (current.ready || !current.saveError)) return
+
+        set({ key, ready: false, draft: emptyDraft(), saveError: null })
+
+        try {
+          const opened = await openTemplateCreationDraft(key)
+
+          if (get().key !== key) return
+
           slot = opened
           set({ draft: opened.draft ?? emptyDraft(), ready: true })
+        } catch {
+          if (get().key === key)
+            set({ saveError: '无法读取本设备的简历信息，请重新打开后重试。' })
         }
-      } catch {
-        if (request === generation)
-          set({ saveError: '无法读取本设备的简历信息，请重新打开后重试。' })
-      }
-    },
-    patch: (patch) => {
-      if (!get().ready || get().draft.operation) return
+      },
+      patch: (patch) => {
+        const { draft, ready } = get()
 
-      set({ draft: { ...get().draft, ...patch } })
+        if (ready && !draft.operation) set({ draft: { ...draft, ...patch } })
+      },
+      setOperation: (operation, progress) => {
+        const draft = { ...get().draft, operation, progress }
 
-      get().persist().catch(backgroundFailure.save)
-    },
-    setOperation: async (operation, progress) => {
-      if (!get().ready) throw new Error('草稿尚未读取成功')
+        // 创建已经成功。即使清理进度也写不进磁盘，本页重试仍只需清理。
+        if (progress?.phase === 'cleanup') set({ draft })
 
-      if (operation) set({ draft: { ...get().draft, operation, progress } })
-
-      await get().persist(!operation)
-    },
-    persist: (release = false) => {
-      const { key, ready } = get()
-
-      const draft = release
-        ? { ...get().draft, operation: undefined, progress: undefined }
-        : get().draft
-
-      const request = generation
-      const active = slot
-      const edit = ++revision
-
-      if (!key || !ready || !active)
-        return Promise.reject(new Error('草稿尚未读取成功'))
-
-      const pending = saveQueue.then(() => active.save(draft))
-
-      saveQueue = pending.catch(backgroundFailure.save)
-
-      return pending.then(
-        () => {
-          if (generation === request && revision === edit)
-            set({ saveError: null, ...(release ? { draft } : {}) })
-        },
-        (cause: unknown) => {
-          if (cause instanceof DraftChanged) {
-            if (generation === request && revision === edit)
-              set({ ready: false, saveError: cause.message })
-
-            throw cause
-          }
-
-          if (generation === request && revision === edit)
-            set({ saveError: '简历信息未能保存到本设备，请重试。' })
-
-          throw new Error('简历信息保存失败，请重试')
-        },
-      )
-    },
-    discard: async () => {
-      const { key, ready } = get()
-      const request = generation
-      const active = slot
-      const edit = ++revision
-
-      if (!key || !ready || !active) throw new Error('草稿尚未读取成功')
-
-      const pending = saveQueue.then(() => active.save(null))
-
-      saveQueue = pending.catch(backgroundFailure.save)
-
-      try {
-        await pending
-      } catch (cause) {
-        if (
-          cause instanceof DraftChanged &&
-          generation === request &&
-          revision === edit
-        )
-          set({ ready: false, saveError: cause.message })
-
-        throw cause
-      }
-
-      if (generation === request && revision === edit) {
-        set({ draft: emptyDraft(), saveError: null })
-      }
-    },
-  }),
+        return save(draft)
+      },
+      persist: () => save(get().draft),
+      discard: () => save(null),
+    }
+  },
 )

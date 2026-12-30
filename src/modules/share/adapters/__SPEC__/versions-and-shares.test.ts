@@ -141,8 +141,7 @@ it('当前版本评论正文不一致先补齐，重新读取版本后用已保�
     versionId: 7,
   })
 
-  result([{ release_id: 'r', release_no: 3 }])
-  result(share)
+  result([{ release_id: 'r', release_no: 3, record: share }])
 
   const pending = publishResumeShareRelease(currentShare, current, scope)
 

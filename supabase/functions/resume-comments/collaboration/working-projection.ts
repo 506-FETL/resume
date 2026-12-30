@@ -1,7 +1,7 @@
 import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
 import { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
 
-// 客户端锚点只用于核对意图，重定位和提交都使用同一份已保存正文。
+// 客户端只传摘要和日期，重定位和提交都使用同一份已保存正文。
 export function confirmedWorkingProjection(
   snapshot: unknown,
   referenceDate: string,

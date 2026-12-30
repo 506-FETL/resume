@@ -10,7 +10,6 @@ import type {
   RichFieldMirrorUpdate,
   StartRichTextSession,
 } from '../contracts/rich-text'
-import { buildEditorExtensions } from '../adapters/richtext/binding/collab-extensions'
 import { buildFragmentKey } from '../adapters/richtext/document/fragment-key'
 import { collectHostMirrorUpdates } from '../adapters/richtext/document/mirror'
 import { RICH_FIELDS } from '../adapters/richtext/document/rich-fields'
@@ -135,7 +134,6 @@ function createHostController(params: {
         session,
         pending,
         currentData,
-        buildEditorExtensions(),
       )
 
       dirtyMirrorKeys = new Set()
@@ -324,7 +322,6 @@ function reconcile(
   origin: string,
   remoteKeys: Set<string>,
 ) {
-  const extensions = buildEditorExtensions()
   const fields = computeRichFieldHashes(data)
 
   // 基线中有而当前结构没有的是已删条目，只有新出现的键才需要等待结构。
@@ -345,7 +342,7 @@ function reconcile(
       replaceFragmentFromHtml(
         session.getFieldFragment(key),
         html,
-        extensions,
+        session.schema,
         origin,
       )
 
@@ -543,7 +540,7 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
       [sectionKey]: nextSection,
     } as unknown as FormDataMap)
 
-    let extensions: ReturnType<typeof buildEditorExtensions> | null = null
+    const { schema } = state.session
 
     for (const { relativePath, html, entryId } of nextItems) {
       const key = buildFragmentKey(sectionKey as string, relativePath, entryId)
@@ -566,25 +563,15 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
         continue
       }
 
-      if (!extensions) {
-        extensions = buildEditorExtensions()
-      }
-
       try {
         const fragment = state.session.getFieldFragment(key)
 
         if (
-          hashRichHtml(fragmentToHtml(fragment, extensions)) ===
-          hashRichHtml(html)
+          hashRichHtml(fragmentToHtml(fragment, schema)) === hashRichHtml(html)
         )
           continue
 
-        replaceFragmentFromHtml(
-          fragment,
-          html,
-          extensions,
-          EXTERNAL_SYNC_ORIGIN,
-        )
+        replaceFragmentFromHtml(fragment, html, schema, EXTERNAL_SYNC_ORIGIN)
       } catch {
         toast.error('外部编辑同步失败，请重新连接协作')
       }

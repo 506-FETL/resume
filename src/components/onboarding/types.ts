@@ -17,7 +17,7 @@ export interface FeatureGuideOptions {
   enabled: boolean
   contextKey: string
   steps: readonly GuideStep[]
-  prepare?: (index: number) => boolean | void | Promise<boolean | void>
+  prepare?: (index: number) => boolean | void
   onStop?: (reason: 'dismiss' | 'context') => void
 }
 

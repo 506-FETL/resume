@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { getDashboardCloudResumes } from '@/modules/workspace/adapters/dashboard-cards'
@@ -64,6 +65,8 @@ beforeEach(() => {
   useUserStore.setState(useUserStore.getInitialState())
   useIndexStore.setState(useIndexStore.getInitialState())
   api.mockReset().mockResolvedValue(response)
+
+  return projectWorkspaceChanges()
 })
 
 afterEach(() => {
@@ -71,6 +74,30 @@ afterEach(() => {
   setUser(null)
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+test('换号和退出都清理离开账号的评论游标，不清除其他账号的记录', async () => {
+  const scope = 'resume-comment-read-cursor:version:3:principal:owner:' + owner
+
+  const thread =
+    'resume-comment-thread-read-cursor:version:4:principal:user:' + owner
+
+  const other = 'resume-comment-read-cursor:version:3:principal:owner:other'
+
+  setUser(user())
+  localStorage.setItem(scope, '4')
+  localStorage.setItem(thread, '{"thread":3}')
+  localStorage.setItem(other, '7')
+  setUser(user('other'))
+
+  await vi.waitFor(() => {
+    expect(localStorage.getItem(scope)).toBeNull()
+    expect(localStorage.getItem(thread)).toBeNull()
+  })
+
+  expect(localStorage.getItem(other)).toBe('7')
+  setUser(null)
+  await vi.waitFor(() => expect(localStorage.getItem(other)).toBeNull())
 })
 
 test('身份未知时不复用，确认本人后先展示摘要，不把摘要当总数或空库', async () => {

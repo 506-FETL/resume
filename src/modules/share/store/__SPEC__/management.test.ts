@@ -14,6 +14,7 @@ import {
 } from '@/modules/share/application/__SPEC__/fixtures'
 import {
   ShareChangeUnconfirmed,
+  SharePublishTimeout,
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
 import user, { type SupabaseUser } from '@/modules/identity/store'
@@ -21,7 +22,6 @@ import store from '@/modules/share/store'
 
 const api = vi.hoisted(() => ({
   listResumeShares: vi.fn(),
-  getResumeShareRecord: vi.fn(),
   readShareManagementPage: vi.fn(),
   readShareManagementCounts: vi.fn(),
   archiveResumeShare: vi.fn(),
@@ -187,7 +187,6 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
 
   await state().updateSettings(state().shares[0], settings)
   expect(api.updateResumeShareSettings).toHaveBeenCalledTimes(2)
-  expect(api.getResumeShareRecord).not.toHaveBeenCalled()
 
   expect(state().shares[0]).toMatchObject({
     has_password: true,
@@ -252,6 +251,7 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
 test.each([
   ['设置冲突', new ShareSettingsConflict()],
   ['结果未确认', new ShareChangeUnconfirmed()],
+  ['发布超时', new SharePublishTimeout()],
 ] as const)(
   '换版遇到%s时重新读取来源，保留原卡片直到管理页刷新',
   async (_, failure) => {

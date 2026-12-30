@@ -1,8 +1,4 @@
-export const APP_GITHUB_REPOSITORY = '506-FETL/resume'
-
 export const APP_GITHUB_REPOSITORY_KEY = '506-fetl/resume'
-
-export const APP_GITHUB_API_URL = `https://api.github.com/repos/${APP_GITHUB_REPOSITORY}`
 
 export type GithubRefreshErrorCode =
   | 'github_rate_limited'
@@ -11,38 +7,32 @@ export type GithubRefreshErrorCode =
   | 'github_timeout'
   | 'github_invalid_response'
 
-export function readGithubStars(value: unknown): number | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+export async function readGithubUpdate(response: Response) {
+  const { status } = response
 
-  const stars = (value as Record<string, unknown>).stargazers_count
+  if (status === 304) return { status: 'not_modified' } as const
+  if (status !== 200) {
+    const error =
+      status === 403 || status === 429
+        ? 'github_rate_limited'
+        : status >= 500
+          ? 'github_upstream_error'
+          : 'github_unexpected_status'
 
-  return Number.isSafeInteger(stars) && Number(stars) >= 0
-    ? Number(stars)
-    : null
-}
-
-export function normalizeGithubEtag(value: string | null): string | null {
-  const etag = value?.trim() ?? ''
-
-  return etag && etag.length <= 256 ? etag : null
-}
-
-export function classifyGithubStatus(status: number): GithubRefreshErrorCode {
-  if (status === 403 || status === 429) return 'github_rate_limited'
-  if (status >= 500) return 'github_upstream_error'
-
-  return 'github_unexpected_status'
-}
-
-export function buildGithubFailureUpdate(
-  consecutiveFailures: number,
-  errorCode: GithubRefreshErrorCode,
-  attemptedAt: string,
-) {
-  return {
-    last_attempt_at: attemptedAt,
-    last_error_at: attemptedAt,
-    last_error_code: errorCode,
-    consecutive_failures: Math.max(0, consecutiveFailures) + 1,
+    return { error, status: 503 } as const
   }
+
+  const payload = await response.json().catch(() => null)
+  const stars = payload?.stargazers_count
+
+  if (typeof stars !== 'number' || !Number.isSafeInteger(stars) || stars < 0)
+    return { error: 'github_invalid_response', status: 502 } as const
+
+  const tag = response.headers.get('etag')?.trim()
+
+  return {
+    status: 'updated',
+    stars,
+    etag: tag && tag.length <= 256 ? tag : null,
+  } as const
 }

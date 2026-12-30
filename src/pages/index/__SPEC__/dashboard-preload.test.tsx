@@ -45,6 +45,7 @@ test('游客和登录事件均不预取求职图表，激活后复用同一分�
     user_metadata: {},
   })
 
+  await vi.dynamicImportSettled()
   expect(loadDashboardInsights).toHaveBeenCalledWith('candidate')
   expect(activity).not.toHaveBeenCalled()
   expect(funnel).not.toHaveBeenCalled()

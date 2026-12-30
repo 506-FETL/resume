@@ -28,7 +28,6 @@ const {
   create,
   toggle,
   width,
-  readShare,
   remove,
   archive,
 } = vi.hoisted(() => ({
@@ -39,7 +38,6 @@ const {
   create: vi.fn(),
   toggle: vi.fn(),
   width: { value: 450 },
-  readShare: vi.fn(),
   remove: vi.fn(),
   archive: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
@@ -83,7 +81,6 @@ vi.mock('@/modules/share/adapters/view-service', () => ({
 }))
 
 vi.mock('@/modules/share/adapters/supabase/records', () => ({
-  getResumeShareRecord: readShare,
   listResumeShares: vi.fn(),
 }))
 
@@ -418,8 +415,6 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
       )
 
       if (name === '归档分享') {
-        expect(readShare).not.toHaveBeenCalled()
-
         const card = await screen.findByRole('article', { name: /内部/ })
 
         await within(card).findByText('已归档')

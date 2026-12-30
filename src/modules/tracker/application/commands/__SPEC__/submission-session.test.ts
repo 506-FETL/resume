@@ -114,6 +114,14 @@ it('当前稿只在首次提交时读取保存时间，未知结果沿用原编�
 
   expect(await session.save({ ...fields, versionId: '' })).toMatchObject({
     kind: 'uncertain',
+    message: expect.not.stringContaining('编号'),
+  })
+
+  session.list.mockResolvedValueOnce([])
+
+  expect(await session.query()).toMatchObject({
+    kind: 'uncertain',
+    message: expect.not.stringContaining('编号'),
   })
 
   expect(

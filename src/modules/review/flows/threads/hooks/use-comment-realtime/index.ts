@@ -2,8 +2,7 @@ import { backgroundFailure } from '@/lib/diagnostics'
 import { watchAccessRecovery } from '@/modules/identity/adapters/supabase/events'
 import { useEffect } from 'react'
 import {
-  deleteCommentCache,
-  deriveCommentCacheKey,
+  invalidateCommentSnapshot,
   beginCommentPerformance,
 } from '@/modules/review/application/comment-cache-service'
 import { isCommentError } from '@/modules/review/contracts/errors'
@@ -98,6 +97,15 @@ export function useCommentRealtime({
       queue = queue.then(action).catch(handleError)
     }
 
+    const resumeAfterAuthorization = () => {
+      recoveryStopReason = null
+      recoveryAttempts = 0
+
+      // 首次引导就被拒绝时还没有订阅，不能只补增量。
+      if (realtimeLive) requestLiveRecovery()
+      else if (navigator.onLine) enqueue(bootstrap)
+    }
+
     const refreshCurrentAccess = async () => {
       if (cancelled || isRecoveryTerminal()) return false
       if (!refreshAccess) return true
@@ -126,21 +134,10 @@ export function useCommentRealtime({
         (recoveryStopReason === 'comments_disabled' &&
           next.kind === 'share' &&
           next.commentsEnabled)
-      ) {
-        recoveryStopReason = null
-        recoveryAttempts = 0
-        requestLiveRecovery()
-      }
+      )
+        resumeAfterAuthorization()
 
       return true
-    }
-
-    const resolveCurrentCacheKey = async () => {
-      const access = client.getAccessContext()
-      const versionId = store.getState().version?.versionId
-      const authenticatedUserId = await client.getAuthenticatedUserId()
-
-      return deriveCommentCacheKey(access, versionId, authenticatedUserId)
     }
 
     const recoverIncrementally = async () => {
@@ -150,12 +147,9 @@ export function useCommentRealtime({
 
       marker.countRequest()
 
-      const lastEventSeq = store.getState().lastEventSeq
-
-      const [list, cacheKey] = await Promise.all([
-        client.listEvents(lastEventSeq),
-        resolveCurrentCacheKey().catch(() => null),
-      ])
+      const { lastEventSeq, scope } = store.getState()
+      const access = client.getAccessContext()
+      const list = await client.listEvents(lastEventSeq)
 
       if (cancelled || recoveryStopReason) return
 
@@ -165,9 +159,7 @@ export function useCommentRealtime({
         eventSeq: list.eventSeq,
       })
 
-      if (list.data.events.length > 0) {
-        if (!cancelled && cacheKey) await deleteCommentCache(cacheKey)
-      }
+      if (list.data.events.length > 0) invalidateCommentSnapshot(access, scope)
 
       marker.end({
         requestId: list.requestId,
@@ -290,7 +282,9 @@ export function useCommentRealtime({
         try {
           await bootstrap()
         } catch (error) {
-          await hydrateCache().catch(backgroundFailure.projection)
+          // 明确的权限或版本拒绝不能回退到本地正文。
+          if (!isCommentError(error) || error.code === 'unexpected')
+            await hydrateCache().catch(backgroundFailure.projection)
 
           throw error
         }
@@ -301,11 +295,16 @@ export function useCommentRealtime({
       }
     })
 
+    // 分享页面和协作租约已定期刷新凭据，只有权限异常时才补查。
     const refreshTimer = refreshAccess
       ? window.setInterval(() => {
-          enqueue(async () => {
-            await refreshCurrentAccess()
-          })
+          if (
+            recoveryStopReason === 'unauthorized' ||
+            recoveryStopReason === 'comments_disabled'
+          )
+            enqueue(async () => {
+              await refreshCurrentAccess()
+            })
         }, 60_000)
       : null
 
@@ -317,10 +316,8 @@ export function useCommentRealtime({
             enqueue(async () => {
               if (cancelled || recoveryStopReason !== 'unauthorized') return
 
-              recoveryStopReason = null
-              recoveryAttempts = 0
               store.getState().setAccessState('active')
-              requestLiveRecovery()
+              resumeAfterAuthorization()
             })
           })
         : null

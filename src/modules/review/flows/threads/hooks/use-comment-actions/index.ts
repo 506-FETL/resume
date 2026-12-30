@@ -1,6 +1,6 @@
-import { backgroundFailure } from '@/lib/diagnostics'
 import { useCallback, useState } from 'react'
-import { deleteCommentCache } from '@/modules/review/application/comment-cache-service'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { invalidateCommentSnapshot } from '@/modules/review/application/comment-cache-service'
 import { useResumeCommentContext } from '../../context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { commentEditConflict } from '@/modules/review/domain/comment-edit'
@@ -29,46 +29,24 @@ export function useCommentActions() {
   const { sendPendingCreation, createThread, createReply } =
     useCommentCreation(setErrorMessage)
 
-  const refreshThreads = useCallback(
-    async (eventSeq?: number) => {
-      const initialState = store.getState()
-      const scopeId = initialState.scope?.id ?? null
-      const scopeEpoch = initialState.scopeEpoch
+  const refreshThreads = useCallback(async () => {
+    const { scope, scopeEpoch, lastEventSeq } = store.getState()
+    const access = client.getAccessContext()
+    const response = await client.listEvents(lastEventSeq)
+    const current = store.getState()
 
-      const isScopeCurrent = () => {
-        const current = store.getState()
+    if (current.scope?.id !== scope?.id || current.scopeEpoch !== scopeEpoch)
+      return
 
-        return (
-          (current.scope?.id ?? null) === scopeId &&
-          current.scopeEpoch === scopeEpoch
-        )
-      }
+    current.applyRealtimePatch({
+      threads: response.data.threads,
+      events: response.data.events,
+      eventSeq: response.eventSeq,
+    })
 
-      const lastEventSeq = initialState.lastEventSeq
-
-      const [response, readContext] = await Promise.all([
-        client.listEvents(lastEventSeq),
-        resolveReadContext().catch(() => null),
-      ])
-
-      if (!isScopeCurrent()) return
-
-      store.getState().applyRealtimePatch({
-        threads: response.data.threads,
-        events: response.data.events,
-        eventSeq: response.eventSeq,
-      })
-
-      if (response.data.events.length > 0 && readContext?.cacheKey)
-        await deleteCommentCache(readContext.cacheKey).catch(
-          backgroundFailure.cleanup,
-        )
-
-      if (eventSeq !== undefined && isScopeCurrent())
-        store.getState().markReadLocally(eventSeq)
-    },
-    [client, resolveReadContext, store],
-  )
+    if (response.data.events.length > 0)
+      invalidateCommentSnapshot(access, scope)
+  }, [client, store])
 
   const editComment = useCallback(
     async (thread: ResumeCommentThread, commentId: string, body: string) => {
@@ -176,15 +154,13 @@ export function useCommentActions() {
 
   const deleteComment = useCallback(
     async (thread: ResumeCommentThread, commentId: string) => {
-      const comment = thread.comments.find((item) => item.id === commentId)
-
-      if (!comment) return null
+      if (!thread.comments.some((item) => item.id === commentId)) return null
 
       let alreadyDeleted = false
 
-      const cacheKeyPromise = resolveReadContext()
-        .then((context) => context.cacheKey)
-        .catch(() => null)
+      const { userId } = accountIdentity.getState()
+      const access = client.getAccessContext()
+      const { scope } = store.getState()
 
       const response = await execute(
         `comment:${commentId}:delete`,
@@ -202,23 +178,19 @@ export function useCommentActions() {
         },
       )
 
-      const cacheKey = await cacheKeyPromise
-
-      if (cacheKey)
-        await deleteCommentCache(cacheKey).catch(backgroundFailure.cleanup)
+      invalidateCommentSnapshot(access, scope, response ? userId : null)
 
       return response ?? (alreadyDeleted ? true : null)
     },
-    [client, execute, resolveReadContext],
+    [client, execute, store],
   )
 
   const deleteThread = useCallback(
     async (thread: ResumeCommentThread) => {
       let alreadyDeleted = false
 
-      const cacheKeyPromise = resolveReadContext()
-        .then((context) => context.cacheKey)
-        .catch(() => null)
+      const access = client.getAccessContext()
+      const { scope } = store.getState()
 
       const response = await execute(
         `thread:${thread.id}:delete`,
@@ -234,14 +206,11 @@ export function useCommentActions() {
         },
       )
 
-      const cacheKey = await cacheKeyPromise
-
-      if (cacheKey)
-        await deleteCommentCache(cacheKey).catch(backgroundFailure.cleanup)
+      invalidateCommentSnapshot(access, scope)
 
       return response ?? (alreadyDeleted ? true : null)
     },
-    [client, execute, resolveReadContext],
+    [client, execute, store],
   )
 
   return {

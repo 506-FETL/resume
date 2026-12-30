@@ -1,4 +1,4 @@
-import type { CommentAnchor, CommentAnchorDocument } from './anchors'
+import type { CommentAnchor } from './anchors'
 import type {
   CommentAccessContext,
   CommentApiSuccess,
@@ -6,13 +6,11 @@ import type {
   CommentDocumentSyncResult,
   CommentMutationResult,
   CommentRealtimeAccess,
-  CommentResponseTelemetry,
   CommentThreadListResult,
 } from './protocol'
 import type { ResumeCommentThread } from './threads'
 
 export type CommentDocumentSyncInput = {
-  anchorDocument: CommentAnchorDocument
   documentHash: string
   projectionReferenceDate: string
   expectedDocumentRevision: number
@@ -34,9 +32,7 @@ export interface CommentClient {
   getAccessContext(): CommentAccessContext
   setAccessContext(access: CommentAccessContext): void
   getAuthenticatedUserId(): Promise<string | null>
-  bootstrapScope(): Promise<
-    CommentApiSuccess<CommentBootstrapResult, CommentResponseTelemetry>
-  >
+  bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>>
   listEvents(
     afterEventSeq: number,
   ): Promise<CommentApiSuccess<CommentThreadListResult>>

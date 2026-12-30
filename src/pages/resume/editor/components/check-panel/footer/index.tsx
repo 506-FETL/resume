@@ -31,7 +31,7 @@ export function CheckPanelFooter({
       status: s.proofreadStatus,
       error: s.proofreadError,
       ready: s.ruleStatus === 'ready',
-      aiCount: s.aiCount,
+      aiCount: s.aiEvidence.length,
       canUndo: s.canUndo,
       busy: s.busy,
     })),

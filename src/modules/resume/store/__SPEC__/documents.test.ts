@@ -180,6 +180,52 @@ it('自动保存中继续输入仍按防抖等待，手动和离开同时提交�
   )
 })
 
+it.each([false, true])(
+  '慢网连续到达三轮防抖，只克隆和保存首稿与末稿，手动提交后切稿 %s',
+  async (switching) => {
+    vi.useFakeTimers()
+    await state().loadResumeData('cloud')
+    manager.cloneDocument.mockClear()
+    manager.saveToSupabase.mockClear()
+
+    let finish!: () => void
+
+    manager.saveToSupabase.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+
+    for (const name of ['甲', '乙', '丙']) {
+      state().updateForm('basics', { name })
+      await vi.advanceTimersByTimeAsync(3000)
+    }
+
+    const clonesDuringSave = manager.cloneDocument.mock.calls.length
+
+    const leaving = switching
+      ? Promise.all([state().manualSync(), state().loadResumeData('other')])
+      : undefined
+
+    finish()
+    await vi.runAllTimersAsync()
+    await leaving
+
+    if (switching) expect(state().currentResumeId).toBe('other')
+
+    expect(clonesDuringSave).toBe(1)
+    expect(manager.cloneDocument).toHaveBeenCalledTimes(2)
+
+    expect(
+      manager.saveToSupabase.mock.calls.map(
+        ([, saved]) => saved.config.basics.name,
+      ),
+    ).toEqual(['甲', '丙'])
+
+    expect(state().pendingChanges).toBe(false)
+  },
+)
+
 it('合并表单、显隐和外观到文档，保存时使用更新后的绑定和字段', async () => {
   await state().loadResumeData('cloud')
 

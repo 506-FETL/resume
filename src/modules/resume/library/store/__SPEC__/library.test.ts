@@ -117,6 +117,26 @@ test('云端候选按批续取并与本地摘要按时间合并，完成和在�
   expect(api.getOfflineResumeLibraryIndex).toHaveBeenCalledOnce()
 })
 
+test('简历候选和同步弹窗同时打开时只读取一次本地摘要，刷新后重新获取', async () => {
+  await Promise.all([
+    state().loadLibraryOptions(),
+    state().loadLibraryOfflineOptions(),
+  ])
+
+  expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledOnce()
+  expect(state().offlineResumes).toEqual([local])
+  expect(state().libraryOptions).toContainEqual(local)
+
+  const updated = { ...local, display_name: '新名称' }
+
+  api.getOfflineResumeSummariesByIds.mockResolvedValue([updated])
+  await state().invalidateLibrary('on-next-visit')
+  await state().loadLibraryOptions()
+  await state().loadLibraryOfflineOptions()
+  expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledTimes(2)
+  expect(state().offlineResumes).toEqual([updated])
+})
+
 test('本地读取失败可单独重试，云端候选异常不清空已有数据', async () => {
   api.getOfflineResumeLibraryIndex.mockRejectedValueOnce(Error('读取失败'))
   await state().loadLibraryOfflineOptions()

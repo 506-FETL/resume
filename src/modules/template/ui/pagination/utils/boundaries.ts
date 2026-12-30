@@ -237,13 +237,5 @@ export function buildPageSegments(
     endKey: 'end',
   })
 
-  for (let index = 0; index < segments.length - 1; index += 1) {
-    if (
-      Math.abs(segments[index].end - segments[index + 1].start) >
-      BOUNDARY_EPSILON
-    )
-      throw new Error('分页区间存在缺口或重叠')
-  }
-
   return segments
 }

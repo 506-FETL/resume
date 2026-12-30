@@ -1,4 +1,3 @@
-import { clearLegacyPasswordIntent } from './pending-activation'
 import supabase from '@/lib/transport/supabase/client'
 import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
@@ -119,29 +118,6 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
     archivedAt: archived_at ?? null,
     source: currentRelease.source,
   } as ResumeShareRecord
-}
-
-export async function getResumeShareRecord(
-  shareId: string,
-  signal?: AbortSignal,
-): Promise<ResumeShareRecord> {
-  const query = supabase
-    .from('resume_shares')
-    .select(SHARE_SELECT)
-    .eq('id', shareId)
-
-  const { data, error } = await (
-    signal ? query.abortSignal(signal) : query
-  ).single()
-
-  if (error) throw error
-
-  const record = toRecord(data)
-
-  if (record.id === shareId && record.has_password)
-    clearLegacyPasswordIntent(shareId)
-
-  return record
 }
 
 /** 列出某简历的所有分享链接（owner） */

@@ -18,10 +18,9 @@ const {
   session,
   service,
   catalog,
-  readCreation,
+  readCreationResult,
   organize,
-  current,
-  updatePreparation,
+  setCurrentResume,
 } = vi.hoisted(() => {
   const library = {
     libraryAccountId: 'user',
@@ -43,7 +42,12 @@ const {
   const session = { currentUser: { id: 'user' } }
 
   const jobs = {
-    context: { id: 'job', userId: 'user', resumeId: null, jdText: '前端开发' },
+    context: {
+      id: 'job',
+      userId: 'user',
+      resumeId: null,
+      jdText: '前端开发',
+    },
     setContext: vi.fn(),
   }
 
@@ -57,7 +61,7 @@ const {
         (read: (s: object) => unknown) => read(jobs),
         { getState: () => jobs },
       ),
-      recordExample: vi.fn(),
+      recordExample: vi.fn().mockResolvedValue(undefined),
       useResumeListStore: Object.assign(
         (read: (s: object) => unknown) => read(library),
         { getState: () => library },
@@ -77,9 +81,8 @@ const {
         nextOffset: null,
       })),
     },
-    readCreation: vi.fn(),
-    current: vi.fn(),
-    updatePreparation: vi.fn(),
+    readCreationResult: vi.fn(),
+    setCurrentResume: vi.fn(),
     organize: vi.fn(),
   }
 })
@@ -89,16 +92,12 @@ vi.mock('../store', () => ({
 }))
 
 vi.mock('../template/browser-persistence', () => ({
-  readCreationResult: readCreation,
+  readCreationResult,
 }))
 
 vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
   recordPreparationEvidence: service.recordExample,
   collectSectionEvidence: () => [],
-}))
-
-vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
-  updatePreparation,
 }))
 
 vi.mock('@/modules/tracker/store/job-context', () => service)
@@ -115,7 +114,7 @@ vi.mock('@/modules/identity/store', () => ({
 }))
 
 vi.mock('@/modules/resume/store/current', () => ({
-  default: { getState: () => ({ setCurrentResume: current }) },
+  default: { getState: () => ({ setCurrentResume }) },
 }))
 
 vi.mock('@/modules/template/adapters/source', () => ({
@@ -211,8 +210,6 @@ function mount() {
 test('从示例创建云端简历，准备失败后可重试，成功后再绑定岗位、清理草稿并进入编辑器', async () => {
   const created = mount()
 
-  updatePreparation.mockRejectedValueOnce(new Error('写入准备记录失败'))
-
   await click('创建简历')
   await click(/从示例开始/)
   await click('有工作经验')
@@ -225,8 +222,10 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
     target: { value: '  前端开发  ' },
   })
 
+  await waitFor(() => expect(drafts.getState().saving).toBe(false))
+  save.mockRejectedValueOnce(new Error('写入准备记录失败'))
   await click('创建简历')
-  await screen.findByText('写入准备记录失败')
+  await screen.findByText('草稿保存失败，请重试')
   expect(submit).not.toHaveBeenCalled()
   expect(drafts.getState().draft.creation).toBeUndefined()
   await click('创建简历')
@@ -263,8 +262,32 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
   )
 
   expect(created).toHaveBeenCalledWith(id, 'online')
-  expect(current).toHaveBeenCalledWith(id, 'default')
+  expect(setCurrentResume).toHaveBeenCalledWith(id, 'default')
   expect(drafts.getState().draft.content).toBeNull()
+})
+
+test('创建只预存一次提交信息，示例记录仍在保存时可以进入编辑器', async () => {
+  const created = mount()
+
+  service.recordExample.mockReturnValueOnce(new Promise(() => {}))
+  await click('创建简历')
+  await click(/从示例开始/)
+  await click('有工作经验')
+  await click('选择模板')
+  await click('选择简约')
+  await click('下一步')
+  save.mockClear()
+  await click('创建简历')
+  await screen.findByText('/resume/editor?jobId=job&prepare=1')
+  expect(created).toHaveBeenCalledOnce()
+
+  expect(
+    save.mock.calls.map(
+      ([, draft]) =>
+        (draft as { creation?: { progress: { phase: string } } } | null)
+          ?.creation?.progress?.phase,
+    ),
+  ).toEqual(['submitted', 'binding', 'cleanup', undefined])
 })
 
 test('岗位绑定回执丢失后只核实原简历和岗位，不重复创建、绑定或写入示例依据', async () => {
@@ -291,7 +314,7 @@ test('岗位绑定回执丢失后只核实原简历和岗位，不重复创建�
     progress: { phase: 'binding', ownerId: 'user', resumeId: id },
   })
 
-  readCreation.mockResolvedValueOnce({
+  readCreationResult.mockResolvedValueOnce({
     resumeId: id,
     mode: 'cloud',
     type: 'default',
@@ -301,7 +324,7 @@ test('岗位绑定回执丢失后只核实原简历和岗位，不重复创建�
   await click('继续核实')
   await screen.findByText('/resume/editor?jobId=job&prepare=1')
 
-  expect(readCreation).toHaveBeenCalledExactlyOnceWith({
+  expect(readCreationResult).toHaveBeenCalledExactlyOnceWith({
     operationId: id,
     resumeId: id,
     ownerId: 'user',

@@ -1,3 +1,5 @@
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
+
 export type SupabaseAuthMode = 'anonymous' | 'local_jwks' | 'legacy_auth'
 
 export interface SupabaseAuthIdentity {
@@ -98,4 +100,36 @@ export async function authenticateSupabaseUser(params: {
   }
 
   return unauthorized()
+}
+
+export async function verifiedUserId(
+  request: Request,
+  client: SupabaseClient,
+  supabaseUrl: string,
+) {
+  const { userId } = await authenticateSupabaseUser({
+    request,
+    client,
+    supabaseUrl,
+  })
+
+  if (!userId) return null
+
+  const jwt = request.headers.get('Authorization')!.trim().slice(7).trim()
+
+  const {
+    data: { user },
+    error,
+  } = await client.auth.getUser(jwt)
+
+  if (
+    error ||
+    !user ||
+    user.id !== userId ||
+    user.is_anonymous ||
+    (!user.email_confirmed_at && !user.phone_confirmed_at)
+  )
+    return null
+
+  return userId
 }

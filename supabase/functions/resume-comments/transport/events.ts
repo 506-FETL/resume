@@ -4,14 +4,9 @@ import {
   readNonNegativeInteger,
   CommentApiError,
 } from '../../shared/review/resume-comment-schema.ts'
-import type { ResolvedAccess, AccessKind, AdminClient } from '../types.ts'
+import type { ResolvedAccess, AdminClient } from '../types.ts'
 import { isUuidValue } from '../threads/validation.ts'
-import {
-  deriveScopeRealtimeTopic,
-  issueRealtimeAccess,
-  deriveOwnerRealtimeTopic,
-  broadcastCommentInvalidation,
-} from '../../shared/review/resume-comment-events.ts'
+import { broadcastCommentInvalidation } from '../../shared/review/resume-comment-events.ts'
 import { loadThreads } from '../threads/queries.ts'
 
 const COMMENT_EVENT_TYPE_BY_OP: Partial<Record<CommentApiOp, string>> = {
@@ -62,51 +57,6 @@ function projectCommentEventsForAccess(
   })
 }
 
-export async function issueTopics({
-  access,
-  realtimeSecret,
-  tokenSecret,
-}: {
-  access: {
-    kind: AccessKind
-    scope: { id: string }
-    userId: string | null
-    versionId: number
-  }
-  realtimeSecret: string
-  tokenSecret: string
-}) {
-  const scopeTopic = await deriveScopeRealtimeTopic({
-    scopeId: access.scope.id,
-    versionId: access.versionId,
-    secret: realtimeSecret,
-  })
-
-  const scopeRealtime = await issueRealtimeAccess({
-    ...scopeTopic,
-    scopeId: access.scope.id,
-    tokenSecret,
-  })
-
-  if (access.kind !== 'owner' || !access.userId) {
-    return { scopeRealtime, ownerRealtime: null }
-  }
-
-  const ownerTopic = await deriveOwnerRealtimeTopic({
-    userId: access.userId,
-    secret: realtimeSecret,
-  })
-
-  return {
-    scopeRealtime,
-    ownerRealtime: await issueRealtimeAccess({
-      ...ownerTopic,
-      userId: access.userId,
-      tokenSecret,
-    }),
-  }
-}
-
 export async function notifyWrite({
   admin,
   access,
@@ -120,24 +70,11 @@ export async function notifyWrite({
   eventSeq: number
   type: string
 }) {
-  const topics = [
-    await deriveScopeRealtimeTopic({
-      scopeId: access.scope.id,
-      versionId: access.versionId,
-      secret: realtimeSecret,
-    }),
-  ]
-
-  topics.push(
-    await deriveOwnerRealtimeTopic({
-      userId: access.scope.owner_user_id,
-      secret: realtimeSecret,
-    }),
-  )
-
   await broadcastCommentInvalidation({
     admin,
-    topics: topics.map((item) => item.topic),
+    scopeId: access.scope.id,
+    versionId: access.versionId,
+    secret: realtimeSecret,
     eventSeq,
     type,
   })

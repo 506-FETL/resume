@@ -86,7 +86,7 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
     const projectionReferenceDate =
       scope.projectionReferenceDate ?? resumeReferenceDate(ports.now())
 
-    const { document, documentHash } = buildCommentAnchorDocument(
+    const { documentHash } = buildCommentAnchorDocument(
       snapshot,
       projectionReferenceDate,
     )
@@ -94,7 +94,6 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
     if (scope.documentHash === documentHash) return
 
     const input = {
-      anchorDocument: document,
       documentHash,
       projectionReferenceDate,
       expectedDocumentRevision: scope.documentRevision,

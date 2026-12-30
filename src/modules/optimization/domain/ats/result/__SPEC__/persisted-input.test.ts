@@ -14,10 +14,6 @@ import {
   isSuggestionReadyToApply,
   isSuggestionTypeCompatibleWithBefore,
 } from '../suggestion-readiness'
-import {
-  isNonEmptyAfter,
-  isValueTypeCompatibleWithField,
-} from '../normalize-suggestions'
 
 const locate = {
   path: 'basics.name',
@@ -102,20 +98,9 @@ it('旧建议中的空列表、对象和数值数组分别校验，不能用字�
     isSuggestionTypeCompatibleWithBefore({ ...base, before: [1, 2] }),
   ).toBe(false)
 
-  expect(isNonEmptyAfter({}, 'object')).toBe(false)
-
-  expect(
-    isValueTypeCompatibleWithField('string', {
-      locate,
-      rawValue: {},
-      requiredWithinEntry: true,
-    }),
-  ).toBe(false)
-
   const fallback = buildFallbackSuggestion(
-    { locate, rawValue: [{ name: '甲' }], requiredWithinEntry: true },
+    { locate, rawValue: [{ name: '甲' }] },
     '补充信息',
-    [],
   )
 
   expect(fallback.valueType).toBe('object_array')

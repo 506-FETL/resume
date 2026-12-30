@@ -19,13 +19,7 @@ import {
   CANVAS_MIN_WIDTH,
 } from '../preferences/preferences'
 import { createSequentialRunner } from '../../application/run/sequential-runner'
-import {
-  executeAssistantRun,
-  getAssistantRun,
-  getAssistantRunEvents,
-  recordAssistantRunCompaction,
-  recordAssistantRunToolResult,
-} from '../../flows/tools/assistant-run'
+import { executeAssistantRun } from '../../flows/tools/assistant-run'
 import {
   getAssistantAccountGeneration,
   reserveNewConversationDraft,
@@ -223,48 +217,30 @@ test('并发调用共享完成信号，失败释放执行锁', async () => {
   expect(work).toHaveBeenCalledTimes(2)
 })
 
-test('运行事件记录工具结果、压缩及最终状态，失败释放当前任务', async () => {
+test('切换账号会中止当前运行，下一次发送获得独立信号', async () => {
   const identity = {
     ownerId,
-    accountGeneration: 1,
+    accountGeneration: getAssistantAccountGeneration(),
     conversationId: id,
     submissionId: 'input',
     targetResumeId: null,
   }
 
-  await executeAssistantRun(identity, async (run) => {
-    expect(getAssistantRun()).toBe(run)
-
-    recordAssistantRunCompaction({
-      scope: 'step',
-      phase: 'complete',
-      messageCount: 1,
-      estimatedTokens: 21,
-    })
-
-    recordAssistantRunToolResult({
-      toolName: 'read',
-      toolCallId: '1',
-      state: 'result',
-    })
-
-    return 'paused'
+  await executeAssistantRun(identity, async ({ controller }) => {
+    state().setAbortController(controller)
+    user.getState().setCurrentUser(null)
+    expect(controller.signal.aborted).toBe(true)
+    expect(state().abortController).toBeNull()
   })
 
-  expect(
-    getAssistantRunEvents()
-      .slice(-3)
-      .map((e) => e.phase),
-  ).toEqual(['compacting', 'generating', 'paused'])
+  user.getState().setCurrentUser({ id: ownerId } as SupabaseUser)
 
-  await expect(
-    executeAssistantRun(identity, async () => {
-      throw Error('中断')
-    }),
-  ).rejects.toThrow('中断')
-
-  expect(getAssistantRun()).toBeNull()
-  expect(getAssistantRunEvents().at(-1)?.phase).toBe('failed')
+  await executeAssistantRun(
+    { ...identity, accountGeneration: getAssistantAccountGeneration() },
+    async ({ controller }) => {
+      expect(controller.signal.aborted).toBe(false)
+    },
+  )
 })
 
 test('首条消息分配会话后草稿跟随目标，离开后的回执只改原会话，退出后旧回执失效', () => {

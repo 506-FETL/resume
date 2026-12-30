@@ -22,9 +22,18 @@ export type PublicationWrite = {
   jobId?: string
 }
 
-export class SharePublishTimeout extends Error {
-  constructor(message = '发布超时，请稍后重试') {
-    super(message)
+export class ShareChangeUnconfirmed extends Error {
+  constructor(
+    cause?: unknown,
+    message = '未能核实链接的最新状态，请刷新后查看',
+  ) {
+    super(message, { cause })
+  }
+}
+
+export class SharePublishTimeout extends ShareChangeUnconfirmed {
+  constructor(message = '发布超时，请先查看链接的最新状态') {
+    super(undefined, message)
   }
 }
 
@@ -41,12 +50,6 @@ export class IncompleteShareCreation extends Error {
 export class ShareSettingsConflict extends Error {
   constructor(message = '分享设置已变化，请查看最新状态后再操作') {
     super(message)
-  }
-}
-
-export class ShareChangeUnconfirmed extends Error {
-  constructor(cause?: unknown) {
-    super('未能核实链接的最新状态，请刷新后查看', { cause })
   }
 }
 

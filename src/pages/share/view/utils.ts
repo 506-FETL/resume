@@ -47,6 +47,8 @@ export function applyShareResult(
         ? 'current'
         : 'history',
     contentRevision: result.contentRevision,
+    accessToken: result.readAccessToken ?? result.commentAccessToken,
+    accessExpiresAt: Date.parse(result.commentAccessExpiresAt ?? ''),
     displayName: result.displayName ?? null,
     shareId: result.shareId ?? '',
     releaseId: result.releaseId ?? '',

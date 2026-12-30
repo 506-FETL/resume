@@ -21,48 +21,10 @@ export interface CanvasResume {
   snapshot: ReturnType<typeof buildResumeSnapshot>
 }
 
-const snapshots = new Map<string, CanvasResume>()
-const pending = new Map<string | null, Promise<CanvasResume | null>>()
-
-export function invalidateCanvasResumes(id?: string) {
-  if (id) {
-    snapshots.delete(id)
-    pending.delete(id)
-    pending.delete(null)
-  } else {
-    snapshots.clear()
-    pending.clear()
-  }
-}
-
-export function loadCanvasResume(owner: string, id: string | null) {
-  const current = pending.get(id)
-
-  if (current) return current
-
-  const request = readResume(owner, id)
-    .then((resume) => {
-      if (resume && pending.get(id) === request) {
-        snapshots.set(resume.id, resume)
-
-        if (snapshots.size > 12)
-          snapshots.delete(snapshots.keys().next().value!)
-      }
-
-      return resume
-    })
-    .finally(() => {
-      if (pending.get(id) === request) pending.delete(id)
-    })
-
-  pending.set(id, request)
-
-  return request
-}
-
-async function readResume(
+export async function readCanvasResume(
   owner: string,
   id: string | null,
+  cached?: CanvasResume | null,
 ): Promise<CanvasResume | null> {
   if (!id) {
     const data = await readLatestResumePreview(owner)
@@ -77,9 +39,7 @@ async function readResume(
   if (!isOfflineResumeId(id) && !isCloudResumeId(id))
     throw new ResumeNotFoundError()
 
-  const cached = snapshots.get(id)
-
-  if (cached?.updatedAt) {
+  if (cached?.id === id && cached.updatedAt) {
     const revision = isOfflineResumeId(id)
       ? await readOfflineResumeRevision(id)
       : await readOwnedResumeRevision(id, owner)

@@ -3,7 +3,8 @@ import type { useTemplateCreation } from '../../hooks/use-template-creation'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { Ref } from 'react'
+import { type Ref, useLayoutEffect, useMemo } from 'react'
+import { debounce } from 'es-toolkit/function'
 import { useTemplateCreationDraftStore } from '../../store/creation'
 
 export default function TemplateCreationForm({
@@ -22,6 +23,20 @@ export default function TemplateCreationForm({
   const patchDraft = useTemplateCreationDraftStore((state) => state.patch)
   const disabled = !ready || loading || locked
 
+  const saveEdits = useMemo(
+    () =>
+      debounce(() => {
+        useTemplateCreationDraftStore
+          .getState()
+          .persist()
+          .catch(backgroundFailure.save)
+      }, 250),
+    [],
+  )
+
+  // Esc 关闭会直接卸载仍有焦点的输入框，浏览器不一定触发 blur。
+  useLayoutEffect(() => saveEdits.flush, [saveEdits])
+
   return (
     <form
       id={formId}
@@ -29,10 +44,15 @@ export default function TemplateCreationForm({
       onFocus={() =>
         import('../../store/submit-creation').catch(backgroundFailure.script)
       }
+      onChange={() => saveEdits()}
+      onBlur={saveEdits.flush}
       onSubmit={(event) => {
         event.preventDefault()
 
-        if (ready && !loading) onCreate()
+        if (!ready || loading) return
+
+        saveEdits.cancel()
+        onCreate()
       }}
     >
       <FieldGroup className='gap-5'>

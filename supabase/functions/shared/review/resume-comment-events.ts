@@ -1,6 +1,3 @@
-import type { RealtimeCommentAccessToken } from './resume-comment-auth.ts'
-import { signCommentToken } from './resume-comment-auth.ts'
-
 const encoder = new TextEncoder()
 const REALTIME_BUCKET_SECONDS = 15 * 60
 
@@ -71,76 +68,38 @@ export async function deriveScopeRealtimeTopic({
     secret,
   )
 
-  return { topic: `resume-comments:${digest}`, expiresAt }
-}
-
-export async function deriveOwnerRealtimeTopic({
-  userId,
-  secret,
-  nowSeconds = Math.floor(Date.now() / 1_000),
-}: {
-  userId: string
-  secret: string
-  nowSeconds?: number
-}) {
-  const { bucket, expiresAt } = currentBucket(nowSeconds)
-  const digest = await topicDigest(`owner:${userId}:${bucket}`, secret)
-
-  return { topic: `resume-comment-owner:${digest}`, expiresAt }
-}
-
-export async function issueRealtimeAccess({
-  topic,
-  scopeId,
-  userId,
-  expiresAt,
-  tokenSecret,
-}: {
-  topic: string
-  scopeId?: string
-  userId?: string
-  expiresAt: number
-  tokenSecret: string
-}) {
-  const issuedAt = Math.floor(Date.now() / 1_000)
-
-  const payload: RealtimeCommentAccessToken = {
-    version: 1,
-    kind: 'realtime',
-    issuedAt,
-    expiresAt,
-    topic,
-    ...(scopeId ? { scopeId } : {}),
-    ...(userId ? { userId } : {}),
-  }
-
   return {
-    topic,
+    topic: `resume-comments:${digest}`,
     expiresAt: new Date(expiresAt * 1_000).toISOString(),
-    token: await signCommentToken(payload, tokenSecret),
   }
 }
 
 export async function broadcastCommentInvalidation({
   admin,
-  topics,
+  scopeId,
+  versionId,
+  secret,
   eventSeq,
   type,
 }: {
   admin: RealtimeAdminClient
-  topics: readonly string[]
+  scopeId: string
+  versionId: number
+  secret: string
   eventSeq: number
   type: string
 }) {
-  await Promise.allSettled(
-    topics.map(async (topic) => {
-      const channel = admin.channel(topic)
+  const { topic } = await deriveScopeRealtimeTopic({
+    scopeId,
+    versionId,
+    secret,
+  })
 
-      try {
-        await channel.httpSend('invalidate', { eventSeq, type })
-      } finally {
-        await channel.unsubscribe()
-      }
-    }),
-  )
+  const channel = admin.channel(topic)
+
+  try {
+    await channel.httpSend('invalidate', { eventSeq, type })
+  } finally {
+    await channel.unsubscribe()
+  }
 }

@@ -14,10 +14,8 @@ import { PaperSkeleton } from '@/components/loading-skeleton'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Spinner } from '@/components/ui/spinner'
 import ResourcePicker from '../resource-picker'
-import {
-  getTrackerResumeScope,
-  useTrackerResumePreview,
-} from '../../../lib/resume-resources'
+import { useTrackerResumePreview } from '../../../lib/resume-resources'
+import { getTrackerAccountScope } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -76,13 +74,13 @@ export default function DrawerDocument() {
 
       if (
         version === bindingVersionRef.current &&
-        scope === getTrackerResumeScope()
+        scope === getTrackerAccountScope()
       )
         toast.success('已绑定准备简历')
     } catch (error) {
       if (
         version === bindingVersionRef.current &&
-        scope === getTrackerResumeScope()
+        scope === getTrackerAccountScope()
       )
         toast.error('绑定简历失败', {
           description: getTrackerErrorMessage(error),
@@ -90,7 +88,7 @@ export default function DrawerDocument() {
     } finally {
       if (
         version === bindingVersionRef.current &&
-        scope === getTrackerResumeScope()
+        scope === getTrackerAccountScope()
       )
         setBinding(false)
     }

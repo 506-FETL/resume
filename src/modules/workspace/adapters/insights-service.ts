@@ -1,3 +1,4 @@
+import type { WorkspaceInsights, WorkspaceSection } from '../contracts/insights'
 import { getDashboardCloudResumes as readCards } from '@/modules/workspace/adapters/dashboard-cards'
 import {
   readWorkspaceRound,
@@ -15,9 +16,12 @@ const atsRules = {
   valueTypes: PERSISTED_VALUE_TYPES,
 }
 
-export function workspaceQueries(owner: string) {
-  // 创建读取周期时固定本地日期。重试单项时与其余卡片仍采用同一个统计周期。
-  const now = new Date()
+export function workspaceQueries(
+  owner: string,
+  now = new Date(),
+): {
+  [K in WorkspaceSection]: () => Promise<WorkspaceInsights[K]>
+} {
   const period = workspacePeriod(now, followUpPeriod(now))
 
   return readWorkspaceRound((sections) =>

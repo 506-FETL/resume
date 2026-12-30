@@ -21,7 +21,9 @@ export function ActivityCard({
     0,
   )
 
-  const loaded = edits.hasLoaded || jobs.hasLoaded
+  const editsReady = activity.some((day) => day.edits !== null)
+  const jobsReady = activity.some((day) => day.applies !== null)
+  const loaded = editsReady || jobsReady
 
   return (
     <section
@@ -36,7 +38,7 @@ export function ActivityCard({
               aria-hidden
               className='h-1.5 w-2.5 rounded-[2px] bg-foreground'
             />
-            {edits.hasLoaded
+            {editsReady
               ? `编辑 ${totalEdits} 次`
               : edits.error
                 ? '编辑数据不可用'
@@ -47,7 +49,7 @@ export function ActivityCard({
               aria-hidden
               className='h-1.5 w-2.5 rounded-[2px] bg-muted-foreground'
             />
-            {jobs.hasLoaded
+            {jobsReady
               ? `投递 ${totalApplies} 次`
               : jobs.error
                 ? '投递数据不可用'

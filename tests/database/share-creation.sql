@@ -87,6 +87,14 @@ begin
   assert (select count(*)=2 from public.resume_shares where resume_id=resume);
   perform set_config('request.jwt.claim.sub',own::text,true);
   set local role authenticated;
+  select p.record into strict result from public.publish_share_revision(
+    rev+1, link, (result#>>'{record,version_id}')::bigint, '{}','{}','重新发布','history',
+    (result#>>'{record,version_id}')::bigint,1,'投递',now(),'{"nodes":[]}',repeat('a',64),current_date,1) p;
+  assert result->>'id'=link::text and result->>'label'='已修改';
+  assert result#>>'{current_release,release_no}'='2';
+  assert result->>'current_release_id'=result#>>'{current_release,id}';
+  assert not (result ? 'password_hash' or result ? 'snapshot');
+  rev := rev + 1;
   result := public.change_share_state(link,rev+1,'disable');
   assert result->>'is_active'='false';
   assert public.change_share_state(link,rev+2,'enable',true)->>'is_active'='true';

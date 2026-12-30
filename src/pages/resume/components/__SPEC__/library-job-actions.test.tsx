@@ -21,6 +21,7 @@ import type {
   LibraryVariantDialog,
 } from '../library-dialogs/dialogs'
 import { LibraryActions } from '../library-dialogs/actions'
+import VariantDialog from '../library-dialogs/variant-dialog'
 
 const api = vi.hoisted(() => ({
   readJob: vi.fn(),
@@ -57,7 +58,7 @@ vi.mock('../library-dialogs/dialogs', () => ({
     children,
     open,
   }: ComponentProps<typeof LibraryVariantDialog>) =>
-    open && children(JdVariantDialog, null),
+    open && children(VariantDialog, null),
 }))
 
 const source = {

@@ -9,6 +9,7 @@ import { collectCheckFields } from './targets'
 export function checkResumeLayout(
   snapshot: CheckSnapshot,
   root?: HTMLElement | null,
+  signature = JSON.stringify(snapshot),
 ): ResumeCheckIssue[] {
   const fields = collectCheckFields(snapshot)
 
@@ -19,7 +20,6 @@ export function checkResumeLayout(
   }
 
   const issues: ResumeCheckIssue[] = []
-  const signature = JSON.stringify(snapshot)
 
   const add = (
     id: string,

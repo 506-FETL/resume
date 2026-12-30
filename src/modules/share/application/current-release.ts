@@ -23,7 +23,6 @@ interface CurrentReleasePorts {
   sync(
     resumeId: string,
     input: {
-      anchorDocument: CommentAnchorDocumentResult['document']
       documentHash: string
       projectionReferenceDate: string
       expectedDocumentRevision: number
@@ -76,7 +75,6 @@ export function bindCurrentRelease(ports: CurrentReleasePorts) {
     assertCurrent?.()
 
     const receipt = await ports.sync(resumeId, {
-      anchorDocument: release.commentAnchorDocument,
       documentHash: release.commentDocumentHash,
       projectionReferenceDate: release.projectionReferenceDate,
       expectedDocumentRevision: release.documentRevision,
