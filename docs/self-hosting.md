@@ -108,8 +108,6 @@ pnpm preview
 
 准备 Supabase CLI 和目标项目。仓库已包含 [`supabase/config.toml`](../supabase/config.toml) 与[迁移](../supabase/migrations/)，无需重新初始化。CLI 用法参见官方[环境管理](https://supabase.com/docs/guides/deployment/managing-environments)和[函数部署](https://supabase.com/docs/guides/functions/deploy)文档。
 
-工作台在 Vercel 构建时默认只合并过期会话的续期和首次读取。其他环境部署了工作台服务端入口后，可显式配置 `WORKSPACE_START=refresh`。原来的 `WORKSPACE_START=1` 已退出，有效会话直接读取数据。
-
 ### 1. 链接项目并应用迁移
 
 ```bash
@@ -138,7 +136,6 @@ supabase migration list
 # 启用模型服务时填写，默认使用 DeepSeek
 OPENAI_API_KEY=your-server-api-key
 RESUME_COMMENT_TOKEN_SECRET=replace-with-a-long-random-secret
-RESUME_COMMENT_COLLABORATOR_SECRET=replace-with-a-different-random-secret
 RESUME_COMMENT_ANONYMOUS_PEPPER=replace-with-a-different-random-secret
 RESUME_COMMENT_REALTIME_SECRET=replace-with-a-different-random-secret
 ```
@@ -178,21 +175,17 @@ supabase functions deploy experience-sources
 
 ### 投递附件的后台清理
 
-删除岗位时，数据库在同一事务里登记待清理的投递附件。每五分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup`。每批清理前，数据库会排除仍被投递或修订记录引用的文件，确认原件已从 Storage 消失后才移除登记。用户退出登录或关闭页面也能继续清理。
+删除岗位时，数据库在同一事务里登记待清理的投递附件。删除成功后，`job-submissions` 立即清理该账户最多 100 份附件。每小时第 17 分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup` 接续清理。每次取队列时，数据库排除仍被投递或修订记录引用的文件，移除 Storage 中已不存在的文件登记。用户退出登录或关闭页面也能继续清理。
 
-这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，待清理附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
+这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，删除岗位仍会触发首批清理，未完成的附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
 
 单个账户入队失败不影响其余账户。清理失败时保留文件登记，下次调度重试。在 Supabase 的 Cron 和 Edge 日志中检查任务结果。AI 额度每五分钟结算过期请求。
 
 ## 可选运维任务
 
-部署 GitHub 星数刷新函数时可设置 `GITHUB_TOKEN`。投递附件清理和星数刷新共用至少 32 位的 `BACKEND_MAINTENANCE_TOKEN`。
+自托管模式不请求 GitHub 星数。正式站由浏览器读取公开仓库信息，请求不带凭证和来源页，失败时隐藏星数。
 
-```bash
-supabase functions deploy github-stars-refresh
-```
-
-先将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL。
+投递附件清理使用至少 32 位的维护令牌。先将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL。
 
 ```bash
 supabase secrets set BACKEND_MAINTENANCE_TOKEN=replace-with-the-same-long-random-token
@@ -209,16 +202,13 @@ select vault.create_secret(
 );
 ```
 
-新项目的临时数据清理和星数刷新默认关闭。升级会沿用原开关。清理任务关闭时，过期的免费导入和 JD 识别结果会失效，缓存和计数记录仍留在库中。启用免费解析后，可开启下方清理任务。若需保持总开关关闭，请用数据库管理账号定期单独执行 `select private.cleanup_expired_imports();`。每次最多回收两类请求各 5,000 条。
+新项目的临时数据清理默认关闭。升级会沿用原开关。清理任务关闭时，过期的免费导入和 JD 识别结果会失效，缓存和计数记录仍留在库中。启用免费解析后，可开启下方清理任务。若需保持总开关关闭，请用数据库管理账号定期单独执行 `select private.cleanup_expired_imports();`。每次回收过期的识别结果和早于 UTC 前两天的用量计数。
 
 ```sql
 -- 每小时回收过期的免费导入与 JD 记录、评论请求、限流记录、协作会话和已结算超过 180 天的 AI 请求
 select cron.alter_job(jobid, active := true)
 from cron.job where jobname = 'resume-backend-transient-cleanup';
 
--- 每六小时刷新一次 GitHub 星数
-select cron.alter_job(jobid, active := true)
-from cron.job where jobname = 'resume-github-stars-refresh';
 ```
 
 ## 开发验证

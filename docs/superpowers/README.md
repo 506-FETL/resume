@@ -10,6 +10,8 @@
 
 ## 待核实的交付与验收
 
+[四批本地精简](../archive/superpowers/2026-Q4/specs/2026-12-30-reduce-defensive-work-design.md)已完成本机升级和验证，待用户审查，未发布到线上。详见[实施记录](../archive/superpowers/2026-Q4/plans/2026-12-30-reduce-defensive-work.md)。
+
 [日常编辑和读取的精简](../archive/superpowers/2026-Q4/specs/2026-12-30-simplify-routines-design.md)已完成本地实现，用户审查和发布待进行。详见[实施记录](../archive/superpowers/2026-Q4/plans/2026-12-30-simplify-routines.md)。
 
 [编辑、浏览和写入的简化](../archive/superpowers/2026-Q4/specs/2026-12-29-hot-paths-design.md)见[原实施记录](../archive/superpowers/2026-Q4/plans/2026-12-29-hot-paths.md)和[两项回归与七项遗漏的修复验证](../archive/superpowers/2026-Q4/plans/2026-12-29-hot-paths-followup.md)。前端与 Edge 待审查、发布。
