@@ -5,7 +5,6 @@ import { openDB, unwrap } from 'idb'
 export interface CachedResource {
   key: string
   value: unknown
-  expiresAt: number
   savedAt: number
 }
 
@@ -23,7 +22,7 @@ interface TemplateCacheDB extends DBSchema {
   }
 }
 
-export const MAX_CACHE_RECORDS = 128
+const MAX_CACHE_RECORDS = 128
 
 const STORAGE_WAIT_MS = 500
 

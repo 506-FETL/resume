@@ -7,7 +7,8 @@ import {
   templateRefSchema,
 } from '@/modules/template/contracts/identity'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
-import { decodeResource } from '../resources/resource-envelope'
+import type { TemplateDefinition } from '@/modules/template/contracts/definition'
+
 import { decodeAsset } from '../resources/assets'
 import { createResourceLoader } from '../resources/resource-loader'
 import {
@@ -18,13 +19,16 @@ import {
 } from '../catalog/catalog-schema'
 import {
   CATALOG_PAGE_SIZE,
-  CATALOG_TTL_MS,
   catalogQueryKey,
   exampleKey,
   templateKey,
 } from '../types'
 
-export { CATALOG_TTL_MS } from '../types'
+function decodeResource(input: unknown): unknown {
+  const { content } = z.object({ content: z.string().max(524288) }).parse(input)
+
+  return JSON.parse(content)
+}
 
 export function createRemoteTemplateSource({
   transport,
@@ -45,7 +49,7 @@ export function createRemoteTemplateSource({
       .max(1)
       .parse(
         await transport(path, {
-          select: 'content,content_hash',
+          select: 'content',
           ...params,
           limit: '1',
         }),
@@ -99,7 +103,7 @@ export function createRemoteTemplateSource({
         (await import('../resources/resource-schema')).catalogPageSchema.parse(
           input,
         ),
-      CATALOG_TTL_MS,
+      'catalog',
       options.force,
     )
   }
@@ -136,7 +140,7 @@ export function createRemoteTemplateSource({
             .nullable()
             .parse(input)
         },
-        CATALOG_TTL_MS,
+        'catalog',
         options?.force,
       )
     },
@@ -160,14 +164,14 @@ export function createRemoteTemplateSource({
           return rows[0]?.name ?? null
         },
         (input) => z.string().min(1).max(100).nullable().parse(input),
-        CATALOG_TTL_MS,
+        'catalog',
         options?.force,
       )
     },
     async getAsset(ref, options) {
       const parsed = assetRefSchema.parse(ref)
 
-      const asset = await read(
+      return read(
         `asset:${parsed.hash}`,
         async () => {
           const rows = z
@@ -175,8 +179,7 @@ export function createRemoteTemplateSource({
             .max(1)
             .parse(
               await transport('official_resume_assets', {
-                select:
-                  'content_hash,mime_type,byte_size,width,height,content_base64',
+                select: 'content_hash,mime_type,content_base64',
                 content_hash: `eq.${parsed.hash}`,
                 limit: '1',
               }),
@@ -190,26 +193,10 @@ export function createRemoteTemplateSource({
 
           return rows[0]
         },
-        async (input) => ({
-          blob: await decodeAsset(input, parsed),
-          ref: parsed,
-        }),
-        Infinity,
+        (input) => decodeAsset(input, parsed),
+        'version',
         options?.force,
       )
-
-      if (
-        asset.ref.width !== parsed.width ||
-        asset.ref.height !== parsed.height ||
-        asset.ref.mimeType !== parsed.mimeType ||
-        asset.ref.byteLength !== parsed.byteLength
-      )
-        throw new TemplateResolutionError(
-          'REFERENCE_MISMATCH',
-          '模板素材与请求的精确引用不一致',
-        )
-
-      return asset.blob
     },
     listTemplatePage: page,
     async listTemplates() {
@@ -238,7 +225,7 @@ export function createRemoteTemplateSource({
         'facets',
         () => transport('rpc/official_resume_template_facets'),
         (input) => catalogFacetsSchema.parse(input),
-        CATALOG_TTL_MS,
+        'catalog',
         options?.force,
       ),
     getTemplateVersion: (ref, options) => {
@@ -251,13 +238,20 @@ export function createRemoteTemplateSource({
             template_id: `eq.${parsed.templateId}`,
             version: `eq.${parsed.templateVersion}`,
           }),
-        async (input) => {
-          const [{ parseTemplateDefinition }, content] = await Promise.all([
-            import('@/modules/template/domain/definition-schema'),
-            decodeResource(input),
-          ])
+        (input) => {
+          // 官方定义在发布时执行完整的节点与 SVG 校验。这里只接受当前渲染器能处理的版本。
+          const definition = decodeResource(input) as TemplateDefinition
 
-          const definition = parseTemplateDefinition(content)
+          if (
+            definition?.schemaVersion !== 3 ||
+            definition.renderContract !== 'declarative-page@1' ||
+            !Array.isArray(definition.document) ||
+            !Array.isArray(definition.page?.regions)
+          )
+            throw new TemplateResolutionError(
+              'UNSUPPORTED_CAPABILITY',
+              '模板格式不受支持',
+            )
 
           if (
             definition.templateId !== parsed.templateId ||
@@ -270,7 +264,7 @@ export function createRemoteTemplateSource({
 
           return definition
         },
-        Infinity,
+        'version',
         options?.force,
       )
     },
@@ -288,12 +282,8 @@ export function createRemoteTemplateSource({
             version: `eq.${parsed.version}`,
           }),
         async (input) => {
-          const [{ exampleSchema }, content] = await Promise.all([
-            import('../resources/resource-schema'),
-            decodeResource(input),
-          ])
-
-          const example = exampleSchema.parse(content)
+          const { exampleSchema } = await import('../resources/resource-schema')
+          const example = exampleSchema.parse(decodeResource(input))
 
           if (
             example.exampleId !== parsed.exampleId ||
@@ -306,7 +296,7 @@ export function createRemoteTemplateSource({
 
           return example
         },
-        Infinity,
+        'version',
         options?.force,
       )
     },

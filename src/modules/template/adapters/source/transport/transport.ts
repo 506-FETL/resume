@@ -10,14 +10,8 @@ export function createTemplateTransport(
   publishableKey: string,
   fetcher: typeof fetch = fetch,
 ): TemplateTransport {
-  let active = 0
-  const queue: Array<() => void> = []
-
   return async (path, params = {}) => {
     // 仅公开资源，无认证锁、用户 token 或 Edge Function 冷启动。
-    if (active >= 4) await new Promise<void>((resolve) => queue.push(resolve))
-    else active++
-
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 10000)
 
@@ -48,11 +42,6 @@ export function createTemplateTransport(
       )
     } finally {
       clearTimeout(timeout)
-
-      const next = queue.shift()
-
-      if (next) next()
-      else active--
     }
   }
 }

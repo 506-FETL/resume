@@ -1,9 +1,7 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import type { PaginationSnapshot, PaginationStatus } from './types'
 import { useEffect, useState } from 'react'
-import { MAX_STABILITY_FRAMES } from './const'
 import {
-  layoutSignaturesEqual,
   measurePaginationSnapshot,
   nextAnimationFrame,
   waitForResumeFont,
@@ -65,37 +63,22 @@ export function usePaginationPlan({
           waitForResumeImages(source),
         ])
 
-        let previous: PaginationSnapshot | null = null
+        await nextAnimationFrame()
 
-        for (let frame = 0; frame < MAX_STABILITY_FRAMES; frame += 1) {
-          await nextAnimationFrame()
+        if (requestId !== measurementId) return
 
-          if (requestId !== measurementId) return
+        const current = measurePaginationSnapshot({
+          page,
+          viewport,
+          source,
+          fontFamily:
+            source.ownerDocument.defaultView?.getComputedStyle(source)
+              .fontFamily ?? familyName,
+        })
 
-          const current = measurePaginationSnapshot({
-            page,
-            viewport,
-            source,
-            fontFamily:
-              source.ownerDocument.defaultView?.getComputedStyle(source)
-                .fontFamily ?? familyName,
-          })
-
-          if (
-            previous &&
-            layoutSignaturesEqual(previous.signature, current.signature)
-          ) {
-            setMeasuredVersion(contentVersion)
-            setSnapshot(current)
-            setStatus('ready')
-
-            return
-          }
-
-          previous = current
-        }
-
-        throw new Error('简历布局在限定时间内未稳定')
+        setMeasuredVersion(contentVersion)
+        setSnapshot(current)
+        setStatus('ready')
       } catch (caught) {
         if (requestId !== measurementId) return
 

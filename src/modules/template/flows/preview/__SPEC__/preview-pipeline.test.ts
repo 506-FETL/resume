@@ -2,15 +2,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useResumePreviewStore } from '../preview-cache'
 import { resumePreviewKey, type ResumePreviewPaper } from '../preview-types'
 
-const { read, subscribe, loadDefinition, fallback, generate, warm } =
-  vi.hoisted(() => ({
-    read: vi.fn(),
-    subscribe: vi.fn(),
-    loadDefinition: vi.fn(),
-    fallback: vi.fn(),
-    generate: vi.fn(),
-    warm: vi.fn(),
-  }))
+const { read, subscribe, loadDefinition, generate } = vi.hoisted(() => ({
+  read: vi.fn(),
+  subscribe: vi.fn(),
+  loadDefinition: vi.fn(),
+  generate: vi.fn(),
+}))
 
 vi.mock('@/modules/identity/store', () => ({
   default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
@@ -20,22 +17,12 @@ vi.mock('@/modules/resume/adapters/supabase/owned-content', () => ({
   readOwnedRenderSource: read,
 }))
 
-vi.mock('@/modules/template/adapters/source/default-selection', () => ({
-  resolveDefaultTemplateBinding: fallback,
-}))
-
-vi.mock('@/modules/template/store', () => ({
-  useResumeTemplateStore: {
-    getState: () => ({ loadDefinition, definitions: {} }),
-  },
+vi.mock('@/modules/template/adapters/source', () => ({
+  resumeTemplateSource: { getTemplateVersion: loadDefinition },
 }))
 
 vi.mock('../components/resume-focus-preview/generate-preview', () => ({
   generateResumePreview: generate,
-}))
-
-vi.mock('@/modules/template/ui/preview/preview-font', () => ({
-  warmPreviewFont: warm,
 }))
 
 const onUserChange = subscribe.mock.calls[0][0] as (state: {
@@ -65,9 +52,9 @@ const paper = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  loadDefinition.mockResolvedValue(template)
   onUserChange({ currentUser: { id: 'owner' } })
-  read.mockResolvedValue({ template_binding: null })
-  fallback.mockResolvedValue(template)
+  read.mockResolvedValue({ template_binding: template })
   generate.mockResolvedValue(paper)
 })
 
@@ -76,14 +63,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('无模板的旧简历先预览缩略图再放大时，只读一次正文和默认模板，放大按规范化快照预热字体', async () => {
+test('缩略图和放大各排版一次，只读一次正文和已绑定的模板', async () => {
   const thumb = { ...request, thumbnail: true }
   const releaseThumb = state().acquire(thumb)
 
   await vi.dynamicImportSettled()
 
   expect(state().entries[resumePreviewKey(thumb)].status).toBe('ready')
-  expect(warm).not.toHaveBeenCalled()
 
   const releaseFull = state().acquire(request)
 
@@ -97,19 +83,12 @@ test('无模板的旧简历先预览缩略图再放大时，只读一次正文�
     expect.any(AbortSignal),
   )
 
-  expect(fallback).toHaveBeenCalledExactlyOnceWith(null)
-
   expect(loadDefinition).toHaveBeenCalledExactlyOnceWith({
     templateId: 'default',
     templateVersion: 3,
   })
 
   expect(generate.mock.calls.map((call) => call[4])).toEqual([true, false])
-
-  expect(warm).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ templateBinding: template }),
-    expect.any(AbortSignal),
-  )
 
   releaseFull()
   releaseThumb()
@@ -140,8 +119,7 @@ test('切换账户后旧排版任务迟到只释放图片，未开始的离屏�
   expect(state().entries[resumePreviewKey(queued)].status).toBe('queued')
   release()
   expect(state().entries[resumePreviewKey(queued)]).toBeUndefined()
-  expect(read).toHaveBeenCalledTimes(2)
-  expect(fallback).not.toHaveBeenCalled()
+  expect(read).toHaveBeenCalledTimes(1)
   onUserChange({ currentUser: { id: 'other' } })
   expect(generate.mock.calls[0][2].aborted).toBe(true)
   finish(paper)

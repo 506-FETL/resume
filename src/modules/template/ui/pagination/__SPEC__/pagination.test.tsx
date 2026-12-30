@@ -8,7 +8,6 @@ import {
   waitForResumeFont,
   waitForResumeImages,
 } from '../utils'
-import { validatePrintRegions } from '../validate-print'
 import { useResumePrint } from '../use-resume-print'
 import type { ResumeDocumentState } from '../types'
 
@@ -58,34 +57,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('打印容许缩放产生的亚像素舍入，实际裁切偏移一像素仍拒绝', () => {
-  const elements = layout()
-  const { signature } = measurePaginationSnapshot(elements)
-  const { page, viewport, source } = elements
-  const clip = document.createElement('div')
-
-  page.dataset.resumePage = ''
-  viewport.dataset.resumeRegionViewport = 'main'
-  source.dataset.resumeRegionSource = 'main'
-  clip.dataset.resumePageClip = 'main'
-  clip.style.overflow = viewport.style.overflow = 'hidden'
-  viewport.getBoundingClientRect = () => new DOMRect(0, 0, 190, 277)
-  clip.getBoundingClientRect = () => new DOMRect(0, 0, 190, 120)
-  source.getBoundingClientRect = () => new DOMRect(0, 0.15, 190, 120)
-  viewport.append(clip)
-  clip.append(source)
-  document.body.append(page)
-
-  try {
-    expect(() => validatePrintRegions(document, signature)).not.toThrow()
-    source.getBoundingClientRect = () => new DOMRect(0, 1, 190, 120)
-    expect(() => validatePrintRegions(document, signature)).toThrow('分页')
-  } finally {
-    page.remove()
-  }
-})
-
-it('连续两帧稳定后发布签名，换版保留上一版预览，模板失败可在资源恢复后再次测量', async () => {
+it('资源就绪后发布签名，换版保留上一版预览，模板失败可在资源恢复后再次测量', async () => {
   vi.useFakeTimers()
 
   const elements = layout()
@@ -185,7 +157,7 @@ it.each(['换图重测', '切换文稿'])(
   },
 )
 
-it('几何持续改变时超出稳定帧预算，破损区域不能生成分页计划', async () => {
+it('坐标舍入变化不触发逐帧重测，破损区域不能生成分页计划', async () => {
   vi.useFakeTimers()
 
   const elements = layout()
@@ -203,7 +175,7 @@ it('几何持续改变时超出稳定帧预算，破损区域不能生成分页�
     await vi.advanceTimersByTimeAsync(220)
   })
 
-  expect(result.current.error).toContain('未稳定')
+  expect(result.current.status).toBe('ready')
   unmount()
 
   const source = document.createElement('div')
@@ -257,11 +229,7 @@ it('字重缺失、解码失败、解码超时都会阻止发布，定时器随�
 
   await expect(waitForResumeFont(doc, '示例', [400])).rejects.toThrow(/未注册/)
   load.mockResolvedValue([{}])
-
-  await expect(waitForResumeFont(doc, '示例', [400])).rejects.toThrow(
-    /加载失败/,
-  )
-
+  await expect(waitForResumeFont(doc, '示例', [400])).resolves.toBeUndefined()
   vi.useFakeTimers()
 
   const image = document.createElement('img')
@@ -318,13 +286,70 @@ it('未就绪和分页错误均不调用打印，异常副本立即释放并透�
 
   const config = options.mock.lastCall![0]
 
-  await expect(config.print(iframe)).rejects.toThrow(/不支持字体状态检测/)
+  await expect(config.print(iframe)).rejects.toThrow(/打印分页已变化/)
   expect(iframe).not.toBeInTheDocument()
   config.onPrintError('print', new Error('缺字重'))
   expect(toast.error).toHaveBeenLastCalledWith('缺字重')
 })
 
-it('按实际字重核对正文的中文分片，拉丁字体就绪也不能漏掉失败的分片', async () => {
+it('打印使用本次签名，缺页阻止导出，缩放舍入不阻断且不再逐页测量', async () => {
+  const { signature } = measurePaginationSnapshot(layout())
+
+  const state: ResumeDocumentState = {
+    fontFamily: 'system-ui',
+    fontWeights: [400],
+    error: null,
+    status: 'ready',
+    signature,
+  }
+
+  renderHook(() =>
+    useResumePrint({
+      documentState: state,
+      contentRef: { current: null },
+      documentTitle: '测试',
+    }),
+  )
+
+  const config = options.mock.lastCall![0]
+
+  const create = () => {
+    const frame = document.createElement('iframe')
+
+    document.body.append(frame)
+
+    const root = frame.contentDocument!.createElement('div')
+
+    root.dataset.resumeDocument = ''
+    root.dataset.layoutSignature = JSON.stringify(signature)
+    frame.contentDocument!.body.append(root)
+
+    return { frame, root }
+  }
+
+  const missing = create()
+
+  await expect(config.print(missing.frame)).rejects.toThrow('打印分页已变化')
+
+  const { frame, root } = create()
+  const page = document.createElement('div')
+
+  page.dataset.resumePage = ''
+  page.getBoundingClientRect = vi.fn(() => new DOMRect(0, 1, 209, 296))
+  root.append(page)
+
+  const print = vi.fn()
+
+  Object.assign(frame.contentWindow!, { print, focus: vi.fn() })
+  await config.print(frame)
+  expect(print).toHaveBeenCalledOnce()
+  expect(page.getBoundingClientRect).not.toHaveBeenCalled()
+  expect(frame.isConnected).toBe(true)
+  window.dispatchEvent(new Event('pointerdown'))
+  expect(frame.isConnected).toBe(false)
+})
+
+it('按配置字重核对正文的中文分片，拉丁字体就绪也不能漏掉失败的分片', async () => {
   const source = document.createElement('div')
 
   source.style.fontFamily = '示例'

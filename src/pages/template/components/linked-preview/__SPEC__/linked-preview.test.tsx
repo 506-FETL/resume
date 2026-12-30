@@ -1,20 +1,28 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { BrowserRouter, useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
-import LinkedPreview from '@/pages/template/components/linked-preview'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import useLinkedPreview from '@/pages/template/components/linked-preview'
 import { useTemplatePageStore as store } from '@/pages/template/store'
 
-const { read, release } = vi.hoisted(() => ({
-  read: vi.fn(),
-  release: vi.fn(),
+const read = vi.hoisted(() => vi.fn())
+
+vi.mock('@/modules/template/adapters/source', () => ({
+  resumeTemplateSource: { getTemplateCatalogEntry: read },
 }))
 
-vi.mock('@/routes/resume/template', () => ({
-  readLinkedTemplate: read,
-  releaseLinkedTemplate: release,
-}))
+function LinkedPreview() {
+  return useLinkedPreview().feedback
+}
 
 vi.mock('@/modules/template/flows/catalog/utils', () => ({
   publishedPreview: () => ({}),
@@ -27,6 +35,7 @@ const entry = {
 
 afterEach(() => {
   cleanup()
+  workspaceQueryClient.clear()
   store.setState(store.getInitialState(), true)
   window.history.replaceState(null, '', '/')
   vi.resetAllMocks()
@@ -74,28 +83,27 @@ test('地址已清空但路由尚未更新时，关闭预览不会再打开同�
 
   const query = await visit(gate)
 
-  expect(window.location.search).toBe('')
+  await waitFor(() => expect(window.location.search).toBe(''))
 
   expect(document.querySelector('[data-search]')).toHaveAttribute(
     'data-search',
     query,
   )
 
-  expect(store.getState().previewOpen).toBe(true)
+  await waitFor(() => expect(store.getState().previewOpen).toBe(true))
 
   await act(async () => store.getState().setPreviewOpen(false))
 
   expect(store.getState().previewOpen).toBe(false)
   expect(read).toHaveBeenCalledTimes(1)
   await act(async () => resume())
-  expect(release).toHaveBeenCalledTimes(1)
 
   await act(async () => {
-    window.history.pushState(null, '', '/template' + query)
+    window.history.pushState({ key: 'second' }, '', '/template' + query)
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
 
-  expect(store.getState().previewOpen).toBe(true)
+  await waitFor(() => expect(store.getState().previewOpen).toBe(true))
   expect(read).toHaveBeenCalledTimes(2)
 })
 
@@ -108,7 +116,7 @@ test('重试期间已手动切换模板，旧链接的响应不能再次打开�
 
   read.mockRejectedValueOnce(new Error()).mockReturnValue(pending)
   await visit()
-  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  fireEvent.click(await screen.findByRole('button', { name: '重试' }))
   expect(read).toHaveBeenCalledTimes(2)
 
   await act(async () => store.getState().setPreviewOpen(true))
@@ -116,5 +124,5 @@ test('重试期间已手动切换模板，旧链接的响应不能再次打开�
   await act(async () => finish(entry))
 
   expect(store.getState().previewOpen).toBe(false)
-  expect(window.location.search).toBe('')
+  await waitFor(() => expect(window.location.search).toBe(''))
 })

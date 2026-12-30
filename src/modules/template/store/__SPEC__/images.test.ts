@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'Image',
     class {
-      naturalWidth = 16
+      naturalWidth = 17
       naturalHeight = 16
       decode = decode
     },
@@ -74,14 +74,14 @@ it('同哈希只解码一次，失败释放地址；只有主动重试才重新�
   expect(get().images.a).toEqual({ status: 'ready', url: 'blob:2' })
   await get().load(image, true)
   expect(getAsset).toHaveBeenCalledTimes(2)
-  await get().load({ ...image, hash: 'bad', height: 17 })
+  await get().load({ ...image, hash: 'slightly-larger', height: 17 })
 
-  expect(get().images.bad).toMatchObject({
-    status: 'error',
-    error: { code: 'INVALID_DEFINITION' },
+  expect(get().images['slightly-larger']).toEqual({
+    status: 'ready',
+    url: 'blob:3',
   })
 
-  expect(revoke).toHaveBeenCalledWith('blob:3')
+  expect(revoke).not.toHaveBeenCalledWith('blob:3')
 })
 
 it('预览和打印共同持有图像，超过数量限制时保留到最后一次释放及宽限期结束', async () => {

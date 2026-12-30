@@ -4,7 +4,7 @@ import { visibilityFormsSchema } from '@/modules/resume/contracts/schema/visibil
 import { fontConfigSchema } from '@/modules/resume/contracts/schema/config/font'
 import { spacingConfigSchema } from '@/modules/resume/contracts/schema/config/spacing'
 import { themeConfigSchema } from '@/modules/resume/contracts/schema/config/theme'
-import { templateIdSchema } from '@/modules/template/domain/definition-schema'
+import { templateIdSchema } from '@/modules/template/contracts/identity'
 import { CATALOG_PAGE_SIZE } from '../types'
 import { assetRefSchema, exampleRefSchema } from '../catalog/catalog-schema'
 
@@ -130,5 +130,3 @@ export const exampleSchema = z
       .strict(),
   })
   .strict()
-
-export { decodeResource } from './resource-envelope'

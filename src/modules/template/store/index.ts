@@ -1,82 +1,85 @@
-import type { ResourceState, TemplateResources } from './types'
-import type { TemplateSource } from '@/modules/template/contracts/source'
-import { create } from 'zustand'
+import { queryOptions, skipToken } from '@tanstack/react-query'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
-import { asTemplateError } from '@/modules/template/domain/errors'
+import type { TemplateRef } from '@/modules/template/contracts/manifest'
+import { catalogQuery } from './catalog'
+import { templateIdSchema } from '@/modules/template/contracts/identity'
+import type {
+  CatalogQuery,
+  ExampleRef,
+} from '@/modules/template/contracts/source'
 import {
+  CATALOG_TTL_MS,
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { createCatalogActions } from './catalog'
+import type { TemplateResolutionError } from '@/modules/template/contracts/errors'
 
-export type { ResourceState, TemplateResources } from './types'
+export type ResourceState<T> =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; data: T }
+  | { status: 'error'; error: TemplateResolutionError }
 
-export const IDLE_RESOURCE = { status: 'idle' } as const
-
-// 官方模板和示例以不可变版本为键；磁盘配额和离线回退由资源适配器处理。
-function load<T>(
-  get: () => ResourceState<T> | undefined,
-  read: () => Promise<T>,
-  set: (value: ResourceState<T>) => void,
-  force = false,
-) {
-  const current = get()
-
-  if (!force && current?.status === 'ready') return Promise.resolve()
-  if (!force && current?.status === 'loading' && current.promise)
-    return current.promise
-
-  const loading: ResourceState<T> = { status: 'loading' }
-
-  const promise = Promise.resolve()
-    .then(read)
-    .then(
-      (data) => {
-        if (get() === loading) set({ status: 'ready', data })
-      },
-      (error: unknown) => {
-        if (get() === loading)
-          set({ status: 'error', error: asTemplateError(error) })
-      },
-    )
-
-  loading.promise = promise
-  set(loading)
-
-  return promise
+export function definitionQuery(ref?: TemplateRef | null) {
+  return queryOptions({
+    queryKey: ['template-definition', ref && templateKey(ref)],
+    queryFn: ref
+      ? () =>
+          resumeTemplateSource.getTemplateVersion({
+            templateId: ref.templateId,
+            templateVersion: ref.templateVersion,
+          })
+      : skipToken,
+    staleTime: Infinity,
+    networkMode: 'always',
+  })
 }
 
-export function createTemplateResourceStore(source: TemplateSource) {
-  return create<TemplateResources>((set, get) => ({
-    ...createCatalogActions(source, set, get),
-    definitions: {},
-    examples: {},
-    loadDefinition(ref, force) {
-      const key = templateKey(ref)
-
-      return load(
-        () => get().definitions[key],
-        () => source.getTemplateVersion(ref, { force }),
-        (value) =>
-          set(({ definitions }) => ({
-            definitions: { ...definitions, [key]: value },
-          })),
-        force,
-      )
-    },
-    loadExample(ref, force) {
-      const key = exampleKey(ref)
-
-      return load(
-        () => get().examples[key],
-        () => source.getExample(ref, { force }),
-        (value) =>
-          set(({ examples }) => ({ examples: { ...examples, [key]: value } })),
-        force,
-      )
-    },
-  }))
+export function exampleQuery(ref: ExampleRef) {
+  return queryOptions({
+    queryKey: ['template-example', exampleKey(ref)],
+    queryFn: () => resumeTemplateSource.getExample(ref),
+    staleTime: Infinity,
+    networkMode: 'always',
+  })
 }
 
-export const useResumeTemplateStore =
-  createTemplateResourceStore(resumeTemplateSource)
+export function catalogEntryQuery(id?: string) {
+  return queryOptions({
+    queryKey: ['template-entry', id],
+    queryFn: id
+      ? () => resumeTemplateSource.getTemplateCatalogEntry(id)
+      : skipToken,
+    staleTime: CATALOG_TTL_MS,
+    networkMode: 'always',
+  })
+}
+
+export function fullCatalogQuery(filters: CatalogQuery = {}) {
+  return catalogQuery('full', resumeTemplateSource.listTemplatePage, filters)
+}
+
+export function linkedTemplateQuery(params: URLSearchParams, visit: string) {
+  const ids = params.getAll('preview')
+
+  const id =
+    ids.length === 1 ? templateIdSchema.safeParse(ids[0]).data : undefined
+
+  return queryOptions({
+    queryKey: ['template-link', id, visit] as const,
+    queryFn: id
+      ? async () => {
+          const entry = await resumeTemplateSource.getTemplateCatalogEntry(id, {
+            force: true,
+          })
+
+          if (!entry?.listed || entry.item.templateId !== id) return null
+
+          return entry.item
+        }
+      : skipToken,
+    retryOnMount: false,
+    networkMode: 'always',
+    staleTime: CATALOG_TTL_MS,
+  })
+}

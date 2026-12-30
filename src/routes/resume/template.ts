@@ -1,31 +1,32 @@
 import { backgroundFailure } from '@/lib/diagnostics'
-import { warmCatalogValidation } from '@/modules/template/application/validation'
-import { normalizePath, paths } from '../policy'
 
-export function isTemplateGallery(pathname: string) {
-  return normalizePath(pathname) === paths.template
-}
+export async function preloadTemplateGallery() {
+  const params = new URLSearchParams(window.location.search)
+  const visit = window.history.state?.key ?? 'default'
 
-let visit: object | undefined
-let leave: (() => void) | undefined
+  const [
+    { workspaceQueryClient: client },
+    { galleryQuery, facetsQuery },
+    { useTemplatePageStore },
+  ] = await Promise.all([
+    import('@/lib/data/query-client'),
+    import('@/modules/template/store/catalog'),
+    import('@/pages/template/store'),
+  ])
 
-let linked:
-  | { id: string; request: ReturnType<typeof fetchLinkedTemplate> }
-  | undefined
+  client.prefetchQuery(facetsQuery)
 
-let deferredCatalog: (() => void) | undefined
+  const {
+    styleFilter: style,
+    layoutFilter: layout,
+    previewOpen,
+  } = useTemplatePageStore.getState()
 
-async function fetchLinkedTemplate(id: string) {
-  warmCatalogValidation()
+  if (previewOpen) return
+  if (!params.has('preview')) {
+    return client.prefetchInfiniteQuery(galleryQuery({ style, layout }))
+  }
 
-  const { resumeTemplateSource } =
-    await import('@/modules/template/adapters/source')
-
-  const entry = resumeTemplateSource.getTemplateCatalogEntry(id, {
-    force: true,
-  })
-
-  // 明确选用模板时，弹窗代码与上架检查并行。只有命中后才读取模板内容。
   if (window.matchMedia('(max-width: 767px)').matches)
     import('@/components/ui/drawer').catch(backgroundFailure.script)
 
@@ -33,110 +34,17 @@ async function fetchLinkedTemplate(id: string) {
     backgroundFailure.script,
   )
 
-  return entry
-}
+  const { linkedTemplateQuery } = await import('@/modules/template/store')
+  const query = linkedTemplateQuery(params, visit)
 
-export function readLinkedTemplate(id: string) {
-  if (linked?.id === id) return linked.request
+  if (!query.queryKey[1]) return
 
-  const request = fetchLinkedTemplate(id)
+  const item = await client.fetchQuery(query)
 
-  linked = { id, request }
+  if (item) {
+    const { prefetchTemplatePreview } =
+      await import('@/modules/template/flows/catalog/utils')
 
-  request
-    .then(async (entry) => {
-      if (
-        !entry?.listed ||
-        entry.item.templateId !== id ||
-        linked?.request !== request
-      )
-        return
-
-      const { prefetchTemplatePreview } =
-        await import('@/modules/template/flows/catalog/utils')
-
-      if (linked?.request === request)
-        await prefetchTemplatePreview(entry.item, entry.item.defaultExample)
-    })
-    .catch(backgroundFailure.request)
-
-  return request
-}
-
-export function releaseLinkedTemplate() {
-  linked = undefined
-  deferredCatalog?.()
-  deferredCatalog = undefined
-}
-
-export function selectTemplateGallery(
-  selected: boolean,
-  preload?: () => Promise<unknown>,
-) {
-  if (!selected) {
-    visit = undefined
-    linked = undefined
-    deferredCatalog = undefined
-    leave?.()
-    leave = undefined
-
-    return
+    await prefetchTemplatePreview(item, item.defaultExample)
   }
-  if (visit || !isTemplateGallery(window.location.pathname)) return
-
-  const current = {}
-
-  visit = current
-
-  const ids = new URLSearchParams(window.location.search).getAll('preview')
-
-  if (ids.length === 1 && ids[0]) readLinkedTemplate(ids[0])
-
-  preload?.().catch(backgroundFailure.script)
-
-  Promise.all([
-    import('@/modules/template/store/gallery-catalog'),
-    import('@/pages/template/store'),
-  ])
-    .then(([{ useTemplateGalleryCatalog }, { useTemplatePageStore }]) => {
-      if (visit !== current) return
-
-      const { loadCatalog, loadFacets } = useTemplateGalleryCatalog.getState()
-
-      function loadGrid() {
-        const { styleFilter: style, layoutFilter: layout } =
-          useTemplatePageStore.getState()
-
-        loadCatalog({ style, layout })
-      }
-
-      // 直达时保留筛选入口用于回焦，避免后台列表和缩略图抢占预览带宽。
-      if (linked) deferredCatalog = loadGrid
-      else loadGrid()
-
-      loadFacets()
-
-      const unsubscribe = useTemplatePageStore.subscribe((next, previous) => {
-        if (
-          next.styleFilter !== previous.styleFilter ||
-          next.layoutFilter !== previous.layoutFilter
-        )
-          loadGrid()
-      })
-
-      leave = () => {
-        unsubscribe()
-
-        useTemplatePageStore.setState({
-          previewOpen: false,
-          previewStep: 'preview',
-          previewTarget: null,
-          selectedTemplateId: null,
-          previewTrigger: null,
-        })
-      }
-    })
-    .catch(() => {
-      if (visit === current) visit = undefined
-    })
 }

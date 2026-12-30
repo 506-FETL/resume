@@ -3,9 +3,7 @@ import type { useTemplateCreation } from '../../hooks/use-template-creation'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { type Ref, useLayoutEffect, useMemo } from 'react'
-import { debounce } from 'es-toolkit/function'
-import { useTemplateCreationDraftStore } from '../../store/creation'
+import { type Ref } from 'react'
 
 export default function TemplateCreationForm({
   formId,
@@ -18,40 +16,23 @@ export default function TemplateCreationForm({
   creation: ReturnType<typeof useTemplateCreation>
   onCreate: () => void
 }) {
-  const { loading, locked, ready } = creation
-  const draft = useTemplateCreationDraftStore((state) => state.draft)
-  const patchDraft = useTemplateCreationDraftStore((state) => state.patch)
-  const disabled = !ready || loading || locked
-
-  const saveEdits = useMemo(
-    () =>
-      debounce(() => {
-        useTemplateCreationDraftStore
-          .getState()
-          .persist()
-          .catch(backgroundFailure.save)
-      }, 250),
-    [],
-  )
-
-  // Esc 关闭会直接卸载仍有焦点的输入框，浏览器不一定触发 blur。
-  useLayoutEffect(() => saveEdits.flush, [saveEdits])
+  const { loading, ready, draft, patchDraft } = creation
+  const disabled = !ready || loading
 
   return (
     <form
       id={formId}
       ref={formRef}
       onFocus={() =>
-        import('../../store/submit-creation').catch(backgroundFailure.script)
+        import('@/modules/resume/creation/submit').catch(
+          backgroundFailure.script,
+        )
       }
-      onChange={() => saveEdits()}
-      onBlur={saveEdits.flush}
       onSubmit={(event) => {
         event.preventDefault()
 
         if (!ready || loading) return
 
-        saveEdits.cancel()
         onCreate()
       }}
     >

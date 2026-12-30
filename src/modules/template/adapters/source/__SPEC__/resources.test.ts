@@ -1,7 +1,6 @@
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { afterEach, it, vi, expect } from 'vitest'
 import { createResourceLoader } from '../resources/resource-loader'
-import { decodeResource } from '../resources/resource-envelope'
 import { createRemoteTemplateSource } from '../transport/remote'
 import { createTemplateCache } from '../resources/cache'
 import { decodeAsset } from '../resources/assets'
@@ -34,54 +33,19 @@ const envelope = {
   content_base64: 'YWJj',
 }
 
-it('素材来源核对引用和原始字节，图片解码与尺寸检查只留在图片加载处', async () => {
-  const bitmap = vi
-    .fn()
-    .mockResolvedValue({ close: vi.fn(), width: 16, height: 10 })
-
-  vi.stubGlobal('createImageBitmap', bitmap)
-
-  const blob = await decodeAsset(envelope, asset)
+it('按已发布引用读取原件，容许像素差，拒绝错图和截断字节', async () => {
+  const blob = decodeAsset(envelope, { ...asset, width: asset.width + 1 })
 
   expect(await blob.text()).toBe('abc')
   expect(blob.type).toBe(asset.mimeType)
 
-  await expect(decodeAsset(envelope, { ...asset, width: 8 })).rejects.toThrow(
-    '引用不一致',
-  )
+  expect(() =>
+    decodeAsset({ ...envelope, content_hash: 'other' }, asset),
+  ).toThrow('引用不一致')
 
-  await expect(
-    decodeAsset({ ...envelope, content_base64: 'YWJk' }, asset),
-  ).rejects.toThrow('完整性')
-
-  expect(bitmap).not.toHaveBeenCalled()
-})
-
-it('同一素材并发和内存命中均复用已校验的 Blob，强制刷新才重新取回', async () => {
-  const transport = vi.fn().mockResolvedValue([envelope])
-
-  const source = createRemoteTemplateSource({
-    transport,
-    cache: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
-  })
-
-  const [first, second] = await Promise.all([
-    source.getAsset(asset),
-    source.getAsset(asset),
-  ])
-
-  const third = await source.getAsset(asset)
-
-  expect(transport).toHaveBeenCalledOnce()
-  expect(first).toBe(second)
-  expect(first).toBe(third)
-
-  await expect(source.getAsset({ ...asset, width: 8 })).rejects.toThrow(
-    '引用不一致',
-  )
-
-  await source.getAsset(asset, { force: true })
-  expect(transport).toHaveBeenCalledTimes(2)
+  expect(() =>
+    decodeAsset({ ...envelope, content_base64: 'YQ==' }, asset),
+  ).toThrow('不完整')
 })
 
 it('模板名、目录、筛选项和素材按独立引用读取，缺失的精确版本不回退', async () => {
@@ -154,7 +118,6 @@ it('单表缓存从索引取最老的键淘汰，不扫描资源正文', async (
       key: String(i),
       value: '中文',
       savedAt: i,
-      expiresAt: Infinity,
     })
 
   for (let i = 0; i < 129; i++) await write(i)
@@ -212,33 +175,42 @@ it('首次建库创建索引，升级保留离线资源，只移除旧用量表'
   expect(openDB).toHaveBeenCalledTimes(2)
 })
 
-it('内存缓存淘汰旧版本后可重新获取，不影响仍在展示的副本', async () => {
-  const cache = { get: vi.fn(), set: vi.fn(), delete: vi.fn() }
-  const loader = createResourceLoader({ cache })
-  const fetchValue = vi.fn(async () => ({ saved: true }))
-  const load = (n: number) => loader.read(String(n), fetchValue, (v) => v)
-  const first = await load(0)
+it('官方定义只读正文，仍拒绝错误版本与不支持的渲染协议', async () => {
+  const {
+    templates: [template],
+  } = await import('../../../../../../scripts/self-host/templates')
 
-  for (let n = 1; n < 129; n++) await load(n)
-  expect(await load(1)).toEqual({ saved: true })
-  expect(fetchValue).toHaveBeenCalledTimes(129)
-  expect(await load(0)).toEqual(first)
-  expect(fetchValue).toHaveBeenCalledTimes(130)
-})
+  const transport = vi
+    .fn()
+    .mockResolvedValueOnce([
+      { content: JSON.stringify({ ...template, renderContract: 'unknown' }) },
+    ])
+    .mockResolvedValueOnce([
+      { content: JSON.stringify({ ...template, version: 0 }) },
+    ])
+    .mockResolvedValue([{ content: JSON.stringify(template) }])
 
-it('资源字节预算包含多字节文字，内容摘要不匹配时拒绝解析', async () => {
-  const content_hash = '0'.repeat(64)
+  const source = createRemoteTemplateSource({
+    transport,
+    cache: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
+  })
 
-  await expect(
-    decodeResource({ content: '简'.repeat(175000), content_hash }),
-  ).rejects.toThrow('超过字节预算')
+  const ref = {
+    templateId: template.templateId,
+    templateVersion: template.version,
+  }
 
-  await expect(decodeResource({ content: '{}', content_hash })).rejects.toThrow(
-    '完整性校验失败',
+  await expect(source.getTemplateVersion(ref)).rejects.toThrow('不受支持')
+
+  await expect(source.getTemplateVersion(ref)).rejects.toThrow(
+    '版本与请求不一致',
   )
+
+  expect(await source.getTemplateVersion(ref)).toEqual(template)
+  expect(transport.mock.lastCall![1].select).toBe('content')
 })
 
-it('磁盘缓存写入未完成时，首次读取和内存命中都能返回已校验的模板', async () => {
+it('磁盘写入未完成时即可使用已校验的模板', async () => {
   const write = deferred<void>()
 
   const cache = {
@@ -255,8 +227,29 @@ it('磁盘缓存写入未完成时，首次读取和内存命中都能返回已�
   const first = await read()
 
   expect(cache.set).toHaveBeenCalledOnce()
-  expect(await read()).toBe(first)
+  expect(first.name).toBe('已校验的模板')
   expect(validate).toHaveBeenCalledOnce()
   expect(fetchValue).toHaveBeenCalledOnce()
   write.resolve()
+})
+
+it('同一版本的离线副本可用，损坏时清除并重新获取', async () => {
+  const cache = { get: vi.fn(), set: vi.fn(), delete: vi.fn() }
+  const loader = createResourceLoader({ cache })
+  const fetchValue = vi.fn(async () => '新模板')
+
+  const validate = (value: unknown) => {
+    if (typeof value !== 'string') throw new Error('缓存损坏')
+
+    return value
+  }
+
+  cache.get
+    .mockResolvedValueOnce({ value: '离线模板' })
+    .mockResolvedValueOnce({ value: null })
+
+  expect(await loader.read('a', fetchValue, validate)).toBe('离线模板')
+  expect(await loader.read('b', fetchValue, validate)).toBe('新模板')
+  expect(fetchValue).toHaveBeenCalledOnce()
+  expect(cache.delete).toHaveBeenCalledExactlyOnceWith('b')
 })

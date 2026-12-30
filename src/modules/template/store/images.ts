@@ -1,9 +1,6 @@
 import type { TemplateSource } from '@/modules/template/contracts/source'
 import { create } from 'zustand'
-import {
-  asTemplateError,
-  TemplateResolutionError,
-} from '@/modules/template/domain/definition-schema'
+import { asTemplateError } from '@/modules/template/domain/errors'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
 
 import type {
@@ -112,15 +109,6 @@ export function createTemplateImageStore(source: TemplateSource) {
 
             decoded.src = url
             await decoded.decode()
-
-            if (
-              decoded.naturalWidth !== asset.width ||
-              decoded.naturalHeight !== asset.height
-            )
-              throw new TemplateResolutionError(
-                'INVALID_DEFINITION',
-                '模板图片尺寸与清单不符',
-              )
 
             touch(hash, blob.size + asset.width * asset.height * 4)
             write(hash, { status: 'ready', url })

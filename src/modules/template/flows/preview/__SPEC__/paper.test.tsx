@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { EditorOpening } from '../components/editor-opening'
 import ResumeFocusPreview from '../components/resume-focus-preview'
@@ -9,7 +9,6 @@ import PreviewGenerator from '../components/resume-focus-preview/preview-generat
 import ScaledReadonlyPreview from '../../components/resume/scaled-readonly-preview'
 import ScaledResumeDocument from '@/modules/template/ui/pagination/scaled-resume-document'
 import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import { warmPreviewFont } from '@/modules/template/ui/preview/preview-font'
 import { resumePreviewKey } from '../preview-types'
 
 const { settings, retryTemplate, preview, release } = vi.hoisted(() => {
@@ -126,7 +125,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.clearAllMocks()
-  Reflect.deleteProperty(document, 'fonts')
 })
 
 test('只捕获一次纸张，去掉评论并按原地址去重，缓存独立持有图片和尺寸', async () => {
@@ -273,35 +271,3 @@ test('放大预览可重试，打开编辑器仅接管同一简历的缓存，�
   expect(screen.queryByText('简历正文')).toBeNull()
   expect(release).toHaveBeenCalledTimes(2)
 })
-
-test.each(['load', 'error', 'abort'])(
-  '字体表未注册时等待样式表 %s，再决定是否二次加载',
-  async (event) => {
-    const sheet = document.createElement('link')
-
-    sheet.rel = 'stylesheet'
-    document.head.append(sheet)
-
-    const load = vi.fn(async () => [])
-
-    Object.assign(document, { fonts: { load } })
-
-    const controller = new AbortController()
-
-    const waiting = warmPreviewFont(
-      { basics: { name: '测试' } },
-      controller.signal,
-    )
-
-    await act(async () => {
-      await Promise.resolve()
-    })
-
-    if (event === 'abort') controller.abort()
-    else sheet.dispatchEvent(new Event(event))
-
-    await waiting
-    expect(load).toHaveBeenCalledTimes(event === 'abort' ? 1 : 2)
-    sheet.remove()
-  },
-)

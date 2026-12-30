@@ -35,6 +35,6 @@ export async function readResumePreviewSource(
 
   return {
     ...row,
-    templateBinding: await resolveTemplateBinding(row.template_binding),
+    templateBinding: row.template_binding,
   }
 }

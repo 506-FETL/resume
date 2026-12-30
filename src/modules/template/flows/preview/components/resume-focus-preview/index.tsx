@@ -174,9 +174,11 @@ export function PreviewContent({
                 variant='link'
                 size='sm'
                 className='text-neutral-700'
-                onClick={onRetry}
+                onClick={
+                  entry.reload ? () => window.location.reload() : onRetry
+                }
               >
-                重试
+                {entry.reload ? '刷新页面' : '重试'}
               </Button>
             )}
           </motion.div>

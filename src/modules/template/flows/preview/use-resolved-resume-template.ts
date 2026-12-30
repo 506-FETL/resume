@@ -1,15 +1,13 @@
-import type {
-  TemplateDefinition,
-  TemplateRef,
-} from '@/modules/template/domain/definition-schema'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery } from '@/modules/template/store'
+import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
 import type { ResourceState } from '@/modules/template/store'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTemplateImageStore } from '@/modules/template/store/images'
 import { useTemplateAssets } from '@/modules/template/ui/runtime/use-template-assets'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
 import { asTemplateError } from '@/modules/template/domain/definition-schema'
-import { templateKey } from '@/modules/template/contracts/catalog-keys'
-import { IDLE_RESOURCE, useResumeTemplateStore } from '@/modules/template/store'
 
 export function useResolvedResumeTemplate({
   binding,
@@ -22,49 +20,22 @@ export function useResolvedResumeTemplate({
   enabled?: boolean
   assetUrls?: ReadonlyMap<string, string>
 }) {
-  const bindingKey = JSON.stringify(binding)
+  const request = useMemo(() => {
+    if (!enabled || definition) return {}
 
-  const request = useMemo<{
-    ref?: TemplateRef
-    immediate?: ResourceState<TemplateDefinition>
-  }>(() => {
     try {
-      if (definition != null)
-        return {
-          immediate: {
-            status: 'ready',
-            data: definition,
-          },
-        }
-
-      return {
-        ref: resolveTemplateReference(
-          bindingKey ? JSON.parse(bindingKey) : undefined,
-        ),
-      }
+      return { ref: resolveTemplateReference(binding) }
     } catch (error) {
-      return { immediate: { status: 'error', error: asTemplateError(error) } }
+      return { error: asTemplateError(error) }
     }
-  }, [bindingKey, definition])
+  }, [enabled, definition, binding])
 
-  const key = request.ref ? templateKey(request.ref) : ''
-
-  const cached = useResumeTemplateStore(
-    (state) => state.definitions[key] ?? IDLE_RESOURCE,
+  const { data, error, refetch } = useQuery(
+    definitionQuery(request.ref),
+    workspaceQueryClient,
   )
 
-  const loadDefinition = useResumeTemplateStore((state) => state.loadDefinition)
-
-  useEffect(() => {
-    if (enabled && request.ref) loadDefinition(request.ref)
-  }, [enabled, request, loadDefinition])
-
-  const definitionResource = enabled
-    ? (request.immediate ?? cached)
-    : IDLE_RESOURCE
-
-  const readyDefinition =
-    definitionResource.status === 'ready' ? definitionResource.data : null
+  const readyDefinition = enabled ? (definition ?? data ?? null) : null
 
   // 每份文档在进入分页之前加载一次；测量、展示与打印副本共用同一 URL 映射。
   const {
@@ -78,22 +49,20 @@ export function useResolvedResumeTemplate({
   )
 
   const resource = useMemo<ResourceState<TemplateDefinition>>(() => {
-    if (definitionResource.status !== 'ready') return definitionResource
+    if (!enabled) return { status: 'idle' }
+    if (request.error || error)
+      return { status: 'error', error: request.error ?? asTemplateError(error) }
     if (assetStatus === 'error') return { status: 'error', error: assetError! }
-    if (assetStatus !== 'ready') return { status: 'loading' }
+    if (!readyDefinition || assetStatus !== 'ready')
+      return { status: 'loading' }
 
-    return definitionResource
-  }, [definitionResource, assetStatus, assetError])
+    return { status: 'ready', data: readyDefinition }
+  }, [enabled, request.error, error, readyDefinition, assetStatus, assetError])
 
   const retry = useCallback(async () => {
-    if (readyDefinition && assetStatus === 'error') {
-      retryAssets()
-
-      return
-    }
-    if (request.ref) await loadDefinition(request.ref, true)
-    else retryAssets()
-  }, [readyDefinition, assetStatus, retryAssets, request, loadDefinition])
+    if (readyDefinition) retryAssets()
+    else await refetch()
+  }, [readyDefinition, retryAssets, refetch])
 
   return {
     resource,

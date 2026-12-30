@@ -20,7 +20,6 @@ import { DURATION } from '@/lib/motion'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { useTemplateCreation } from '../../hooks/use-template-creation'
 import { useTemplatePageStore } from '../../store'
-import { CreationRecovery } from '@/modules/resume/creation/components/recovery'
 import TemplateCreationForm from '../creation-form'
 import PreviewWorkspace from '../preview-workspace'
 
@@ -48,8 +47,7 @@ export default function PreviewContent({
 
   const creation = useTemplateCreation(item)
 
-  const selectedExample =
-    creation.operation?.example ?? selection?.example ?? item.defaultExample
+  const selectedExample = selection?.example ?? item.defaultExample
 
   const details = previewStep === 'details'
   const currentFormId = useId()
@@ -87,7 +85,7 @@ export default function PreviewContent({
 
                 if (ref) selectExample(entry, ref)
               }}
-              disabled={creation.locked}
+              disabled={creation.loading}
             >
               <SelectTrigger
                 leadingIcon={<FileText />}
@@ -114,7 +112,7 @@ export default function PreviewContent({
         entry={entry}
         example={selectedExample}
         mobile={mobile}
-        disabled={creation.locked}
+        disabled={creation.loading}
       >
         {details && (
           <TemplateCreationForm
@@ -129,16 +127,6 @@ export default function PreviewContent({
         <p role='alert' className='shrink-0 px-5 pt-3 text-sm text-destructive'>
           {creation.error}
         </p>
-      )}
-      {details && creation.operation && !creation.loading && (
-        <div className='shrink-0 px-5 pt-3'>
-          <CreationRecovery
-            key={creation.operation.operationId}
-            progress={creation.progress}
-            showStatus={!creation.error}
-            onEnd={creation.endOperation}
-          />
-        </div>
       )}
       <Footer className='m-0 shrink-0 flex-row items-center border-t px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6'>
         <p className='mr-auto hidden text-xs text-muted-foreground sm:block'>
@@ -171,8 +159,8 @@ export default function PreviewContent({
           disabled={
             (details && (!formReady || !creation.ready)) ||
             creation.loading ||
-            (!(details && creation.operation) &&
-              (!entry || !creation.isExampleReady(selectedExample)))
+            !entry ||
+            !creation.isExampleReady(selectedExample)
           }
           onClick={
             details
@@ -184,11 +172,7 @@ export default function PreviewContent({
                 }
           }
         >
-          {details
-            ? creation.operation && !creation.loading
-              ? '确认创建结果'
-              : '创建简历'
-            : '使用此模板'}
+          {details ? '创建简历' : '使用此模板'}
           {creation.loading ? (
             <Spinner aria-label='正在创建简历' />
           ) : (

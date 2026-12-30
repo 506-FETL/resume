@@ -5,16 +5,16 @@ import type {
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { creationDestination } from '@/modules/resume/creation/contracts/creation'
-import { preparationScope } from '@/lib/data/preparation-database'
 import {
   exampleKey,
   templateKey,
 } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/modules/template/store'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery, exampleQuery } from '@/modules/template/store'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useUserStore from '@/modules/identity/store'
 import { useTemplatePageStore } from '../store'
-import { useTemplateCreationDraftStore } from '../store/creation'
 import { catalogTemplateRef } from '@/modules/template/flows/catalog/utils'
 
 export function useTemplateCreation(
@@ -32,7 +32,6 @@ export function useTemplateCreation(
 
   const authStatus = useUserStore((state) => state.authStatus)
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
-  const accountRevision = useUserStore((state) => state.accountRevision)
   const previewOpen = useTemplatePageStore((state) => state.previewOpen)
 
   const details = useTemplatePageStore(
@@ -40,41 +39,38 @@ export function useTemplateCreation(
   )
 
   const currentId = useCurrentResumeStore((state) => state.resumeId)
-  const key = `${preparationScope(ownerId)}:${resourceKey}`
+  const ready = authStatus !== 'unknown'
 
-  const ready = useTemplateCreationDraftStore(
-    (state) => state.key === key && state.ready && authStatus !== 'unknown',
-  )
+  const [draft, setDraft] = useState({
+    displayName: '示例简历',
+    description: '',
+  })
 
-  const operation = useTemplateCreationDraftStore((state) =>
-    ready ? state.draft.operation : undefined,
-  )
+  const operationIdRef = useRef<string | null>(null)
 
-  const progress = useTemplateCreationDraftStore((state) =>
-    ready ? state.draft.progress : undefined,
-  )
-
-  const saveError = useTemplateCreationDraftStore((state) =>
-    state.key === key ? state.saveError : null,
-  )
+  function patchDraft(patch: Partial<typeof draft>) {
+    setDraft((before) => ({ ...before, ...patch }))
+    operationIdRef.current = null
+  }
 
   const example = useTemplatePageStore(
     (state) =>
       state.selectedExamples[item.templateId]?.example ?? item.defaultExample,
   )
 
-  const selectedKey = exampleKey(operation?.example ?? example)
+  const selectedKey = exampleKey(example)
 
-  const definitionReady = useResumeTemplateStore(
-    (state) => state.definitions[resourceKey]?.status === 'ready',
+  const { data: definition } = useQuery(
+    definitionQuery(template),
+    workspaceQueryClient,
   )
 
-  const exampleReady = useResumeTemplateStore(
-    (state) => state.examples[selectedKey]?.status === 'ready',
+  const { data: exampleData } = useQuery(
+    exampleQuery(example),
+    workspaceQueryClient,
   )
 
   const mode = creationDestination({
-    operation,
     cloudAvailable: Boolean(ownerId),
     currentResumeId: currentId,
   })
@@ -83,47 +79,53 @@ export function useTemplateCreation(
     setLoading(false)
     setError(null)
 
-    if (details && previewOpen && authStatus !== 'unknown')
-      useTemplateCreationDraftStore.getState().load(key)
+    operationIdRef.current = null
+
+    if (!previewOpen) setDraft({ displayName: '示例简历', description: '' })
 
     return () => {
       sessionRef.current += 1
     }
-  }, [key, details, previewOpen, authStatus, accountRevision])
+  }, [resourceKey, selectedKey, previewOpen, ownerId])
 
   const isExampleReady = (example: ExampleRef) =>
-    definitionReady && exampleReady && exampleKey(example) === selectedKey
+    !!definition && !!exampleData && exampleKey(example) === selectedKey
 
   async function create(example: ExampleRef) {
     if (loading || !ready || !details || !previewOpen) return
 
     const session = sessionRef.current
 
-    const isCurrent = () =>
-      sessionRef.current === session &&
-      useUserStore.getState().accountRevision === accountRevision &&
-      useTemplateCreationDraftStore.getState().key === key
-
-    if (!isCurrent()) return
+    const isCurrent = () => sessionRef.current === session
 
     setLoading(true)
     setError(null)
 
     try {
-      const submission = await import('../store/submit-creation').catch(
-        () => null,
-      )
+      const { submitResume } = await import('@/modules/resume/creation/submit')
 
       if (!isCurrent()) return
-      if (!submission) throw new Error('暂时无法加载创建功能，请重试。')
 
-      const outcome = await submission.saveTemplateResume(
-        { template, example, mode },
+      if (!definition || !exampleData || exampleKey(example) !== selectedKey)
+        throw new Error('请等待模板加载完成')
+
+      operationIdRef.current ??= crypto.randomUUID()
+
+      const result = await submitResume({
+        operation: {
+          template,
+          example,
+          mode,
+          displayName: draft.displayName.trim() || '示例简历',
+          description: draft.description.trim(),
+          operationId: operationIdRef.current,
+        },
+        preview: { definition, example: exampleData },
+        exampleSource: true,
         isCurrent,
-      )
+      })
 
-      if (!isCurrent() || outcome.status === 'cancelled') return
-      if (outcome.status !== 'created') throw outcome.reason
+      if (!result || !isCurrent()) return
 
       useTemplatePageStore.getState().setPreviewOpen(false)
       navigate('/resume/editor?prepare=1')
@@ -135,43 +137,14 @@ export function useTemplateCreation(
     }
   }
 
-  async function endOperation() {
-    const state = useTemplateCreationDraftStore.getState()
-
-    if (
-      !operation ||
-      loading ||
-      !state.ready ||
-      state.key !== key ||
-      state.draft.operation !== operation ||
-      useUserStore.getState().accountRevision !== accountRevision
-    )
-      return
-
-    const session = sessionRef.current
-
-    setLoading(true)
-    setError(null)
-
-    try {
-      await state.setOperation(undefined)
-    } catch {
-      if (session === sessionRef.current) setError('无法结束本次创建，请重试。')
-    } finally {
-      if (session === sessionRef.current) setLoading(false)
-    }
-  }
-
   return {
-    operation,
-    progress,
-    endOperation,
     ready,
-    locked: loading || Boolean(operation),
     loading,
-    error: error ?? saveError,
+    error,
     mode,
     isExampleReady,
     create,
+    draft,
+    patchDraft,
   }
 }

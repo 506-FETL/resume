@@ -53,10 +53,3 @@ export function createLayoutSignature({
 export function serializeLayoutSignature(signature: ResumeLayoutSignature) {
   return JSON.stringify(signature)
 }
-
-export function layoutSignaturesEqual(
-  left: ResumeLayoutSignature,
-  right: ResumeLayoutSignature,
-) {
-  return serializeLayoutSignature(left) === serializeLayoutSignature(right)
-}

@@ -19,10 +19,12 @@ export interface ResumePreviewPaper {
 
 export type ResumePreviewEntry = {
   request: ReturnType<typeof capturePreviewDate>
-  version: string
-  attempt: number
+  users: number
+  retry: boolean
+  render?: RenderResumePreview
 } & (
-  | { status: 'queued' | 'preparing' | 'generating' | 'error' }
+  | { status: 'queued' | 'generating' }
+  | { status: 'error'; reload: boolean }
   | { status: 'ready'; paper: ResumePreviewPaper }
 )
 
@@ -32,15 +34,10 @@ export type RenderResumePreview = (
   retry: boolean,
 ) => Promise<ResumePreviewPaper>
 
-export interface PreviewPreparation {
-  ready: Promise<RenderResumePreview>
-  warmFont: (signal: AbortSignal) => void
-}
-
 export type PrepareResumePreview = (
   request: ReturnType<typeof capturePreviewDate>,
   signal: AbortSignal,
-) => PreviewPreparation
+) => Promise<RenderResumePreview>
 
 export function resumePreviewKey(
   request: ResumePreviewRequest,

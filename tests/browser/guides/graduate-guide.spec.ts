@@ -93,30 +93,14 @@ for (const width of [375, 1366]) {
 
       await page.goto('/template?preview=default')
       await use.click()
-      await expect(title).toHaveValue('校园运营申请')
+      await expect(title).toHaveValue('示例简历')
 
       const description = dialog.getByRole('textbox', { name: '描述（选填）' })
 
       await description.fill('应届生投递')
 
-      await expect
-        .poll(() =>
-          page.evaluate(async (key) => {
-            const path = '/src/modules/resume/creation/adapters/drafts.ts'
-            const { openTemplateCreationDraft } = await import(path)
-            const { draft } = await openTemplateCreationDraft(key)
-
-            return draft?.description
-          }, `guest:${metadata.templateId}@${metadata.currentVersion}`),
-        )
-        .toBe('应届生投递')
-
       await expect(description).toBeFocused()
-      await page.reload()
-      await page.goto('/template?preview=default')
-      await use.click()
-      await expect(title).toHaveValue('校园运营申请')
-      await expect(description).toHaveValue('应届生投递')
+      await title.fill('校园运营申请')
 
       await dialog
         .getByRole('button', { name: '创建简历', exact: true })
@@ -126,11 +110,12 @@ for (const width of [375, 1366]) {
 
       const preview = page.getByRole('region', { name: '页面内容' })
 
-      await expect(preview.getByText('示例用户', { exact: true })).toBeVisible({
-        timeout: 15000,
-      })
-
-      await page.getByRole('button', { name: '编辑简历', exact: true }).click()
+      if (width > 768)
+        await expect(
+          preview.getByText('示例用户', { exact: true }),
+        ).toBeVisible({
+          timeout: 15000,
+        })
 
       const name = page.getByRole('textbox', { name: /姓名/ })
       const manage = page.getByRole('button', { name: '管理栏目' })

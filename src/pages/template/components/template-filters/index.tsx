@@ -15,7 +15,9 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { facetsQuery } from '@/modules/template/store/catalog'
 import { useTemplatePageStore } from '../../store'
 
 function CategorySelect({
@@ -73,7 +75,7 @@ export default function TemplateFilters({
 }: {
   onReset: MouseEventHandler<HTMLButtonElement>
 }) {
-  const facets = useTemplateGalleryCatalog((state) => state.facets)
+  const facets = useQuery(facetsQuery, workspaceQueryClient)
 
   const { styleFilter, layoutFilter } = useTemplatePageStore(
     useShallow(({ styleFilter, layoutFilter }) => ({
@@ -87,23 +89,19 @@ export default function TemplateFilters({
   const reduced = useReducedMotion()
   const highlightId = useSharedLayoutId()
 
-  if (facets.status === 'error')
+  if (facets.isError)
     return (
       <div
         role='alert'
         className='flex items-center gap-1 text-xs text-destructive'
       >
         筛选选项加载失败
-        <Button
-          variant='ghost'
-          size='xs'
-          onClick={() => useTemplateGalleryCatalog.getState().loadFacets(true)}
-        >
+        <Button variant='ghost' size='xs' onClick={() => facets.refetch()}>
           重试
         </Button>
       </div>
     )
-  if (facets.status !== 'ready') return <TemplateFilterSkeleton />
+  if (!facets.data) return <TemplateFilterSkeleton />
 
   const { styles, layouts } = facets.data
   const compact = styles.length > 3 || styles.some((name) => name.length > 4)

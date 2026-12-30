@@ -9,7 +9,8 @@ import type {
 } from '@/modules/template/contracts/definition'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 import { useTemplateImageStore } from '@/modules/template/store/images'
-import { useResumeTemplateStore } from '@/modules/template/store'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { useTemplateResumeData } from '../context/resume-data-context'
 import { getTemplateProjection } from '../template-projection'
@@ -50,11 +51,8 @@ function renderer(required = true, url?: string) {
 
 afterEach(() => {
   useTemplateImageStore.setState(useTemplateImageStore.getInitialState(), true)
-
-  useResumeTemplateStore.setState(
-    useResumeTemplateStore.getInitialState(),
-    true,
-  )
+  workspaceQueryClient.clear()
+  vi.restoreAllMocks()
 })
 
 it('模板运行时复用同一日期投影，将富文本样式和评论锚点保留到正文', () => {
@@ -359,12 +357,11 @@ it('必需图片失败阻止就绪，重试只重读素材；可选图片失败�
   expect(release).toHaveBeenCalledTimes(2)
 })
 
-it('暂停时不读取模板，启用后引用指定版本，主动刷新强制重读', async () => {
-  const loadDefinition = vi.fn()
-
-  useResumeTemplateStore.setState({
-    loadDefinition,
-  })
+it('暂停时不读取模板，启用后引用指定版本，读取失败可以重试', async () => {
+  const loadDefinition = vi
+    .spyOn(resumeTemplateSource, 'getTemplateVersion')
+    .mockRejectedValueOnce(Error('网络中断'))
+    .mockResolvedValue(definition)
 
   const binding = {
     source: 'official',
@@ -385,14 +382,13 @@ it('暂停时不读取模板，启用后引用指定版本，主动刷新强制�
     templateVersion: 3,
   })
 
+  await vi.waitFor(() => expect(result.current.resource.status).toBe('error'))
+
   await act(async () => {
     await result.current.retry?.()
   })
 
-  expect(loadDefinition).toHaveBeenLastCalledWith(
-    { templateId: 'default', templateVersion: 3 },
-    true,
-  )
+  expect(loadDefinition).toHaveBeenCalledTimes(2)
 
   unmount()
 })

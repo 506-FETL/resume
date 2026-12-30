@@ -11,28 +11,16 @@ import GalleryLayout from '@/modules/template/flows/catalog/components/gallery-l
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { catalogQueryKey } from '@/modules/template/contracts/catalog-keys'
-import { useTemplateGalleryCatalog } from '@/modules/template/store/gallery-catalog'
+import { useCatalog, galleryQuery } from '@/modules/template/store/catalog'
 import { useGalleryNavigation } from '../../hooks/use-gallery-navigation'
 import { useTemplatePageStore } from '../../store'
 import CatalogFooter from '../catalog-footer'
-import LinkedPreview from '../linked-preview'
+import useLinkedPreview from '../linked-preview'
 import PaperPreview from '../paper-preview'
 import TemplateCard from '../template-card'
 import TemplateFilters from '../template-filters'
 
 export default function Gallery() {
-  const { catalog, refreshingCatalog, catalogRefreshError, loadCatalog } =
-    useTemplateGalleryCatalog(
-      useShallow(
-        ({ catalog, refreshingCatalog, catalogRefreshError, loadCatalog }) => ({
-          catalog,
-          refreshingCatalog,
-          catalogRefreshError,
-          loadCatalog,
-        }),
-      ),
-    )
-
   const { styleFilter, layoutFilter, resetFilters } = useTemplatePageStore(
     useShallow(({ styleFilter, layoutFilter, resetFilters }) => ({
       styleFilter,
@@ -43,15 +31,14 @@ export default function Gallery() {
 
   const filtered = !!(styleFilter || layoutFilter)
 
-  const selectionKey = useTemplateGalleryCatalog((state) =>
-    state.refreshingCatalog ? undefined : catalogQueryKey(state.catalogQuery),
-  )
-
+  const { holdCatalog, feedback: linkFeedback } = useLinkedPreview()
+  const filters = { style: styleFilter, layout: layoutFilter }
+  const catalog = useCatalog(galleryQuery(filters), !holdCatalog)
+  const { items, ready, refreshing: refreshingCatalog, retry } = catalog
+  const catalogRefreshError = ready && !!catalog.error
+  const selectionKey = refreshingCatalog ? undefined : catalogQueryKey(filters)
   const selectionGroup = useSharedLayoutId(selectionKey)
-
-  const ready = catalog.status === 'ready'
-  const items = ready ? catalog.data : []
-  const showRefreshing = useDelayedBusy(ready && refreshingCatalog)
+  const showRefreshing = useDelayedBusy(refreshingCatalog)
   const [split, setSplit] = useState(false)
 
   // 分栏由容器样式决定。只在有模板时观察预览栏，避免监听已移除的骨架。
@@ -73,10 +60,6 @@ export default function Gallery() {
   const { grid, active, select, direction, previous, next } =
     useGalleryNavigation(items, split)
 
-  function retry() {
-    loadCatalog({ style: styleFilter, layout: layoutFilter }, true)
-  }
-
   function clear(event: MouseEvent<HTMLButtonElement>) {
     event.currentTarget
       .closest('.template-directory')
@@ -92,7 +75,7 @@ export default function Gallery() {
       className='mx-5 mb-3 flex items-center gap-3 text-xs text-destructive'
     >
       筛选结果加载失败，当前保留上次结果
-      <Button variant='outline' size='sm' onClick={retry}>
+      <Button variant='outline' size='sm' onClick={() => retry()}>
         重试
       </Button>
     </div>
@@ -118,7 +101,7 @@ export default function Gallery() {
     ) : (
       <TemplateProofSkeleton />
     )
-  ) : !ready && catalog.status !== 'error' ? (
+  ) : !ready && !catalog.error ? (
     <TemplateProofSkeleton />
   ) : null
 
@@ -129,13 +112,16 @@ export default function Gallery() {
       previewRef={active ? measure : undefined}
       feedback={
         <>
-          <LinkedPreview />
+          {linkFeedback}
           {feedback}
         </>
       }
     >
-      {catalog.status === 'error' ? (
-        <TemplateResourceStatus error={catalog.error.message} onRetry={retry} />
+      {!ready && catalog.error ? (
+        <TemplateResourceStatus
+          error={catalog.error.message}
+          onRetry={() => retry()}
+        />
       ) : !ready ? (
         <TemplateGridSkeleton />
       ) : active ? (
@@ -155,7 +141,9 @@ export default function Gallery() {
               />
             ))}
           </div>
-          {!refreshingCatalog && !catalogRefreshError && <CatalogFooter />}
+          {!refreshingCatalog && !catalogRefreshError && (
+            <CatalogFooter key={catalog.nextOffset} catalog={catalog} />
+          )}
         </>
       ) : !catalogRefreshError && !refreshingCatalog ? (
         <div className='flex min-h-56 flex-col items-center justify-center gap-3 text-center'>

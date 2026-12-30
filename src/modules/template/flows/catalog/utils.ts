@@ -1,4 +1,5 @@
-import { useResumeTemplateStore } from '@/modules/template/store'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery, exampleQuery } from '@/modules/template/store'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import type {
   ExampleRef,
@@ -30,12 +31,11 @@ export async function prefetchTemplatePreview(
   item: Pick<TemplateCatalogItem, 'templateId' | 'currentVersion'>,
   example: ExampleRef,
 ) {
-  const resources = useResumeTemplateStore.getState()
   const ref = catalogTemplateRef(item)
 
   await Promise.all([
-    resources.loadDefinition(ref),
-    resources.loadExample(example),
+    workspaceQueryClient.prefetchQuery(definitionQuery(ref)),
+    workspaceQueryClient.prefetchQuery(exampleQuery(example)),
   ])
 }
 

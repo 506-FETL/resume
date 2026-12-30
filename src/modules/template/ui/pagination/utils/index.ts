@@ -1,6 +1,6 @@
 export { measurePaginationSnapshot } from './measurement'
 
-export { serializeLayoutSignature, layoutSignaturesEqual } from './signature'
+export { serializeLayoutSignature } from './signature'
 
 export {
   waitForResumeFont,

@@ -8,7 +8,7 @@ import {
   exampleRefSchema,
 } from './catalog-schema'
 import { publicTemplateResources } from '../resources/public-resources'
-import { CATALOG_PAGE_SIZE, CATALOG_TTL_MS, catalogQueryKey } from '../types'
+import { CATALOG_PAGE_SIZE, catalogQueryKey } from '../types'
 
 const cardRows = z
   .array(
@@ -62,7 +62,7 @@ export const galleryCatalogSource = {
             rows.length > CATALOG_PAGE_SIZE ? offset + CATALOG_PAGE_SIZE : null,
         }
       },
-      CATALOG_TTL_MS,
+      'catalog',
       options.force,
     )
   },
@@ -71,7 +71,7 @@ export const galleryCatalogSource = {
       'facets',
       () => transport('rpc/official_resume_template_facets'),
       (input) => catalogFacetsSchema.parse(input),
-      CATALOG_TTL_MS,
+      'catalog',
       options?.force,
     )
   },
