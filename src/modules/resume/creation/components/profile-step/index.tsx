@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { useCreationDraftStore } from '@/modules/resume/creation/draft-store'
 
 export function CreationProfile() {
-  const { profile, creation } = useCreationDraftStore((state) => state.draft)
+  const { profile } = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
   const reduced = useReducedMotion()
   const example = useMemo(() => createProfileExample(profile), [profile])
@@ -31,7 +31,6 @@ export function CreationProfile() {
             key={key}
             type='button'
             variant='ghost'
-            disabled={Boolean(creation)}
             aria-pressed={profile === key}
             onClick={() => patch({ profile: key })}
             className={cn(

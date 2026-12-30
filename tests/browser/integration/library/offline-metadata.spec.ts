@@ -124,14 +124,15 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       src + 'modules/resume/adapters/indexeddb/storage/database.ts'
     )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
-    const { createLibraryRuntime, getQueryCache, readLocalIndex, clearCache } =
-      (await import(
-        src + 'modules/resume/library/store/library/load-cache.ts'
-      )) as typeof import('@/modules/resume/library/store/library/load-cache')
-
     const db = await getDB()
-    const tx = db.transaction('resumes', 'readwrite')
-    const runtime = createLibraryRuntime()
+
+    const { libraryQuery, invalidateLibrary } = (await import(
+      src + 'modules/resume/library/store/library/queries.ts'
+    )) as typeof import('@/modules/resume/library/store/library/queries')
+
+    const { workspaceQueryClient: client } = (await import(
+      src + 'lib/data/query-client.ts'
+    )) as typeof import('@/lib/data/query-client')
 
     const row = (index: number): OfflineResumeRecord => ({
       resume_id: 'local-' + index,
@@ -142,6 +143,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       type: 'default',
       data: {},
     })
+
+    const tx = db.transaction('resumes', 'readwrite')
 
     for (let i = 0; i < 24; i++) {
       const item = row(i)
@@ -165,6 +168,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
     IDBIndex.prototype.openKeyCursor = function (...args) {
       const request = open.apply(this, args)
 
+      if (this.name === 'updated_at') return request
+
       scans.push(this.name)
       active += 1
       maxActive = Math.max(maxActive, active)
@@ -176,25 +181,33 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       return request
     }
 
-    const find = (query: string) =>
-      readLocalIndex(
-        getQueryCache(runtime, query),
-        query,
-        getQueryCache(runtime, ''),
+    async function find(query: string, filter: 'all' | 'variants' = 'all') {
+      const result = await client.fetchInfiniteQuery({
+        ...libraryQuery(null, filter, query),
+        pages: 3,
+      })
+
+      return result.pages.flatMap((page) =>
+        page.items.map((item) => item.resume_id),
       )
+    }
 
     await find('')
 
     const before = scans.length
 
-    const [text, name] = await Promise.all([find('react'), find('简历')])
+    const [text, name, variants] = await Promise.all([
+      find('react'),
+      find('简历'),
+      find('react', 'variants'),
+    ])
 
     for (let i = 0; i < 5; i++) await find(String(i))
 
     const initialScans = scans.slice().sort()
 
     await db.put('resumes', { ...row(1), description: 'Vue' })
-    clearCache(runtime)
+    await invalidateLibrary()
 
     const changed = await find('vue')
 
@@ -203,10 +216,10 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       maxActive,
       initialScans,
       scans: scans.sort(),
-      text: text.all,
-      variants: text.variants,
-      last: name.all.at(-1),
-      changed: changed.all,
+      text,
+      variants,
+      last: name.at(-1),
+      changed,
     }
   })
 

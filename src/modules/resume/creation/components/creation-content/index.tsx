@@ -4,15 +4,12 @@ import CatalogSkeleton from '@/modules/template/flows/catalog/components/catalog
 import { CreationChoicesSkeleton } from '../choose-step/skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import useResumeListStore from '@/modules/resume/library/store'
 import useUserStore from '@/modules/identity/store'
 import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
-import { Link } from 'react-router-dom'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { CreationChoices } from '../choose-step'
-import { CreationRecovery } from '../recovery'
 import { CreationFooter } from '../creation-footer'
 import { CreationStepPanel } from '../creation-step-panel'
 import ImportSource from '../import-source'
@@ -74,7 +71,6 @@ export default function CreationContent({
   const step = useCreationDraftStore((state) => state.step)
   const setStep = useCreationDraftStore((state) => state.setStep)
   const headingRef = useRef<HTMLHeadingElement | null>(null)
-  const draft = useCreationDraftStore((state) => state.draft)
   const loadedScope = useCreationDraftStore((state) => state.scope)
   const ready = useCreationDraftStore((state) => state.ready)
   const loadError = useCreationDraftStore((state) => state.loadError)
@@ -89,16 +85,6 @@ export default function CreationContent({
     creating,
     setCreating,
   })
-
-  const loadOptions = useResumeListStore((state) => state.loadLibraryOptions)
-
-  const auxiliaryRevision = useResumeListStore(
-    (state) => state.libraryAuxiliaryRevision,
-  )
-
-  useEffect(() => {
-    if (isOpen && step === 'job') loadOptions()
-  }, [isOpen, step, user?.id, loadOptions, auxiliaryRevision])
 
   useLayoutEffect(() => {
     cancelReadRef.current = flow.cancelRead
@@ -258,16 +244,6 @@ export default function CreationContent({
             {(flow.error || saveError) && (
               <div role='alert' className='shrink-0 text-sm text-destructive'>
                 {flow.error || saveError}
-                {flow.recovery && (
-                  <Button variant='link' size='sm' asChild>
-                    <Link
-                      to={flow.recovery.path}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {flow.recovery.label}
-                    </Link>
-                  </Button>
-                )}
                 {saveError && (
                   <Button
                     variant='link'
@@ -283,14 +259,6 @@ export default function CreationContent({
                   </Button>
                 )}
               </div>
-            )}
-            {draft.creation && !flow.creating && (
-              <CreationRecovery
-                key={draft.creation.operationId}
-                progress={draft.creation.progress}
-                showStatus={!flow.error && !saveError}
-                onEnd={() => flow.endOperation(draft.creation!.operationId)}
-              />
             )}
             <CreationFooter
               step={step}

@@ -1,127 +1,69 @@
 import { deleteConfirmedResumes } from '@/modules/resume/library/application/commands'
-import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
+import type {
+  ResumeDeletionTarget,
+  ResumeDeletionReceipt,
+} from '@/modules/resume/contracts/deletion'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-record'
-import type { LibraryGet, LibrarySet } from '../library/types'
+import type { StoreApi } from 'zustand'
+import type { ResumeListState } from '../types'
+import { removeLibraryRows } from '../library/queries'
 import { toast } from 'sonner'
 
-export function reserveDeletions(
-  set: LibrarySet,
-  get: LibraryGet,
-  ids: string[],
-) {
-  const { libraryGeneration, syncingIds, _localDeletingIds } = get()
-
-  const reserved = new Set(
-    ids.filter((id) => !syncingIds.has(id) && !_localDeletingIds.has(id)),
-  )
-
-  if (reserved.size)
-    set({ _localDeletingIds: new Set([..._localDeletingIds, ...reserved]) })
-
-  function release() {
-    const pending = new Set(get()._localDeletingIds)
-
-    for (const id of reserved) {
-      if (
-        isOfflineResumeId(id) ||
-        libraryGeneration === get().libraryGeneration
-      )
-        pending.delete(id)
-    }
-
-    set({ _localDeletingIds: pending })
-  }
-
-  return { reserved, release }
-}
-
 export async function deleteResumes(
-  set: LibrarySet,
-  get: LibraryGet,
+  set: StoreApi<ResumeListState>['setState'],
+  get: StoreApi<ResumeListState>['getState'],
   targets: ResumeDeletionTarget[],
 ) {
-  const { libraryGeneration, libraryAccountId } = get()
-  const current = () => get().libraryGeneration === libraryGeneration
+  const { libraryAccountId } = get()
+  const current = () => get().libraryAccountId === libraryAccountId
   const cloud = targets.filter(({ id }) => !isOfflineResumeId(id))
 
-  const receipts = await deleteConfirmedResumes(targets, {
-    ownerId: libraryAccountId,
-    current,
-    syncing: (id) => get().syncingIds.has(id),
-    removeCloud: async (owner, items, active) => {
-      const { deleteOwnedResumes } =
-        await import('@/modules/resume/adapters/supabase/deletion')
+  const { syncingIds, _localDeletingIds } = get()
 
-      if (!active()) return []
+  const busy = targets.filter(
+    ({ id }) => syncingIds.has(id) || _localDeletingIds.has(id),
+  )
 
-      // 分包加载期间同步可能已经拿到了云端目标。未被阻止的项仍逐份返回结果。
-      const { reserved, release } = reserveDeletions(
-        set,
-        get,
-        items.map((item) => item.id),
-      )
+  const available = targets.filter((t) => !busy.includes(t))
 
-      const available = items.filter(({ id }) => reserved.has(id))
+  const receipts = busy.map(({ id }) => ({
+    id,
+    status: 'busy' as const,
+  })) as ResumeDeletionReceipt[]
 
-      const skipped = items
-        .filter(({ id }) => !reserved.has(id))
-        .map(({ id }) => ({ id, status: 'busy' as const }))
-
-      if (!available.length) return skipped
-
-      try {
-        const removed = await deleteOwnedResumes(owner, available, active)
-
-        return [...removed, ...skipped]
-      } catch {
-        return [
-          ...available.map(({ id }) => ({ id, status: 'unknown' as const })),
-          ...skipped,
-        ]
-      } finally {
-        release()
-      }
-    },
-    removeLocal: async (targets, available) => {
-      const { deleteOfflineResumes } =
-        await import('@/modules/resume/adapters/indexeddb/mutations')
-
-      if (!current()) return []
-
-      const { syncingIds } = get()
-
-      const { reserved, release } = reserveDeletions(
-        set,
-        get,
-        targets.map((item) => item.id),
-      )
-
-      const blocked = (id: string) => ({
-        id,
-        status: syncingIds.has(id)
-          ? ('unavailable' as const)
-          : ('busy' as const),
-      })
-
-      if (!reserved.size) return targets.map(({ id }) => blocked(id))
-
-      try {
-        // 保留同批次所有父子稿，事务内仍按实际关联、修订和同步状态检查。
-        const result = await deleteOfflineResumes({
-          source: 'library',
-          targets,
-          available: (id) => reserved.has(id) && available(id),
-        })
-
-        return result.map((item) =>
-          reserved.has(item.id) ? item : blocked(item.id),
-        )
-      } finally {
-        release()
-      }
-    },
+  set({
+    _localDeletingIds: new Set([
+      ..._localDeletingIds,
+      ...available.map((t) => t.id),
+    ]),
   })
+
+  try {
+    receipts.push(
+      ...(await deleteConfirmedResumes(available, {
+        ownerId: libraryAccountId,
+        current,
+        syncing: (id) => get().syncingIds.has(id),
+        removeCloud: async (owner, items, active) => {
+          const { deleteOwnedResumes } =
+            await import('@/modules/resume/adapters/supabase/deletion')
+
+          return deleteOwnedResumes(owner, items, active)
+        },
+        removeLocal: async (targets, available) => {
+          const { deleteOfflineResumes } =
+            await import('@/modules/resume/adapters/indexeddb/mutations')
+
+          return deleteOfflineResumes(targets, { available })
+        },
+      })),
+    )
+  } finally {
+    const pending = new Set(get()._localDeletingIds)
+
+    for (const { id } of available) pending.delete(id)
+    set({ _localDeletingIds: pending })
+  }
 
   const result = {
     removed: [] as string[],
@@ -131,7 +73,7 @@ export async function deleteResumes(
     busy: [] as string[],
   }
 
-  const backups: OfflineResumeRecord[] = []
+  const backups: NonNullable<ResumeDeletionReceipt['backup']>[] = []
 
   for (const receipt of receipts) {
     result[receipt.status].push(receipt.id)
@@ -142,18 +84,7 @@ export async function deleteResumes(
 
   if (!current()) return result
 
-  const removed = new Set(result.removed)
-
-  set((state) => {
-    return {
-      offlineResumes: state.offlineResumes.filter(
-        (item) => !removed.has(item.resume_id),
-      ),
-      libraryItems: state.libraryItems.filter(
-        (item) => !removed.has(item.resume_id),
-      ),
-    }
-  })
+  if (result.removed.length) removeLibraryRows(new Set(result.removed))
 
   await get()
     .invalidateLibrary()
@@ -196,12 +127,12 @@ export async function deleteResumes(
       },
     )
   }
-  if (removed.size > backups.length)
-    toast.success(`已删除 ${removed.size - backups.length} 份云端简历`)
+  if (result.removed.length > backups.length)
+    toast.success(`已删除 ${result.removed.length - backups.length} 份云端简历`)
 
   const failures = [
     result.changed.length &&
-      `${result.changed.length} 份简历或关联数据已更新，请核对后重新选择`,
+      `${result.changed.length} 份简历已更新，请核对后重新选择`,
     result.unavailable.length &&
       `${result.unavailable.length} 份简历已不存在或暂不可删除`,
     result.busy.length &&

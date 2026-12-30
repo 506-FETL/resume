@@ -1,11 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { catalogEntryQuery, fullCatalogQuery } from '@/modules/template/store'
+import { useCatalog } from '@/modules/template/store/catalog'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { resumeTemplateSource } from '@/modules/template/adapters/source'
-import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { cn } from '@/lib/utils'
 import CatalogSkeleton, {
   catalogGrid,
@@ -15,7 +17,6 @@ import { LayoutGroup, motion, useAnimationControls } from 'motion/react'
 import type { Ref } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCreationDraftStore } from '@/modules/resume/creation/draft-store'
-import { mergeTemplateOptions } from '@/modules/resume/creation/utils'
 import ResumeDetails from '@/modules/resume/creation/components/resume-details'
 import { TemplateOption } from '../template-option'
 
@@ -40,43 +41,54 @@ export function TemplatePicker({
     null,
   )
 
-  const [items, setItems] = useState<TemplateCatalogItem[]>([])
-  const [nextOffset, setNextOffset] = useState<number | null>(0)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [entryAttempt, setEntryAttempt] = useState(0)
-
-  const [entryState, setEntryState] = useState<{
-    key: string
-    status: 'loading' | 'error' | 'missing'
-  } | null>(null)
-
-  const aliveRef = useRef(false)
-  const pendingRef = useRef(false)
-
   const selected = useCreationDraftStore(
-    (state) => state.draft.creation?.selection ?? state.draft.selectedTemplate,
+    (state) => state.draft.selectedTemplate,
   )
 
   const details = useCreationDraftStore((state) => state.step === 'details')
   const previousDetailsRef = useRef(details)
   const returnFocusPendingRef = useRef(false)
-  const locked = useCreationDraftStore((state) => Boolean(state.draft.creation))
   const patch = useCreationDraftStore((state) => state.patch)
   const selectedId = selected?.template.templateId
   const selectedVersion = selected?.template.templateVersion
-  const selectedKey = `${selectedId}@${selectedVersion}`
+  const catalog = useCatalog(fullCatalogQuery())
+  const { nextOffset } = catalog
+  const loading = (!catalog.ready && !catalog.error) || catalog.loadingMore
 
-  const selectedItem = items.find(
+  const error =
+    catalog.error || catalog.loadMoreError ? '模板加载失败，请重试' : null
+
+  const match = catalog.items.find(
     (item) =>
       item.templateId === selectedId && item.currentVersion === selectedVersion,
   )
 
-  const entryStatus = !selected
+  const entry = useQuery(
+    catalogEntryQuery(match ? undefined : selectedId),
+    workspaceQueryClient,
+  )
+
+  const restored =
+    entry.data?.listed && entry.data.item.currentVersion === selectedVersion
+      ? entry.data.item
+      : undefined
+
+  const selectedItem = match ?? restored
+
+  const items = restored
+    ? [
+        restored,
+        ...catalog.items.filter((item) => item.templateId !== selectedId),
+      ]
+    : catalog.items
+
+  const entryStatus = !selectedId
     ? 'missing'
-    : entryState?.key === selectedKey
-      ? entryState.status
-      : 'loading'
+    : entry.isPending
+      ? 'loading'
+      : entry.isError
+        ? 'error'
+        : 'missing'
 
   useLayoutEffect(() => {
     if (!details && detailsScrollRef.current)
@@ -102,84 +114,6 @@ export function TemplatePicker({
 
     return () => detailsControls.stop()
   }, [details, reduceMotion, detailsControls])
-
-  async function load(offset: number) {
-    if (pendingRef.current) return
-
-    pendingRef.current = true
-    setLoading(true)
-    setError(null)
-
-    try {
-      const page = await resumeTemplateSource.listTemplatePage({ offset })
-
-      if (!aliveRef.current) return
-
-      const draft = useCreationDraftStore.getState().draft
-
-      setItems((current) =>
-        mergeTemplateOptions(
-          current,
-          page.items,
-          draft.creation?.selection ?? draft.selectedTemplate,
-        ),
-      )
-
-      setNextOffset(page.nextOffset)
-    } catch {
-      if (aliveRef.current) setError('模板加载失败，请重试')
-    } finally {
-      pendingRef.current = false
-
-      if (aliveRef.current) setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    aliveRef.current = true
-    load(0)
-
-    return () => {
-      aliveRef.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!selectedId || selectedItem) return
-
-    let active = true
-
-    setEntryState({ key: selectedKey, status: 'loading' })
-
-    resumeTemplateSource
-      .getTemplateCatalogEntry(selectedId, { force: entryAttempt > 0 })
-      .then((entry) => {
-        if (!active) return
-
-        if (!entry || entry.item.currentVersion !== selectedVersion) {
-          setEntryState({ key: selectedKey, status: 'missing' })
-
-          return
-        }
-
-        const draft = useCreationDraftStore.getState().draft
-
-        setItems((current) =>
-          mergeTemplateOptions(
-            current,
-            [entry.item],
-            draft.creation?.selection ?? draft.selectedTemplate,
-          ),
-        )
-      })
-      .catch(() => {
-        if (active) setEntryState({ key: selectedKey, status: 'error' })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [selectedId, selectedVersion, selectedKey, selectedItem, entryAttempt])
 
   useLayoutEffect(() => {
     const returning = previousDetailsRef.current && !details
@@ -253,7 +187,6 @@ export function TemplatePicker({
                   selected?.template.templateId === item.templateId &&
                   selected.template.templateVersion === item.currentVersion
                 }
-                disabled={locked}
                 onSelect={() => {
                   if (
                     selectedId === item.templateId &&
@@ -288,17 +221,20 @@ export function TemplatePicker({
                 {error}
               </p>
             )}
-            {nextOffset !== null && (!loading || items.length > 0) && (
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={loading}
-                onClick={() => load(nextOffset)}
-              >
-                {loading && <Spinner aria-label='正在加载更多模板' />}
-                {error ? '重试' : '更多模板'}
-              </Button>
-            )}
+            {(nextOffset !== null || !!catalog.error) &&
+              (!loading || items.length > 0) && (
+                <Button
+                  variant='outline'
+                  size='sm'
+                  disabled={loading}
+                  onClick={() =>
+                    catalog.error ? catalog.retry() : catalog.loadMore()
+                  }
+                >
+                  {loading && <Spinner aria-label='正在加载更多模板' />}
+                  {error ? '重试' : '更多模板'}
+                </Button>
+              )}
             {!loading && !error && items.length === 0 && (
               <p className='text-sm text-muted-foreground'>暂无可用模板</p>
             )}
@@ -348,7 +284,7 @@ export function TemplatePicker({
                     <Button
                       variant='outline'
                       size='sm'
-                      onClick={() => setEntryAttempt((attempt) => attempt + 1)}
+                      onClick={() => entry.refetch()}
                     >
                       重试加载模板
                     </Button>

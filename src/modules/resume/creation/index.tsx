@@ -28,7 +28,7 @@ const CreationContent = createDeferredComponent(
       <CreationChoicesSkeleton hasResumes={hasResumes} />
     </div>
   ),
-  { wrapFallback: false, revealOnLoad: true },
+  { wrapFallback: false },
 )
 
 interface CreationProps {

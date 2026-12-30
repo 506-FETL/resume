@@ -1,16 +1,13 @@
-import { backgroundFailure } from '@/lib/diagnostics'
-import type { ResumeDeletionTarget } from '../../contracts/deletion'
-import { planOfflineDeletion } from '../../domain/offline-deletion'
+import {
+  resumeDeletionTarget,
+  type ResumeDeletionReceipt,
+  type ResumeDeletionTarget,
+} from '../../contracts/deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
 import { offlineResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
-import {
-  mergeOfflineDocument,
-  type OfflineDocumentWrite,
-} from '../../domain/offline-document'
-import { mapSourceToPersistedSnapshot } from '../../domain/snapshot'
 import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
@@ -68,7 +65,7 @@ export async function createOfflineResumeFromSnapshot(
 export async function updateOfflineResume(
   resumeId: string,
   data:
-    | OfflineDocumentWrite
+    | { expectedUpdatedAt: string; snapshot: PersistedResumeSnapshot }
     | ((
         latest: Partial<PersistedResumeSnapshot>,
       ) => Partial<PersistedResumeSnapshot>),
@@ -81,18 +78,16 @@ export async function updateOfflineResume(
     throw new Error('简历不存在')
   }
 
+  if (
+    typeof data !== 'function' &&
+    data.expectedUpdatedAt !== resume.updated_at
+  )
+    throw new Error('这份本地简历已更新，请先复制本页修改，再刷新核对。')
+
   const latest = hydrateOfflineResumeData(resume.data)
+  const changes = typeof data === 'function' ? data(latest) : data.snapshot
 
-  const { changes, merged } =
-    typeof data === 'function'
-      ? { changes: data(latest), merged: undefined }
-      : mergeOfflineDocument(data, mapSourceToPersistedSnapshot(latest))
-
-  if (Object.keys(changes).length === 0) {
-    await tx.done
-
-    return merged
-  }
+  if (!Object.keys(changes).length) return resume.updated_at
 
   resume.data = applyOfflineChanges(latest, changes)
   resume.updated_at = nextRevision(resume.updated_at)
@@ -101,7 +96,7 @@ export async function updateOfflineResume(
   await tx.done
   notifyResumeReadChanged(resume.resume_id)
 
-  return merged
+  return resume.updated_at
 }
 
 /**
@@ -112,7 +107,7 @@ export async function updateOfflineResumeMeta(
   meta: { display_name?: string; description?: string },
   original: ResumeLabels,
 ) {
-  const { changes, expected } = libraryEdits(original, meta)
+  const changes = libraryEdits(original, meta)
 
   if (!Object.keys(changes).length) return null
 
@@ -128,7 +123,7 @@ export async function updateOfflineResumeMeta(
     const value = changes[field]
 
     if (value == null || resume[field] === value) continue
-    if ((resume[field] ?? '') !== (expected[field] ?? ''))
+    if ((resume[field] ?? '') !== (original[field] ?? ''))
       throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
 
     resume[field] = value
@@ -149,88 +144,71 @@ export async function updateOfflineResumeMeta(
   return { display_name, description, updated_at }
 }
 
-type OfflineRemoval =
-  | {
-      source: 'library'
-      targets: ResumeDeletionTarget[]
-      available: (id: string) => boolean
-    }
-  | {
-      source: 'transfer'
-      target: ResumeDeletionTarget
-      assertOwner: () => Promise<void>
-      assertCurrent?: () => void
-    }
-
-export async function deleteOfflineResumes(removal: OfflineRemoval) {
+export async function deleteOfflineResumes(
+  targets: ResumeDeletionTarget[],
+  {
+    available,
+    transfer,
+  }: { available?: (id: string) => boolean; transfer?: boolean } = {},
+) {
   const db = await getDB()
-
-  if (removal.source === 'transfer') await removal.assertOwner()
-
-  const targets =
-    removal.source === 'transfer' ? [removal.target] : removal.targets
-
   const tx = db.transaction('resumes', 'readwrite')
 
-  // 读取关联稿失败时，IndexedDB 还会单独拒绝事务的完成回执。
-  tx.done.catch(backgroundFailure.save)
+  const receipts = await Promise.all(
+    targets.map(async ({ id, revision }): Promise<ResumeDeletionReceipt> => {
+      const row = await tx.store.get(id)
 
-  const children = tx.store.index('parent_resume_id')
+      if (!row || !revision || (available && !available(id)))
+        return { id, status: 'unavailable' }
+      if (resumeDeletionTarget(row).revision !== revision)
+        return { id, status: 'changed' }
 
-  const rows = await Promise.all(
-    targets.map(async (target) => {
-      const [row, related] = await Promise.all([
-        tx.store.get(target.id),
-        children.getAll(target.id),
-      ])
-
-      return { target, row, related }
+      return { id, status: 'removed', backup: row }
     }),
   )
 
-  // 所有关联读取完成后再检查账号和同步状态。
-  if (removal.source === 'transfer') removal.assertCurrent?.()
+  const removed = receipts.filter((item) => item.status === 'removed')
 
-  const { receipts, interrupted } = planOfflineDeletion(
-    rows.map(({ target, row }) => ({
-      target,
-      row,
-      available: removal.source === 'transfer' || removal.available(target.id),
-    })),
-    rows.flatMap(({ related }) => related),
-    removal.source,
-  )
+  await Promise.all(removed.map(({ id }) => tx.store.delete(id)))
 
-  const deleted = receipts.filter((item) => item.status === 'removed')
+  // 同步后的子稿还要沿用云端父稿编号。只有主动删除才解除关联。
+  if (!transfer) {
+    const index = tx.store.index('parent_resume_id')
 
-  await Promise.all([
-    tx.done,
-    ...deleted.map(({ id }) => tx.store.delete(id)),
-    ...interrupted.map((child) =>
-      tx.store.put({
-        ...child,
-        derived_status: 'failed',
-        description: '派生失败：源简历已删除',
-        updated_at: nextRevision(child.updated_at),
-      }),
-    ),
-  ])
+    for (const { id, backup } of removed) {
+      const children = await index.getAll(id)
 
-  for (const { id } of deleted) notifyResumeReadChanged(id)
+      if (backup)
+        backup.detachedChildren = children.map((child) => child.resume_id)
 
-  for (const child of interrupted) notifyResumeReadChanged(child.resume_id)
+      for (const child of children)
+        await tx.store.put({ ...child, parent_resume_id: null })
+    }
+  }
+
+  await tx.done
+
+  for (const { id } of removed) notifyResumeReadChanged(id)
 
   return receipts
 }
 
-export async function undoOfflineDeletion(record: OfflineResumeRecord) {
+export async function undoOfflineDeletion({
+  detachedChildren = [],
+  ...record
+}: NonNullable<ResumeDeletionReceipt['backup']>) {
   const db = await getDB()
+  const tx = db.transaction('resumes', 'readwrite')
 
-  // 撤销保留引用并推进修订，让删除之前打开的确认框失效。add 不覆盖同 ID 新内容。
-  await db.add('resumes', {
-    ...record,
-    updated_at: nextRevision(record.updated_at),
-  })
+  await tx.store.add(record)
 
+  for (const id of detachedChildren) {
+    const child = await tx.store.get(id)
+
+    if (child && !child.parent_resume_id)
+      await tx.store.put({ ...child, parent_resume_id: record.resume_id })
+  }
+
+  await tx.done
   notifyResumeReadChanged(record.resume_id)
 }

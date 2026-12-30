@@ -75,7 +75,7 @@ async function setupTransfer(
 }
 
 for (const [index, chunk] of ['migration', 'transfer'].entries()) {
-  test(`同步时 ${chunk} 加载失败，原页重试只提交一次`, async ({
+  test(`同步时 ${chunk} 加载失败，刷新后只提交一次`, async ({
     page,
     baseURL,
   }) => {
@@ -95,9 +95,11 @@ for (const [index, chunk] of ['migration', 'transfer'].entries()) {
     await expect(submit).toBeEnabled()
     expect(attempts).toHaveLength(0)
     await submit.tap()
-    await expect(page.getByText('同步失败，请稍后重试')).toBeVisible()
+    await expect(page.getByText('同步失败，请刷新页面后重试')).toBeVisible()
     expect(uploads).toHaveLength(0)
     await expect(rows).toHaveAttribute('data-resume-row', original!)
+    await page.reload()
+    await trigger.tap()
     await expect(submit).toBeEnabled()
     await submit.tap()
     await expect(dialog).toHaveCount(0)
@@ -105,7 +107,7 @@ for (const [index, chunk] of ['migration', 'transfer'].entries()) {
     expect(attempts).toHaveLength(2)
     expect(attempts[1].origin).toBe(baseURL)
     expect(attempts[1].pathname).toBe(attempts[0].pathname)
-    expect(attempts[1].searchParams.get('component_retry')).toBe('1')
+    expect(attempts[1].search).toBe(attempts[0].search)
     expect(uploads).toHaveLength(1)
     expect(uploads[0].user_id).toBe(ownerId)
     expect(uploads[0].basics.name).toBe('示例用户')

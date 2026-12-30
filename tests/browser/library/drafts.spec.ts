@@ -2,8 +2,6 @@ import { expect, test } from '../../support/playwright/test'
 import { readFile } from 'node:fs/promises'
 import { setupNetwork } from '../../support/playwright/network'
 
-const api = 'https://p0.invalid'
-
 const sample = [
   '林晓云',
   'lin@example.com',
@@ -14,10 +12,6 @@ const sample = [
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
-
-  await page.route(api + '/rest/v1/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
 })
 
 test('改用空白稿前可以保留已输入的导入草稿', async ({ page }) => {
@@ -54,9 +48,7 @@ test('改用空白稿前可以保留已输入的导入草稿', async ({ page }) 
   await expect(dialog.getByRole('heading', { name: '选择示例' })).toBeVisible()
 })
 
-test('另一个窗口修改导入草稿后，旧窗口提交不留下孤立的原文', async ({
-  page,
-}) => {
+test('从导入草稿创建后保存原文并清除草稿', async ({ page }) => {
   await page.goto('/workspace')
   await page.getByRole('button', { name: '导入旧简历' }).click()
 
@@ -77,27 +69,21 @@ test('另一个窗口修改导入草稿后，旧窗口提交不留下孤立的�
   await button('下一步').click()
   await expect(button('创建简历')).toBeEnabled()
 
-  await page.evaluate(async () => {
-    const path = '/src/modules/resume/creation/adapters/drafts.ts'
-    const other = await (await import(path)).openImportDraft('guest')
-
-    await other.save({ ...other.draft, displayName: '最新草稿' })
-  })
-
   await button('创建简历').click()
-  await expect(dialog.getByText(/这份草稿已在其他窗口修改/)).toBeVisible()
+  await expect(page).toHaveURL(/resume\/editor/)
 
   const saved = await page.evaluate(async () => {
     const path = '/src/lib/data/preparation-database.ts'
     const db = await (await import(path)).preparationDatabase()
 
     return {
-      name: (await db.get('drafts', 'guest')).displayName,
-      records: await db.count('records'),
+      draft: await db.get('drafts', 'guest'),
+      source: (await db.getAll('records'))[0]?.sourceText,
     }
   })
 
-  expect(saved).toEqual({ name: '最新草稿', records: 0 })
+  expect(saved.draft).toBeUndefined()
+  expect(saved.source).toBe(sample.join('\n'))
 })
 
 test('下载的备份能恢复为另一份本地简历，错误文件不写库', async ({ page }) => {

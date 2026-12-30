@@ -1,4 +1,3 @@
-import { assertDraftBody } from '../../../domain/variant/draft'
 import { expect, it } from 'vitest'
 import {
   db,
@@ -6,7 +5,6 @@ import {
   result,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import {
-  bindResumeContentReader,
   readCloudResumeAppearance,
   readCloudResumeJobDescription,
   readCloudResumeMetadata,
@@ -27,7 +25,6 @@ import {
   readSavedResumePreview,
   readSavedResumeSource,
 } from '@/modules/resume/library/adapters/cloud-documents'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {
   RESUME_PERSISTED_SELECTOR,
@@ -156,10 +153,7 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     user_id: 'owner',
   })
 
-  const parent = await readCloudVariantParent(
-    bindResumeContentReader(resolveTemplateBinding),
-    id,
-  )
+  const parent = await readCloudVariantParent(id)
 
   expect(db.select).toHaveBeenCalledExactlyOnceWith(
     `${RESUME_RENDER_SELECTOR},display_name,derived_metadata,updated_at`,
@@ -181,14 +175,12 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     expect(parent.snapshot).not.toHaveProperty(key)
   result(null)
 
-  await expect(
-    readCloudVariantParent(bindResumeContentReader(resolveTemplateBinding), id),
-  ).rejects.toMatchObject({
+  await expect(readCloudVariantParent(id)).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
   })
 })
 
-it('重试历史派生任务时保留父稿的缺省字段，避免补默认值后被误报冲突', async () => {
+it('从旧稿生成岗位副本时保留原文和模板引用', async () => {
   const templateBinding = {
     source: 'official' as const,
     templateId: 'classic',
@@ -204,22 +196,10 @@ it('重试历史派生任务时保留父稿的缺省字段，避免补默认值�
     work_experience: null,
   })
 
-  const { snapshot } = await readCloudVariantParent(
-    bindResumeContentReader(resolveTemplateBinding),
-    id,
-  )
+  const { snapshot } = await readCloudVariantParent(id)
 
   expect(snapshot.basics).toEqual(basics)
   expect(snapshot.work_experience).toBeNull()
 
-  const prior = { templateBinding, basics: snapshot.basics }
-
-  expect(() => assertDraftBody(snapshot, prior)).not.toThrow()
-
-  expect(() =>
-    assertDraftBody(snapshot, {
-      ...prior,
-      basics: { ...snapshot.basics!, name: '另一次编辑' },
-    }),
-  ).toThrow('岗位副本已更改或删除')
+  expect(snapshot.templateBinding).toEqual(templateBinding)
 })

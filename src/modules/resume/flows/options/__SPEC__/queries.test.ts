@@ -63,9 +63,9 @@ test('候选在分享和跟进共用关键词查询，空搜按排序、页码�
   expect(
     workspaceQueryClient
       .getQueryCache()
-      .getAll()
-      .filter((query) => query.state.status === 'success'),
-  ).toHaveLength(2)
+      .findAll({ type: 'active' })
+      .map((q) => q.queryKey[3]),
+  ).toEqual(['b', 'b'])
 })
 
 test('版本定向失效后拒绝迟到响应，保留失败原因并允许重试', async () => {

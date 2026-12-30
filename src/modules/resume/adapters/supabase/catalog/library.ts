@@ -87,23 +87,6 @@ export async function getResumeLibraryPage(
   }))
 }
 
-export async function getResumeLibraryOptionsPage(
-  ownerId: string,
-  offset: number,
-): Promise<ResumeListItem[]> {
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select('resume_id,display_name,type,created_at,updated_at,derived_status')
-    .eq('user_id', ownerId)
-    .order('updated_at', { ascending: false, nullsFirst: false })
-    .order('resume_id', { ascending: false })
-    .range(offset, offset + RESUME_LIBRARY_PAGE_SIZE - 1)
-
-  if (error) throw error
-
-  return data.map((resume) => ({ ...resume, isOffline: false }))
-}
-
 export async function getResumeLibraryCounts(
   ownerId: string,
   search = '',

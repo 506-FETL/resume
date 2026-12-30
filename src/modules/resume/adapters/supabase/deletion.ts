@@ -3,16 +3,11 @@ import type {
   ResumeDeletionImpact,
   ResumeDeletionReceipt,
 } from '../../contracts/deletion'
-import type { DraftRemoval } from '../../contracts/variant-draft'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import { isCloudResumeId, ResumeNotFoundError } from '../../contracts/identity'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-
-interface CloudDeletionTarget extends ResumeDeletionTarget {
-  draft?: Pick<DraftRemoval, 'status' | 'parentResumeId'>
-}
 
 export async function readResumeDeletionImpact(ownerId: string, ids: string[]) {
   const { data, error } = await supabase.rpc('prepare_resume_deletion', {
@@ -31,9 +26,6 @@ export async function readResumeDeletionImpact(ownerId: string, ids: string[]) {
     if (!item) continue
 
     if (
-      typeof item.revision !== 'string' ||
-      !item.revision ||
-      typeof item.dependent !== 'boolean' ||
       ![item.versions, item.shares, item.comments, item.jobs].every(
         (count) => Number.isSafeInteger(count) && count >= 0,
       )
@@ -48,7 +40,7 @@ export async function readResumeDeletionImpact(ownerId: string, ids: string[]) {
 
 export async function deleteOwnedResumes(
   ownerId: string,
-  targets: CloudDeletionTarget[],
+  targets: ResumeDeletionTarget[],
   current?: () => boolean,
 ): Promise<ResumeDeletionReceipt[]> {
   if (
@@ -66,9 +58,6 @@ export async function deleteOwnedResumes(
     p_owner: ownerId,
     p_targets: targets,
   })
-
-  if (error?.message === 'resume_deletion_conflict')
-    return targets.map(({ id }) => ({ id, status: 'changed' }))
 
   if (error?.code === '55P03' || error?.code === '40P01')
     return targets.map(({ id }) => ({ id, status: 'busy' }))

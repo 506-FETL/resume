@@ -18,12 +18,8 @@ import type { JdVariantDialogProps } from '@/modules/optimization/flows/componen
 vi.mock(
   '@/modules/optimization/flows/components/jd-variant/components/generator-dialog',
   () => ({
-    JdVariantDialog: ({
-      initialJd,
-      jobId,
-      retryDraft,
-    }: JdVariantDialogProps) => (
-      <span data-retry={JSON.stringify(retryDraft)}>
+    JdVariantDialog: ({ initialJd, jobId }: JdVariantDialogProps) => (
+      <span>
         {initialJd}，{jobId ?? '不关联'}
       </span>
     ),
@@ -38,7 +34,7 @@ vi.mock('../library-dialogs/dialogs', () => ({
   }: ComponentProps<typeof LibraryTasksDialog>) =>
     open &&
     children(
-      ({ onShowProgress, onRetryDraft }) => (
+      ({ onShowProgress }) => (
         <>
           <button
             onClick={() =>
@@ -50,9 +46,6 @@ vi.mock('../library-dialogs/dialogs', () => ({
             }
           >
             进度
-          </button>
-          <button onClick={() => onRetryDraft('r', 'failed-cloud')}>
-            重试草稿
           </button>
         </>
       ),
@@ -157,22 +150,6 @@ const readJd = vi.hoisted(() => vi.fn())
 vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   readCloudResumeJobDescription: readJd,
 }))
-
-test('从当前岗位重试旧草稿，按失败稿读取完整描述，不绑定当前岗位', async () => {
-  readJd.mockResolvedValue({ linked_jd_text: '甲原文全文', updated_at: 'r2' })
-  render(view())
-  act(() => library.getState().setDerivedJobsOpen(true))
-  fireEvent.click(screen.getByText('重试草稿'))
-  expect(await screen.findByText('甲原文全文，不关联')).toBeVisible()
-
-  expect(screen.getByText('甲原文全文，不关联')).toHaveAttribute(
-    'data-retry',
-    JSON.stringify({ draftId: 'failed-cloud', revision: 'r2' }),
-  )
-
-  expect(readJd).toHaveBeenCalledWith('failed-cloud')
-  expect(library.getState().derivePendingFor).toBe('r')
-})
 
 test('旧页卸载后原稿立即重开，旧清理不能关闭同一份稿的新窗口', async () => {
   const { unmount } = render(view())

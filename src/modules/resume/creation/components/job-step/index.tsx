@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { libraryQuery } from '@/modules/resume/library/store/library/queries'
+import { normalizeResumeLibraryQuery } from '@/modules/resume/library/domain/search'
+import { useDebouncedValue } from '@/hooks/timing/use-debounce'
+import { useTemplateName } from '@/modules/template/store/use-template-name'
+import { useState } from 'react'
 import { ChevronRight, FileText, Search } from 'lucide-react'
-import { inView } from 'motion/react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
@@ -23,27 +28,17 @@ import useUserStore from '@/modules/identity/store'
 import { formatDate } from '@/utils/date'
 
 function TemplateName({ id }: { id: string }) {
-  const labelRef = useRef<HTMLSpanElement>(null)
-  const resource = useResumeListStore((state) => state.templateNames[id])
-  const load = useResumeListStore((state) => state.loadTemplateName)
-
-  useEffect(() => {
-    if (!labelRef.current) return
-
-    return inView(labelRef.current, () => {
-      load(id)
-    })
-  }, [load, id])
+  const { ref, name, loading } = useTemplateName(id)
 
   return (
-    <span ref={labelRef} className='truncate'>
-      {!resource || resource.status === 'loading' ? (
+    <span ref={ref} className='truncate'>
+      {loading ? (
         <span
           aria-label='正在加载模板名称'
           className='inline-block h-3 w-14 rounded bg-muted'
         />
       ) : (
-        (resource.status === 'ready' && resource.name) || id
+        name
       )}
     </span>
   )
@@ -55,26 +50,20 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const reduced = useReducedMotion()
-  const listLoading = useResumeListStore((s) => s.libraryOptionsLoading)
-  const listError = useResumeListStore((s) => s.libraryOptionsError)
-  const loadOptions = useResumeListStore((s) => s.loadLibraryOptions)
-  const options = useResumeListStore((s) => s.libraryOptions)
-  const accountId = useResumeListStore((s) => s.libraryAccountId)
-  const generation = useResumeListStore((s) => s.libraryGeneration)
-  const accountMatches = accountId === (user?.id ?? null)
+  const query = useDebouncedValue(normalizeResumeLibraryQuery(search), 200)
 
-  const resumes = accountMatches ? options.filter(isVariantSource) : []
-
-  const query = search.trim().toLowerCase()
-
-  const matches = resumes.filter((resume) =>
-    [resume.display_name || '未命名简历', resume.description].some((text) =>
-      text?.toLowerCase().includes(query),
-    ),
+  const page = useInfiniteQuery(
+    libraryQuery(user?.id ?? null, 'all', query),
+    client,
   )
 
+  const listLoading = page.isFetching
+  const listError = page.isError
+
+  const matches =
+    page.data?.pages.flatMap((p) => p.items.filter(isVariantSource)) ?? []
+
   function select(id: string, source: HTMLButtonElement) {
-    if (generation !== useResumeListStore.getState().libraryGeneration) return
     if (jobContext && !jobContext.jdText?.trim()) {
       toast.info('请先在岗位中补充职位描述')
 
@@ -113,12 +102,18 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
           className='flex flex-wrap items-center justify-between gap-2 py-3 text-sm'
         >
           <span>简历列表加载失败</span>
-          <Button variant='outline' size='sm' onClick={() => loadOptions(true)}>
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() =>
+              page.isFetchNextPageError ? page.fetchNextPage() : page.refetch()
+            }
+          >
             重新加载
           </Button>
         </div>
       )}
-      {!accountMatches || (listLoading && !resumes.length) ? (
+      {listLoading && !matches.length ? (
         <ContentSkeleton label='正在读取简历选项' rows={3} className='px-0' />
       ) : (
         <ul className='divide-y'>
@@ -175,12 +170,22 @@ export function CreationJob({ onClose }: { onClose: () => void }) {
           })}
         </ul>
       )}
-      {accountMatches && !listLoading && !listError && !matches.length && (
+      {page.hasNextPage && !listError && (
+        <Button
+          variant='outline'
+          size='sm'
+          disabled={listLoading}
+          onClick={() => page.fetchNextPage()}
+        >
+          加载更多简历
+        </Button>
+      )}
+      {!listLoading && !listError && !matches.length && !page.hasNextPage && (
         <p
           role='status'
           className='py-12 text-center text-sm text-muted-foreground'
         >
-          {resumes.length ? '未找到匹配的简历' : '暂无可改写的简历'}
+          {query ? '未找到匹配的简历' : '暂无可改写的简历'}
         </p>
       )}
     </div>

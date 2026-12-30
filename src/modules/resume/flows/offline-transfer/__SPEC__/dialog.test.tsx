@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import Sync from '..'
@@ -9,15 +10,17 @@ const model = vi.hoisted(() => ({
   setShowSyncDialog: vi.fn(),
   offlineResumes: [] as object[],
   isSyncing: false,
-  libraryActive: true,
-  libraryOfflineLoading: false,
-  libraryOfflineError: null as null | string,
+
   loadLibraryOfflineOptions: vi.fn(),
   syncResumes: vi.fn(),
 }))
 
 vi.mock('@/modules/resume/library/store', () => ({
   default: (select: (s: typeof model) => unknown) => select(model),
+}))
+
+vi.mock('@/modules/resume/adapters/indexeddb/summaries', () => ({
+  getOfflineResumeSummaries: () => model.loadLibraryOfflineOptions(),
 }))
 
 vi.mock('../sync', () => ({ syncResumes: model.syncResumes }))
@@ -35,11 +38,14 @@ const button = (name: string) => screen.getByRole('button', { name })
 
 beforeEach(() => {
   vi.resetAllMocks()
+  client.clear()
+
+  model.loadLibraryOfflineOptions.mockImplementation(
+    async () => model.offlineResumes,
+  )
 
   Object.assign(model, {
     showSyncDialog: true,
-    libraryOfflineLoading: false,
-    libraryOfflineError: null,
     isSyncing: false,
     offlineResumes: [
       local,
@@ -73,20 +79,22 @@ test('开窗读取候选，取消全选后只提交选中项，关闭重开恢�
 })
 
 test('读取失败时可以重试，候选减少后不能提交已经消失的项', async () => {
-  model.libraryOfflineError = '失败'
+  model.loadLibraryOfflineOptions.mockRejectedValueOnce(new Error('失败'))
 
   const { rerender } = render(<Sync />)
 
   fireEvent.click(await screen.findByRole('button', { name: '重试' }))
-  expect(model.loadLibraryOfflineOptions).toHaveBeenLastCalledWith(true)
-  model.libraryOfflineError = null
+  expect(model.loadLibraryOfflineOptions).toHaveBeenCalledTimes(2)
   rerender(<Sync />)
   fireEvent.click(await screen.findByRole('checkbox', { name: '选择本地' }))
-  model.offlineResumes = [local]
-  rerender(<Sync />)
+  client.setQueryData(['resume-library', 'offline'], [local])
+
+  await waitFor(() =>
+    expect(screen.getAllByRole('checkbox', { name: /^选择/ })).toHaveLength(1),
+  )
+
   expect(button('同步 0 个简历')).toBeDisabled()
-  model.offlineResumes = []
-  rerender(<Sync />)
+  client.setQueryData(['resume-library', 'offline'], [])
   await waitFor(() => expect(screen.getByText(/没有需要同步/)).toBeVisible())
 })
 
@@ -121,8 +129,7 @@ test.each(['默认全选', '手动全选'])(
     const b = { ...local, resume_id: 'local-2' }
 
     model.offlineResumes = [local, b]
-
-    const view = render(<Sync />)
+    render(<Sync />)
 
     await screen.findByRole('button', { name: '同步 2 个简历' })
 
@@ -132,12 +139,19 @@ test.each(['默认全选', '手动全选'])(
     }
 
     fireEvent.click(button('同步 2 个简历'))
-    model.libraryOfflineLoading = true
-    view.rerender(<Sync />)
-    expect(button('同步 2 个简历')).toBeDisabled()
-    model.libraryOfflineLoading = false
-    model.offlineResumes = [{ ...local, resume_id: 'local-3' }, b]
-    view.rerender(<Sync />)
+
+    const more = deferred<object[]>()
+
+    model.loadLibraryOfflineOptions.mockReturnValueOnce(more.promise)
+
+    const pending = client.invalidateQueries({
+      queryKey: ['resume-library', 'offline'],
+    })
+
+    await waitFor(() => expect(button('同步 2 个简历')).toBeDisabled())
+    more.resolve([{ ...local, resume_id: 'local-3' }, b])
+    await pending
+    await waitFor(() => expect(button('同步 1 个简历')).toBeEnabled())
 
     const choices = screen.getAllByRole('checkbox', { name: '选择本地' })
 

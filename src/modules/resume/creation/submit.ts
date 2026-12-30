@@ -1,11 +1,8 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import type {
-  CreatedTemplateResume,
-  CreationProgress,
   CreateTemplateResumeInput,
   PreviewedCreationResources,
 } from '@/modules/resume/creation/contracts/creation'
-import { submitCreation } from '@/modules/resume/creation/application/submit'
 import { DEFAULT_ORDER } from '@/modules/resume/contracts/fields'
 import {
   collectSectionEvidence,
@@ -16,95 +13,53 @@ import useCurrentResumeStore from '@/modules/resume/store/current'
 import useUserStore from '@/modules/identity/store'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { prepareTemplateResume } from './template/prepare'
-import { readCreationResult } from './template/browser-persistence'
-import { useResumeCreationStore } from './store'
+import { persistPreparedResume } from './template/browser-persistence'
 
 export async function submitResume({
   operation,
   preview,
   exampleSource,
-  progress,
-  checkpoint,
   isCurrent,
-  reserve,
-  unlock,
-  discard,
-  bind,
 }: {
   operation: CreateTemplateResumeInput
   preview?: PreviewedCreationResources
   exampleSource: boolean
-  progress?: CreationProgress
-  checkpoint: (progress: CreationProgress) => Promise<void>
   isCurrent: () => boolean
-  reserve: () => Promise<void>
-  unlock: () => Promise<void>
-  discard: () => Promise<void>
-  bind?: (result: CreatedTemplateResume, recovering: boolean) => Promise<void>
 }) {
-  const store = useResumeCreationStore.getState()
+  const ownerId = useUserStore.getState().currentUser?.id ?? null
 
-  const outcome = await submitCreation({
+  const prepared = await prepareTemplateResume(
     operation,
-    ownerId: useUserStore.getState().currentUser?.id ?? null,
-    progress,
-    checkpoint,
-    isCurrent,
-    reserve,
-    unlock,
-    discard,
-    bind,
-    read: readCreationResult,
-    write: () => store.submit(operation, preview, isCurrent),
-    recordEvidence: exampleSource
-      ? async (target, prepared) => {
-          const original =
-            prepared ??
-            (await prepareTemplateResume(
-              operation,
-              resumeTemplateSource,
-              target,
-              preview,
-            ))
+    resumeTemplateSource,
+    {
+      operationId: operation.operationId ?? crypto.randomUUID(),
+      ownerId,
+    },
+    preview,
+  )
 
-          if (!isCurrent()) return
+  if (!isCurrent()) return null
 
-          // 恢复时先取回示例。登记待写入内容后，编辑器可在后台继续保存。
-          recordPreparationEvidence(
-            target.resumeId,
-            target.ownerId,
-            DEFAULT_ORDER.flatMap((section) =>
-              collectSectionEvidence(
-                section,
-                original.snapshot[section],
-                'example',
-              ),
-            ),
-            '简历已创建，示例检查记录保存失败，请在导出前重试',
-          ).catch(backgroundFailure.save)
-        }
-      : undefined,
-  })
+  const result = await persistPreparedResume(prepared)
 
-  if (outcome.status !== 'created') return outcome
-  if (!isCurrent()) return { status: 'cancelled' } as const
+  if (!isCurrent()) return null
 
-  const { result } = outcome
+  if (exampleSource) {
+    recordPreparationEvidence(
+      result.resumeId,
+      ownerId,
+      DEFAULT_ORDER.flatMap((section) =>
+        collectSectionEvidence(section, prepared.snapshot[section], 'example'),
+      ),
+      '简历已创建，示例检查记录保存失败，请在导出前重试',
+    ).catch(backgroundFailure.save)
+  }
 
-  useResumeListStore.getState().addResume({
-    resume_id: result.resumeId,
-    display_name: result.displayName,
-    description: result.description,
-    type: result.type,
-    created_at: result.createdAt,
-    updated_at: result.updatedAt,
-    isOffline: result.mode === 'local',
-    templateBinding: result.templateBinding,
-  })
+  useResumeListStore.getState().invalidateLibrary('on-next-visit')
 
   useCurrentResumeStore
     .getState()
     .setCurrentResume(result.resumeId, result.type)
 
-  return outcome
+  return result
 }

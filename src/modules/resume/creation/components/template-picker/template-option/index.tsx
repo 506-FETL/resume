@@ -18,7 +18,6 @@ export function TemplateOption({
   item,
   index,
   selected,
-  disabled,
   onSelect,
   detailsTarget,
   example,
@@ -26,7 +25,6 @@ export function TemplateOption({
   item: TemplateCatalogItem
   index: number
   selected: boolean
-  disabled: boolean
   onSelect: () => void
   detailsTarget: HTMLDivElement | null
   example: ExampleRef
@@ -145,10 +143,9 @@ export function TemplateOption({
           aria-label={`选择${item.name}`}
           aria-pressed={selected}
           data-template-selected={selected}
-          disabled={disabled}
           onClick={onSelect}
           className={cn(
-            'group relative block h-auto w-full overflow-hidden rounded-lg bg-background p-0 text-left whitespace-normal shadow-none transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring focus-visible:ring-0 active:translate-y-0 disabled:cursor-default disabled:opacity-100',
+            'group relative block h-auto w-full overflow-hidden rounded-lg bg-background p-0 text-left whitespace-normal shadow-none transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-4 focus-visible:outline-ring focus-visible:ring-0 active:translate-y-0',
             selected ? 'border-primary' : 'hover:border-foreground/40',
           )}
           style={{ transitionDuration: `${reduceMotion ? 0 : DURATION.base}s` }}

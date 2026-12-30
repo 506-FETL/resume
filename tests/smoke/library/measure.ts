@@ -98,10 +98,6 @@ async function isolate(page: Page, origin: string) {
   await page.routeWebSocket('**/*', () => {})
   await serveTemplate(page)
 
-  await page.route('https://p0.invalid/rest/v1/rpc/get_app_github_stars', (r) =>
-    r.fulfill({ json: null }),
-  )
-
   page.setDefaultTimeout(15000)
 }
 
@@ -430,7 +426,7 @@ async function run(
       if (!['http:', 'https:'].includes(url.protocol)) return
 
       const api = url.pathname.match(
-        /\/(official_resume_template_versions|official_resume_template_catalog|get_app_github_stars|resume-import)$/,
+        /\/(official_resume_template_versions|official_resume_template_catalog|resume-import)$/,
       )
 
       const asset =

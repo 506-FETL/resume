@@ -7,7 +7,6 @@ import {
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
 import { assertOfflineDerivation } from '../lineage'
-import * as variants from '../variants'
 
 it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘要长度', async () => {
   seed('local-a')
@@ -53,7 +52,7 @@ it('异常父级环路拒绝展示，父稿已删除时把现存副本当作根�
   await expect(fetchVariantTree('local-b')).rejects.toThrow('源简历不存在')
 })
 
-it('原件或草稿被删后，修改和标记操作都不能重建空白记录', async () => {
+it('原件被删后，修改正文和名称操作都不能重建空白记录', async () => {
   const id = 'local-missing'
 
   await expect(updateOfflineResume(id, () => ({}))).rejects.toThrow(
@@ -67,36 +66,6 @@ it('原件或草稿被删后，修改和标记操作都不能重建空白记录'
       { display_name: '原名' },
     ),
   ).rejects.toThrow('简历不存在')
-
-  await expect(
-    variants.cloneOfflineResumeAsDraft({
-      assertCurrent: () => {},
-      parentResumeId: id,
-      parentSnapshot: {},
-      jdText: '岗位',
-      keywords: [],
-    }),
-  ).rejects.toThrow('源简历不存在')
-
-  const draft = {
-    draftId: id,
-    parentResumeId: 'local-parent',
-    jdText: '岗位',
-    revision: 'v1',
-    snapshot: {},
-  }
-
-  await expect(
-    variants.applyOfflineVariantChanges(
-      draft,
-      { changes: [], keywords: [], matchRate: () => 0, generatedAt: 'now' },
-      () => {},
-    ),
-  ).rejects.toThrow('副本已更改或删除')
-
-  await expect(
-    variants.markOfflineVariantFailed(draft, '失败'),
-  ).rejects.toThrow('副本已更改或删除')
 
   expect(await database.count('resumes')).toBe(0)
 })

@@ -39,6 +39,12 @@ function objectStore(store: string) {
   const data = table(store)
 
   return {
+    add: async (value: OfflineResumeRecord) => {
+      if (data.has(value.resume_id))
+        throw new DOMException('已存在', 'ConstraintError')
+
+      data.set(value.resume_id, structuredClone(value))
+    },
     get: async (id: string) => structuredClone(data.get(id)),
     put: async (value: OfflineResumeRecord, id?: string) =>
       data.set(id ?? value.resume_id, structuredClone(value)),
@@ -130,7 +136,8 @@ vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => ({
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  bindResumeContentReader: () => cloud.getResumeById,
+  readCloudResume: cloud.getResumeById,
+  readProjection: cloud.getResumeById,
   readCloudResumeMetadata: cloud.getResumeById,
   readCloudVariantMetadata: cloud.getResumeById,
   readCloudResumeSection: cloud.getResumeById,

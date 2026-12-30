@@ -1,12 +1,10 @@
 import { resumeChanges } from '@/modules/resume/application/changes'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
-import { CreationWriteRejected } from '@/modules/resume/creation/contracts/creation'
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { renderFields, readRenderedSnapshot } from './render-record'
+import { renderFields } from './render-record'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { RESUME_PERSISTED_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
 
 const CREATED_RESUME_SELECTOR =
   'resume_id,display_name,description,created_at,updated_at'
@@ -29,7 +27,7 @@ export async function findPreparedCloudResume(prepared: CreationTarget) {
 
   const { data, error } = await supabase
     .from('resume_config')
-    .select(`${CREATED_RESUME_SELECTOR},template_binding`)
+    .select(CREATED_RESUME_SELECTOR)
     .eq('user_id', user.id)
     .eq('resume_id', prepared.resumeId)
     .maybeSingle()
@@ -42,14 +40,7 @@ export async function findPreparedCloudResume(prepared: CreationTarget) {
 export async function createResumeFromSnapshot(
   prepared: PreparedResumeCreation,
 ) {
-  const user = await assertCreationOwner(prepared).catch((cause) => {
-    // 此时还没发出 INSERT，允许修复登录状态后重新提交。
-    throw new CreationWriteRejected(
-      cause instanceof Error ? cause.message : '无法确认登录状态，请重试',
-      cause,
-    )
-  })
-
+  const user = await assertCreationOwner(prepared)
   const fields = renderFields(prepared.snapshot)
 
   const { data, error } = await supabase
@@ -62,7 +53,7 @@ export async function createResumeFromSnapshot(
       display_name: prepared.displayName,
       description: prepared.description,
     })
-    .select(`${CREATED_RESUME_SELECTOR},${RESUME_PERSISTED_SELECTOR}`)
+    .select(CREATED_RESUME_SELECTOR)
     .single()
     .overrideTypes<CreatedResumeRecord, { merge: false }>()
 
@@ -74,7 +65,7 @@ export async function createResumeFromSnapshot(
   resumeChanges.publish(user.id, 'created')
   notifyResumeReadChanged(prepared.resumeId)
 
-  return { ...data, snapshot: readRenderedSnapshot(data) }
+  return data
 }
 
 async function assertCreationOwner(prepared: CreationTarget) {

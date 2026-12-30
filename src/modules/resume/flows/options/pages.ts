@@ -1,4 +1,3 @@
-import useUserStore from '@/modules/identity/store'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { refreshQueries, workspaceQueryClient } from '@/lib/data/query-client'
 
@@ -21,10 +20,6 @@ export function invalidateVersionPages(resumeId?: string) {
     ],
   })
 }
-
-useUserStore.subscribe((current, previous) => {
-  if (current.accountRevision !== previous.accountRevision) clearOptionPages()
-})
 
 subscribeResumeReadChanges((id) => {
   refreshQueries({ queryKey: ['resume-options', resumeOptionPages] })

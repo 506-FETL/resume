@@ -1,3 +1,4 @@
+import { ComponentLoadError } from '@/lib/loading/load-component'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
 import { isVariantSource } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
 import { prepareEditor } from '@/routes/resume/editor/entry'
@@ -12,7 +13,6 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '@/modules/resume/library/store'
 import { downloadBackup } from '@/modules/resume/library/adapters/local-documents'
 import useQuickShare from '@/modules/share/store/quick-dialog'
 import useCurrentResumeStore from '@/modules/resume/store/current'
@@ -27,7 +27,7 @@ import CardActions from './card-actions'
 import './card.css'
 
 const CardDialog = deferDialog(
-  loadComponent(() => import('./dialogs'), 'default', 'library-dialogs'),
+  loadComponent(() => import('./dialogs'), 'default'),
   '简历操作',
 )
 
@@ -61,7 +61,6 @@ function ResumeCard({
 
   const navigate = useNavigate()
   const location = useLocation()
-  const revision = useUserStore((state) => state.accountRevision)
   const preparedForJob = job.jobContext?.resumeId === resume.resume_id
   const preparingForJob = job.preparingResume === resume.resume_id
 
@@ -71,7 +70,6 @@ function ResumeCard({
   const [dialog, setDialog] = useState<{
     action: CardAction
     resume: ResumeItem
-    generation: number
   }>()
 
   const [open, setOpen] = useState(false)
@@ -84,7 +82,6 @@ function ResumeCard({
     setDialog({
       action: next,
       resume,
-      generation: useResumeListStore.getState().libraryGeneration,
     })
 
     setOpen(true)
@@ -153,8 +150,12 @@ function ResumeCard({
 
     try {
       await downloadBackup(resume.resume_id)
-    } catch {
-      toast.error('备份失败，请重试。')
+    } catch (error) {
+      toast.error(
+        error instanceof ComponentLoadError
+          ? '备份失败，请刷新页面后重试。'
+          : '备份失败，请重试。',
+      )
     } finally {
       setDownloading(false)
     }
@@ -264,7 +265,6 @@ function ResumeCard({
               <CardActions
                 key={JSON.stringify([
                   location.key,
-                  revision,
                   job.jobContext?.id,
                   job.jobContext?.resumeId,
                   resume.resume_id,
@@ -343,7 +343,6 @@ function ResumeCard({
           {(Content) => (
             <Content
               action={dialog.action}
-              generation={dialog.generation}
               resume={dialog.action === '删除简历' ? dialog.resume : resume}
               request={request}
               open={open}

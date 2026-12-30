@@ -36,7 +36,9 @@ export async function getOfflineResumeSummariesByIds(
   return summaries
 }
 
-export async function getOfflineResumeSummaries(limit?: number) {
+export async function getOfflineResumeSummaries(
+  limit?: number,
+): Promise<ResumeListItem[]> {
   const ids = await getOrderedOfflineResumeIds(limit)
 
   const summaries = await getOfflineResumeSummariesByIds(ids)

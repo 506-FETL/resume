@@ -1,9 +1,110 @@
-import { prepareTransferTarget as prepare } from '@/modules/optimization/application/transfer'
-import { prepareOfflineTransfer } from '@/modules/optimization/adapters/preparation/offline-transfer'
+import {
+  preparationDatabase,
+  preparationScope,
+} from '@/lib/data/preparation-database'
+import type { OfflineResumeRecord } from '@/modules/resume/contracts/offline-record'
+import {
+  isOfflineResumeId,
+  isResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
+import { readCloudResume } from '@/modules/resume/adapters/supabase/get-by-id'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { derivedEvidence, flushPendingEvidence } from './evidence-service'
+import { loadPreparation, updatePreparation } from './preparation/storage'
 
-export const prepareTransferTarget = prepare.bind(null, {
-  derivedEvidence,
-  flushPendingEvidence,
-  prepareOfflineTransfer,
-})
+export async function prepareTransferTarget(
+  resume: OfflineResumeRecord,
+  owner: string,
+) {
+  const db = await preparationDatabase()
+  const key = (id: string) => 'migration:' + preparationScope(owner) + ':' + id
+  const { resume_id: id, parent_resume_id: parent } = resume
+  const revision = resume.updated_at || resume.created_at
+
+  async function mapping(id: string) {
+    const stored = await db.get('drafts', key(id))
+
+    return typeof stored === 'string' ? { targetId: stored } : stored
+  }
+
+  const previous = await mapping(id)
+
+  let targetId: string | undefined =
+    previous?.revision === revision ? previous?.targetId : undefined
+
+  // 只有旧版映射缺少修订时间。首次重试核对一次，避免重复建稿或丢掉本地修改。
+  if (previous?.targetId && !previous.revision) {
+    const cloud = await readCloudResume(previous.targetId).catch((error) => {
+      if (!isResumeNotFoundError(error)) throw error
+
+      return null
+    })
+
+    const { templateBinding, ...content } = resume.data
+
+    const fields = {
+      ...content,
+      template_binding: templateBinding,
+      display_name: resume.display_name,
+      description: resume.description,
+      linked_jd_text: resume.linked_jd_text,
+    }
+
+    if (
+      !cloud ||
+      Object.entries(fields).every(([key, value]) =>
+        isEqual(value ?? null, cloud[key] ?? null),
+      )
+    )
+      targetId = previous.targetId
+  }
+
+  targetId ??= crypto.randomUUID()
+
+  if (previous?.revision !== revision || targetId !== previous?.targetId)
+    await db.put('drafts', { targetId, revision }, key(id))
+
+  const parentTargetId =
+    parent && isOfflineResumeId(parent)
+      ? (await mapping(parent))?.targetId
+      : (parent ?? undefined)
+
+  return {
+    targetId,
+    parentTargetId,
+    async copyPreparation() {
+      await Promise.all([
+        flushPendingEvidence(id, owner),
+        flushPendingEvidence(id, null),
+      ])
+
+      const [guest, owned] = await Promise.all([
+        loadPreparation(id, null),
+        loadPreparation(id, owner),
+      ])
+
+      const inherited = derivedEvidence(resume.derived_metadata, resume.data)
+
+      await updatePreparation(targetId, owner, (existing) => ({
+        ...guest,
+        ...owned,
+        ...existing,
+        evidence: [
+          ...new Map(
+            [
+              ...guest.evidence,
+              ...inherited,
+              ...owned.evidence,
+              ...existing.evidence,
+            ].map((item) => [item.id, item]),
+          ).values(),
+        ],
+        resolutions: {
+          ...guest.resolutions,
+          ...owned.resolutions,
+          ...existing.resolutions,
+        },
+      }))
+    },
+  }
+}

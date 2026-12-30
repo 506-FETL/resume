@@ -1,18 +1,14 @@
+import { invalidateLibrary } from './library/queries'
 import type { ResumeListState } from './types'
 import { create } from 'zustand'
-import { subscribeToLibrary } from './library/subscription'
 import { createResumeChangesSlice } from './actions/resume-changes'
 import { createResumeUiSlice } from './selection/resume-ui'
-import { createTemplateNamesSlice } from './items/template-names'
-import { createResumeLibrarySlice } from './library'
 import { accountIdentity } from '@/modules/identity/store/account'
 
-const useResumeListStore = create<ResumeListState>()((set, get, store) => ({
-  setupRealtimeSubscription: () => subscribeToLibrary(get, store.subscribe),
+const useResumeListStore = create<ResumeListState>()((set, get) => ({
+  invalidateLibrary,
   ...createResumeChangesSlice(set, get),
   ...createResumeUiSlice(set),
-  ...createTemplateNamesSlice(set, get),
-  ...createResumeLibrarySlice(set, get),
   libraryAccountId: accountIdentity.getState().userId,
 }))
 
@@ -21,7 +17,10 @@ accountIdentity.subscribe((state, previous) => {
 
   if (accountId === previous.userId) return
 
-  useResumeListStore.getState().resetLibraryAccount(accountId)
+  useResumeListStore.setState({
+    ...useResumeListStore.getInitialState(),
+    libraryAccountId: accountId,
+  })
 })
 
 export default useResumeListStore

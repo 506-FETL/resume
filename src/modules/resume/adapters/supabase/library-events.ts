@@ -19,21 +19,29 @@ export async function updateResumeLibraryMeta(
   original: ResumeLabels,
 ) {
   const userId = await getResumeOwnerId(resumeId)
-  const { changes, expected } = libraryEdits(original, fields)
+  const changes = libraryEdits(original, fields)
 
   if (!Object.keys(changes).length) return null
 
-  const { data, error } = await supabase.rpc('edit_resume_library_metadata', {
-    p_resume_id: resumeId,
-    p_original: expected,
-    p_changes: changes,
-  })
+  let update = supabase
+    .from('resume_config')
+    .update(changes)
+    .eq('user_id', userId)
+    .eq('resume_id', resumeId)
 
-  if (error?.code === 'PS409')
-    throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
+  for (const key of Object.keys(changes) as (keyof ResumeLabels)[]) {
+    const before = original[key]
+
+    update = before == null ? update.is(key, null) : update.eq(key, before)
+  }
+
+  const { data, error } = await update
+    .select('display_name,description,updated_at')
+    .maybeSingle()
+
   if (error) throw error
-  if (!data || !('display_name' in data) || !('description' in data))
-    throw new Error('未能确认简历信息已保存，请刷新核对。')
+  if (!data) throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
+  if (!data.updated_at) throw new Error('未能确认简历信息已保存，请刷新核对。')
 
   if ('display_name' in changes) resumeChanges.publish(userId, 'renamed')
 

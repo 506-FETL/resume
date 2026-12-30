@@ -16,10 +16,6 @@ const sample = [
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
-
-  await page.route(api + '/rest/v1/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
 })
 
 async function createWithTemplate(page: Page, name?: string) {
@@ -411,7 +407,8 @@ for (const lastRemoved of [false, true]) {
         await expect(cards).toHaveCount(10)
         await expect(error).toHaveCount(0)
         expect(reads).toBe(2)
-        expect(offsets).toEqual([0, 10, 10, 0])
+        // 末页消失时 React Query 会按顺序刷新已读的两页。
+        expect(offsets).toEqual([0, 10, 10, 0, 10])
 
         return
       }
@@ -553,7 +550,7 @@ test('编辑期间更新让卡片退出搜索结果，保留草稿并在关闭�
       updated_at,
     })
 
-    await library.getState().invalidateLibraryUpdate(id!, updated_at)
+    await library.getState().invalidateLibrary()
   }, id)
 
   await expect(card).toHaveCount(0)

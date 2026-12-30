@@ -4,16 +4,9 @@ import { resolveTemplateBinding } from '@/modules/template/application/lazy-defa
 
 export const getOfflineResumeById = readOne.bind(null, resolveTemplateBinding)
 
-// 两个操作共用分包和重试结果，避免另一个入口再次命中浏览器缓存的失败地址。
 export const loadBackupFiles = loadComponent(
-  async () => {
-    const { backupFiles } =
-      await import('@/modules/resume/adapters/indexeddb/backup')
-
-    return { backupFiles }
-  },
+  () => import('@/modules/resume/adapters/indexeddb/backup'),
   'backupFiles',
-  'backup',
 )
 
 export async function downloadBackup(id: string) {

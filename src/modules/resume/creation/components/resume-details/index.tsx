@@ -18,12 +18,7 @@ export default function ResumeDetails({
 }) {
   const draft = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
-  const locked = busy || Boolean(draft.creation)
-  const displayName = draft.creation?.displayName ?? draft.displayName
-
-  const description = draft.creation
-    ? (draft.creation.description ?? '')
-    : draft.description
+  const { displayName, description } = draft
 
   return (
     <form
@@ -44,7 +39,7 @@ export default function ResumeDetails({
             value={displayName}
             placeholder={creationName(draft)}
             maxLength={50}
-            disabled={locked}
+            disabled={busy}
             className='bg-background'
             onChange={(event) => patch({ displayName: event.target.value })}
           />
@@ -60,7 +55,7 @@ export default function ResumeDetails({
             placeholder='例如：用于前端岗位投递'
             rows={4}
             maxLength={200}
-            disabled={locked}
+            disabled={busy}
             className='min-h-24 resize-y bg-background'
             onChange={(event) => patch({ description: event.target.value })}
           />

@@ -68,7 +68,7 @@ export async function deleteConfirmedResumes(
     results.set(target.id, { id: target.id, status: 'unavailable' })
 
     if (isOfflineResumeId(target.id)) local.push(target)
-    else if (target.revision && target.impact) cloud.push(target)
+    else if (target.revision) cloud.push(target)
   }
 
   async function removeBatch(

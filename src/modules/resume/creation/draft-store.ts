@@ -2,11 +2,7 @@ import { backgroundFailure } from '@/lib/diagnostics'
 import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
 import type { CreationStep } from './types'
 import { create } from 'zustand'
-import {
-  DraftChanged,
-  openImportDraft,
-  type DraftPreparation,
-} from '@/modules/resume/creation/adapters/drafts'
+import { loadImportDraft, saveImportDraft } from './adapters/drafts'
 
 interface CreationDraftState {
   step: CreationStep
@@ -19,17 +15,9 @@ interface CreationDraftState {
   saving: boolean
   load: (scope: string) => Promise<void>
   patch: (patch: Partial<ImportDraft>) => void
-  persist: (
-    patch?: Partial<ImportDraft>,
-    preparation?: DraftPreparation,
-  ) => Promise<void>
+  persist: (patch?: Partial<ImportDraft>) => Promise<void>
   discard: () => Promise<void>
 }
-
-let saveQueue = Promise.resolve()
-let slot: Awaited<ReturnType<typeof openImportDraft>> | undefined
-let loadVersion = 0
-let editVersion = 0
 
 export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
   step: 'choose',
@@ -40,12 +28,8 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
   loadError: null,
   saveError: null,
   saving: false,
-  load: async (scope) => {
+  async load(scope) {
     if (get().scope === scope && get().ready) return
-
-    const version = ++loadVersion
-
-    editVersion += 1
 
     set({
       scope,
@@ -57,128 +41,64 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
     })
 
     try {
-      await saveQueue
+      const saved = await loadImportDraft(scope)
 
-      const opened = await openImportDraft(scope)
-
-      if (version !== loadVersion) return
-
-      slot = opened
-
-      const { draft } = opened
-
-      set({
-        draft: draft
-          ? {
-              ...draft,
-              displayName:
-                draft.displayName ?? draft.creation?.displayName ?? '',
-              description:
-                draft.description ?? draft.creation?.description ?? '',
-              creation: draft.creation
-                ? {
-                    ...draft.creation,
-                    description: draft.creation.description ?? '',
-                  }
-                : undefined,
-            }
-          : emptyDraft(),
-        ready: true,
-      })
+      if (get().scope === scope)
+        set({ draft: saved ?? emptyDraft(), ready: true })
     } catch {
-      if (version === loadVersion) set({ loadError: '无法读取本地草稿。' })
+      if (get().scope === scope) set({ loadError: '无法读取本地草稿。' })
     }
   },
-  patch: (patch) => {
-    if (get().draft.creation) return
-
+  patch(patch) {
     get().persist(patch).catch(backgroundFailure.save)
   },
-  persist: (patch, preparation) => {
-    const { scope, ready } = get()
-    const active = slot
+  async persist(patch) {
+    const { scope, ready, draft: before } = get()
 
-    if (!scope || !ready || !active)
-      return Promise.reject(new Error('草稿尚未读取成功'))
+    if (!scope || !ready) throw new Error('草稿尚未读取成功')
 
     const draft = patch
-      ? { ...get().draft, ...patch, updatedAt: new Date().toISOString() }
-      : get().draft
-
-    // 提交和退出操作只在本地事务成功后切换，普通输入立即显示。
-    const waitForSave = preparation || (get().draft.creation && !draft.creation)
-
-    if (patch && !waitForSave) set({ draft })
-
-    const version = ++editVersion
-
-    set({ saving: true })
-
-    const pending = saveQueue.then(() => active.save(draft, preparation))
-
-    saveQueue = pending.catch(backgroundFailure.save)
-
-    return pending.then(
-      () => {
-        if (get().scope === scope && version === editVersion)
-          set({
-            saving: false,
-            saveError: null,
-            ...(waitForSave ? { draft } : {}),
-          })
-      },
-      (cause: unknown) => {
-        if (cause instanceof DraftChanged) {
-          if (get().scope === scope && version === editVersion)
-            set({ saving: false, ready: false, loadError: cause.message })
-
-          throw cause
+      ? {
+          ...before,
+          operationId: undefined,
+          ...patch,
+          updatedAt: new Date().toISOString(),
         }
+      : before
 
-        if (get().scope === scope && version === editVersion)
-          set({
-            saving: false,
-            saveError: '草稿尚未保存到本地，请重试或先复制原文。',
-          })
-
-        throw new Error('草稿保存失败，请重试')
-      },
-    )
-  },
-  discard: async () => {
-    const { scope, ready } = get()
-    const active = slot
-
-    if (!scope || !ready || !active) throw new Error('草稿尚未读取成功')
-
-    const version = ++editVersion
-
-    set({ saving: true })
-
-    const pending = saveQueue.then(() => active.save(null))
-
-    saveQueue = pending.catch(backgroundFailure.save)
+    set({ draft, saving: true })
 
     try {
-      await pending
+      await saveImportDraft(scope, draft)
 
-      if (get().scope === scope && version === editVersion)
+      if (get().draft === draft) set({ saving: false, saveError: null })
+    } catch {
+      if (get().draft === draft)
+        set({
+          saving: false,
+          saveError: '草稿尚未保存到本地，请重试或先复制原文。',
+        })
+
+      throw new Error('草稿保存失败，请重试')
+    }
+  },
+  async discard() {
+    const { scope, ready } = get()
+
+    if (!scope || !ready) throw new Error('草稿尚未读取成功')
+
+    try {
+      await saveImportDraft(scope, null)
+
+      if (get().scope === scope)
         set({
           draft: emptyDraft(),
           step: 'choose',
           saving: false,
           saveError: null,
         })
-    } catch (cause) {
-      if (cause instanceof DraftChanged) {
-        if (get().scope === scope && version === editVersion)
-          set({ saving: false, ready: false, loadError: cause.message })
-
-        throw cause
-      }
-
-      if (get().scope === scope && version === editVersion)
-        set({ saving: false, saveError: '草稿未能清除，请重试' })
+    } catch {
+      if (get().scope === scope) set({ saveError: '草稿未能清除，请重试' })
 
       throw new Error('草稿未能清除，请重试')
     }

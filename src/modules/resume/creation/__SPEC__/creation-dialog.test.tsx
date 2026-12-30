@@ -14,85 +14,87 @@ import CreateResume from '..'
 import DeferredCreation from '../components/deferred-creation'
 import { useCreationDraftStore as drafts } from '../draft-store'
 
-const {
-  session,
-  service,
-  catalog,
-  readCreationResult,
-  organize,
-  setCurrentResume,
-} = vi.hoisted(() => {
-  const library = {
-    libraryAccountId: 'user',
-    libraryOptions: [
-      {
-        resume_id: 'r',
-        display_name: '开发简历',
-        templateBinding: { templateId: 'one' },
-        created_at: '2026-01-01',
+const { session, service, catalog, organize, setCurrentResume } = vi.hoisted(
+  () => {
+    const library = {
+      libraryAccountId: 'user',
+      libraryOptions: [
+        {
+          resume_id: 'r',
+          display_name: '开发简历',
+          templateBinding: { templateId: 'one' },
+          created_at: '2026-01-01',
+        },
+      ],
+      loadLibraryOptions: vi.fn(),
+      invalidateLibrary: vi.fn(),
+      openDeriveFor: vi.fn(),
+    }
+
+    const session = { currentUser: { id: 'user' } }
+
+    const jobs = {
+      context: {
+        id: 'job',
+        userId: 'user',
+        resumeId: null,
+        jdText: '前端开发',
       },
-    ],
-    templateNames: { one: { status: 'ready', name: '简约' } },
-    loadLibraryOptions: vi.fn(),
-    addResume: vi.fn(),
-    openDeriveFor: vi.fn(),
-    loadTemplateName: vi.fn(),
-  }
+      setContext: vi.fn(),
+    }
 
-  const session = { currentUser: { id: 'user' } }
-
-  const jobs = {
-    context: {
-      id: 'job',
-      userId: 'user',
-      resumeId: null,
-      jdText: '前端开发',
-    },
-    setContext: vi.fn(),
-  }
-
-  return {
-    session,
-    service: {
-      bindJobResume: vi.fn(async () => ({ id: 'job' })),
-      readJobContext: vi.fn(),
-      submit: vi.fn(),
-      useJobContextStore: Object.assign(
-        (read: (s: object) => unknown) => read(jobs),
-        { getState: () => jobs },
-      ),
-      recordExample: vi.fn().mockResolvedValue(undefined),
-      useResumeListStore: Object.assign(
-        (read: (s: object) => unknown) => read(library),
-        { getState: () => library },
-      ),
-    },
-    catalog: {
-      listTemplatePage: vi.fn(async () => ({
-        items: [
-          {
-            templateId: 'one',
-            name: '简约',
-            currentVersion: 1,
-            previews: [],
-            defaultExample: { exampleId: 'basic', version: 1 },
-          },
-        ],
-        nextOffset: null,
-      })),
-    },
-    readCreationResult: vi.fn(),
-    setCurrentResume: vi.fn(),
-    organize: vi.fn(),
-  }
-})
-
-vi.mock('../store', () => ({
-  useResumeCreationStore: { getState: () => ({ submit: service.submit }) },
-}))
+    return {
+      session,
+      service: {
+        bindJobResume: vi.fn(async () => ({ id: 'job' })),
+        readJobContext: vi.fn(),
+        submit: vi.fn(),
+        useJobContextStore: Object.assign(
+          (read: (s: object) => unknown) => read(jobs),
+          { getState: () => jobs },
+        ),
+        recordExample: vi.fn().mockResolvedValue(undefined),
+        useResumeListStore: Object.assign(
+          (read: (s: object) => unknown) => read(library),
+          { getState: () => library },
+        ),
+      },
+      catalog: {
+        getTemplateName: vi.fn(async () => '简约'),
+        listTemplatePage: vi.fn(async () => ({
+          items: [
+            {
+              templateId: 'one',
+              name: '简约',
+              currentVersion: 1,
+              previews: [],
+              defaultExample: { exampleId: 'basic', version: 1 },
+            },
+          ],
+          nextOffset: null,
+        })),
+      },
+      setCurrentResume: vi.fn(),
+      organize: vi.fn(),
+    }
+  },
+)
 
 vi.mock('../template/browser-persistence', () => ({
-  readCreationResult,
+  persistPreparedResume: service.submit,
+}))
+
+vi.mock('../template/prepare', () => ({
+  prepareTemplateResume: async (input: Record<string, unknown>) => ({
+    ...input,
+    ownerId: 'user',
+    resumeId: input.operationId,
+    snapshot: input.content,
+  }),
+}))
+
+vi.mock('@/modules/optimization/adapters/preparation/storage', () => ({
+  updatePreparation: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
@@ -102,6 +104,19 @@ vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
 
 vi.mock('@/modules/tracker/store/job-context', () => service)
 vi.mock('@/modules/tracker/flows/job-context', () => service)
+
+vi.mock('@/modules/resume/library/store/library/queries', () => ({
+  libraryQuery: (_owner: unknown, _filter: unknown, search: string) => ({
+    queryKey: ['jobs', search],
+    initialPageParam: 0,
+    getNextPageParam: () => undefined,
+    queryFn: async () => {
+      await library.loadLibraryOptions()
+
+      return { items: search === 'missing' ? [] : library.libraryOptions }
+    },
+  }),
+}))
 
 vi.mock('@/modules/resume/library/store', () => ({
   default: service.useResumeListStore,
@@ -136,14 +151,10 @@ beforeEach(async () => {
   vi.clearAllMocks()
 
   submit.mockImplementation(async (operation) => ({
-    status: 'created',
-    prepared: { snapshot: operation.content },
-    result: {
-      resumeId: operation.operationId,
-      mode: 'cloud',
-      displayName: operation.displayName,
-      type: 'default',
-    },
+    resumeId: operation.operationId,
+    mode: 'cloud',
+    displayName: operation.displayName,
+    type: 'default',
   }))
 
   await drafts.getState().load('account:user')
@@ -227,7 +238,6 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
   await click('创建简历')
   await screen.findByText('草稿保存失败，请重试')
   expect(submit).not.toHaveBeenCalled()
-  expect(drafts.getState().draft.creation).toBeUndefined()
   await click('创建简历')
   await screen.findByText('/resume/editor?jobId=job&prepare=1')
 
@@ -239,8 +249,6 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
       mode: 'cloud',
       template: { templateId: 'one', templateVersion: 1 },
     }),
-    undefined,
-    expect.any(Function),
   )
 
   expect(service.recordExample).toHaveBeenCalledWith(
@@ -281,19 +289,16 @@ test('创建只预存一次提交信息，示例记录仍在保存时可以进�
   await screen.findByText('/resume/editor?jobId=job&prepare=1')
   expect(created).toHaveBeenCalledOnce()
 
-  expect(
-    save.mock.calls.map(
-      ([, draft]) =>
-        (draft as { creation?: { progress: { phase: string } } } | null)
-          ?.creation?.progress?.phase,
-    ),
-  ).toEqual(['submitted', 'binding', 'cleanup', undefined])
+  expect(save.mock.calls.map(([, value]) => value)).toEqual([
+    expect.objectContaining({ operationId: expect.any(String) }),
+    null,
+  ])
 })
 
-test('岗位绑定回执丢失后只核实原简历和岗位，不重复创建、绑定或写入示例依据', async () => {
+test('创建成功但岗位关联失败，保留已创建的简历并直接打开，不会重复创建', async () => {
   const created = mount()
 
-  service.bindJobResume.mockRejectedValueOnce(new Error('响应丢失'))
+  service.bindJobResume.mockRejectedValueOnce(new Error('关联失败'))
   await click('创建简历')
   await click(/从示例开始/)
   await click('有工作经验')
@@ -301,47 +306,11 @@ test('岗位绑定回执丢失后只核实原简历和岗位，不重复创建�
   await click('选择简约')
   await click('下一步')
   await click('创建简历')
-  await screen.findByText(/岗位关联尚未确认/)
-
-  const id = submit.mock.calls[0][0].operationId
-
-  expect(created).not.toHaveBeenCalled()
-
-  expect(drafts.getState().draft.creation).toMatchObject({
-    operationId: id,
-    jobId: 'job',
-    expectedResumeId: null,
-    progress: { phase: 'binding', ownerId: 'user', resumeId: id },
-  })
-
-  readCreationResult.mockResolvedValueOnce({
-    resumeId: id,
-    mode: 'cloud',
-    type: 'default',
-  })
-
-  service.readJobContext.mockResolvedValueOnce({ id: 'job', resumeId: id })
-  await click('继续核实')
-  await screen.findByText('/resume/editor?jobId=job&prepare=1')
-
-  expect(readCreationResult).toHaveBeenCalledExactlyOnceWith({
-    operationId: id,
-    resumeId: id,
-    ownerId: 'user',
-    mode: 'cloud',
-  })
-
-  expect(service.readJobContext).toHaveBeenCalledExactlyOnceWith(
-    'job',
-    undefined,
-    false,
-  )
-
+  await screen.findByText('/resume/editor?prepare=1')
+  expect(created).toHaveBeenCalledOnce()
   expect(submit).toHaveBeenCalledOnce()
   expect(service.bindJobResume).toHaveBeenCalledOnce()
-  expect(service.recordExample).toHaveBeenCalledOnce()
-  expect(created).toHaveBeenCalledExactlyOnceWith(id, 'online')
-  expect(drafts.getState().draft.creation).toBeUndefined()
+  expect(drafts.getState().draft.content).toBeNull()
 })
 
 test('粘贴后本地保存失败会拦截离开，重试成功后解除拦截，关闭会终止仅本机识别并回焦', async () => {
@@ -406,8 +375,8 @@ test('按岗位改写可返回，重新进入时读取选项并将正确的简�
   const source = await click(/开发简历.*简约/)
 
   expect(opener).toBe(source)
-  expect(library.loadLibraryOptions).toHaveBeenCalledTimes(2)
-  expect(library.loadTemplateName).toHaveBeenCalledWith('one')
+  expect(library.loadLibraryOptions).toHaveBeenCalledOnce()
+  expect(catalog.getTemplateName).toHaveBeenCalledWith('one')
   expect(library.openDeriveFor).toHaveBeenCalledWith('r')
   await screen.findByText('/resume?jobId=job')
 })

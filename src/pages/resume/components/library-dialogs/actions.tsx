@@ -32,7 +32,6 @@ export function LibraryActions({
   resumes: ResumeItem[]
 }) {
   const {
-    libraryGeneration,
     showSyncDialog,
     derivePendingFor,
     deriveRequestId,
@@ -41,7 +40,6 @@ export function LibraryActions({
     setDerivedJobsOpen,
   } = useResumeListStore(
     useShallow((s) => ({
-      libraryGeneration: s.libraryGeneration,
       showSyncDialog: s.showSyncDialog,
       derivePendingFor: s.derivePendingFor,
       deriveRequestId: s.deriveRequestId,
@@ -59,9 +57,8 @@ export function LibraryActions({
     () => ({
       active,
       jobContext,
-      libraryGeneration,
     }),
-    [active, jobContext, libraryGeneration],
+    [active, jobContext],
   )
 
   const [otherTask, setOtherTask] = useState<
@@ -90,12 +87,7 @@ export function LibraryActions({
 
       // StrictMode 会立即重新挂载同一次访问。只收起旧窗口，不中止已提交的任务。
       queueMicrotask(() => {
-        if (
-          currentVisitRef.current === visit ||
-          useResumeListStore.getState().libraryGeneration !==
-            visit.libraryGeneration
-        )
-          return
+        if (currentVisitRef.current === visit) return
 
         if (share.target && share.target === useQuickShare.getState().target)
           share.closeDialog()
@@ -158,7 +150,7 @@ export function LibraryActions({
 
       {deriveDialogParentId && (
         <LibraryVariantDialog
-          key={`${libraryGeneration}:${deriveRequestId}`}
+          key={deriveRequestId}
           open={Boolean(derivePendingFor)}
           onClose={closeVariant}
         >
@@ -196,17 +188,6 @@ export function LibraryActions({
             returnFocusTo={opener}
             open={derivedJobsOpen}
             onOpenChange={setDerivedJobsOpen}
-            onRetryDraft={(parentId, retryDraftId) => {
-              if (currentVisitRef.current !== visit) return
-
-              openDeriveFor(parentId)
-
-              setOtherTask({
-                visit,
-                requestId: useResumeListStore.getState().deriveRequestId,
-                retryDraftId,
-              })
-            }}
             onShowProgress={({ parentResumeId, job }) => {
               if (currentVisitRef.current !== visit) return
 

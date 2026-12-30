@@ -119,7 +119,7 @@ async function openResumeDatabase(): Promise<IDBPDatabase<ResumeDB>> {
   })
 
   try {
-    const transaction = connection.transaction('resumes', 'readonly')
+    const transaction = connection.transaction('resumes', 'readwrite')
     const store = transaction.store
 
     const metadataIndexes = [
@@ -140,6 +140,12 @@ async function openResumeDatabase(): Promise<IDBPDatabase<ResumeDB>> {
     const missing = metadataIndexes.filter(
       ([name]) => !store.indexNames.contains(name),
     )
+
+    // 旧版生成中断后没有任务会再接手这些副本。
+    const interrupted = await store.index('derived_status').getAll('generating')
+
+    for (const row of interrupted)
+      await store.put({ ...row, derived_status: 'failed' })
 
     await transaction.done
 

@@ -23,8 +23,11 @@ type Selection = Pick<
   | 'parent_resume_id'
 >
 
-export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
-  const generation = useResumeListStore((s) => s.libraryGeneration)
+export function useLibrarySelection(
+  results: RefObject<HTMLDivElement | null>,
+  complete?: ReadonlySet<string>,
+) {
+  const removed = useResumeListStore((s) => s.removedLocalIds)
   const query = useResumeListStore((s) => s.libraryQuery)
   const filter = useResumeListStore((s) => s.filterMode)
   const syncing = useResumeListStore((s) => s.syncingIds)
@@ -48,54 +51,30 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setSelection(null)
     setOpen(false)
     setBusy(false)
-  }, [generation, query, filter])
+  }, [query, filter])
 
   // 翻页、筛选或搜索都可能隐藏仍存在的稿件。只有完整的整库结果能证明缺失。
   useLayoutEffect(() => {
-    return useResumeListStore.subscribe((state, previous) => {
-      if (state.libraryGeneration !== generation) return
+    if (!selection?.size) return
 
-      const removed =
-        state.removedLocalIds !== previous.removedLocalIds
-          ? state.removedLocalIds
-          : null
+    const missing = (id: string) =>
+      removed?.has(id) || (complete && !complete.has(id))
 
-      const ready =
-        selection?.size &&
-        (state.libraryItems !== previous.libraryItems ||
-          state.libraryLoading !== previous.libraryLoading ||
-          state.libraryCountsLoading !== previous.libraryCountsLoading) &&
-        state.libraryActive &&
-        state.libraryHasLoaded &&
-        !state.libraryLoading &&
-        !state.libraryError &&
-        !state.libraryCountsLoading &&
-        !state.libraryCountsError
+    setSelection((current) => {
+      if (!current) return current
 
-      const complete =
-        ready && state.getCompleteLibraryIndex(state.libraryItems)
+      const next = new Map(current)
 
-      if (!removed && !complete) return
+      for (const id of current.keys()) if (missing(id)) next.delete(id)
 
-      const missing = (id: string) =>
-        removed?.has(id) || (complete && !complete.has(id))
-
-      setSelection((current) => {
-        if (!current) return current
-
-        const next = new Map(current)
-
-        for (const id of current.keys()) if (missing(id)) next.delete(id)
-
-        return next.size === current.size ? current : next
-      })
-
-      if (rows.some((row) => missing(row.resume_id))) {
-        submittedRef.current = true
-        setOpen(false)
-      }
+      return next.size === current.size ? current : next
     })
-  }, [generation, rows, selection?.size])
+
+    if (rows.some((row) => missing(row.resume_id))) {
+      submittedRef.current = true
+      setOpen(false)
+    }
+  }, [removed, complete, rows, selection?.size])
 
   const toggle = useCallback((items: ResumeItem[], checked: boolean) => {
     setSelection((previous) => {
@@ -132,17 +111,12 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
   }, [])
 
   async function confirm(targets: ResumeDeletionTarget[]) {
-    const store = useResumeListStore.getState()
-
-    if (!open || !rows.length || busy || generation !== store.libraryGeneration)
-      return
+    if (!open || !rows.length || busy) return
 
     setBusy(true)
 
     try {
       const { unknown, busy: blocked } = await deleteLibraryResumes(targets)
-
-      if (generation !== useResumeListStore.getState().libraryGeneration) return
 
       // 已变化的版本需要重新选择，未知结果只允许带原修订核对。
       const pending = new Set([...unknown, ...blocked])
@@ -159,8 +133,7 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     } catch {
       toast.error('删除结果无法确认，请刷新后核对')
     } finally {
-      if (generation === useResumeListStore.getState().libraryGeneration)
-        setBusy(false)
+      setBusy(false)
     }
   }
 

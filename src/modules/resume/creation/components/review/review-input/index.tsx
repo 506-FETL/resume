@@ -20,10 +20,8 @@ export function ReviewInput({
   field,
   value,
   onChange,
-  disabled,
 }: {
   field: ReviewField
-  disabled: boolean
   value: unknown
   onChange: (value: unknown) => void
 }) {
@@ -86,11 +84,7 @@ export function ReviewInput({
           }}
         />
       ) : field.kind === 'select' ? (
-        <Select
-          disabled={disabled}
-          value={String(value || '不填')}
-          onValueChange={onChange}
-        >
+        <Select value={String(value || '不填')} onValueChange={onChange}>
           <SelectTrigger
             leadingIcon={<ListFilter />}
             aria-label={field.label}

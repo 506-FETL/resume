@@ -1,3 +1,4 @@
+import { normalizeResumeLibraryQuery } from '../../domain/search'
 import type { StoreApi } from 'zustand'
 import type { ResumeListState } from '../types'
 
@@ -7,7 +8,12 @@ export interface ResumeUiSlice {
   showSyncDialog: boolean
   setShowSyncDialog: (show: boolean) => void
   filterMode: ResumeFilterMode
-  setFilterMode: (mode: ResumeFilterMode) => void
+  librarySearchInput: string
+  libraryQuery: string
+  libraryPage: number
+  setLibraryFilter: (mode: ResumeFilterMode) => void
+  setLibraryQuery: (value: string) => void
+  setLibrarySearchInput: (value: string) => void
   derivePendingFor: string | null
   deriveRequestId: number
   openDeriveFor: (id: string | null) => void
@@ -22,7 +28,19 @@ export function createResumeUiSlice(set: Set): ResumeUiSlice {
     showSyncDialog: false,
     setShowSyncDialog: (show) => set({ showSyncDialog: show }),
     filterMode: 'all',
-    setFilterMode: (mode) => set({ filterMode: mode }),
+    librarySearchInput: '',
+    libraryQuery: '',
+    libraryPage: 1,
+    setLibraryFilter: (filterMode) => set({ filterMode, libraryPage: 1 }),
+    setLibrarySearchInput: (librarySearchInput) => set({ librarySearchInput }),
+    setLibraryQuery: (value) =>
+      set((state) => {
+        const libraryQuery = normalizeResumeLibraryQuery(value)
+
+        return state.libraryQuery === libraryQuery
+          ? state
+          : { libraryQuery, libraryPage: 1 }
+      }),
     derivePendingFor: null,
     deriveRequestId: 0,
     openDeriveFor: (id) =>

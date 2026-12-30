@@ -1,3 +1,4 @@
+import { useLibrary } from '../../hooks/use-library'
 import {
   LibraryBodySkeleton,
   LibraryFiltersSkeleton,
@@ -12,8 +13,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
-import useResumeListStore from '@/modules/resume/library/store'
-import { normalizeResumeLibraryQuery } from '@/modules/resume/library/domain/search'
 import useUserStore from '@/modules/identity/store'
 import { AnimatePresence } from 'motion/react'
 import type { MouseEvent } from 'react'
@@ -25,14 +24,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { hasAuthCallback } from '@/modules/identity/adapters/callback'
-import { isResumeLibrary } from '@/routes/policy'
-import { selectResumeLibrary } from '@/routes/resume/library'
-import { openLibraryVisit } from '../../store/visit'
 import DeferredCreation from '@/modules/resume/creation/components/deferred-creation'
 import { useCreationDialog } from '@/modules/resume/creation/hooks/use-creation-dialog'
-import { isEmptyLibrary } from '@/modules/resume/library/store/selection/empty'
 import HeadBars from '../head-bars'
 import { LibraryFilters } from '../library-filters'
 import { LibraryPagination } from '../library-pagination'
@@ -51,7 +44,6 @@ const LOADING_HINT_DELAY_MS = 200
 export default function ResumePage() {
   const libraryResultsId = useId()
   const user = useUserStore((state) => state.currentUser)
-  const authStatus = useUserStore((state) => state.authStatus)
   const { openCreate, dialogProps } = useCreationDialog()
   const { returnFocusRef } = dialogProps
   const headerRef = useRef<HTMLDivElement>(null)
@@ -59,58 +51,27 @@ export default function ResumePage() {
   const pageTriggerRef = useRef<HTMLButtonElement | null>(null)
   const pageStatusRef = useRef<HTMLSpanElement | null>(null)
   const resumeListRef = useRef<HTMLDivElement | null>(null)
-  const batch = useLibrarySelection(resumeListRef)
+  const library = useLibrary()
+  const batch = useLibrarySelection(resumeListRef, library.completeIds)
   const [showLoadingHint, setShowLoadingHint] = useState(false)
 
   const {
-    emptyLibrary,
-    queryPending,
-    librarySearchCounts,
-    libraryFailedPage,
-    libraryAccountId: accountId,
-    libraryGeneration,
-    libraryError: storeError,
-    libraryItems: rawResumes,
-    libraryLoading: storeLoading,
-    libraryPage,
-    libraryTotal,
-    libraryCounts,
-    libraryHasLoaded,
-    libraryQuery,
-    loadLibraryPage,
-    setupRealtimeSubscription,
+    ready: accountMatches,
     filterMode,
-  } = useResumeListStore(
-    useShallow((s) => ({
-      emptyLibrary: isEmptyLibrary(s),
-      queryPending:
-        normalizeResumeLibraryQuery(s.librarySearchInput) !== s.libraryQuery,
-      librarySearchCounts: s.librarySearchCounts,
-      libraryFailedPage: s.libraryFailedPage,
-      libraryAccountId: s.libraryAccountId,
-      libraryGeneration: s.libraryGeneration,
-      libraryError: s.libraryError,
-      libraryItems: s.libraryItems,
-      libraryLoading: s.libraryLoading,
-      libraryPage: s.libraryPage,
-      libraryTotal: s.libraryTotal,
-      libraryCounts: s.libraryCounts,
-      libraryHasLoaded: s.libraryHasLoaded,
-      libraryQuery: s.libraryQuery,
-      loadLibraryPage: s.loadLibraryPage,
-      setupRealtimeSubscription: s.setupRealtimeSubscription,
-      filterMode: s.filterMode,
-    })),
-  )
+    libraryQuery,
+    items = EMPTY_RESUMES,
+    loading,
+    initialLoading,
+    emptyLibrary: showStart,
+    error: loadError,
+    page: libraryPage,
+    total: libraryTotal,
+    libraryCounts,
+    loadLibraryPage,
+  } = library
 
-  const accountMatches =
-    authStatus !== 'unknown' && accountId === (user?.id ?? null)
-
-  const resumes = accountMatches ? rawResumes : EMPTY_RESUMES
-  const loading = !accountMatches || storeLoading || queryPending
-  const loadError = accountMatches && !queryPending ? storeError : null
+  const resumes = items
   const isOnline = Boolean(user)
-  const showStart = accountMatches && emptyLibrary
 
   const emptyView = showStart ? (
     <LibraryStart isAuthenticated={isOnline} onCreate={openCreate} />
@@ -142,23 +103,8 @@ export default function ResumePage() {
     return () => window.clearTimeout(timer)
   }, [loading])
 
-  useEffect(() => {
-    if (!isOnline || !accountMatches) return
-
-    return setupRealtimeSubscription()
-  }, [isOnline, accountMatches, setupRealtimeSubscription, libraryGeneration])
-
   const jobPreparation = useJobPreparation(loading)
   const { routeJobId } = jobPreparation
-
-  useEffect(() => {
-    if (!isResumeLibrary(window.location.pathname)) return
-    if (hasAuthCallback || routeJobId) return openLibraryVisit()
-
-    selectResumeLibrary(true)
-  }, [routeJobId])
-
-  const initialLoading = !accountMatches || (storeLoading && !libraryHasLoaded)
 
   const filtersRef = useCallback((element: HTMLDivElement | null) => {
     if (!element) return
@@ -228,9 +174,9 @@ export default function ResumePage() {
               <JobContextBar />
             </div>
             <HeadBars
+              counts={library.all}
               resultsRef={resumeListRef}
               authPending={!accountMatches}
-              pending={libraryCounts?.pending ?? 0}
               offlineCount={
                 accountMatches && isOnline ? (libraryCounts?.offline ?? 0) : 0
               }
@@ -250,16 +196,17 @@ export default function ResumePage() {
                   size='sm'
                   variant='outline'
                   className='[@media(max-height:500px)]:h-9'
-                  onClick={(event) =>
-                    changePage(event, libraryFailedPage ?? libraryPage)
-                  }
+                  onClick={(event) => changePage(event, library.requested)}
                 >
                   重试
                 </Button>
               </div>
             )}
           </div>
-          {initialLoading ? (
+          {initialLoading &&
+          !libraryQuery &&
+          filterMode === 'all' &&
+          !libraryCounts ? (
             <LibraryFiltersSkeleton />
           ) : (
             !showStart && (
@@ -282,7 +229,7 @@ export default function ResumePage() {
                     disabled={!accountMatches}
                     resultsId={libraryResultsId}
                     allTriggerRef={allFilterTriggerRef}
-                    counts={libraryQuery ? librarySearchCounts : libraryCounts}
+                    counts={library.counts}
                   />
                   <div className='flex h-4 w-4 shrink-0 items-center text-muted-foreground'>
                     <AnimatePresence initial={false}>
@@ -335,6 +282,7 @@ export default function ResumePage() {
               jobPreparation={jobPreparation}
             />
             <LibraryPagination
+              library={library}
               loading={loading || Boolean(loadError && !resumes.length)}
               pageCount={pageCount}
               pageStatusRef={pageStatusRef}

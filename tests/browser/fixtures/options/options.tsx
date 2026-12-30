@@ -80,7 +80,6 @@ const fixture = {
   },
   invalidateVersionPages,
   updateResumeLibraryMeta,
-  loadAccount,
 }
 
 declare global {

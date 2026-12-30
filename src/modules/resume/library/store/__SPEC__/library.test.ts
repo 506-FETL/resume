@@ -1,42 +1,36 @@
 // @vitest-environment jsdom
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import user, { type SupabaseUser } from '@/modules/identity/store'
 import store from '..'
-import { createLibraryRuntime, getQueryCache } from '../library/load-cache'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { InfiniteQueryObserver } from '@tanstack/react-query'
+import { useLibraryParent } from '../library/parents'
 import {
-  createCompleteLibraryCache,
-  readCachedLibraryItems,
-  readCompleteLibraryItems,
-} from '../library/cache-model'
+  libraryQuery,
+  libraryCountsQuery,
+  offlineOptionsQuery,
+  cachedResume,
+  invalidateLibrary,
+} from '../library/queries'
 
 const api = vi.hoisted(() => ({
   getOrderedOfflineResumeIds: vi.fn(),
+  getOfflineResumeSummaries: vi.fn(),
   getResumeLibraryCounts: vi.fn(),
   getResumeLibraryParents: vi.fn(),
-  getResumeLibraryOptionsPage: vi.fn(),
   getResumeLibraryPage: vi.fn(),
   getOfflineResumeLibraryIndex: vi.fn(),
+  readSearchIndex: vi.fn(),
   getOfflineResumeLibraryGroups: vi.fn(),
   getOfflineResumeSummariesByIds: vi.fn(),
-  createOfflineResumeSearch: vi.fn(),
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/catalog/library', () => api)
-vi.mock('@/modules/resume/adapters/supabase/catalog/history', () => api)
-vi.mock('@/modules/resume/adapters/supabase/ats-projections', () => api)
-vi.mock('@/modules/resume/adapters/supabase/catalog/relations', () => api)
-vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => api)
-vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => api)
-
-vi.mock('@/modules/resume/contracts/catalog', () => ({
-  RESUME_LIBRARY_PAGE_SIZE: 2,
-}))
 
 vi.mock('@/modules/resume/adapters/indexeddb/summaries', () => api)
 vi.mock('@/modules/resume/adapters/indexeddb/library-index', () => api)
-
-const state = store.getState
 
 const cloud = {
   resume_id: 'parent',
@@ -55,760 +49,214 @@ const local = {
   updated_at: '2026-12-03',
 }
 
-const variant = {
-  ...cloud,
-  resume_id: 'derived',
-  parent_resume_id: 'parent',
-  derived_status: 'ready' as const,
-}
-
-const pending = {
-  ...variant,
-  resume_id: 'pending',
-  derived_status: 'failed' as const,
-}
-
-const login = (id: string) =>
-  user.getState().setCurrentUser({ id } as SupabaseUser)
+const zero = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
 
 beforeEach(() => {
   vi.resetAllMocks()
-  login('owner')
-  api.getOfflineResumeLibraryGroups.mockResolvedValue([])
 
-  api.getOfflineResumeLibraryIndex.mockResolvedValue({
-    all: ['local-1'],
-    pending: [],
+  api.readSearchIndex.mockResolvedValue({
+    ids: [],
+    names: new Map(),
+    descriptions: new Map(),
   })
 
+  user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
+  api.getOrderedOfflineResumeIds.mockResolvedValue([])
+  api.getOfflineResumeLibraryGroups.mockResolvedValue({ counts: zero })
   api.getOfflineResumeSummariesByIds.mockResolvedValue([local])
-  api.getResumeLibraryPage.mockResolvedValue([pending])
-  api.getResumeLibraryOptionsPage.mockResolvedValue([cloud])
+  api.getResumeLibraryPage.mockResolvedValue([cloud])
+  api.getResumeLibraryCounts.mockResolvedValue({ ...zero, all: 1, roots: 1 })
   api.getResumeLibraryParents.mockResolvedValue([cloud])
 })
 
 afterEach(() => {
+  cleanup()
+  client.clear()
   user.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
 })
 
-test('云端候选按批续取并与本地摘要按时间合并，完成和在途结果分别复用', async () => {
-  api.getResumeLibraryOptionsPage
-    .mockResolvedValueOnce([cloud, variant])
-    .mockResolvedValueOnce([pending])
+test('混排四页仅补读未取过的摘要，首屏不读全量本机内容', async () => {
+  const rows = Array.from({ length: 33 }, (_, i) => ({
+    ...cloud,
+    resume_id: String(99 - i),
+    isOffline: i % 2 === 0 || i >= 31,
+  }))
 
-  const first = state().loadLibraryOptions()
+  const offline = rows.filter((r) => r.isOffline)
+  const remote = rows.filter((r) => !r.isOffline)
 
-  await Promise.all([first, state().loadLibraryOptions()])
-  expect(state().libraryOptions[0]).toEqual(local)
-  expect(state().libraryOptions).toHaveLength(4)
-  await state().loadLibraryOptions()
+  api.getOrderedOfflineResumeIds.mockImplementation(async (limit, offset) =>
+    offline.slice(offset, offset + limit).map((r) => r.resume_id),
+  )
 
-  expect(api.getResumeLibraryOptionsPage.mock.calls).toEqual([
-    ['owner', 0],
-    ['owner', 2],
+  api.getOfflineResumeSummariesByIds.mockImplementation(async (ids: string[]) =>
+    offline.filter((r) => ids.includes(r.resume_id)),
+  )
+
+  api.getResumeLibraryPage.mockImplementation(
+    async (_owner, _filter, offset, limit) =>
+      remote.slice(offset, offset + limit),
+  )
+
+  const query = libraryQuery('owner')
+
+  await Promise.all([
+    client.fetchInfiniteQuery(query),
+    client.fetchInfiniteQuery(query),
   ])
 
-  await state().loadLibraryPendingItems()
-  expect(state().libraryPendingItems).toEqual([pending])
-  expect(state().libraryParents.pending).toEqual(pending)
-  await state().loadLibraryOfflineOptions()
-  expect(state().offlineResumes).toEqual([local])
+  expect(api.getResumeLibraryPage).toHaveBeenCalledExactlyOnceWith(
+    'owner',
+    'all',
+    0,
+    10,
+    '',
+  )
+
+  expect(api.getOrderedOfflineResumeIds).toHaveBeenCalledExactlyOnceWith(10, 0)
+
+  const observer = new InfiniteQueryObserver(client, query)
+
+  for (let i = 0; i < 3; i++) await observer.fetchNextPage()
+
+  const { data, hasNextPage } = observer.getCurrentResult()
+
+  expect(hasNextPage).toBe(false)
+  expect(data?.pages.flatMap((page) => page.items)).toEqual(rows)
+
+  expect(
+    api.getOfflineResumeSummariesByIds.mock.calls.flatMap(([ids]) => ids),
+  ).toEqual(offline.map((r) => r.resume_id))
+
+  expect(
+    api.getResumeLibraryPage.mock.calls.map((call) => call.slice(2, 4)),
+  ).toEqual([
+    [0, 10],
+    [10, 5],
+    [15, 5],
+  ])
+
+  expect(api.getOfflineResumeSummaries).not.toHaveBeenCalled()
+})
+
+test('搜索和分类共用匹配索引，统计失败可单独重试', async () => {
+  api.getOfflineResumeLibraryIndex.mockResolvedValue({
+    all: ['local-1', 'local-2'],
+    roots: ['local-1'],
+    variants: [],
+    pending: ['local-2'],
+    variantCount: 1,
+  })
+
+  api.getResumeLibraryCounts.mockRejectedValueOnce(Error('统计失败'))
+
+  const counts = libraryCountsQuery('owner', '开发')
+  const pages = libraryQuery('owner', 'roots', '开发')
+
+  const [result] = await Promise.all([
+    client.fetchInfiniteQuery(pages),
+    expect(client.fetchQuery(counts)).rejects.toThrow('统计失败'),
+  ])
+
+  expect(result.pages[0].items).toEqual([local, cloud])
+
+  expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledExactlyOnceWith([
+    'local-1',
+  ])
+
+  expect(api.getResumeLibraryPage).toHaveBeenCalledExactlyOnceWith(
+    'owner',
+    'roots',
+    0,
+    10,
+    '开发',
+  )
+
+  expect(await client.fetchQuery(counts)).toMatchObject({
+    all: 3,
+    roots: 2,
+    readyVariants: 0,
+    pending: 1,
+  })
+
   expect(api.getOfflineResumeLibraryIndex).toHaveBeenCalledOnce()
 })
 
-test('简历候选和同步弹窗同时打开时只读取一次本地摘要，刷新后重新获取', async () => {
-  await Promise.all([
-    state().loadLibraryOptions(),
-    state().loadLibraryOfflineOptions(),
-  ])
+test('未登录只读本机，切号后新账户独立取数', async () => {
+  api.getOrderedOfflineResumeIds.mockResolvedValue(['local-1'])
 
-  expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledOnce()
-  expect(state().offlineResumes).toEqual([local])
-  expect(state().libraryOptions).toContainEqual(local)
+  const result = await client.fetchInfiniteQuery(libraryQuery(null))
 
-  const updated = { ...local, display_name: '新名称' }
-
-  api.getOfflineResumeSummariesByIds.mockResolvedValue([updated])
-  await state().invalidateLibrary('on-next-visit')
-  await state().loadLibraryOptions()
-  await state().loadLibraryOfflineOptions()
-  expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledTimes(2)
-  expect(state().offlineResumes).toEqual([updated])
+  expect(result.pages[0].items).toEqual([local])
+  expect(api.getResumeLibraryPage).not.toHaveBeenCalled()
+  await client.fetchInfiniteQuery(libraryQuery('owner'))
+  expect(cachedResume('owner', cloud.resume_id)).toEqual(cloud)
+  expect(cachedResume('another', cloud.resume_id)).toBeUndefined()
+  await client.fetchInfiniteQuery(libraryQuery('another'))
+  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(2)
 })
 
-test('本地读取失败可单独重试，云端候选异常不清空已有数据', async () => {
-  api.getOfflineResumeLibraryIndex.mockRejectedValueOnce(Error('读取失败'))
-  await state().loadLibraryOfflineOptions()
-
-  expect(state()).toMatchObject({
-    libraryOfflineLoading: false,
-    libraryOfflineError: '读取失败',
-  })
-
-  await state().loadLibraryOfflineOptions()
-  expect(state().offlineResumes).toEqual([local])
-  await state().loadLibraryOptions()
-  api.getResumeLibraryOptionsPage.mockRejectedValueOnce(Error('断线'))
-  await state().loadLibraryOptions(true)
-
-  expect(state()).toMatchObject({
-    libraryOptionsLoading: false,
-    libraryOptionsError: '断线',
-    libraryOptions: [local, cloud],
-  })
-})
-
-test('本地和云端母版按需批量读取，失败允许重试，确实不存在的条目记为空', async () => {
-  api.getResumeLibraryParents.mockRejectedValueOnce(Error('失败'))
+test('同步弹窗共享在途请求，标记下次刷新不立刻读取', async () => {
+  api.getOfflineResumeSummaries
+    .mockResolvedValueOnce([local])
+    .mockResolvedValue([])
 
   await Promise.all([
-    state().loadLibraryParents(['local-1', 'parent', 'parent']),
-    state().loadLibraryParents(['parent']),
+    client.fetchQuery(offlineOptionsQuery),
+    client.fetchQuery(offlineOptionsQuery),
   ])
+
+  await invalidateLibrary('on-next-visit')
+  expect(api.getOfflineResumeSummaries).toHaveBeenCalledOnce()
+  expect(await client.fetchQuery(offlineOptionsQuery)).toEqual([])
+  expect(api.getOfflineResumeSummaries).toHaveBeenCalledTimes(2)
+})
+
+test('当前页原稿复用，页外原稿按来源批读，找不到和失败分别处理', async () => {
+  await client.fetchInfiniteQuery(libraryQuery('owner'))
+
+  api.getResumeLibraryParents
+    .mockRejectedValueOnce(Error('离线'))
+    .mockResolvedValue([])
+
+  const { result } = renderHook(() => ({
+    cached: useLibraryParent('parent'),
+    local: useLibraryParent('local-1'),
+    missing: useLibraryParent('missing'),
+    other: useLibraryParent('other'),
+  }))
+
+  expect(result.current.cached.data).toEqual(cloud)
+  await waitFor(() => expect(result.current.missing.isError).toBe(true))
+  expect(result.current.local.data).toEqual(local)
+  expect(result.current.other.isError).toBe(true)
 
   expect(api.getResumeLibraryParents).toHaveBeenCalledExactlyOnceWith('owner', [
-    'parent',
+    'missing',
+    'other',
   ])
 
-  expect(state().libraryParents['local-1']).toEqual(local)
-  expect(state().libraryParentErrors.parent).toBe('失败')
-  await state().loadLibraryParents(['local-1', 'parent', 'missing'])
-  expect(state().libraryParents).toMatchObject({ parent: cloud, missing: null })
-  expect(state().libraryParentErrors).toEqual({})
-  await state().loadLibraryParents(['missing'])
-  expect(api.getResumeLibraryParents).toHaveBeenCalledTimes(2)
-})
-
-test('切换账号后旧页、母版和待处理列表的响应失效', async () => {
-  const reads = [
-    state().loadLibraryParents(['parent']),
-    state().loadLibraryPendingItems(),
-    state().loadLibraryOptions(),
-    state().loadLibraryOfflineOptions(),
-  ]
-
-  login('other')
-  await Promise.all(reads)
-
-  expect(state()).toMatchObject({
-    libraryAccountId: 'other',
-    libraryParents: {},
-    libraryPendingItems: [],
-    libraryOptions: [],
-    offlineResumes: [],
-  })
-})
-
-test('完整列表按筛选和查询复用，只把已完成的派生简历放进可用列表', () => {
-  const runtime = createLibraryRuntime()
-  const base = createCompleteLibraryCache([cloud, local, variant, pending])
-
-  runtime.queries.set('', base)
-
-  expect(base.index?.counts).toMatchObject({
-    all: 4,
-    pending: 1,
-    readyVariants: 1,
-    roots: 2,
-    offline: 1,
-  })
-
-  expect(readCachedLibraryItems(base, 'variants', 1)).toEqual([variant])
-  expect(readCachedLibraryItems(base, 'roots', 1)).toEqual([cloud, local])
-
-  expect(readCompleteLibraryItems(getQueryCache(runtime, '后端'))).toEqual([
-    local,
-  ])
-
-  for (const query of ['a', 'b', 'c', 'd']) getQueryCache(runtime, query)
-  expect([...runtime.queries.keys()]).toEqual(['', 'b', 'c', 'd'])
-})
-
-test('同一更新时间的 REST 和实时通知只刷新一次，分页筛选变化后回到第一页', async () => {
-  const refresh = vi.fn()
-  const load = vi.fn()
-
-  store.setState({
-    refreshLibrary: refresh,
-    loadLibraryPage: load,
-    libraryPage: 5,
-    libraryActive: true,
-  })
-
-  await state().invalidateLibraryUpdate('parent', '2026-10-01 10:30:00+00')
-  await state().invalidateLibraryUpdate('parent', '2026-10-01T10:30:00Z')
-  expect(refresh).toHaveBeenCalledOnce()
-  state().setLibraryFilter('roots')
-  state().setLibraryFilter('roots')
-  expect(state().libraryPage).toBe(1)
-  expect(load).toHaveBeenCalledOnce()
-  await state().setLibraryQuery(' 前端 ')
-  await state().setLibraryQuery('前端')
-  expect(load).toHaveBeenCalledTimes(2)
-})
-
-test('缺少版本时重新读取，切换账号后同一 ID 和版本也要重新确认', async () => {
-  const refresh = vi.fn()
-
-  store.setState({ refreshLibrary: refresh, libraryActive: true })
-
-  const time = '2026-10-01T10:30:00Z'
-
-  state().updateResume('parent', {
-    display_name: '调整',
-    description: '',
-    updated_at: time,
-  })
-
-  await state().invalidateLibraryUpdate('parent', '2026-10-01 10:30:00+00')
-  expect(refresh).toHaveBeenCalledOnce()
-
-  state().updateResume('parent', {
-    display_name: '第二次调整',
-    description: '',
-  })
-
-  expect(refresh).toHaveBeenCalledTimes(2)
-  login('other')
-  login('owner')
-  store.setState({ libraryActive: true })
-  await state().invalidateLibraryUpdate('parent', time)
-  expect(refresh).toHaveBeenCalledTimes(3)
-})
-
-test('还原后离开简历库，候选在下次使用时重读，不请求即将卸载的分页', async () => {
-  const refresh = vi.fn()
-
-  store.setState({ refreshLibrary: refresh, libraryActive: true })
-  await state().loadLibraryOptions()
-
-  const loads = api.getResumeLibraryOptionsPage.mock.calls.length
-
-  expect(loads).toBeGreaterThan(0)
-  await state().invalidateLibrary('on-next-visit')
-  expect(refresh).not.toHaveBeenCalled()
-  await state().loadLibraryOptions()
-  expect(api.getResumeLibraryOptionsPage).toHaveBeenCalledTimes(loads * 2)
-})
-
-function pagedCloud() {
-  const zero = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
-  const page = [cloud, { ...cloud, resume_id: 'other' }]
-  const last = { ...cloud, resume_id: 'last', display_name: '末页' }
-
-  api.getOrderedOfflineResumeIds.mockResolvedValue([])
-  api.getOfflineResumeLibraryGroups.mockResolvedValue({ counts: zero })
-
-  api.getOfflineResumeLibraryIndex.mockResolvedValue({
-    all: [],
-    roots: [],
-    variants: [],
-    pending: [],
-    variantCount: 0,
-  })
-
-  api.getResumeLibraryCounts.mockResolvedValue({ ...zero, all: 3, roots: 3 })
-  api.getResumeLibraryPage.mockResolvedValueOnce(page)
-
-  return { page, last, zero }
-}
-
-test('首页读取中跳到下一页只沿当前游标续读，不重复请求首页', async () => {
-  const { page, last } = pagedCloud()
-  const delayed = deferred<typeof page>()
-
-  api.getResumeLibraryPage
-    .mockReset()
-    .mockReturnValueOnce(delayed.promise)
-    .mockResolvedValueOnce([last])
-
-  const first = state().loadLibraryPage(1)
-  const second = state().loadLibraryPage(2)
-
-  delayed.resolve(page)
-  await Promise.all([first, second])
-
-  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
-    0, 2,
-  ])
-
-  expect(state().libraryItems).toEqual([last])
-  expect(state().libraryPage).toBe(2)
-})
-
-test('第 2 页失败保留第 1 页与失败页号，重试只读第 2 页，末页删除后退回', async () => {
-  const { page, last, zero } = pagedCloud()
-
-  api.getResumeLibraryPage
-    .mockRejectedValueOnce(Error('第二页失败'))
-    .mockResolvedValueOnce([last])
-
-  await state().loadLibraryPage(1)
-  await state().loadLibraryPage(2)
-
-  expect(state()).toMatchObject({
-    libraryItems: page,
-    libraryPage: 1,
-    libraryFailedPage: 2,
-    libraryError: '第二页失败',
-  })
-
-  await state().loadLibraryPage(state().libraryFailedPage!)
-
-  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
-    0, 2, 2,
-  ])
-
-  expect(state()).toMatchObject({
-    libraryItems: [last],
-    libraryPage: 2,
-    libraryError: null,
-    libraryFailedPage: null,
-  })
-
-  api.getResumeLibraryCounts.mockResolvedValue({ ...zero, all: 2, roots: 2 })
-  api.getResumeLibraryPage.mockResolvedValueOnce(page).mockResolvedValueOnce([])
-  await state().refreshLibrary()
-
-  expect(state()).toMatchObject({
-    libraryItems: page,
-    libraryPage: 1,
-    libraryTotal: 2,
-  })
-})
-
-test('搜索明细和匹配统计分别重试，失败时旧查询的条目和翻页权限不再可用', async () => {
-  const { page, last, zero } = pagedCloud()
-
-  await state().loadLibraryPage()
-  expect(state().libraryItems).toEqual(page)
-
-  api.getResumeLibraryCounts
-    .mockRejectedValueOnce(Error('统计失败'))
-    .mockResolvedValueOnce({ ...zero, all: 1, roots: 1 })
-
-  api.getResumeLibraryPage
-    .mockRejectedValueOnce(Error('搜索失败'))
-    .mockResolvedValueOnce([last])
-
-  const search = state().setLibraryQuery('末页')
-
-  expect(state().libraryItems).toEqual([])
-  await search
-
-  expect(state()).toMatchObject({
-    libraryItems: [],
-    libraryPage: 1,
-    libraryHasNextPage: false,
-    libraryError: '搜索失败',
-    librarySearchCountError: '统计失败',
-    libraryTotal: null,
-  })
-
-  await state().loadLibrarySearchCount()
-  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(2)
-
-  expect(state()).toMatchObject({
-    libraryTotal: 1,
-    librarySearchCountError: null,
-    libraryError: '搜索失败',
-    libraryFailedPage: 1,
-  })
-
-  await state().loadLibraryPage(state().libraryFailedPage!)
-
-  expect(state()).toMatchObject({
-    libraryItems: [last],
-    libraryQuery: '末页',
-    libraryError: null,
-  })
-
-  await state().setLibraryQuery('')
-  expect(state().libraryItems).toEqual(page)
-})
-
-test('搜索末页消失时只核对当前查询，未筛选的首页和总数仍可复用', async () => {
-  const { page, last, zero } = pagedCloud()
-  const match = { ...last, display_name: '移动开发' }
-
-  await state().loadLibraryPage()
-
-  api.getResumeLibraryPage
-    .mockResolvedValueOnce(page)
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([match])
-
-  await state().setLibraryQuery('开发')
-
-  api.getResumeLibraryCounts.mockResolvedValueOnce({
-    ...zero,
-    all: 1,
-    roots: 1,
-  })
-
-  await state().loadLibraryPage(2)
-
-  expect(state()).toMatchObject({
-    libraryQuery: '开发',
-    libraryPage: 1,
-    libraryTotal: 1,
-    libraryItems: [match],
-    librarySearchCounts: { all: 1 },
-    libraryCounts: { all: 3 },
-  })
-
-  await state().setLibraryQuery('')
-  expect(state().libraryItems).toEqual(page)
-  expect(state().libraryTotal).toBe(3)
-
-  expect(api.getResumeLibraryCounts.mock.calls.map((call) => call[1])).toEqual([
-    '',
-    '开发',
-    '开发',
-  ])
-
-  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
-    0, 0, 2, 0,
+  await result.current.missing.refetch()
+  await waitFor(() => expect(result.current.missing.data).toBeNull())
+
+  expect(api.getResumeLibraryParents).toHaveBeenLastCalledWith('owner', [
+    'missing',
   ])
 })
 
-test('末页消失只刷新上一页，统计暂时滞后不再探测空页或阻断使用', async () => {
-  const { page } = pagedCloud()
+test('编辑器保存后返回简历库刷新摘要', async () => {
+  const query = libraryQuery('owner')
 
-  api.getResumeLibraryPage.mockResolvedValueOnce([]).mockResolvedValueOnce(page)
-  await state().loadLibraryPage()
-  await state().loadLibraryPage(2)
+  await client.fetchInfiniteQuery(query)
 
-  expect(api.getResumeLibraryPage.mock.calls.map((call) => call[2])).toEqual([
-    0, 2, 0,
+  api.getResumeLibraryPage.mockResolvedValueOnce([
+    { ...cloud, display_name: '保存后的名字' },
   ])
 
-  expect(state()).toMatchObject({
-    libraryPage: 1,
-    libraryItems: page,
-    libraryHasNextPage: false,
-    libraryFailedPage: null,
-    libraryError: null,
-    libraryLoading: false,
-  })
-})
+  notifyResumeReadChanged('parent')
 
-test('空页重读计数失败时保留新列表，只重试统计即可恢复分页', async () => {
-  const { page, last, zero } = pagedCloud()
+  const result = await client.fetchInfiniteQuery(query)
 
-  await state().loadLibraryPage()
-
-  api.getResumeLibraryCounts
-    .mockRejectedValueOnce(Error('统计不可用'))
-    .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
-
-  api.getResumeLibraryPage
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([page[1], last])
-
-  await state().loadLibraryPage(2)
-
-  expect(state()).toMatchObject({
-    libraryPage: 1,
-    libraryItems: [page[1], last],
-    libraryTotal: null,
-    libraryHasNextPage: false,
-    libraryError: null,
-    libraryCountsError: '统计不可用',
-  })
-
-  await state().loadLibraryCounts()
-  expect(state().libraryTotal).toBe(2)
-  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(3)
-})
-
-test.each(['失败', '成功'])(
-  '空页后废弃原有在途计数，旧统计%s都不能覆盖已核对的第一页',
-  async (status) => {
-    const { page, zero } = pagedCloud()
-    const stale = deferred<unknown>()
-
-    api.getResumeLibraryCounts
-      .mockReturnValueOnce(stale.promise)
-      .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
-
-    api.getResumeLibraryPage
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce(page)
-
-    await state().loadLibraryPage()
-
-    const old = state().loadLibraryCounts()
-
-    await state().loadLibraryPage(2)
-
-    if (status === '失败') stale.reject(Error('旧统计失败'))
-    else stale.resolve({ ...zero, all: 3, roots: 3 })
-
-    await old
-
-    expect(state()).toMatchObject({
-      libraryPage: 1,
-      libraryItems: page,
-      libraryTotal: 2,
-      libraryCounts: { all: 2 },
-      libraryCountsError: null,
-      libraryCountsLoading: false,
-      libraryHasNextPage: false,
-    })
-  },
-)
-
-test('旧计数恰好在第二页返回空页前到达，仍要替换可能已失效的第一页', async () => {
-  const { page, last, zero } = pagedCloud()
-  const counts = deferred<unknown>()
-  const second = deferred<unknown>()
-
-  api.getResumeLibraryCounts
-    .mockReturnValueOnce(counts.promise)
-    .mockResolvedValueOnce({ ...zero, all: 2, roots: 2 })
-
-  api.getResumeLibraryPage
-    .mockReturnValueOnce(second.promise)
-    .mockResolvedValueOnce([page[1], last])
-
-  await state().loadLibraryPage()
-
-  const old = state().loadLibraryCounts()
-  const next = state().loadLibraryPage(2)
-
-  counts.resolve({ ...zero, all: 2, roots: 2 })
-  await old
-  second.resolve([])
-  await next
-  expect(state().libraryItems).toEqual([page[1], last])
-  expect(state().libraryTotal).toBe(2)
-})
-
-test('重新核对空页时换号又切回，不得用旧统计再读新账户的页面', async () => {
-  const { zero } = pagedCloud()
-  const counts = deferred<unknown>()
-
-  await state().loadLibraryPage()
-  api.getResumeLibraryCounts.mockReturnValueOnce(counts.promise)
-  api.getResumeLibraryPage.mockResolvedValueOnce([])
-
-  const next = state().loadLibraryPage(2)
-
-  await vi.waitFor(() =>
-    expect(api.getResumeLibraryCounts).toHaveBeenCalledTimes(2),
-  )
-
-  login('other')
-  login('owner')
-  counts.resolve({ ...zero, all: 2, roots: 2 })
-  await next
-  expect(api.getResumeLibraryPage).toHaveBeenCalledTimes(3)
-
-  expect(state()).toMatchObject({
-    libraryItems: [],
-    libraryTotal: null,
-    libraryCounts: null,
-  })
-})
-
-test('过期搜索响应不得覆盖较新的搜索，切分类丢弃旧错误，切号重置全部条件', async () => {
-  const { page, last } = pagedCloud()
-
-  await state().loadLibraryPage()
-
-  api.getResumeLibraryCounts.mockResolvedValue({
-    all: 3,
-    roots: 1,
-    variants: 2,
-    readyVariants: 2,
-    pending: 0,
-  })
-
-  const delayed = deferred<unknown>()
-
-  api.getResumeLibraryPage
-    .mockReturnValueOnce(delayed.promise)
-    .mockResolvedValueOnce([last])
-    .mockRejectedValueOnce(Error('分类失败'))
-
-  const old = state().setLibraryQuery('前端')
-
-  state().setLibrarySearchInput('末页')
-  await state().setLibraryQuery('末页')
-  delayed.resolve(page)
-  await old
-  expect(state().libraryItems).toEqual([last])
-  state().setLibraryFilter('variants')
-  await vi.waitFor(() => expect(state().libraryError).toBe('分类失败'))
-  expect(state().libraryItems).toEqual([])
-  login('new-owner')
-  login('owner')
-
-  expect(state()).toMatchObject({
-    librarySearchInput: '',
-    libraryQuery: '',
-    filterMode: 'all',
-    libraryFailedPage: null,
-    libraryError: null,
-    libraryTotal: null,
-  })
-})
-
-test('同一查询刷新失败仍可查看上次结果，重试读取原页', async () => {
-  const { page } = pagedCloud()
-
-  await state().loadLibraryPage()
-  api.getResumeLibraryPage.mockRejectedValueOnce(Error('刷新失败'))
-  await state().refreshLibrary()
-
-  expect(state()).toMatchObject({
-    libraryItems: page,
-    libraryPage: 1,
-    libraryError: '刷新失败',
-    libraryFailedPage: 1,
-  })
-})
-
-test('翻页中订阅就绪并重新核对时，保留用户请求的第二页，较早的响应失效', async () => {
-  const { page, last } = pagedCloud()
-  const stale = deferred<unknown>()
-
-  await state().loadLibraryPage()
-
-  api.getResumeLibraryPage
-    .mockReturnValueOnce(stale.promise)
-    .mockResolvedValueOnce(page)
-    .mockResolvedValueOnce([last])
-
-  const request = state().loadLibraryPage(2)
-
-  await state().refreshLibrary()
-  stale.resolve([])
-  await request
-
-  expect(state()).toMatchObject({
-    libraryPage: 2,
-    libraryItems: [last],
-    libraryLoading: false,
-  })
-})
-
-test('强制刷新候选列表会取消先前读取，不提前结束新请求的加载状态', async () => {
-  const old = deferred<(typeof cloud)[]>()
-  const current = deferred<(typeof cloud)[]>()
-
-  api.getResumeLibraryOptionsPage
-    .mockReturnValueOnce(old.promise)
-    .mockReturnValueOnce(current.promise)
-
-  const first = state().loadLibraryOptions()
-
-  await vi.waitFor(() =>
-    expect(api.getResumeLibraryOptionsPage).toHaveBeenCalledTimes(1),
-  )
-
-  const refresh = state().loadLibraryOptions(true)
-
-  await first
-  expect(state().libraryOptionsLoading).toBe(true)
-  expect(state().libraryOptionsError).toBeNull()
-  old.resolve([cloud])
-  current.resolve([{ ...cloud, display_name: '新名称' }])
-  await refresh
-
-  expect(
-    state().libraryOptions.find((item) => item.resume_id === cloud.resume_id)
-      ?.display_name,
-  ).toBe('新名称')
-})
-
-test.each(['cloud', 'local'])(
-  '任务弹窗单侧 %s 断线仍展示先到的另一侧，只读取待处理摘要',
-  async (side) => {
-    const remote = { ...pending, isOffline: false }
-    const offline = { ...pending, resume_id: 'local-1', isOffline: true }
-    const hold = deferred<unknown>()
-
-    api.getOfflineResumeLibraryIndex.mockResolvedValue({ pending: ['local-1'] })
-    api.getOfflineResumeSummariesByIds.mockResolvedValue([offline])
-    api.getResumeLibraryPage.mockResolvedValue([remote])
-
-    const failed =
-      side === 'cloud'
-        ? api.getResumeLibraryPage
-        : api.getOfflineResumeSummariesByIds
-
-    failed.mockReturnValueOnce(hold.promise)
-
-    const loading = state().loadLibraryPendingItems()
-
-    await vi.waitFor(() =>
-      expect(state().libraryPendingItems).toEqual(
-        side === 'cloud' ? [offline] : [remote],
-      ),
-    )
-
-    hold.reject(Error('断线'))
-    await loading
-    expect(state().libraryPendingError).toBe('断线')
-    await state().loadLibraryPendingItems(true)
-    expect(state().libraryPendingItems).toHaveLength(2)
-    expect(state().libraryPendingError).toBeNull()
-    expect(api.getResumeLibraryPage).toHaveBeenCalledWith('owner', 'pending', 0)
-    expect(api.getResumeLibraryOptionsPage).not.toHaveBeenCalled()
-  },
-)
-
-test('任务摘要读取中切换账户再返回，旧任务和标题不被重新展示', async () => {
-  const previous = deferred<unknown>()
-
-  api.getResumeLibraryPage.mockReturnValueOnce(previous.promise)
-
-  const loading = state().loadLibraryPendingItems()
-
-  await vi.waitFor(() =>
-    expect(api.getResumeLibraryPage).toHaveBeenCalledOnce(),
-  )
-
-  login('other')
-  login('owner')
-  previous.resolve([pending])
-  await loading
-  expect(state().libraryPendingItems).toEqual([])
-  expect(state().libraryParents).toEqual({})
-})
-
-test('本地候选读取中同步完成，成功与实际缺失的简历不能被迟到快照还原', async () => {
-  const previous = deferred<unknown>()
-  const missing = { ...local, resume_id: 'local-missing' }
-  const keep = { ...local, resume_id: 'local-keep' }
-  const rows = [local, missing, keep]
-  const ids = rows.map((item) => item.resume_id)
-
-  api.getOfflineResumeLibraryIndex.mockResolvedValue({ all: ids, pending: [] })
-  api.getOfflineResumeSummariesByIds.mockReturnValueOnce(previous.promise)
-
-  const loading = state().loadLibraryOfflineOptions()
-
-  await vi.waitFor(() =>
-    expect(api.getOfflineResumeSummariesByIds).toHaveBeenCalledOnce(),
-  )
-
-  store.setState({
-    showSyncDialog: true,
-    offlineResumes: rows,
-    libraryItems: rows,
-  })
-
-  state().removeSyncedResumes([local.resume_id], [missing.resume_id])
-  await state().invalidateLibrary()
-  previous.resolve(rows)
-  await loading
-  expect(state().offlineResumes).toEqual([keep])
-  expect(state().libraryItems).toEqual([keep])
-  state().removeSyncedResumes([], [keep.resume_id])
-  expect(state().showSyncDialog).toBe(true)
-  expect(state().offlineResumes).toEqual([])
+  expect(result.pages[0].items[0].display_name).toBe('保存后的名字')
 })

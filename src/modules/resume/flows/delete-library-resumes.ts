@@ -1,14 +1,12 @@
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
-import type { DraftRemoval } from '@/modules/resume/contracts/variant-draft'
-import { reserveDeletions } from '@/modules/resume/library/store/actions/delete-resumes'
 import { toast } from 'sonner'
 import library from '@/modules/resume/library/store'
 import current from '@/modules/resume/store/current'
 import { useJobContextStore } from '@/modules/tracker/store/job-context'
 
 export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
-  const { libraryGeneration, libraryAccountId } = library.getState()
+  const { libraryAccountId } = library.getState()
 
   const ids = targets
     .filter(({ id }) => !isOfflineResumeId(id))
@@ -22,7 +20,7 @@ export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
 
   const impact = await readResumeDeletionImpact(libraryAccountId, ids)
 
-  if (libraryGeneration !== library.getState().libraryGeneration)
+  if (libraryAccountId !== library.getState().libraryAccountId)
     throw new Error('登录状态已改变，请重新选择简历。')
   if (targets.length === ids.length && !impact.size)
     throw new Error('简历已不存在或暂不可删除，请刷新后核对。')
@@ -52,10 +50,9 @@ export async function prepareLibraryDeletion(targets: ResumeDeletionTarget[]) {
     .join('')
 
   return {
-    targets: targets.map((target) => ({
-      ...target,
-      impact: impact.get(target.id),
-    })),
+    targets: targets.filter(
+      ({ id }) => isOfflineResumeId(id) || impact.has(id),
+    ),
     consequence,
   }
 }
@@ -64,13 +61,12 @@ export async function deleteLibraryResumes(
   targets: ResumeDeletionTarget[],
   showProgress = false,
 ) {
-  const { libraryGeneration, libraryAccountId, deleteResumes } =
-    library.getState()
+  const { libraryAccountId, deleteResumes } = library.getState()
 
   const { context: job } = useJobContextStore.getState()
 
   const sameVisit = () =>
-    library.getState().libraryGeneration === libraryGeneration &&
+    library.getState().libraryAccountId === libraryAccountId &&
     useJobContextStore.getState().context === job
 
   const notice = showProgress ? toast.loading('正在删除简历…') : undefined
@@ -80,7 +76,7 @@ export async function deleteLibraryResumes(
     const active = current.getState()
 
     if (
-      library.getState().libraryGeneration === libraryGeneration &&
+      library.getState().libraryAccountId === libraryAccountId &&
       active.resumeId &&
       result.removed.includes(active.resumeId)
     )
@@ -119,54 +115,4 @@ export async function deleteLibraryResumes(
   } finally {
     if (notice !== undefined) toast.dismiss(notice)
   }
-}
-
-export async function discardLibraryDraft(target: DraftRemoval) {
-  const { libraryGeneration, libraryAccountId } = library.getState()
-
-  function assertCurrent() {
-    if (
-      libraryGeneration !== library.getState().libraryGeneration ||
-      (target.ownerId && target.ownerId !== libraryAccountId)
-    )
-      throw new Error('登录状态已改变，请重新选择草稿。')
-  }
-
-  assertCurrent()
-
-  const { reserved, release } = reserveDeletions(
-    library.setState,
-    library.getState,
-    [target.draftId],
-  )
-
-  if (!reserved.size) throw new Error('岗位副本正在更新，请稍后重试。')
-
-  try {
-    if (isOfflineResumeId(target.draftId)) {
-      const { deleteOfflineDraftVariant } =
-        await import('@/modules/resume/adapters/indexeddb/variants')
-
-      assertCurrent()
-      await deleteOfflineDraftVariant(target)
-    } else {
-      const { deleteDraftVariant } =
-        await import('@/modules/resume/adapters/supabase/cloud-drafts')
-
-      assertCurrent()
-      await deleteDraftVariant(target)
-    }
-  } finally {
-    release()
-  }
-
-  // 删除回声可能在释放锁前到达。两处丢弃入口都按真实成功结果刷新一次。
-  if (library.getState().libraryGeneration === libraryGeneration)
-    await library
-      .getState()
-      .invalidateLibrary()
-      .catch(() => {
-        if (library.getState().libraryGeneration === libraryGeneration)
-          toast.error('草稿已丢弃，简历列表刷新失败，请重新加载。')
-      })
 }

@@ -1,6 +1,6 @@
+import { workspaceQueryClient } from '@/lib/data/query-client'
 // @vitest-environment jsdom
 import { load, save } from './draft-storage'
-import { DraftChanged } from '@/modules/resume/creation/adapters/drafts'
 import {
   act,
   cleanup,
@@ -21,8 +21,6 @@ import { CreationJob } from '../components/job-step'
 const { library, job, catalog, info } = vi.hoisted(() => ({
   library: {
     libraryAccountId: 'user',
-    libraryOptionsError: null as string | null,
-    libraryOptionsLoading: false,
     libraryOptions: [
       {
         resume_id: 'r',
@@ -58,6 +56,19 @@ vi.mock('@/modules/tracker/store/job-context', () => ({
     select({ context: job }),
 }))
 
+vi.mock('@/modules/resume/library/store/library/queries', () => ({
+  libraryQuery: (_owner: unknown, _filter: unknown, search: string) => ({
+    queryKey: ['jobs', search],
+    initialPageParam: 0,
+    getNextPageParam: () => undefined,
+    queryFn: async () => {
+      await library.loadLibraryOptions()
+
+      return { items: search === 'missing' ? [] : library.libraryOptions }
+    },
+  }),
+}))
+
 vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign((select: (s: object) => unknown) => select(library), {
     getState: () => library,
@@ -79,6 +90,7 @@ const state = store.getState
 const draft = () => state().draft
 
 beforeEach(async () => {
+  workspaceQueryClient.clear()
   vi.clearAllMocks()
   await state().load('user')
   await state().discard()
@@ -162,18 +174,7 @@ test('无匹配段落可追加到自我评价，教育背景可选学历但不�
   expect(draft().content?.edu_background.items[0].degree).toBe('本科')
   expect(screen.queryByRole('combobox', { name: /移动第/ })).toBeNull()
 
-  act(() =>
-    state().patch({
-      creation: {
-        operationId: 'pending',
-        displayName: '已提交',
-        mode: 'local',
-        submitted: true,
-      },
-    }),
-  )
-
-  expect(screen.getByLabelText('学校')).toBeDisabled()
+  expect(screen.getByLabelText('学校')).toBeEnabled()
 })
 
 const item = {
@@ -257,15 +258,15 @@ test.each([true, false])(
     catalog.getTemplateCatalogEntry
       .mockRejectedValueOnce(new Error('请求失败'))
       .mockResolvedValueOnce({
+        listed: true,
         item: { ...item, currentVersion: matches ? 1 : 2 },
       })
 
     showPicker()
     await click('重试加载模板')
 
-    expect(catalog.getTemplateCatalogEntry).toHaveBeenLastCalledWith('one', {
-      force: true,
-    })
+    expect(catalog.getTemplateCatalogEntry).toHaveBeenCalledTimes(2)
+    expect(catalog.getTemplateCatalogEntry).toHaveBeenLastCalledWith('one')
 
     if (matches) await screen.findByText('此示例暂未提供预览')
     else await screen.findByText('找不到所选版本的预览。')
@@ -277,7 +278,7 @@ test.each([true, false])(
 test('按岗位改写排除生成中和失败的副本，岗位缺少描述时保留选择器', async () => {
   const close = vi.fn()
 
-  library.libraryOptionsError = '失败'
+  library.loadLibraryOptions.mockRejectedValueOnce(new Error('暂时离线'))
 
   const { rerender } = render(
     <MemoryRouter>
@@ -286,17 +287,17 @@ test('按岗位改写排除生成中和失败的副本，岗位缺少描述时�
   )
 
   await click('重新加载')
-  expect(library.loadLibraryOptions).toHaveBeenCalledWith(true)
+  await screen.findByText('开发简历')
+  expect(library.loadLibraryOptions).toHaveBeenCalledTimes(2)
   expect(screen.queryByText('生成中')).toBeNull()
   expect(screen.queryByText('失败副本')).toBeNull()
   await enter('搜索简历', 'missing')
-  expect(screen.queryByText('开发简历')).toBeNull()
+  await waitFor(() => expect(screen.queryByText('开发简历')).toBeNull())
   await enter('搜索简历', ' react ')
   await click(/开发简历/)
   expect(info).toHaveBeenCalledWith('请先在岗位中补充职位描述')
   expect(close).not.toHaveBeenCalled()
   job.jdText = '开发'
-  library.libraryOptionsError = null
 
   rerender(
     <MemoryRouter>
@@ -352,20 +353,13 @@ test('切换账户读取失败后不泄露旧文或覆盖未读草稿，重读�
   expect(state().saveError).toBeNull()
 })
 
-test('其他窗口修改草稿后，当前窗口不能用旧修订保存或清空草稿', async () => {
+test('再次编辑会保存最新内容并开始新的创建操作', async () => {
+  await state().persist({ operationId: 'first' })
+  state().patch({ sourceText: '更新后的原文' })
   await state().persist()
-  save.mockRejectedValueOnce(new DraftChanged())
+  expect(draft().operationId).toBeUndefined()
 
-  await expect(
-    state().persist({ sourceText: '旧窗口' }),
-  ).rejects.toBeInstanceOf(DraftChanged)
-
-  expect(state().ready).toBe(false)
-  expect(state().loadError).toContain('其他窗口修改')
-  save.mockClear()
-  await expect(state().discard()).rejects.toThrow('草稿尚未读取成功')
-  expect(save).not.toHaveBeenCalled()
-  load.mockResolvedValueOnce({ ...draft(), sourceText: '其他窗口保存的版本' })
-  await state().load('user')
-  expect(draft().sourceText).toBe('其他窗口保存的版本')
+  expect(save.mock.calls.at(-1)?.[1]).toMatchObject({
+    sourceText: '更新后的原文',
+  })
 })

@@ -17,7 +17,6 @@ const remove = vi.fn()
 const query = vi.fn()
 
 const store = create<{
-  libraryGeneration: number
   librarySearchInput: string
   libraryQuery: string
   filterMode: string
@@ -26,7 +25,6 @@ const store = create<{
   setLibraryQuery: typeof query
   setLibrarySearchInput: (value: string) => void
 }>((set) => ({
-  libraryGeneration: 1,
   librarySearchInput: '',
   libraryQuery: '',
   filterMode: 'all',
@@ -97,7 +95,7 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   expect(result.current.selection).toBeNull()
 })
 
-test('删除结果未知时保留选择与确认框，切换账户后清理', async () => {
+test('删除结果未知时保留选择与确认框，切换分类后清理', async () => {
   const { result } = selected()
 
   remove.mockRejectedValueOnce(Error('offline'))
@@ -106,7 +104,7 @@ test('删除结果未知时保留选择与确认框，切换账户后清理', as
   expect(result.current.selection?.size).toBe(2)
   expect(result.current.open).toBe(true)
   expect(result.current.busy).toBe(false)
-  act(() => store.setState({ libraryGeneration: 2 }))
+  act(() => store.setState({ filterMode: 'roots' }))
   expect(result.current.open).toBe(false)
   expect(result.current.rows).toHaveLength(0)
 })

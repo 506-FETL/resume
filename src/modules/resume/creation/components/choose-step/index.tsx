@@ -76,7 +76,7 @@ export function CreationChoices({
   async function replaceDraft() {
     const state = useCreationDraftStore.getState()
 
-    if (!pending || state.draft !== draft || draft.creation) return
+    if (!pending || state.draft !== draft) return
 
     returnFocusRef.current = headingRef.current
 
@@ -95,31 +95,21 @@ export function CreationChoices({
         <Item variant='muted' size='sm' className='rounded-lg'>
           <ItemContent className='min-w-24'>
             <ItemTitle>
-              {draft.creation
-                ? '上次创建尚未完成'
-                : draft.sourceText
-                  ? '有一份导入草稿'
-                  : '有一份未完成的简历'}
+              {draft.sourceText ? '有一份导入草稿' : '有一份未完成的简历'}
             </ItemTitle>
           </ItemContent>
           <ItemActions>
             <Button size='sm' variant='outline' onClick={() => go(next)}>
-              {draft.creation
-                ? '确认创建结果'
-                : draft.sourceText
-                  ? '继续导入'
-                  : '继续创建'}
+              {draft.sourceText ? '继续导入' : '继续创建'}
             </Button>
-            {!draft.creation && (
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                aria-label='清除草稿'
-                onClick={(event) => confirm('discard', event.currentTarget)}
-              >
-                <X aria-hidden />
-              </Button>
-            )}
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              aria-label='清除草稿'
+              onClick={(event) => confirm('discard', event.currentTarget)}
+            >
+              <X aria-hidden />
+            </Button>
           </ItemActions>
         </Item>
       )}
@@ -134,7 +124,6 @@ export function CreationChoices({
                 'group/choice relative h-auto min-h-21 min-w-0 justify-start gap-3 rounded-xl bg-muted/20 p-3 text-left whitespace-normal shadow-none hover:border-foreground/30 hover:bg-muted/50 sm:min-h-39 sm:flex-col sm:items-start sm:p-4',
                 reduced && 'transition-none',
               )}
-              disabled={Boolean(draft.creation)}
               onClick={(event) =>
                 next !== 'choose' && step !== 'job'
                   ? confirm(step, event.currentTarget)

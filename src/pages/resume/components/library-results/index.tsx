@@ -33,16 +33,20 @@ export function LibraryResults(props: Parameters<typeof Results>[0]) {
   return (
     <ErrorBoundary
       resetKeys={[props.resumes.length > 0]}
-      fallbackRender={({ resetErrorBoundary }) => (
+      fallback={
         <div className='flex flex-1 flex-col items-center justify-center gap-3'>
           <p role='alert' className='text-sm text-muted-foreground'>
             暂时无法加载简历列表
           </p>
-          <Button variant='outline' size='sm' onClick={resetErrorBoundary}>
-            重试
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => window.location.reload()}
+          >
+            刷新页面
           </Button>
         </div>
-      )}
+      }
     >
       <Results {...props} />
     </ErrorBoundary>
@@ -72,14 +76,12 @@ function Results({
 }) {
   const {
     syncingIds,
-    libraryGeneration,
     setLibrarySearchInput,
     setLibraryQuery,
     setLibraryFilter,
   } = useResumeListStore(
     useShallow((s) => ({
       syncingIds: s.syncingIds,
-      libraryGeneration: s.libraryGeneration,
       setLibrarySearchInput: s.setLibrarySearchInput,
       setLibraryQuery: s.setLibraryQuery,
       setLibraryFilter: s.setLibraryFilter,
@@ -91,20 +93,13 @@ function Results({
   const emptyLibrary = isValidElement(emptyView)
 
   // 搜索、排序和实时更新都能让卡片退出当前页，编辑会话不能随卡片卸载。
-  const [editing, setEditing] = useState<{
-    resume: ResumeItem
-    generation: number
-  }>()
-
+  const [editing, setEditing] = useState<ResumeItem>()
   const [editOpen, setEditOpen] = useState(false)
 
-  const edit = useCallback(
-    (resume: ResumeItem) => {
-      setEditing({ resume, generation: libraryGeneration })
-      setEditOpen(true)
-    },
-    [libraryGeneration],
-  )
+  const edit = useCallback((resume: ResumeItem) => {
+    setEditing(resume)
+    setEditOpen(true)
+  }, [])
 
   const focusResults = useCallback(
     () =>
@@ -260,7 +255,7 @@ function Results({
           )}
         </AnimatePresence>
       </div>
-      {ResumeCard && editing && editing.generation === libraryGeneration && (
+      {ResumeCard && editing && (
         <ResumeCard.Dialog
           loadingTitle='编辑信息'
           open={editOpen}
@@ -271,7 +266,7 @@ function Results({
               action='编辑信息'
               open={editOpen}
               onOpenChange={setEditOpen}
-              resume={editing.resume}
+              resume={editing}
               onCloseAutoFocus={(event) => {
                 if (opener?.isConnected && !opener.closest('[inert]')) return
 

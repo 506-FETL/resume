@@ -61,11 +61,11 @@ describe('创建简历的入口和草稿', () => {
     expect(state().draft.sourceText).toBe('张三')
 
     state().patch({
-      creation: {
-        operationId: 'existing',
-        displayName: '已提交',
-        mode: 'local',
-        submitted: true,
+      operationId: 'existing',
+      selectedTemplate: {
+        name: '模板',
+        template: { templateId: 'style', templateVersion: 1 },
+        example: { exampleId: 'one', version: 1 },
       },
     })
 
@@ -73,6 +73,6 @@ describe('创建简历的入口和草稿', () => {
     expect(state().step).toBe('choose')
     openCreationEntry('resume')
     expect(state().step).toBe('details')
-    expect(state().draft.creation?.operationId).toBe('existing')
+    expect(state().draft.operationId).toBe('existing')
   })
 })

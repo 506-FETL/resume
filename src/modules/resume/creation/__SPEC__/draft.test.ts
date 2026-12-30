@@ -4,7 +4,6 @@ import {
   creationName,
   importedVisibility,
   importReady,
-  mergeTemplateOptions,
   resumeDraftStep,
 } from '../utils'
 import {
@@ -12,7 +11,6 @@ import {
   parseResumeText,
 } from '@/modules/import/domain/parse'
 import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
-import type { TemplateCatalogItem } from '@/modules/template/adapters/source/types'
 
 const empty: ImportDraft = {
   displayName: '',
@@ -51,11 +49,11 @@ test('恢复创建向导时按已保存内容回到对应步骤，不跳过导�
   expect(
     resumeDraftStep({
       ...review,
-      creation: {
-        operationId: 'retry',
-        mode: 'local',
-        displayName: '研发简历',
-        submitted: true,
+      operationId: 'existing',
+      selectedTemplate: {
+        name: '模板',
+        template: { templateId: 'style', templateVersion: 1 },
+        example: { exampleId: 'one', version: 1 },
       },
     }),
   ).toBe('details')
@@ -97,53 +95,4 @@ test('导入仅显示有内容的栏目，空富文本和隐藏标签不算内�
     honors_certificates: false,
     hobbies: false,
   })
-})
-
-const example = { exampleId: 'graduate', version: 1 }
-
-function template(
-  templateId: string,
-  currentVersion: number,
-): TemplateCatalogItem {
-  return {
-    schemaVersion: 3,
-    renderContract: 'declarative-page@1',
-    previews: [],
-    templateId,
-    name: templateId,
-    description: '',
-    currentVersion,
-    category: { style: '简约', layout: '单栏' },
-    defaultExample: example,
-    examples: [],
-  }
-}
-
-test('恢复指定模板后迟到的目录页不能覆盖已选版本，其他模板仍可刷新或新增', () => {
-  const selected = {
-    template: { templateId: 'classic', templateVersion: 3 },
-    name: '经典',
-    example,
-  }
-
-  const current = [template('classic', 3), template('simple', 1)]
-
-  const incoming = [
-    template('classic', 2),
-    template('simple', 2),
-    template('new', 1),
-  ]
-
-  expect(mergeTemplateOptions(current, incoming, selected)).toEqual([
-    current[0],
-    incoming[1],
-    incoming[2],
-  ])
-
-  expect(mergeTemplateOptions(current, incoming)).toEqual(incoming)
-  expect(current[0].currentVersion).toBe(3)
-
-  expect(resumeDraftStep({ ...empty, selectedTemplate: selected })).toBe(
-    'details',
-  )
 })

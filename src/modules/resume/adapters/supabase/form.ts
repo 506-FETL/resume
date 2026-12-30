@@ -2,11 +2,6 @@ import { resumeChanges } from '@/modules/resume/application/changes'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { ResumeLabel } from '../../contracts/label'
-import type {
-  TransferInsertStage,
-  TransferMode,
-} from '../../contracts/offline-record'
-import { TransferConflict, TransferRejected } from '../../domain/transfer'
 import {
   DEFAULT_ORDER,
   FORM_DATA_KEYS,
@@ -17,13 +12,8 @@ import type { ResumeAppearanceConfig } from '../../contracts/schema/config/appea
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import supabase from '@/lib/transport/supabase/client'
 import { readSessionOwner } from '@/lib/transport/supabase/session'
-import {
-  RENDER_FIELDS,
-  RESUME_PERSISTED_FIELDS,
-} from '../../contracts/persisted-fields'
-import { migrateOrder } from '../../contracts/schema/legacy-fields'
+import { RENDER_FIELDS } from '../../contracts/persisted-fields'
 import type { VariantPersistedFields } from '../../contracts/schema/variant/types'
-import isEqual from 'es-toolkit/compat/isEqual'
 
 type OfflineUploadInfo = {
   display_name: string
@@ -33,20 +23,9 @@ type OfflineUploadInfo = {
 type SyncUpload = {
   resumeId: string
   expectedOwner: string
-  mode?: TransferMode
-  recordInsert?: (stage: TransferInsertStage) => Promise<void>
-  assertCurrent?: () => void
 }
 
 type AnalysisUpload = { forAnalysis: true; expectedOwner: string }
-
-const transferColumns = [
-  'resume_id',
-  'user_id',
-  'display_name',
-  'description',
-  ...RESUME_PERSISTED_FIELDS,
-]
 
 function uploadFields(
   resumeData: Record<string, unknown>,
@@ -63,7 +42,7 @@ function uploadFields(
     description: info.description,
   }
 
-  // 身份和派生关系只能来自已核对的预留记录，不能被旧正文中的同名键覆盖。
+  // 旧正文不能覆盖账号、编号和派生关系。
   for (const key of RENDER_FIELDS) {
     if (resumeData[key] !== undefined) fields[key] = resumeData[key]
   }
@@ -80,66 +59,6 @@ function uploadFields(
   }
 
   return fields
-}
-
-async function readTarget(sync: SyncUpload) {
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select(transferColumns.join(','))
-    .eq('user_id', sync.expectedOwner)
-    .eq('resume_id', sync.resumeId)
-    .maybeSingle<Record<string, unknown>>()
-
-  if (error) throw error
-
-  return data
-}
-
-function matchTarget(
-  fields: Record<string, unknown>,
-  sync: SyncUpload,
-  data: Record<string, unknown> | null,
-) {
-  if (data === null) {
-    if (sync.mode === 'existing') throw new TransferConflict('missing')
-
-    return null
-  }
-
-  if (typeof data !== 'object' || Array.isArray(data))
-    throw new Error('未能核实云端简历，请重试')
-
-  for (const key of transferColumns) {
-    const actual = data[key]
-    const expected = fields[key]
-
-    // 初始建表脚本给缺少 order 的旧稿补入了 camelCase 的 12 项默认顺序。
-    if (key === 'order' && expected === undefined) {
-      if (
-        !Array.isArray(actual) ||
-        actual.some((value) => typeof value !== 'string') ||
-        !isEqual(migrateOrder(actual), DEFAULT_ORDER)
-      )
-        throw new TransferConflict()
-
-      continue
-    }
-
-    if (!isEqual(actual ?? null, expected ?? null)) throw new TransferConflict()
-  }
-
-  return { resume_id: sync.resumeId }
-}
-
-async function rejectInsert(sync: SyncUpload, error: unknown): Promise<never> {
-  await sync.recordInsert?.('rejected')
-
-  throw new TransferRejected(
-    error instanceof Error ? error.message : '简历未能上传',
-    {
-      cause: error,
-    },
-  )
 }
 
 export function uploadOfflineResumeToCloud(
@@ -177,66 +96,30 @@ export async function uploadOfflineResumeToCloud(
 
   const payload = uploadFields(resumeData, info, type, user.id, sync)
 
-  if (sync) {
-    // 新预留的 UUID 直接插入。只有重试才需要核对上次结果，不能补建已经删除的目标。
-    if (sync.mode !== 'create') {
-      const row = await readTarget(sync)
+  if (sync && payload.order === undefined) payload.order = DEFAULT_ORDER
 
-      if (row?.resume_id === sync.resumeId && sync.mode === 'retry')
-        await sync.recordInsert?.('existing')
-
-      const existing = matchTarget(payload, sync, row)
-
-      if (existing) return existing
-      if ((await readSessionOwner())?.id !== user.id)
-        throw new Error('登录状态已改变')
-    }
-
-    sync.assertCurrent?.()
-    await sync.recordInsert?.('sending')
-
-    try {
-      sync.assertCurrent?.()
-    } catch (error) {
-      // 预留提交期间进入编辑或切号，此刻还没有发出插入请求。
-      return rejectInsert(sync, error)
-    }
-  }
-
-  const { data, error, status } = await supabase
+  const { data, error } = await supabase
     .from('resume_config')
-    .insert(
-      sync && payload.order === undefined
-        ? { ...payload, order: DEFAULT_ORDER }
-        : payload,
-    )
+    .insert(payload)
     .select(returning)
     .single()
     .overrideTypes<ResumeLabel & Record<string, unknown>, { merge: false }>()
 
   if (error) {
-    if (sync) {
-      // 鉴权失败时读回也会被拒，下次主动重试先核对原编号。
-      if (status === 401 || status === 403) return rejectInsert(sync, error)
+    // 唯一键冲突可能是上一次同步已成功，只核对本人名下的目标编号。
+    if (sync && error.code === '23505') {
+      const existing = await supabase
+        .from('resume_config')
+        .select('resume_id')
+        .eq('user_id', user.id)
+        .eq('resume_id', sync.resumeId)
+        .maybeSingle()
 
-      const row = await readTarget(sync).catch((readError: unknown) => {
-        // 复查中断不改变明确拒绝的回执，重试仍须先核对原编号。
-        if (status === 400) return rejectInsert(sync, error)
-
-        throw readError
-      })
-
-      const existing = matchTarget(payload, sync, row)
-
-      if (existing) return existing
-      if (status === 400) return rejectInsert(sync, error)
+      if (existing.data?.resume_id === sync.resumeId) return existing.data
     }
 
     throw error
   }
-
-  if (sync && data?.resume_id !== sync.resumeId)
-    throw new Error('同步目标不一致，请重试')
 
   resumeChanges.publish(user.id, 'created')
   notifyResumeReadChanged(data.resume_id)

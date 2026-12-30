@@ -24,14 +24,7 @@ import { openCreationEntry, prepareProfileDraft } from './profile'
 const loadServices = loadComponent(
   () => import('./creation-services'),
   'creationServices',
-  'creation-services',
 )
-
-interface CreationTargetError {
-  message: string
-  label: string
-  path: string
-}
 
 export function useCreationFlow({
   open,
@@ -51,30 +44,18 @@ export function useCreationFlow({
   setCreating: Dispatch<SetStateAction<boolean>>
 }) {
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
-  const accountRevision = useUserStore((state) => state.accountRevision)
   const scope = preparationScope(userId)
   const navigate = useNavigate()
   const [routeParams] = useSearchParams()
   const routeJobId = routeParams.get('jobId') || null
-  const [error, setError] = useState<string | CreationTargetError | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [importStage, setImportStage] = useState<ImportStage | null>(null)
   const reading = importStage !== null
   const abortRef = useRef<AbortController | null>(null)
-  const mountedRef = useRef(true)
   const sessionRef = useRef(0)
 
-  useLayoutEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-      abortRef.current?.abort()
-    }
-  }, [])
-
   const loadDraft = useCallback(async () => {
-    if (!open || useUserStore.getState().accountRevision !== accountRevision)
-      return
+    if (!open) return
 
     const session = sessionRef.current
     const state = useCreationDraftStore.getState()
@@ -82,18 +63,10 @@ export function useCreationFlow({
     state.setStep('choose')
     await state.load(scope)
 
-    if (
-      mountedRef.current &&
-      sessionRef.current === session &&
-      useUserStore.getState().accountRevision === accountRevision &&
-      useCreationDraftStore.getState().scope === scope
-    )
-      openCreationEntry(entry)
-  }, [open, entry, scope, accountRevision])
+    if (sessionRef.current === session) openCreationEntry(entry)
+  }, [open, entry, scope])
 
   useLayoutEffect(() => {
-    sessionRef.current += 1
-    abortRef.current?.abort()
     setImportStage(null)
     setCreating(false)
     setError(null)
@@ -103,17 +76,21 @@ export function useCreationFlow({
       loadServices().catch(backgroundFailure.script)
       loadDraft()
     }
+
+    return () => {
+      sessionRef.current += 1
+      abortRef.current?.abort()
+    }
   }, [open, loadDraft, setCreating, routeJobId])
 
   async function importSource(allowOnline: boolean, file?: File) {
     const state = useCreationDraftStore.getState()
 
-    if (!state.ready || state.draft.creation || state.scope !== scope) return
+    if (!state.ready || state.scope !== scope) return
 
     abortRef.current?.abort()
 
     const controller = new AbortController()
-    const session = sessionRef.current
     const originalText = state.draft.sourceText
 
     abortRef.current = controller
@@ -121,15 +98,10 @@ export function useCreationFlow({
     setError(null)
 
     const sameAccount = () =>
-      useUserStore.getState().accountRevision === accountRevision &&
       (useUserStore.getState().currentUser?.id ?? null) === userId
 
     const isCurrent = () =>
-      mountedRef.current &&
       !controller.signal.aborted &&
-      abortRef.current === controller &&
-      session === sessionRef.current &&
-      useCreationDraftStore.getState().scope === scope &&
       sameAccount() &&
       useCreationDraftStore.getState().draft.sourceText === originalText
 
@@ -143,7 +115,7 @@ export function useCreationFlow({
         )
 
         if (!isCurrent()) return
-        if (!files) throw new Error('备份还原功能加载失败，请重新选择文件。')
+        if (!files) throw new Error('备份还原功能加载失败，请刷新页面。')
 
         const item = await files.restoreBackup(file, controller.signal, () => {
           restoreState = 'saved'
@@ -215,8 +187,7 @@ export function useCreationFlow({
             restoreState === 'opened' ? 'on-next-visit' : undefined,
           )
 
-      if (abortRef.current === controller && mountedRef.current)
-        setImportStage(null)
+      if (!controller.signal.aborted) setImportStage(null)
     }
   }
 
@@ -229,10 +200,7 @@ export function useCreationFlow({
     if (!open || state.scope !== scope || !state.ready) return
 
     const isCurrent = () =>
-      mountedRef.current &&
       sessionRef.current === session &&
-      useCreationDraftStore.getState().scope === scope &&
-      useUserStore.getState().accountRevision === accountRevision &&
       (useUserStore.getState().currentUser?.id ?? null) === userId
 
     setCreating(true)
@@ -260,19 +228,7 @@ export function useCreationFlow({
         isCurrent,
       })
 
-      if (!isCurrent() || outcome.status === 'cancelled') return
-      if (outcome.status === 'different-job') {
-        setError({
-          message: outcome.message,
-          label: outcome.jobId ? '返回原岗位' : '前往简历库',
-          path: outcome.jobId
-            ? services.jobContextUrl('/resume', outcome.jobId)
-            : '/resume',
-        })
-
-        return
-      }
-      if (outcome.status !== 'created') throw outcome.reason
+      if (!isCurrent() || !outcome) return
 
       const { result } = outcome
 
@@ -298,39 +254,10 @@ export function useCreationFlow({
     }
   }
 
-  async function endOperation(operationId: string) {
-    const state = useCreationDraftStore.getState()
-
-    if (
-      !open ||
-      creating ||
-      !state.ready ||
-      state.scope !== scope ||
-      state.draft.creation?.operationId !== operationId ||
-      useUserStore.getState().accountRevision !== accountRevision
-    )
-      return
-
-    const session = sessionRef.current
-
-    setCreating(true)
-    setError(null)
-
-    try {
-      await state.persist({ creation: undefined })
-    } catch {
-      if (session === sessionRef.current) setError('无法结束本次创建，请重试。')
-    } finally {
-      if (session === sessionRef.current) setCreating(false)
-    }
-  }
-
   return {
     scope,
     loadDraft,
-    endOperation,
-    error: typeof error === 'string' ? error : error?.message,
-    recovery: typeof error === 'string' ? null : error,
+    error,
     reading,
     importStage,
     creating,

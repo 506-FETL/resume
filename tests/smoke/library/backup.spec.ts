@@ -4,7 +4,7 @@ import { createExample } from '../../support/playwright/editor-example'
 
 test.use({ hasTouch: true })
 
-test('移动菜单的备份分包失败可原页重试，下载的文件能直接还原', async ({
+test('移动菜单的备份分包失败提示刷新后重试，下载的文件能直接还原', async ({
   page,
   baseURL,
 }) => {
@@ -42,9 +42,11 @@ test('移动菜单的备份分包失败可原页重试，下载的文件能直�
 
   expect(attempts).toBe(0)
   await save()
-  await expect(page.getByText(/备份失败/)).toBeVisible()
+  await expect(page.getByText(/备份失败，请刷新页面/)).toBeVisible()
   expect(downloads).toBe(0)
   expect(attempts).toBe(1)
+
+  await page.reload()
 
   const pending = page.waitForEvent('download', { timeout: 8000 })
 

@@ -23,14 +23,30 @@ async function openCreation(page: Page, baseURL?: string) {
     route.fulfill({ json: items }),
   )
 
+  await page.route(api + 'rpc/search_resume_library_page?*', (route) => {
+    const { p_query } = route.request().postDataJSON()
+
+    return route.fulfill({
+      json: items.filter((item) => item.display_name.includes(p_query)),
+    })
+  })
+
+  await page.route(api + 'rpc/search_resume_library_counts', (route) => {
+    const { p_query } = route.request().postDataJSON()
+
+    const all = items.filter((item) =>
+      item.display_name.includes(p_query),
+    ).length
+
+    return route.fulfill({
+      json: { all, roots: all, variants: 0, readyVariants: 0, pending: 0 },
+    })
+  })
+
   await page.route(api + 'rpc/get_resume_library_counts', (route) =>
     route.fulfill({
       json: { all: 3, roots: 3, variants: 0, readyVariants: 0, pending: 0 },
     }),
-  )
-
-  await page.route(api + 'rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
   )
 
   await page.goto('/resume')
@@ -251,10 +267,22 @@ test('登录并开启在线辅助后，合法的 resume.JSON 仍只新增一份�
       path
     )) as typeof import('@/modules/resume/library/store')
 
-    return async () => {
-      await library.getState().loadLibraryOptions()
+    const src = '/src/'
 
-      return library.getState().libraryOptions.map((item) => item.resume_id)
+    const { libraryQuery } = (await import(
+      src + 'modules/resume/library/store/library/queries.ts'
+    )) as typeof import('@/modules/resume/library/store/library/queries')
+
+    const { workspaceQueryClient: client } = (await import(
+      src + 'lib/data/query-client.ts'
+    )) as typeof import('@/lib/data/query-client')
+
+    return async () => {
+      const result = await client.fetchInfiniteQuery(
+        libraryQuery(library.getState().libraryAccountId),
+      )
+
+      return result.pages[0].items.map((item) => item.resume_id)
     }
   })
 
@@ -293,7 +321,6 @@ const interruptions = {
   error: '备份已写入但读回抛错，关窗即可看到唯一的本地副本',
   cancel: '读取备份时取消，文件迟到也不新增副本',
   reopen: '备份写入后关窗重开，迟到回执只刷新列表，保留新弹窗',
-  switch: '备份写入后切换账号再切回，迟到回执不改变当前会话',
 }
 
 type Interruption = keyof typeof interruptions
@@ -304,7 +331,6 @@ async function interruptRestore(page: Page, mode: Interruption) {
       '/src/modules/resume/adapters/indexeddb/storage/database.ts'
 
     const currentPath = '/src/modules/resume/store/current.ts'
-    const libraryPath = '/src/modules/resume/library/store/index.ts'
 
     const { getDB } = (await import(
       databasePath
@@ -313,10 +339,6 @@ async function interruptRestore(page: Page, mode: Interruption) {
     const { default: current } = (await import(
       currentPath
     )) as typeof import('@/modules/resume/store/current')
-
-    const { default: library } = (await import(
-      libraryPath
-    )) as typeof import('@/modules/resume/library/store')
 
     const db = await getDB()
     const add = db.add.bind(db)
@@ -378,7 +400,6 @@ async function interruptRestore(page: Page, mode: Interruption) {
 
     return {
       paused: () => paused,
-      revision: () => library.getState().libraryAuxiliaryRevision,
       release,
       summary: async () => ({
         ids: await db.getAllKeys('resumes'),
@@ -413,41 +434,8 @@ for (const mode of Object.keys(interruptions) as Interruption[]) {
         await expect(dialog.getByText('按岗位改写')).toBeVisible()
       }
 
-      if (mode === 'switch') {
-        const revisions = await page.evaluate(async () => {
-          const path = '/src/modules/identity/store/index.ts'
-
-          const { default: users } = (await import(
-            path
-          )) as typeof import('@/modules/identity/store')
-
-          const { currentUser, setCurrentUser, accountRevision } =
-            users.getState()
-
-          if (!currentUser) throw Error('需要已登录的测试账号')
-
-          setCurrentUser({
-            ...currentUser,
-            id: '00000000-0000-4000-8000-000000000098',
-          })
-
-          setCurrentUser(currentUser)
-
-          return users.getState().accountRevision - accountRevision
-        })
-
-        expect(revisions).toBe(2)
-        await expect(page.locator('[data-resume-row]')).toHaveCount(4)
-      }
-
-      const revision = await restore.evaluate((s) => s.revision())
-
       await restore.evaluate((s) => s.release())
       await expect(dialog).toHaveAttribute('data-state', 'open')
-
-      if (mode === 'switch' || mode === 'cancel') {
-        expect(await restore.evaluate((s) => s.revision())).toBe(revision)
-      }
 
       await expect(dialog.getByRole('alert')).toHaveCount(0)
     }
@@ -533,11 +521,6 @@ test('空库导入备份后读回失败，关窗后显示副本并回焦表头�
   baseURL,
 }) => {
   await setupNetwork(page, baseURL)
-
-  await page.route(
-    'https://p0.invalid/rest/v1/rpc/get_app_github_stars',
-    (route) => route.fulfill({ json: null }),
-  )
 
   await page.goto('/resume')
   await page.getByRole('button', { name: '导入旧简历' }).click()

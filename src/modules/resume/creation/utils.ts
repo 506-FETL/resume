@@ -4,11 +4,7 @@ import {
 } from '@/modules/resume/contracts/fields'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
-import type {
-  CreationTemplateSelection,
-  ImportDraft,
-} from '@/modules/resume/creation/contracts/drafts'
-import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
+import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import { hasResumeContent } from '@/modules/import/application/mapping-service'
 import type { CreationStep } from './types'
@@ -30,7 +26,7 @@ export function creationName(draft: ImportDraft) {
 }
 
 export function resumeDraftStep(draft: ImportDraft): CreationStep {
-  if (draft.creation || draft.selectedTemplate) return 'details'
+  if (draft.selectedTemplate) return 'details'
   if (draft.content && draft.contentSource && draft.contentSource !== 'import')
     return 'template'
   if (draft.content) return 'review'
@@ -97,28 +93,4 @@ export function importedVisibility(content: ResumeSchema) {
 
 export function importReady(draft: ImportDraft) {
   return Boolean(draft.content && hasResumeContent(draft.content))
-}
-
-export function mergeTemplateOptions(
-  current: TemplateCatalogItem[],
-  incoming: TemplateCatalogItem[],
-  selected?: CreationTemplateSelection,
-) {
-  const items = new Map(current.map((item) => [item.templateId, item]))
-
-  for (const item of incoming) {
-    const previous = items.get(item.templateId)
-
-    // 目录页和精确条目分别缓存，迟到的旧目录页不能覆盖已恢复的版本。
-    if (
-      selected?.template.templateId === item.templateId &&
-      previous?.currentVersion === selected.template.templateVersion &&
-      item.currentVersion !== selected.template.templateVersion
-    )
-      continue
-
-    items.set(item.templateId, item)
-  }
-
-  return [...items.values()]
 }

@@ -42,7 +42,6 @@ export function ImportReview() {
     : [section]
 
   const populated = populatedSections(content)
-  const locked = Boolean(draft.creation)
 
   function updateRow(index: number, key: string, value: unknown) {
     const next = structuredClone(content!)
@@ -127,7 +126,6 @@ export function ImportReview() {
       <div className='min-w-0 space-y-4'>
         <Select
           value={activeSection}
-          disabled={locked}
           onValueChange={(value) => setActiveSection(value as ORDERType)}
         >
           <SelectTrigger
@@ -158,7 +156,6 @@ export function ImportReview() {
           <fieldset
             ref={sectionRef}
             tabIndex={-1}
-            disabled={locked}
             className='space-y-3 outline-none'
           >
             <legend className='sr-only'>{SECTION_LABELS[activeSection]}</legend>
@@ -178,7 +175,6 @@ export function ImportReview() {
                     <div className='flex items-center gap-1'>
                       {activeSection !== 'edu_background' && (
                         <Select
-                          disabled={locked}
                           value=''
                           onValueChange={(value) =>
                             moveRow(index, value as ORDERType)
@@ -246,7 +242,6 @@ export function ImportReview() {
                     <ReviewInput
                       key={field.key}
                       field={field}
-                      disabled={locked}
                       value={row[field.key]}
                       onChange={(value) => updateRow(index, field.key, value)}
                     />
@@ -277,7 +272,7 @@ export function ImportReview() {
         </AnimatedContent>
       </div>
       {draft.unassignedText && (
-        <fieldset disabled={locked} className='space-y-3 rounded-lg border p-3'>
+        <fieldset className='space-y-3 rounded-lg border p-3'>
           <legend className='px-1 text-sm font-medium'>未归类内容</legend>
           <Textarea
             aria-label='未归类内容'
@@ -291,7 +286,6 @@ export function ImportReview() {
           />
           <div className='flex flex-wrap items-center gap-2'>
             <Select
-              disabled={locked}
               value={destination}
               onValueChange={(value) => setDestination(value as ORDERType)}
             >

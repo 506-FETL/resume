@@ -46,12 +46,6 @@ it('列表各筛选条件独立，搜索传正文，父简历分批取名称', a
     expect.objectContaining({ p_query: '经历', p_offset: 10 }),
   )
 
-  result([item])
-
-  expect(await library.getResumeLibraryOptionsPage('owner', 0)).toMatchObject([
-    { isOffline: false },
-  ])
-
   const ids = Array.from({ length: 11 }, (_, i) => String(i))
 
   result(ids.slice(0, 10).map((resume_id) => ({ resume_id })))
@@ -151,5 +145,5 @@ it('评估结果丢弃非可写字段，只有写成功后刷新统计', async (
     '未确认',
   )
 
-  expect(notify.mock.calls).toEqual([['owner', 'ats', 'trend']])
+  expect(notify.mock.calls).toEqual([['owner', 'summary']])
 })

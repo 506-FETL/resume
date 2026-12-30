@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { useLibrarySelection } from '../../hooks/use-library-selection'
 import {
   act,
@@ -9,9 +10,33 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
-import * as events from '@/modules/resume/adapters/supabase/library-events'
+import {
+  libraryQuery,
+  libraryCountsQuery,
+} from '@/modules/resume/library/store/library/queries'
+import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
+
+function seedPage(items: ResumeListItem[]) {
+  const initial = { cloud: null, local: null, rest: [] }
+
+  client.setQueryData(libraryQuery(null).queryKey, {
+    pages: [{ items, next: initial }],
+    pageParams: [initial],
+  })
+
+  client.setQueryData(libraryCountsQuery(null).queryKey, {
+    all: items.length,
+    offline: items.length,
+    cloud: 0,
+    local: items.length,
+    roots: items.length,
+    readyVariants: 0,
+    pending: items.filter((x) => x.derived_status === 'failed').length,
+  })
+}
+
 import library from '@/modules/resume/library/store'
-import user, { type SupabaseUser } from '@/modules/identity/store'
+import user from '@/modules/identity/store'
 import * as creation from '@/modules/resume/creation/components/deferred-creation'
 import ResumePage from '../library-page'
 
@@ -21,54 +46,8 @@ afterEach(() => {
   HTMLElement.prototype.scrollTo = originalScroll
   user.getState().setCurrentUser(null)
   vi.restoreAllMocks()
+  client.clear()
   library.setState(library.getInitialState())
-})
-
-test('同一轮渲染中换号又切回时，废弃旧订阅并接收新账户代次的变更', async () => {
-  const unsubscribe = vi.fn()
-
-  const subscribe = vi
-    .spyOn(events, 'subscribeToResumeConfigUpdates')
-    .mockResolvedValue(unsubscribe)
-
-  const refresh = vi.fn()
-
-  const login = (id: string) =>
-    user.getState().setCurrentUser({ id } as SupabaseUser)
-
-  login('a')
-  library.setState({ libraryActive: true, refreshLibrary: refresh })
-
-  const { unmount } = render(
-    <MemoryRouter>
-      <ResumePage />
-    </MemoryRouter>,
-  )
-
-  await waitFor(() => expect(subscribe).toHaveBeenCalledTimes(1))
-
-  act(() => {
-    login('b')
-    login('a')
-  })
-
-  await waitFor(() => expect(subscribe).toHaveBeenCalledTimes(2))
-  expect(unsubscribe).toHaveBeenCalledTimes(1)
-
-  const deleted = {
-    eventType: 'DELETE',
-    old: { resume_id: 'deleted' },
-  } as Parameters<
-    Parameters<typeof events.subscribeToResumeConfigUpdates>[0]
-  >[0]
-
-  refresh.mockClear()
-  subscribe.mock.calls[0][0](deleted)
-  expect(refresh).not.toHaveBeenCalled()
-  subscribe.mock.calls[1][0](deleted)
-  expect(refresh).toHaveBeenCalledTimes(1)
-  unmount()
-  expect(unsubscribe).toHaveBeenCalledTimes(2)
 })
 
 test.each(['搜索', '全部', '多选'])(
@@ -77,20 +56,14 @@ test.each(['搜索', '全部', '多选'])(
     HTMLElement.prototype.scrollTo = vi.fn()
     user.getState().setCurrentUser(null)
 
-    library.setState({
-      libraryActive: true,
-      libraryLoading: false,
-      libraryHasLoaded: true,
-      libraryTotal: 1,
-      libraryItems: [
-        {
-          type: 'default',
-          resume_id: 'local-a',
-          created_at: '2026-12-01',
-          isOffline: true,
-        },
-      ],
-    })
+    seedPage([
+      {
+        type: 'default',
+        resume_id: 'local-a',
+        created_at: '2026-12-01',
+        isOffline: true,
+      },
+    ])
 
     const page = render(
       <MemoryRouter>
@@ -110,8 +83,14 @@ test.each(['搜索', '全部', '多选'])(
       page.getByRole('button', { name: '取消' }).focus()
     } else focus.focus()
 
-    act(() => library.setState({ libraryTotal: 0, libraryItems: [] }))
-    expect(page.getByRole('region', { name: '创建第一份简历' })).toHaveFocus()
+    act(() => seedPage([]))
+
+    await waitFor(() =>
+      expect(
+        page.getByRole('region', { name: '创建第一份简历' }),
+      ).toHaveFocus(),
+    )
+
     page.unmount()
   },
 )
@@ -139,7 +118,6 @@ test('多选跨页保留，同步回执只清理已消失的来源，不能自�
   act(() =>
     library.setState({
       libraryPage: 2,
-      libraryItems: [rows[2]],
       isSyncing: true,
       syncingIds: new Set(['local-a', 'local-b']),
     }),
@@ -151,7 +129,6 @@ test('多选跨页保留，同步回执只清理已消失的来源，不能自�
     library.getState().removeSyncedResumes(['local-a'])
 
     library.setState({
-      libraryItems: [{ ...row, resume_id: 'cloud-a', isOffline: false }],
       isSyncing: false,
       syncingIds: new Set(),
     })
@@ -164,66 +141,18 @@ test('多选跨页保留，同步回执只清理已消失的来源，不能自�
   unmount()
 })
 
-test('重试按钮重放失败页，当前可见页保持上次成功结果', () => {
-  HTMLElement.prototype.scrollTo = vi.fn()
-  user.getState().setCurrentUser(null)
-
-  const loadLibraryPage = vi.fn()
-
-  library.setState({
-    libraryActive: true,
-    libraryLoading: false,
-    libraryHasLoaded: true,
-    libraryPage: 1,
-    libraryFailedPage: 2,
-    libraryTotal: 11,
-    libraryError: '读取失败',
-    loadLibraryPage,
-    libraryItems: [
-      {
-        type: 'default',
-        resume_id: 'local-a',
-        isOffline: true,
-        created_at: '2026-12-01',
-      },
-    ],
-  })
-
-  const page = render(
-    <MemoryRouter>
-      <ResumePage />
-    </MemoryRouter>,
-  )
-
-  expect(page.getByText('刷新失败，保留上次数据')).toBeVisible()
-
-  expect(page.getByRole('navigation', { name: '简历分页' })).toHaveTextContent(
-    '第 1 / 2 页',
-  )
-
-  fireEvent.click(page.getByRole('button', { name: '重试' }))
-  expect(loadLibraryPage).toHaveBeenCalledExactlyOnceWith(2)
-  page.unmount()
-})
-
 test('输入尚未提交时旧页不能开启多选，清空后保留上次条目', () => {
   HTMLElement.prototype.scrollTo = vi.fn()
   user.getState().setCurrentUser(null)
 
-  library.setState({
-    libraryActive: true,
-    libraryLoading: false,
-    libraryHasLoaded: true,
-    libraryTotal: 1,
-    libraryItems: [
-      {
-        type: 'default',
-        resume_id: 'local-a',
-        isOffline: true,
-        created_at: '2026-12-01',
-      },
-    ],
-  })
+  seedPage([
+    {
+      type: 'default',
+      resume_id: 'local-a',
+      isOffline: true,
+      created_at: '2026-12-01',
+    },
+  ])
 
   const page = render(
     <MemoryRouter>
@@ -256,13 +185,7 @@ test('同步正在选中的本地稿时暂停删除，成功清理后同名云�
     display_name: '投递',
   }
 
-  library.setState({
-    libraryActive: true,
-    libraryLoading: false,
-    libraryHasLoaded: true,
-    libraryTotal: 1,
-    libraryItems: [source],
-  })
+  seedPage([source])
 
   const page = render(
     <MemoryRouter>
@@ -289,7 +212,6 @@ test('同步正在选中的本地稿时暂停删除，成功清理后同名云�
     library.setState({
       isSyncing: false,
       syncingIds: new Set(),
-      libraryItems: [{ ...source, resume_id: 'cloud-a', isOffline: false }],
     })
   })
 
@@ -313,13 +235,7 @@ test('混合多选时仍可删除空闲稿件，确认只包含未同步的稿�
 
   const other = { ...source, resume_id: 'local-b', display_name: '可删除稿件' }
 
-  library.setState({
-    libraryActive: true,
-    libraryLoading: false,
-    libraryHasLoaded: true,
-    libraryTotal: 2,
-    libraryItems: [source, other],
-  })
+  seedPage([source, other])
 
   const page = render(
     <MemoryRouter>
@@ -350,7 +266,7 @@ test('混合多选时仍可删除空闲稿件，确认只包含未同步的稿�
   unmount()
 })
 
-test('仅有失败草稿时不提供新建改写入口，有可用副本后恢复', () => {
+test('仅有失败草稿时不提供新建改写入口，有可用副本后恢复', async () => {
   HTMLElement.prototype.scrollTo = vi.fn()
   user.getState().setCurrentUser(null)
 
@@ -362,13 +278,7 @@ test('仅有失败草稿时不提供新建改写入口，有可用副本后恢�
     derived_status: 'failed' as const,
   }
 
-  library.setState({
-    libraryActive: true,
-    libraryLoading: false,
-    libraryHasLoaded: true,
-    libraryTotal: 1,
-    libraryItems: [failed],
-  })
+  seedPage([failed])
 
   const options = vi.spyOn(creation, 'default').mockImplementation(() => <></>)
 
@@ -380,12 +290,8 @@ test('仅有失败草稿时不提供新建改写入口，有可用副本后恢�
 
   expect(options.mock.lastCall?.[0].hasResumes).toBe(false)
 
-  act(() =>
-    library.setState({
-      libraryItems: [{ ...failed, derived_status: 'ready' }],
-    }),
-  )
+  act(() => seedPage([{ ...failed, derived_status: 'ready' }]))
 
-  expect(options.mock.lastCall?.[0].hasResumes).toBe(true)
+  await waitFor(() => expect(options.mock.lastCall?.[0].hasResumes).toBe(true))
   view.unmount()
 })

@@ -13,7 +13,6 @@ export function useOptionPage<T>(
   order: 'name' | 'recent' = 'name',
 ) {
   const ownerId = useUserStore((state) => state.currentUser?.id)
-  const revision = useUserStore((state) => state.accountRevision)
   const [search, setSearch] = useState('')
   const [composing, setComposing] = useState(false)
   const [page, setPage] = useState(0)
@@ -28,7 +27,6 @@ export function useOptionPage<T>(
       kind,
       target,
       ownerId,
-      revision,
       keyword,
       page,
       keyword ? 'match' : order,

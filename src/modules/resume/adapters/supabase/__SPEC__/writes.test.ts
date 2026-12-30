@@ -4,7 +4,6 @@ import {
   db,
   notify,
   result,
-  reject,
   user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { getResumeLibraryPage } from '../catalog/library'
@@ -15,16 +14,9 @@ import {
   createResumeFromSnapshot,
   findPreparedCloudResume,
 } from '@/modules/resume/adapters/supabase/create-snapshot'
-import { ensureCloudResumeTemplateBinding } from '@/modules/resume/library/adapters/cloud-documents'
+import { readCloudResume } from '@/modules/resume/library/adapters/cloud-documents'
 import { deleteOwnedResumes } from '../deletion'
-import { browserResumePersistence } from '@/modules/resume/creation/template/browser-persistence'
-import { persistPreparedResume } from '@/modules/resume/creation/template/persist'
-import { CreationWriteRejected } from '@/modules/resume/creation/contracts/creation'
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
-import {
-  changeCreationAccount,
-  takeCreatedResumeInitialization,
-} from '@/modules/resume/adapters/automerge/initialization'
 
 vi.mock('@/modules/identity/store', () => ({
   default: {
@@ -91,8 +83,7 @@ const upload = () =>
     options,
   )
 
-it('本地同步只上传白名单字段，重试比较正文和模板，字段顺序不同也能确认同一份', async () => {
-  result(null)
+it('本地同步只上传白名单字段，正文不能改写用户和目标编号', async () => {
   result({ resume_id: id })
   expect(await upload()).toEqual({ resume_id: id })
 
@@ -106,25 +97,11 @@ it('本地同步只上传白名单字段，重试比较正文和模板，字段�
 
   expect(payload).not.toHaveProperty('extra')
   expect(payload).not.toHaveProperty('templateBinding')
-  result({ ...payload, basics: { links: ['a', 'b'], name: '原文' } })
-  expect(await upload()).toEqual({ resume_id: id })
-  result({ ...payload, basics: { name: '更改' } })
-  await expect(upload()).rejects.toThrow('已保留本地简历')
-  expect(db.insert).toHaveBeenCalledOnce()
-  result(null)
-  reject('响应丢失')
-  result(payload)
-  expect(await upload()).toEqual({ resume_id: id })
   expect(notify).toHaveBeenCalledTimes(1)
 })
 
-it('读取后切换账户不能继续同步，分析上传只回读正文和标签', async () => {
-  result(null)
-
-  db.auth.getSession
-    .mockResolvedValueOnce(user())
-    .mockResolvedValueOnce(user('other'))
-
+it('切换账户不能继续同步，分析上传只回读正文和标签', async () => {
+  db.auth.getSession.mockResolvedValueOnce(user('other'))
   await expect(upload()).rejects.toThrow('登录状态已改变')
   expect(db.insert).not.toHaveBeenCalled()
   result({ resume_id: id })
@@ -158,18 +135,14 @@ it.each(['失效', '读取失败'])(
       db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
     else db.auth.getSession.mockRejectedValueOnce(new Error('无法读取会话'))
 
-    await expect(
-      persistPreparedResume(prepared, browserResumePersistence),
-    ).rejects.toBeInstanceOf(CreationWriteRejected)
+    await expect(createResumeFromSnapshot(prepared)).rejects.toThrow()
 
     expect(db.auth.getSession).toHaveBeenCalledOnce()
     expect(db.from).not.toHaveBeenCalled()
   },
 )
 
-it('创建和首次加载使用服务端返回的快照，严格限定发起账户与操作编号', async () => {
-  changeCreationAccount(owner)
-
+it('创建只取回摘要，严格限定发起账户与操作编号', async () => {
   await expect(
     createResumeFromSnapshot({ ...prepared, ownerId: 'other' }),
   ).rejects.toThrow('登录状态已改变')
@@ -188,36 +161,20 @@ it('创建和首次加载使用服务端返回的快照，严格限定发起账�
     self_evaluation: { content: '云端' },
   })
 
-  await browserResumePersistence.insert(prepared)
+  await createResumeFromSnapshot(prepared)
 
-  expect(takeCreatedResumeInitialization(id, owner)?.snapshot).toMatchObject({
-    templateBinding,
-    self_evaluation: { content: '云端' },
-  })
+  expect(db.select).toHaveBeenLastCalledWith(
+    'resume_id,display_name,description,created_at,updated_at',
+  )
 
-  expect(takeCreatedResumeInitialization(id, owner)).toBeUndefined()
   expect(changed).toHaveBeenCalledWith(id)
 })
 
-it('缺失模板仅按当前旧值补写，并发修改以再次读取为准', async () => {
-  result(null)
-  result({ template_binding: templateBinding })
-
-  expect(await ensureCloudResumeTemplateBinding(id, owner, null)).toEqual(
-    templateBinding,
-  )
-
-  expect(db.or).toHaveBeenCalledWith(
-    expect.stringContaining('template_binding.is.null'),
-  )
-
-  result(null)
-  result(null)
-
-  await expect(
-    ensureCloudResumeTemplateBinding(id, owner, { invalid: 1 }),
-  ).rejects.toMatchObject({ code: 'RESUME_NOT_FOUND' })
-
+it('云端简历读取只取一次且不改写修订，列表保留已有的模板版本', async () => {
+  result({ resume_id: id, template_binding: null, updated_at: 'r1' })
+  expect(await readCloudResume(id)).toMatchObject({ updated_at: 'r1' })
+  expect(db.select).toHaveBeenCalledOnce()
+  expect(db.update).not.toHaveBeenCalled()
   result([{ resume_id: id, template_binding: templateBinding }])
 
   expect(await getResumeLibraryPage('owner', 'pending', 0)).toMatchObject([
@@ -250,14 +207,6 @@ it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删
   const target = {
     id,
     revision: 'r',
-    impact: {
-      revision: 'r',
-      versions: 0,
-      jobs: 0,
-      comments: 0,
-      shares: 0,
-      dependent: false,
-    },
   }
 
   const other = { ...target, id: crypto.randomUUID() }

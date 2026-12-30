@@ -7,7 +7,6 @@ import {
 } from '../delete-library-resumes'
 
 const state = vi.hoisted(() => ({
-  libraryGeneration: 0,
   libraryAccountId: 'owner' as string | null,
   impact: vi.fn(),
   readJob: vi.fn(),
@@ -38,16 +37,13 @@ const other = { id: 'other', revision: 'r2' }
 beforeEach(() => {
   vi.clearAllMocks()
   state.libraryAccountId = 'owner'
-  state.libraryGeneration = 0
 })
 
 const impact = {
-  revision: 'r1',
   versions: 3,
   shares: 2,
   comments: 1,
   jobs: 2,
-  dependent: true,
 }
 
 const local = { id: 'local-1', revision: 'r0' }
@@ -62,7 +58,7 @@ it('混合删除只核对云端记录，汇总实际关联影响且标明不可�
     'other',
   ])
 
-  expect(preview.targets).toEqual([{ ...active, impact }, local, other])
+  expect(preview.targets).toEqual([active, local])
 
   expect(preview.consequence).toBe(
     '3 个历史版本、2 个分享链接、1 条评论也会一并删除。2 个岗位将解除简历关联。1 份云端简历不可用，将跳过。',
@@ -88,7 +84,7 @@ it('访客可以准备本地删除，包含云端记录时必须先核对账号'
 
 it('核对期间切换账号或全部云端记录已消失，无法据此确认删除', async () => {
   state.impact.mockImplementationOnce(async () => {
-    state.libraryGeneration++
+    state.libraryAccountId = 'other'
 
     return new Map([[active.id, impact]])
   })
@@ -97,6 +93,7 @@ it('核对期间切换账号或全部云端记录已消失，无法据此确认�
     '登录状态已改变',
   )
 
+  state.libraryAccountId = 'owner'
   state.impact.mockResolvedValueOnce(new Map())
   await expect(prepareLibraryDeletion([active])).rejects.toThrow('暂不可删除')
   expect(state.deleteResumes).not.toHaveBeenCalled()
@@ -125,7 +122,7 @@ it('只对实际删除且仍为当前稿的记录清理编辑目标', async () =
   expect(state.clearCurrentResume).toHaveBeenCalledOnce()
 })
 
-it('跨账号代次的删除回执不能清理新会话中的同一编号', async () => {
+it('切号后返回的删除回执不能清理新会话中的同一编号', async () => {
   state.deleteResumes.mockResolvedValueOnce({
     removed: ['active'],
     unknown: [],
@@ -133,7 +130,7 @@ it('跨账号代次的删除回执不能清理新会话中的同一编号', asyn
 
   const done = deleteLibraryResumes([active])
 
-  state.libraryGeneration += 2
+  state.libraryAccountId = 'other'
   await done
   expect(state.clearCurrentResume).not.toHaveBeenCalled()
 })

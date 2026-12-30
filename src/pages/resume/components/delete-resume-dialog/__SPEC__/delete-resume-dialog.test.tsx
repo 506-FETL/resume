@@ -29,12 +29,10 @@ const row = {
 const second = { ...row, resume_id: 'second', updated_at: 'v2' }
 
 const impact = {
-  revision: 'v2',
   versions: 2,
   shares: 1,
   comments: 0,
   jobs: 0,
-  dependent: true,
 }
 
 const button = () => screen.getByRole('button', { name: '删除' })
@@ -73,7 +71,7 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
   await screen.findByText(/暂时离线/)
 
   await act(async () => {
-    resolve(new Map([['first', { ...impact, revision: 'v1' }]]))
+    resolve(new Map([['first', impact]]))
     await first
   })
 
@@ -84,6 +82,6 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
   fireEvent.click(button())
 
   expect(confirm).toHaveBeenCalledExactlyOnceWith([
-    { id: 'second', revision: 'v2', impact },
+    { id: 'second', revision: 'v2' },
   ])
 })

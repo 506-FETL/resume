@@ -39,7 +39,7 @@ export default function CardActions(props: Actions) {
       if (!pendingRef.current || !button.isConnected) return
 
       cancelOpen()
-      toast.error('菜单加载失败，请重试')
+      toast.error('菜单加载失败，请刷新页面')
     }
   }
 

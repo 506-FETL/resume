@@ -1,5 +1,4 @@
 import useResumeListStore from '@/modules/resume/library/store'
-import type { ResumeListUpdate } from '@/modules/resume/library/store/actions/resume-changes'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -42,19 +41,14 @@ export default function EditResumeDialog({
   const originalRef = useRef<EditResumeDialogProps['resume'] | null>(null)
 
   useLayoutEffect(() => {
-    if (!open) return
-
-    return () => {
+    if (!open) {
       originalRef.current = null
+
+      return
     }
-  }, [open, resume.resume_id])
+    if (originalRef.current?.resume_id === resume.resume_id) return
 
-  useLayoutEffect(() => {
-    if (!open || originalRef.current) return
-
-    // 关闭后可能用同一个简历对象重开，每次打开都保留独立的编辑快照。
-    originalRef.current = { ...resume }
-    setLoading(false)
+    originalRef.current = resume
     setDisplayName(resume.display_name || '')
     setDescription(resume.description || '')
   }, [open, resume])
@@ -68,92 +62,55 @@ export default function EditResumeDialog({
 
     setLoading(true)
 
-    const generation = useResumeListStore.getState().libraryGeneration
-
-    const isCurrent = () =>
-      generation === useResumeListStore.getState().libraryGeneration &&
-      originalRef.current === before
-
     try {
-      let updated
-
+      const id = before.resume_id
       const name = displayName.trim()
       const text = description.trim()
 
-      if (isOfflineResumeId(before.resume_id)) {
-        const { updateOfflineResumeMeta } =
-          await import('@/modules/resume/adapters/indexeddb/mutations')
-
-        if (!isCurrent()) return
-
-        updated = await updateOfflineResumeMeta(
-          before.resume_id,
-          {
-            display_name: name || (before.display_name ? '未命名简历' : ''),
-            description: text,
-          },
-          before,
-        )
-      } else {
-        const { updateResumeLibraryMeta } =
-          await import('@/modules/resume/adapters/supabase/library-events')
-
-        if (!isCurrent()) return
-
-        updated = await updateResumeLibraryMeta(
-          before.resume_id,
-          {
-            display_name: name || null,
-            description: text || null,
-          },
-          before,
-        )
-      }
+      const updated = isOfflineResumeId(id)
+        ? await (
+            await import('@/modules/resume/adapters/indexeddb/mutations')
+          ).updateOfflineResumeMeta(
+            id,
+            {
+              display_name: name || (before.display_name ? '未命名简历' : ''),
+              description: text,
+            },
+            before,
+          )
+        : await (
+            await import('@/modules/resume/adapters/supabase/library-events')
+          ).updateResumeLibraryMeta(
+            id,
+            {
+              display_name: name || null,
+              description: text || null,
+            },
+            before,
+          )
 
       const library = useResumeListStore.getState()
 
-      if (generation !== library.libraryGeneration) return
-
       if (updated) {
-        const updates: ResumeListUpdate = {
-          display_name: updated.display_name ?? '',
-          description: updated.description ?? '',
-          updated_at: updated.updated_at,
-        }
-
-        const closed = originalRef.current !== before
-
-        if (closed) {
-          const cached = library.libraryItems.find(
-            (item) => item.resume_id === before.resume_id,
-          )
-
-          // 弹窗关闭后只有仍停在原版本的列表能接收旧回执。
-          if (!before.updated_at || cached?.updated_at !== before.updated_at) {
-            library.invalidateLibraryUpdate(
-              before.resume_id,
-              updates.updated_at,
-            )
-
-            return
-          }
-        }
-
-        library.updateResume(before.resume_id, updates)
-
-        if (!closed) toast.success('简历信息更新成功')
+        library.invalidateLibrary()
+        toast.success('简历信息更新成功')
       }
 
-      if (isCurrent()) onOpenChange(false)
-    } catch (error: unknown) {
-      if (isCurrent()) toast.error(getErrorMessage(error, '更新失败，请重试'))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(getErrorMessage(error, '更新失败，请重试'))
     } finally {
-      if (isCurrent()) setLoading(false)
+      setLoading(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!loading) onOpenChange(next)
+      }}
+    >
       <DialogContent
         onCloseAutoFocus={onCloseAutoFocus}
         className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-125'

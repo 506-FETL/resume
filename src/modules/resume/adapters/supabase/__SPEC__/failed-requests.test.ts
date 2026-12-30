@@ -5,16 +5,13 @@ import {
   reject,
   notify,
   changed,
-  user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { getResumeLibraryPage } from '../catalog/library'
 import { SignOut } from '../../../../identity/adapters/supabase/auth'
 import * as ats from '../../../../optimization/adapters/ats'
 import * as mutations from '../../history/mutations'
 import * as versions from '../../history/queries/versions'
-import * as variants from '../variants'
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
-import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import * as forms from '../form'
 import { deleteOwnedResumes } from '../deletion'
 import { DEFAULT_RESUME_APPEARANCE } from '../../../contracts/schema/config/appearance'
@@ -50,37 +47,6 @@ const templateBinding = {
   source: 'official' as const,
   templateId: 'classic',
   templateVersion: 1,
-}
-
-const snapshot = buildResumeSnapshot({
-  templateBinding,
-  self_evaluation: { content: '旧内容' },
-})
-
-const clone = {
-  newlyReserved: false,
-  assertCurrent: () => {},
-  draftId: 'draft',
-  expectedOwner: 'owner',
-  parent: { ...snapshot, resume_id: id },
-  jdText: '岗位',
-  keywords: ['开发'],
-}
-
-const draft = {
-  draftId: 'draft',
-  ownerId: 'owner',
-  revision: 'r1',
-  parentResumeId: id,
-  jdText: clone.jdText,
-  snapshot,
-}
-
-const plan = {
-  keywords: clone.keywords,
-  changes: [],
-  generatedAt: 'now',
-  matchRate: () => 0,
 }
 
 const report = { user_id: 'owner', id: 1, resume_id: id }
@@ -122,13 +88,6 @@ it.each([
   ['读取快照', () => versions.readVersionSnapshot(1, id)],
   ['版本摘要', () => versions.listResumeHistoryVersionSummaries(id)],
   ['读取谱系', () => fetchVariantTree(id)],
-  ['复制草稿', () => variants.cloneResumeAsDraft(clone)],
-  ['更改草稿', () => variants.applyVariantChanges(draft, plan, vi.fn())],
-  ['草稿失败', () => variants.markVariantFailed(draft, '失败')],
-  [
-    '丢弃草稿',
-    () => variants.deleteDraftVariant({ ...draft, status: 'generating' }),
-  ],
 ] as const)(
   '会话失效时在数据库访问前拒绝%s',
   async (_, request, expected?: string) => {
@@ -140,7 +99,7 @@ it.each([
   },
 )
 
-it('不同账号不能完成上一账号的离线同步或改动草稿状态', async () => {
+it('不同账号不能完成上一账号的离线同步', async () => {
   const expectedOwner = 'previous'
 
   await expect(
@@ -150,29 +109,11 @@ it('不同账号不能完成上一账号的离线同步或改动草稿状态', a
     }),
   ).rejects.toThrow('登录状态已改变')
 
-  await expect(
-    variants.cloneResumeAsDraft({ ...clone, expectedOwner }),
-  ).rejects.toThrow('登录状态已改变')
-
-  await expect(
-    variants.markVariantFailed({ ...draft, ownerId: expectedOwner }, '失败'),
-  ).rejects.toThrow('登录状态已改变')
-
-  db.auth.getSession
-    .mockResolvedValueOnce(user())
-    .mockResolvedValueOnce(user('next'))
-
-  result(null)
-
-  await expect(
-    variants.cloneResumeAsDraft({ ...clone, draftId: 'draft' }),
-  ).rejects.toThrow('登录状态已改变')
-
   expect(db.insert).not.toHaveBeenCalled()
   expect(db.update).not.toHaveBeenCalled()
 })
 
-it('读谱系及写入草稿失败要传回原错误，不发送记为成功的通知', async () => {
+it('读谱系失败要传回原错误，不发送记为成功的通知', async () => {
   reject('父节点不可读')
 
   await expect(fetchVariantTree(id)).rejects.toMatchObject({
@@ -185,19 +126,6 @@ it('读谱系及写入草稿失败要传回原错误，不发送记为成功的�
   await expect(fetchVariantTree(id)).rejects.toMatchObject({
     message: '子节点不可读',
   })
-
-  reject('复制失败')
-
-  await expect(variants.cloneResumeAsDraft(clone)).rejects.toMatchObject({
-    message: '复制失败',
-  })
-
-  result(null)
-  reject('改写失败')
-
-  await expect(
-    variants.applyVariantChanges(draft, plan, vi.fn()),
-  ).rejects.toMatchObject({ message: '改写失败' })
 
   expect(changed).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()
@@ -359,24 +287,9 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
     message: '创建失败',
   })
 
-  reject('删除失败')
+  db.functions.invoke.mockRejectedValueOnce(Error('删除失败'))
 
-  await expect(
-    deleteCompany(
-      {
-        ...job,
-        id,
-        user_id: 'owner',
-        created_at: '2026-12-11',
-        updated_at: '2026-12-11',
-        workflow_revision: 0,
-        primary_submission_id: null,
-        material_updated_at: null,
-        scope: { userId: 'owner', generation: 1 },
-      },
-      vi.fn(),
-    ),
-  ).rejects.toMatchObject({
+  await expect(deleteCompany([id], vi.fn())).rejects.toMatchObject({
     name: 'TrackerProcessError',
     message: '无法确认删除结果，请刷新后核对。',
   })

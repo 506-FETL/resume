@@ -11,10 +11,8 @@ vi.mock('@/modules/resume/creation/adapters/drafts', async (original) => ({
   ...(await original<
     typeof import('@/modules/resume/creation/adapters/drafts')
   >()),
-  openImportDraft: async (scope: string) => ({
-    draft: await load(scope),
-    save: (value: unknown) => save(scope, value),
-  }),
+  loadImportDraft: load,
+  saveImportDraft: save,
 }))
 
 export { load, save }

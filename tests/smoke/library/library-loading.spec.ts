@@ -75,7 +75,7 @@ test('菜单分包慢到时卡片仍可用，取消不抢焦点，再按一次�
   await expect(page).toHaveURL(/\/resume\/editor/)
 })
 
-test('卡片分包失败可在列表重试，排版代码慢时先取模板', async ({ page }) => {
+test('卡片分包失败可从列表刷新，排版代码慢时先取模板', async ({ page }) => {
   let recovered = false
   let release!: () => void
 
@@ -116,13 +116,13 @@ test('卡片分包失败可在列表重试，排版代码慢时先取模板', as
     await expect(page.getByRole('button', { name: /创建简历/ })).toBeEnabled()
 
     recovered = true
-    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await page.getByRole('button', { name: '刷新页面', exact: true }).click()
     await expect(page.locator('[data-resume-row]')).toHaveCount(1)
     await expect.poll(() => loading).toBe(true)
     await expect(page.getByText('预览暂时不可用')).toBeVisible()
 
     snapshotRecovered = true
-    await page.getByRole('button', { name: '重试', exact: true }).click()
+    await page.getByRole('button', { name: '刷新页面', exact: true }).click()
     await expect.poll(() => templates).toBe(1)
   } finally {
     release()
@@ -132,9 +132,7 @@ test('卡片分包失败可在列表重试，排版代码慢时先取模板', as
   expect(templates).toBe(1)
 })
 
-test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的预览', async ({
-  page,
-}) => {
+test('操作弹窗脚本失败时仍能使用列表，刷新后可打开预览', async ({ page }) => {
   let blocked = true
 
   await page.route('**/assets/library-dialogs-*.js*', (route) =>
@@ -154,7 +152,8 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
 
   await expect(failed).toBeVisible()
   blocked = false
-  await failed.getByRole('button', { name: '重试' }).click()
+  await failed.getByRole('button', { name: '刷新页面' }).click()
+  await preview.press('Enter')
   await expect(page.getByRole('dialog', { name: '列表验收' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -172,7 +171,7 @@ test('操作弹窗脚本失败时仍能使用列表，重试只打开选中的�
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('编辑信息分包重试后，卡片预览复用同一次恢复结果', async ({ page }) => {
+test('编辑信息分包失败后刷新，重新打开后可复用预览分包', async ({ page }) => {
   let blocked = true
   let requests = 0
 
@@ -192,7 +191,9 @@ test('编辑信息分包重试后，卡片预览复用同一次恢复结果', as
 
   await expect(failed).toBeVisible()
   blocked = false
-  await failed.getByRole('button', { name: '重试' }).click()
+  await failed.getByRole('button', { name: '刷新页面' }).click()
+  await page.getByRole('button', { name: '简历更多操作' }).click()
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
 
   const edit = page.getByRole('dialog', { name: '编辑简历信息' })
 
@@ -209,9 +210,7 @@ test('编辑信息分包重试后，卡片预览复用同一次恢复结果', as
   expect(requests).toBe(recovered)
 })
 
-test('缩略图不加载简历字体，放大后在排版脚本完成前准备字形', async ({
-  page,
-}) => {
+test('缩略图不加载简历字体，放大后按正文需要加载字形', async ({ page }) => {
   let release!: () => void
 
   const pending = new Promise<void>((resolve) => {
@@ -247,15 +246,17 @@ test('缩略图不加载简历字体，放大后在排版脚本完成前准备�
     await expect(page.locator('[data-resume-edit-trigger]')).toBeEnabled()
 
     await expect(
-      page.locator('[data-resume-preview-state=preparing]'),
+      page.locator('[data-resume-preview-state=generating]'),
     ).toBeVisible()
 
     expect(fonts).toEqual([])
     await page.getByRole('button', { name: '放大预览列表验收' }).press('Enter')
-    await expect.poll(() => fonts.length).toBeGreaterThan(0)
+    await expect(page.getByRole('dialog', { name: '列表验收' })).toBeVisible()
   } finally {
     release()
   }
+
+  await expect.poll(() => fonts.length).toBeGreaterThan(0)
 
   const root = '[data-resume-preview-state=ready] [data-resume-runtime-root]'
 

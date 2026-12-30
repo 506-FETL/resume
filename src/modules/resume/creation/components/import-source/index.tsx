@@ -40,7 +40,6 @@ export default function ImportSource({
   const draft = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
   const saving = useCreationDraftStore((state) => state.saving)
-  const locked = Boolean(draft.creation)
   const [paste, setPaste] = useState(Boolean(draft.sourceText))
 
   return (
@@ -60,7 +59,6 @@ export default function ImportSource({
                 '-mb-px h-10 rounded-none border-0 border-b-2 px-0 text-muted-foreground hover:bg-transparent aria-pressed:border-foreground aria-pressed:text-foreground dark:hover:bg-transparent',
                 reduced && 'transition-none',
               )}
-              disabled={locked}
               onClick={() => {
                 if (paste === text) return
 
@@ -86,7 +84,6 @@ export default function ImportSource({
                 aria-label='简历内容'
                 rows={8}
                 maxLength={MAX_RESUME_TEXT_LENGTH}
-                disabled={locked}
                 className='h-[clamp(8rem,30dvh,15rem)] resize-none rounded-xl p-4 pb-10 leading-6 shadow-none'
                 placeholder='在这里粘贴简历内容'
                 value={draft.sourceText}
@@ -116,7 +113,6 @@ export default function ImportSource({
               value={[]}
               label='选择旧简历文件'
               accept={RESUME_FILE_ACCEPT}
-              disabled={locked}
               onFileReject={() => {
                 onCancel()
                 setInvalidFile(true)
@@ -165,7 +161,7 @@ export default function ImportSource({
               <Checkbox
                 id={consentId}
                 checked={allowOnline}
-                disabled={locked || Boolean(stage)}
+                disabled={Boolean(stage)}
                 aria-describedby={consentId + '-note'}
                 onCheckedChange={(checked) => setAllowOnline(checked === true)}
                 className={
@@ -205,7 +201,7 @@ export default function ImportSource({
             )}
             <Button
               className='min-w-22'
-              disabled={locked || !draft.sourceText.trim()}
+              disabled={!draft.sourceText.trim()}
               onClick={() => onImport(allowOnline)}
             >
               导入

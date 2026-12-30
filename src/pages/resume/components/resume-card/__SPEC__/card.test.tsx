@@ -28,6 +28,16 @@ const api = vi.hoisted(() => ({
   select: vi.fn(),
 }))
 
+vi.mock('@/modules/resume/library/store/library/parents', () => ({
+  useLibraryParent: (id: string) => ({
+    data: api.libraryParents[id],
+    error: api.libraryParentErrors[id]
+      ? new Error(api.libraryParentErrors[id])
+      : null,
+    refetch: () => api.loadLibraryParents([id]),
+  }),
+}))
+
 vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
@@ -429,7 +439,7 @@ test('首次菜单慢加载可用 Escape 取消，失败重试后键盘选择创
   fireEvent.click(trigger)
 
   await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('菜单加载失败，请重试'),
+    expect(toast.error).toHaveBeenCalledWith('菜单加载失败，请刷新页面'),
   )
 
   fireEvent.click(trigger)
@@ -572,31 +582,22 @@ test('旧卡片在同步期间不能把当前稿改回正在清理的本地编�
   expect(api.setCurrentResume).toHaveBeenCalledWith('local-a', 'default')
 })
 
-test.each(['同步中', '清理后'])(
-  '原稿%s时退场中的来源链接不能写回旧编号',
-  (phase) => {
-    const id = 'local-a'
+test('同步中的本机原稿不允许从岗位版本跳转', () => {
+  const id = 'local-a'
 
-    api.libraryParents[id] = {
-      ...card,
-      resume_id: id,
-      display_name: '本地原稿',
-      isOffline: true,
-    }
+  api.libraryParents[id] = {
+    ...card,
+    resume_id: id,
+    display_name: '本地原稿',
+    isOffline: true,
+  }
 
+  api.syncingIds.add(id)
+
+  try {
     renderCard({ ...card, parent_resume_id: id })
-
-    const link = button('来自 本地原稿')
-
-    if (phase === '同步中') api.syncingIds.add(id)
-    else api.libraryParents[id] = null
-
-    try {
-      fireEvent.click(link)
-      expect(api.setCurrentResume).not.toHaveBeenCalled()
-      expect(screen.getByTestId('path')).toHaveTextContent(/^\/resume$/)
-    } finally {
-      api.syncingIds.clear()
-    }
-  },
-)
+    expect(button('来自 本地原稿')).toBeDisabled()
+  } finally {
+    api.syncingIds.clear()
+  }
+})

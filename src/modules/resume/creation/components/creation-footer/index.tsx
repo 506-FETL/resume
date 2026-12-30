@@ -29,7 +29,6 @@ export function CreationFooter({
   const templateWorkspace = step === 'template' || step === 'details'
 
   const storageMode = creationDestination({
-    operation: draft.creation,
     preferred: draft.creationMode,
     cloudAvailable: isOnline,
   })
@@ -44,20 +43,18 @@ export function CreationFooter({
         disabled={busy}
         onClick={() =>
           go(
-            draft.creation
-              ? 'choose'
-              : step === 'details'
-                ? 'template'
-                : step === 'template'
-                  ? draft.contentSource === 'template' ||
-                    draft.contentSource === 'blank'
-                    ? 'choose'
-                    : draft.contentSource === 'profile'
-                      ? 'profile'
-                      : 'review'
-                  : step === 'review'
-                    ? 'import'
-                    : 'choose',
+            step === 'details'
+              ? 'template'
+              : step === 'template'
+                ? draft.contentSource === 'template' ||
+                  draft.contentSource === 'blank'
+                  ? 'choose'
+                  : draft.contentSource === 'profile'
+                    ? 'profile'
+                    : 'review'
+                : step === 'review'
+                  ? 'import'
+                  : 'choose',
           )
         }
       >
@@ -68,7 +65,7 @@ export function CreationFooter({
         {templateWorkspace && (
           <div className='flex min-w-0 flex-col items-end gap-1 text-xs text-muted-foreground'>
             <span className='max-w-full truncate'>
-              {draft.selectedTemplate?.name ?? draft.creation?.selection?.name}
+              {draft.selectedTemplate?.name}
             </span>
             <span className='whitespace-nowrap'>
               {storageMode === 'cloud' ? '保存到云端' : '保存到本地'}
@@ -86,7 +83,7 @@ export function CreationFooter({
         )}
         {step === 'profile' && (
           <Button
-            disabled={busy || Boolean(draft.creation)}
+            disabled={busy}
             onClick={() => {
               headingRef.current?.focus()
               flow.clearError()
@@ -110,17 +107,9 @@ export function CreationFooter({
           <Button
             type='submit'
             form={detailsFormId}
-            disabled={
-              busy ||
-              !detailsFormReady ||
-              (!draft.selectedTemplate && !draft.creation)
-            }
+            disabled={busy || !detailsFormReady || !draft.selectedTemplate}
           >
-            {flow.creating
-              ? '正在创建…'
-              : draft.creation
-                ? '继续核实'
-                : '创建简历'}
+            {flow.creating ? '正在创建…' : '创建简历'}
           </Button>
         )}
       </div>

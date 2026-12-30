@@ -1,9 +1,6 @@
-import { bindCloudResumeReads } from '@/modules/resume/adapters/supabase/cloud-reads'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
+export { readCloudResume } from '@/modules/resume/adapters/supabase/get-by-id'
 
-export const {
-  readCloudResume,
+export {
   readSavedResumePreview,
   readSavedResumeSource,
-  ensureCloudResumeTemplateBinding,
-} = bindCloudResumeReads(resolveTemplateBinding)
+} from '@/modules/resume/adapters/supabase/saved-content'

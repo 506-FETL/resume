@@ -6,7 +6,7 @@ import {
   dbInstance,
   getDB,
 } from '../storage/database'
-import { isOfflineResumeStoreEmpty } from '../read-model'
+import { countOfflineResumes } from '../read-model'
 
 const open = vi.hoisted(() => vi.fn())
 
@@ -24,9 +24,13 @@ function connection(version = DB_VERSION) {
 
   const store = {
     keyPath: 'resume_id',
+    put: vi.fn(),
     createIndex,
     indexNames: { contains: (key: string) => indexes.has(key) },
-    index: (key: string) => indexes.get(key),
+    index: (key: string) => ({
+      ...indexes.get(key),
+      getAll: vi.fn().mockResolvedValue([]),
+    }),
   }
 
   const tx = { objectStore: () => store, store, done: Promise.resolve() }
@@ -99,8 +103,35 @@ it('新库串行升级到当前版本，并发打开只创建一个连接', asyn
   expect(store.createIndex).toHaveBeenCalledTimes(7)
   expect(store.createIndex).toHaveBeenCalledWith('option_metadata', OPTION_KEY)
   db.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
-  expect(await isOfflineResumeStoreEmpty()).toBe(true)
-  expect(await isOfflineResumeStoreEmpty()).toBe(false)
+  expect(await countOfflineResumes()).toBe(0)
+  expect(await countOfflineResumes()).toBe(1)
+})
+
+it('打开旧库只把中断的派生任务标为失败，保留副本正文', async () => {
+  const { db, store } = connection()
+
+  const row = {
+    resume_id: 'local-variant',
+    data: { basics: { name: '原稿' } },
+    derived_status: 'generating',
+  }
+
+  const getAll = vi.fn().mockResolvedValue([row])
+  const index = store.index
+
+  store.index = (key) =>
+    key === 'derived_status' ? { ...index(key), getAll } : index(key)
+
+  open.mockResolvedValueOnce(db)
+
+  await getDB()
+
+  expect(getAll).toHaveBeenCalledWith('generating')
+
+  expect(store.put).toHaveBeenCalledExactlyOnceWith({
+    ...row,
+    derived_status: 'failed',
+  })
 })
 
 const versionError = new DOMException('已有较高版本', 'VersionError')
@@ -172,7 +203,7 @@ it.each(['updated_at', 'display_name'])(
 
 it('非版本错误不触发降级，无法读库时也不推断空库', async () => {
   open.mockRejectedValueOnce(new Error('不可用'))
-  expect(await isOfflineResumeStoreEmpty()).toBe(false)
+  await expect(countOfflineResumes()).rejects.toThrow()
   expect(open).toHaveBeenCalledOnce()
 
   const { db } = connection()

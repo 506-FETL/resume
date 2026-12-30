@@ -1,17 +1,18 @@
 import { Button } from '@/components/ui/button'
 import { RESUME_LIBRARY_PAGE_SIZE } from '@/modules/resume/contracts/catalog'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useCallback, useState, type MouseEvent, type RefObject } from 'react'
-import useResumeListStore from '@/modules/resume/library/store'
+import { useCallback, type MouseEvent, type RefObject } from 'react'
+import type { useLibrary } from '../../hooks/use-library'
 
 function RetrySearchCount({
+  retry,
+  pending,
   resultsRef,
 }: {
+  retry: () => unknown
+  pending: boolean
   resultsRef: RefObject<HTMLDivElement | null>
 }) {
-  const [pending, setPending] = useState(false)
-  const retry = useResumeListStore((state) => state.loadLibrarySearchCount)
-
   const retryRef = useCallback(
     (button: HTMLButtonElement | null) => {
       if (!button) return
@@ -32,10 +33,7 @@ function RetrySearchCount({
       aria-busy={pending}
       aria-disabled={pending}
       onClick={() => {
-        if (pending) return
-
-        setPending(true)
-        retry().finally(() => setPending(false))
+        if (!pending) retry()
       }}
     >
       重试匹配数量
@@ -44,31 +42,33 @@ function RetrySearchCount({
 }
 
 export function LibraryPagination({
+  library,
   loading,
   pageCount,
   pageStatusRef,
   resultsRef,
   changePage,
 }: {
+  library: ReturnType<typeof useLibrary>
   loading: boolean
   pageCount: number | null
   pageStatusRef: RefObject<HTMLSpanElement | null>
   resultsRef: RefObject<HTMLDivElement | null>
   changePage: (event: MouseEvent<HTMLButtonElement>, page: number) => void
 }) {
-  const libraryPage = useResumeListStore((state) => state.libraryPage)
-  const libraryTotal = useResumeListStore((state) => state.libraryTotal)
-  const libraryQuery = useResumeListStore((state) => state.libraryQuery)
+  const {
+    page: libraryPage,
+    total: libraryTotal,
+    libraryQuery,
+    hasNextPage,
+  } = library
 
-  const hasNextPage = useResumeListStore((state) => state.libraryHasNextPage)
+  const countsLoading = library.all.isFetching
 
-  const countsLoading = useResumeListStore(
-    (state) => state.libraryCountsLoading,
-  )
-
-  const searchCountError = useResumeListStore(
-    (state) => state.librarySearchCountError,
-  )
+  const searchCountError =
+    !!libraryQuery &&
+    (library.search.isError ||
+      (library.search.isLoading && !!library.search.errorUpdatedAt))
 
   if (pageCount === 1 && libraryPage === 1 && !searchCountError) return null
 
@@ -91,7 +91,13 @@ export function LibraryPagination({
               ? `每页 ${RESUME_LIBRARY_PAGE_SIZE} 份`
               : `第 ${libraryPage} 页 · 总页数暂不可用`}
         </span>
-        {searchCountError && <RetrySearchCount resultsRef={resultsRef} />}
+        {searchCountError && (
+          <RetrySearchCount
+            pending={library.search.isFetching}
+            retry={library.search.refetch}
+            resultsRef={resultsRef}
+          />
+        )}
         <Button
           variant='outline'
           size='icon-sm'
@@ -107,7 +113,8 @@ export function LibraryPagination({
           aria-label='下一页简历'
           disabled={
             loading ||
-            (pageCount === null ? !hasNextPage : libraryPage >= pageCount)
+            !hasNextPage ||
+            (pageCount !== null && libraryPage >= pageCount)
           }
           onClick={(event) => changePage(event, libraryPage + 1)}
         >

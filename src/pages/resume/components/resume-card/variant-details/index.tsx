@@ -1,3 +1,4 @@
+import { useLibraryParent } from '@/modules/resume/library/store/library/parents'
 import { GitBranch } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -19,13 +20,11 @@ export function VariantDetails({
 }) {
   const parentId = resume.parent_resume_id
 
-  const parent = useResumeListStore((s) =>
-    parentId ? s.libraryParents[parentId] : undefined,
-  )
-
-  const parentError = useResumeListStore((s) =>
-    parentId ? s.libraryParentErrors[parentId] : undefined,
-  )
+  const {
+    data: parent,
+    error: parentError,
+    refetch,
+  } = useLibraryParent(parentId)
 
   const status = resume.derived_status
 
@@ -60,7 +59,12 @@ export function VariantDetails({
           }
           className='min-w-0 max-w-full text-xs text-muted-foreground'
         >
-          <VariantSource id={parentId} parent={parent} error={parentError} />
+          <VariantSource
+            id={parentId}
+            parent={parent}
+            error={parentError?.message}
+            onRetry={refetch}
+          />
         </AnimatedContent>
       )}
     </div>
@@ -71,9 +75,11 @@ function VariantSource({
   id,
   parent,
   error,
+  onRetry,
 }: {
   id: string
   parent: ResumeItem | null | undefined
+  onRetry: () => void
   error?: string
 }) {
   const navigate = useNavigate()
@@ -88,15 +94,9 @@ function VariantSource({
         className='h-auto min-w-0 max-w-full px-0 py-0 text-xs font-normal text-muted-foreground'
         disabled={syncing}
         onClick={() => {
-          // 来源链接可能还在退场，先核对当前列表里的原稿。
-          const state = useResumeListStore.getState()
-          const source = state.libraryParents[id]
-
-          if (!source || state.syncingIds.has(id)) return
-
           useCurrentResumeStore
             .getState()
-            .setCurrentResume(source.resume_id, source.type)
+            .setCurrentResume(parent.resume_id, parent.type)
 
           navigate('/resume/editor')
         }}
@@ -119,7 +119,7 @@ function VariantSource({
           size='sm'
           className='h-auto p-0 text-xs'
           aria-label='重试读取原简历'
-          onClick={() => useResumeListStore.getState().loadLibraryParents([id])}
+          onClick={() => onRetry()}
         >
           重试
         </Button>

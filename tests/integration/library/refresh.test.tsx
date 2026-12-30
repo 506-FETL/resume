@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import {
+  libraryQuery,
+  libraryCountsQuery,
+} from '@/modules/resume/library/store/library/queries'
 import {
   act,
   cleanup,
@@ -27,6 +32,10 @@ vi.mock(
   }),
 )
 
+vi.mock('@/modules/template/store/use-template-name', () => ({
+  useTemplateName: () => ({ loading: false }),
+}))
+
 const originalScroll = HTMLElement.prototype.scrollTo
 const state = store.getState
 const zero = { all: 0, roots: 0, variants: 0, readyVariants: 0, pending: 0 }
@@ -48,6 +57,13 @@ beforeEach(async () => {
   HTMLElement.prototype.scrollTo = vi.fn()
   user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
   vi.spyOn(events, 'subscribeToResumeConfigUpdates').mockResolvedValue(vi.fn())
+
+  vi.spyOn(offline, 'readSearchIndex').mockResolvedValue({
+    ids: [],
+    names: new Map(),
+    descriptions: new Map(),
+  })
+
   vi.spyOn(offline, 'getOrderedOfflineResumeIds').mockResolvedValue([])
 
   vi.spyOn(offline, 'getOfflineResumeLibraryGroups').mockResolvedValue({
@@ -70,6 +86,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  client.clear()
   HTMLElement.prototype.scrollTo = originalScroll
   user.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
@@ -100,7 +117,10 @@ async function mount(data: ResumeListItem[]) {
       }
     })
 
-  await state().loadLibraryPage()
+  await Promise.all([
+    client.fetchInfiniteQuery(libraryQuery('owner')),
+    client.fetchQuery(libraryCountsQuery('owner')),
+  ])
 
   render(
     <MemoryRouter>
@@ -113,142 +133,73 @@ async function mount(data: ResumeListItem[]) {
 
 const button = (name: string) => screen.getByRole('button', { name })
 
-const click = (name: string) =>
-  act(async () => {
-    fireEvent.click(button(name))
-  })
+const idle = () => waitFor(() => expect(client.isFetching()).toBe(0))
 
-const refresh = () =>
-  act(async () => {
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
+async function click(name: string) {
+  fireEvent.click(await screen.findByRole('button', { name }))
+  await idle()
+}
 
-test('末页失败后重试读到空页，重新核对数量和前一页，旧分页不能再用', async () => {
+async function refresh() {
+  document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  await idle()
+}
+
+test('末页失败后重试读到空页，重读上一页和计数，焦点回到列表', async () => {
   const data = [...rows]
   const { page, counts } = await mount(data)
 
   page.mockRejectedValueOnce(Error('读取失败'))
   await click('下一页简历')
-  expect(state().libraryFailedPage).toBe(2)
+  expect(await screen.findByText('刷新失败，保留上次数据')).toBeVisible()
+  expect(button('编辑测试11')).toBeVisible()
   data.shift()
   await click('重试')
-
-  expect(state()).toMatchObject({
-    libraryError: null,
-    libraryPage: 1,
-    libraryTotal: 10,
-    libraryItems: data,
-    libraryHasNextPage: false,
-  })
-
+  await screen.findByRole('button', { name: '编辑测试1' })
+  expect(screen.queryByRole('button', { name: '编辑测试11' })).toBeNull()
   expect(screen.queryByRole('navigation', { name: '简历分页' })).toBeNull()
   expect(counts).toHaveBeenCalledTimes(2)
-  expect(page.mock.calls.map((call) => call[2])).toEqual([0, 10, 10, 0])
+
+  expect(page.mock.calls.map((call) => call[2]).slice(0, 4)).toEqual([
+    0, 10, 10, 0,
+  ])
+
   expect(screen.getByRole('tabpanel')).toHaveFocus()
 })
 
-test.each([false, true])(
-  '另一窗口删除本机搜索末页后回到上一页，不再探测旧索引（再次读到旧索引 %s）',
-  async (staleAgain) => {
-    const data = rows.map((row, index) => ({
-      ...row,
-      resume_id: 'local-' + index,
-      display_name: '同名简历',
-      isOffline: true,
-    }))
+test('关键词命中页外的离线稿，清除后回到原来的列表', async () => {
+  const { page } = await mount([...rows])
 
-    const ids = data.map((row) => row.resume_id)
-    const groups = vi.mocked(offline.getOfflineResumeLibraryGroups)
+  const item = {
+    ...rows[0],
+    resume_id: 'local-x',
+    display_name: '项目甲',
+    isOffline: true,
+  }
 
-    vi.mocked(offline.getOfflineResumeLibraryIndex).mockRestore()
+  vi.mocked(offline.getOfflineResumeLibraryIndex).mockResolvedValue({
+    all: ['local-x'],
+    roots: ['local-x'],
+    variants: [],
+    pending: [],
+    variantCount: 0,
+  })
 
-    vi.mocked(offline.getOrderedOfflineResumeIds).mockResolvedValue(
-      ids.slice(0, 10),
-    )
+  const local = vi
+    .spyOn(offlineSummaries, 'getOfflineResumeSummariesByIds')
+    .mockResolvedValue([item])
 
-    groups.mockImplementation(async () => ({
-      counts: { ...zero, all: data.length, roots: data.length },
-      parents: new Set(),
-      ready: new Set(),
-      pending: new Set(),
-    }))
+  const box = screen.getByRole('searchbox')
 
-    const search = vi
-      .spyOn(offline, 'createOfflineResumeSearch')
-      .mockImplementation(() => {
-        const snapshot = ids.slice()
-
-        return async () => snapshot
-      })
-
-    const summaries = vi
-      .spyOn(offlineSummaries, 'getOfflineResumeSummariesByIds')
-      .mockImplementation(async (keys) =>
-        data.filter((row) => keys.includes(row.resume_id)),
-      )
-
-    const { counts } = await mount([])
-
-    await act(async () => {
-      state().setLibrarySearchInput('同名')
-      await state().setLibraryQuery('同名')
-    })
-
-    expect(state().libraryTotal).toBe(11)
-    expect(search).toHaveBeenCalledOnce()
-    expect(groups).toHaveBeenCalledOnce()
-    data.pop()
-
-    if (!staleAgain) ids.pop()
-
-    await click('下一页简历')
-
-    if (staleAgain) {
-      expect(state().libraryFailedPage).toBeNull()
-      expect(state().libraryItems).toEqual(data)
-      expect(search).toHaveBeenCalledTimes(2)
-      expect(groups).toHaveBeenCalledTimes(2)
-      ids.pop()
-
-      await act(async () => {
-        await state().refreshLibrary()
-      })
-    }
-
-    expect(state()).toMatchObject({
-      libraryQuery: '同名',
-      libraryError: null,
-      libraryFailedPage: null,
-      libraryPage: 1,
-      libraryTotal: 10,
-      librarySearchCounts: { all: 10, local: 10 },
-      libraryCounts: { all: 10, local: 10 },
-      libraryItems: data,
-      libraryHasNextPage: false,
-    })
-
-    expect(search).toHaveBeenCalledTimes(staleAgain ? 3 : 2)
-    expect(groups).toHaveBeenCalledTimes(staleAgain ? 3 : 2)
-
-    expect(counts.mock.calls.map((call) => call[1])).toEqual(
-      staleAgain
-        ? ['', '同名', '', '同名', '', '同名']
-        : ['', '同名', '', '同名'],
-    )
-
-    expect(summaries.mock.calls.map(([keys]) => keys.length)).toEqual(
-      staleAgain ? [10, 10, 1, 10, 10] : [10, 10, 1, 10],
-    )
-
-    await act(async () => {
-      state().setLibrarySearchInput('')
-      await state().setLibraryQuery('')
-    })
-
-    expect(state()).toMatchObject({ libraryTotal: 10, libraryItems: data })
-    expect(screen.queryByRole('navigation', { name: '简历分页' })).toBeNull()
-  },
-)
+  box.focus()
+  fireEvent.change(box, { target: { value: '项目甲' } })
+  await waitFor(() => expect(button('编辑项目甲')).toBeVisible())
+  expect(local).toHaveBeenCalledExactlyOnceWith(['local-x'])
+  expect(box).toHaveFocus()
+  fireEvent.change(box, { target: { value: '' } })
+  await waitFor(() => expect(button('编辑测试11')).toBeVisible())
+  expect(page).toHaveBeenCalledTimes(2)
+})
 
 test('翻页和刷新失败保留多选，完整刷新确认原稿不存在才移除选择', async () => {
   const data = [...rows]
@@ -262,10 +213,10 @@ test('翻页和刷新失败保留多选，完整刷新确认原稿不存在才�
   data.shift()
   page.mockRejectedValueOnce(Error('读取失败'))
   await refresh()
-  expect(state().libraryError).toBe('读取失败')
+  expect(await screen.findByText('刷新失败，保留上次数据')).toBeVisible()
   expect(screen.getByText('已选 1 份')).toBeVisible()
   await refresh()
-  expect(state().libraryItems).toEqual(data)
+  await screen.findByText('已选 0 份')
   expect(button('删除')).toBeDisabled()
   expect(screen.getByText('已选 0 份')).toBeVisible()
 })
@@ -289,12 +240,7 @@ test('停在第二页刷新时从完整分页缓存核销已删除的稿件，�
   data.splice(10, 1)
   await refresh()
 
-  expect(state()).toMatchObject({
-    libraryPage: 2,
-    libraryTotal: 11,
-    libraryItems: [data[10]],
-  })
-
+  await screen.findByText('已选 0 份')
   expect(page.mock.calls.map((call) => call[2])).toEqual([0, 10, 0, 10])
   expect(counts).toHaveBeenCalledTimes(2)
   expect(button('删除')).toBeDisabled()
@@ -314,7 +260,7 @@ test('只读第一页或分页间出现重复稿件时保留选择，分类切�
   await click('下一页简历')
   expect(screen.getByText('已选 1 份')).toBeVisible()
   await act(async () => state().setLibraryFilter('roots'))
-  expect(button('多选')).toBeVisible()
+  expect(await screen.findByRole('button', { name: '多选' })).toBeVisible()
   expect(screen.queryByRole('button', { name: '删除' })).toBeNull()
 })
 
@@ -325,78 +271,13 @@ test('统计误报空库但刷新实际读回了稿件，不能清理仍在当�
   fireEvent.click(screen.getByRole('checkbox', { name: '选择测试11（云端）' }))
   counts.mockResolvedValueOnce(zero)
   await refresh()
-  expect(state().libraryItems[0]).toEqual(rows[0])
-  expect(button('删除')).toBeEnabled()
-  expect(screen.getByText('已选 1 份')).toBeVisible()
-})
-
-test('翻页重试退回首页时以完整新列表核对原稿，已删除的来源不再可点', async () => {
-  const data = [...rows]
-
-  data[1] = {
-    ...data[1],
-    parent_resume_id: data[10].resume_id,
-    derived_status: 'ready',
-  }
-
-  const parents = vi
-    .spyOn(catalog, 'getResumeLibraryParents')
-    .mockResolvedValueOnce([data[10]])
-    .mockResolvedValueOnce([])
-
-  const { page } = await mount(data)
-
-  await waitFor(() => expect(button('来自 测试1')).toBeVisible())
-  page.mockRejectedValueOnce(Error('读取失败'))
-  await click('下一页简历')
-  data.pop()
-  await click('重试')
-  expect(state().libraryParents[rows[10].resume_id]).toBeNull()
-  expect(await screen.findByText('找不到原简历')).toBeInTheDocument()
-  expect(parents).toHaveBeenCalledTimes(1)
-})
-
-test('搜索末页回退时单独重读条件外的来源，旧来源请求后到也不覆盖新结果', async () => {
-  const parent = { ...rows[10], display_name: '旧原稿' }
-
-  const data = [
-    ...rows.slice(0, 10),
-    { ...rows[10], resume_id: '00000000-0000-4000-8000-000000000012' },
-    parent,
-  ]
-
-  const old = deferred<ResumeListItem[]>()
-  const fresh = deferred<ResumeListItem[]>()
-
-  data[1] = {
-    ...data[1],
-    parent_resume_id: parent.resume_id,
-    derived_status: 'ready',
-  }
-
-  const parents = vi
-    .spyOn(catalog, 'getResumeLibraryParents')
-    .mockReturnValueOnce(old.promise)
-    .mockReturnValueOnce(fresh.promise)
-
-  await mount(data)
-  await waitFor(() => expect(parents).toHaveBeenCalledTimes(1))
-
-  await act(async () => {
-    state().setLibrarySearchInput('测试')
-    await state().setLibraryQuery('测试')
-  })
-
-  data.splice(10, 1)
-  await click('下一页简历')
-  await waitFor(() => expect(parents).toHaveBeenCalledTimes(2))
-  await act(async () => old.resolve([parent]))
-  expect(state().libraryParents[parent.resume_id]).toBeUndefined()
-  await act(async () => fresh.resolve([{ ...parent, display_name: '新原稿' }]))
 
   expect(
-    await screen.findByRole('button', { name: '来自 新原稿' }),
-  ).toBeInTheDocument()
+    screen.getByRole('checkbox', { name: '选择测试11（云端）' }),
+  ).toBeChecked()
+
+  expect(button('删除')).toBeEnabled()
+  expect(screen.getByText('已选 1 份')).toBeVisible()
 })
 
 test('恢复可见后刷新失败，仍可访问上次的原稿，重试成功后显示新来源', async () => {
@@ -410,74 +291,16 @@ test('恢复可见后刷新失败，仍可访问上次的原稿，重试成功�
 
   const { page } = await mount(data)
 
+  vi.spyOn(catalog, 'getResumeLibraryParents').mockRejectedValue(Error('离线'))
   expect(button('来自 测试11')).toBeVisible()
   page.mockRejectedValueOnce(Error('读取失败'))
   await refresh()
-  expect(state().libraryError).toBe('读取失败')
+  expect(await screen.findByText('刷新失败，保留上次数据')).toBeVisible()
   expect(screen.queryByText('正在读取原简历')).toBeNull()
   expect(button('来自 测试11')).toBeVisible()
   data[1] = { ...data[1], parent_resume_id: data[2].resume_id }
   await click('重试')
-  expect(button('来自 测试9')).toBeVisible()
-})
-
-test('页外来源只为失败的旧列表保留，同一来源重读确认已删除后不再展示', async () => {
-  const data = [...rows]
-
-  data[1] = {
-    ...data[1],
-    parent_resume_id: data[10].resume_id,
-    derived_status: 'ready',
-  }
-
-  const parents = vi
-    .spyOn(catalog, 'getResumeLibraryParents')
-    .mockResolvedValueOnce([data[10]])
-    .mockResolvedValueOnce([])
-
-  const { page } = await mount(data)
-
-  await waitFor(() => expect(button('来自 测试1')).toBeVisible())
-  page.mockRejectedValueOnce(Error('读取失败'))
-  await refresh()
-  expect(button('来自 测试1')).toBeVisible()
-  data.pop()
-  await click('重试')
-  expect(await screen.findByText('找不到原简历')).toBeInTheDocument()
-  expect(parents).toHaveBeenCalledTimes(2)
-})
-
-test('原简历尚在读取时刷新失败，可以单独重试来源，不接受旧请求的迟到结果', async () => {
-  const data = [...rows]
-  const delayed = deferred<ResumeListItem[]>()
-
-  data[1] = {
-    ...data[1],
-    parent_resume_id: data[10].resume_id,
-    derived_status: 'ready',
-  }
-
-  const parents = vi
-    .spyOn(catalog, 'getResumeLibraryParents')
-    .mockReturnValueOnce(delayed.promise)
-    .mockResolvedValueOnce([data[10]])
-
-  const { page } = await mount(data)
-
-  await waitFor(() => expect(parents).toHaveBeenCalledTimes(1))
-
-  page.mockRejectedValueOnce(Error('读取失败'))
-  await refresh()
-  await screen.findByRole('button', { name: '重试读取原简历' })
-  await click('重试读取原简历')
-  await waitFor(() => expect(parents).toHaveBeenCalledTimes(2))
-  await act(async () => delayed.resolve([]))
-
-  expect(
-    await screen.findByRole('button', { name: '来自 测试1' }),
-  ).toBeInTheDocument()
-
-  expect(page).toHaveBeenCalledTimes(2)
+  await waitFor(() => expect(button('来自 测试9')).toBeVisible())
 })
 
 test.each([true, false])(
@@ -495,17 +318,18 @@ test.each([true, false])(
       await state().setLibraryQuery('未命中')
     })
 
-    const retry = button('重试匹配数量')
+    const retry = await screen.findByRole('button', { name: '重试匹配数量' })
     const input = screen.getByRole('searchbox')
 
     retry.focus()
     fireEvent.click(retry)
     expect(retry).toHaveFocus()
-    expect(retry).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(retry).toHaveAttribute('aria-busy', 'true'))
 
     if (moved) input.focus()
 
     await act(async () => read.resolve(zero))
+    await waitFor(() => expect(retry).not.toBeInTheDocument())
 
     expect(moved ? input : screen.getByRole('tabpanel')).toHaveFocus()
     expect(screen.queryByRole('navigation', { name: '简历分页' })).toBeNull()
@@ -526,38 +350,53 @@ test('重试匹配数量再次失败时保留焦点，按钮允许重新请求',
     await state().setLibraryQuery('测试')
   })
 
-  button('重试匹配数量').focus()
+  const retry = await screen.findByRole('button', { name: '重试匹配数量' })
+
+  retry.focus()
   await click('重试匹配数量')
-  expect(state().librarySearchCountError).toBe('仍不可用')
+  await waitFor(() => expect(counts).toHaveBeenCalledTimes(3))
   expect(button('重试匹配数量')).toHaveFocus()
   await click('重试匹配数量')
+  await waitFor(() => expect(retry).not.toBeInTheDocument())
   expect(screen.getByRole('tabpanel')).toHaveFocus()
   expect(button('下一页简历')).toBeEnabled()
 })
 
-test('末页消失时按实际页数翻页，刷新后可以看到新增简历', async () => {
+test('末页已没有内容，按实际结果隐藏翻页，刷新后能看到新增稿件', async () => {
   const data = [...rows]
-  const { page, counts } = await mount(data)
+  const { counts } = await mount(data)
 
   counts.mockResolvedValue({ ...zero, all: 11, roots: 11 })
   data.pop()
   await click('下一页简历')
-  expect(state().libraryPage).toBe(1)
-  expect(state().libraryTotal).toBe(10)
-  expect(screen.queryByRole('button', { name: '下一页简历' })).toBeNull()
-  expect(page.mock.calls.map((call) => call[2])).toEqual([0, 10, 0])
 
-  await act(async () => {
-    state().setFilterMode('roots')
-    await state().loadLibraryPage(1)
-  })
-
-  expect(state().libraryTotal).toBe(10)
-  expect(screen.queryByRole('button', { name: '下一页简历' })).toBeNull()
-  expect(page).toHaveBeenCalledTimes(3)
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: '下一页简历' })).toBeNull(),
+  )
 
   data.push(rows[10])
   await refresh()
   await click('下一页简历')
-  expect(state().libraryItems).toEqual([rows[10]])
+  await waitFor(() => expect(button('编辑测试1')).toBeVisible())
+})
+
+test('页外原稿刷新失败可以单独重试，确认被删除后不再可点', async () => {
+  const [parent, child] = rows
+
+  const parents = vi
+    .spyOn(catalog, 'getResumeLibraryParents')
+    .mockRejectedValueOnce(Error('离线'))
+    .mockResolvedValueOnce([parent])
+    .mockResolvedValue([])
+
+  const { page } = await mount([
+    { ...child, parent_resume_id: parent.resume_id, derived_status: 'ready' },
+  ])
+
+  await click('重试读取原简历')
+  await waitFor(() => expect(button('来自 测试11')).toBeVisible())
+  expect(page).toHaveBeenCalledOnce()
+  await refresh()
+  await waitFor(() => expect(screen.getByText('找不到原简历')).toBeVisible())
+  expect(parents).toHaveBeenCalledTimes(3)
 })

@@ -125,14 +125,12 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，已变化项�
     }),
   )
 
-  const impact = (id: string) => ({
-    revision: original.find((row) => row.resume_id === id)!.updated_at,
+  const impact = {
     versions: 1,
     shares: 0,
     comments: 0,
     jobs: 0,
-    dependent: false,
-  })
+  }
 
   await page.route(rest + '/rpc/prepare_resume_deletion', (route) => {
     const { p_owner, p_resume_ids: ids } = route.request().postDataJSON()
@@ -140,7 +138,7 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，已变化项�
     expect(p_owner).toBe(ownerId)
 
     return route.fulfill({
-      json: Object.fromEntries(ids.map((id: string) => [id, impact(id)])),
+      json: Object.fromEntries(ids.map((id: string) => [id, impact])),
     })
   })
 
@@ -154,8 +152,7 @@ test('云端按当前账户和选中 ID 删除，只重读一轮，已变化项�
     expect(targets).toEqual(
       ids.map((id) => ({
         id,
-        revision: impact(id).revision,
-        impact: impact(id),
+        revision: original.find((row) => row.resume_id === id)!.updated_at,
       })),
     )
 

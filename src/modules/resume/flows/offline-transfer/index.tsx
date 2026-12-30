@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { offlineOptionsQuery } from '@/modules/resume/library/store/library/queries'
 import { Calendar, FileText } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -35,23 +38,16 @@ export default function SyncResumesDialog({
 }) {
   const open = useResumeListStore((s) => s.showSyncDialog)
   const setOpen = useResumeListStore((s) => s.setShowSyncDialog)
-  const rawOfflineResumes = useResumeListStore((s) => s.offlineResumes)
   const isSyncing = useResumeListStore((s) => s.isSyncing)
 
-  const libraryActive = useResumeListStore((s) => s.libraryActive)
+  const {
+    data: rawOfflineResumes = [],
+    isFetching: listLoading,
+    error: listError,
+    refetch,
+  } = useQuery({ ...offlineOptionsQuery, enabled: open }, client)
 
-  const auxiliaryRevision = useResumeListStore(
-    (state) => state.libraryAuxiliaryRevision,
-  )
-
-  const listLoading = useResumeListStore((s) => s.libraryOfflineLoading)
-  const listError = useResumeListStore((s) => s.libraryOfflineError)
-  const loadOptions = useResumeListStore((s) => s.loadLibraryOfflineOptions)
-  const unavailable = libraryActive && (listLoading || Boolean(listError))
-
-  useEffect(() => {
-    if (open && libraryActive) loadOptions()
-  }, [open, libraryActive, loadOptions, auxiliaryRevision])
+  const unavailable = listLoading || Boolean(listError)
 
   const offlineResumes = useMemo(
     () =>
@@ -134,43 +130,37 @@ export default function SyncResumesDialog({
         </DialogHeader>
 
         <div className='flex min-h-0 flex-col gap-4'>
-          {libraryActive && (
-            <AnimatedContent
-              animationKey={
-                listLoading ? 'loading' : listError ? 'error' : 'ready'
-              }
-            >
-              {listLoading && offlineResumes.length > 0 ? (
-                <p role='status' className='sr-only'>
-                  正在读取本地简历
-                </p>
-              ) : listLoading ? (
-                <ContentSkeleton
-                  label='正在读取本地简历'
-                  rows={3}
-                  className='px-0'
-                />
-              ) : listError ? (
-                <div
-                  role='alert'
-                  className='flex items-center justify-between gap-3 text-sm'
-                >
-                  <p>本地简历读取失败，请重试。</p>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => loadOptions(true)}
-                  >
-                    重试
-                  </Button>
-                </div>
-              ) : offlineResumes.length === 0 ? (
-                <p className='text-sm text-muted-foreground'>
-                  没有需要同步的本地简历。
-                </p>
-              ) : null}
-            </AnimatedContent>
-          )}
+          <AnimatedContent
+            animationKey={
+              listLoading ? 'loading' : listError ? 'error' : 'ready'
+            }
+          >
+            {listLoading && offlineResumes.length > 0 ? (
+              <p role='status' className='sr-only'>
+                正在读取本地简历
+              </p>
+            ) : listLoading ? (
+              <ContentSkeleton
+                label='正在读取本地简历'
+                rows={3}
+                className='px-0'
+              />
+            ) : listError ? (
+              <div
+                role='alert'
+                className='flex items-center justify-between gap-3 text-sm'
+              >
+                <p>本地简历读取失败，请重试。</p>
+                <Button variant='outline' size='sm' onClick={() => refetch()}>
+                  重试
+                </Button>
+              </div>
+            ) : offlineResumes.length === 0 ? (
+              <p className='text-sm text-muted-foreground'>
+                没有需要同步的本地简历。
+              </p>
+            ) : null}
+          </AnimatedContent>
           {/* 全选按钮 */}
           <div className='flex items-center gap-2 border-b pb-2'>
             <Checkbox

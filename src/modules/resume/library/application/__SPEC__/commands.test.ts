@@ -37,7 +37,7 @@ it('同名稿件也按目标走各自的数据源，本机先读存在性，云�
   expect(ports.updateCloud).toHaveBeenCalledWith('cloud', change, original)
 })
 
-it('云端缺少删除影响或已切换账号时不删除，也不回退到本机库', async () => {
+it('切号后不删除，云端失败不抹去本地删除结果', async () => {
   const ports = {
     current: vi.fn(() => true),
     syncing: () => false,
@@ -48,21 +48,8 @@ it('云端缺少删除影响或已切换账号时不删除，也不回退到本�
 
   const cloud = { id: 'cloud', revision: 'r' }
 
-  const impact = {
-    revision: 'r',
-    versions: 0,
-    jobs: 0,
-    comments: 0,
-    shares: 0,
-    dependent: false,
-  }
-
-  expect(await deleteConfirmedResumes([cloud], ports)).toEqual([
-    { id: 'cloud', status: 'unavailable' },
-  ])
-
   ports.current.mockReturnValue(false)
-  await deleteConfirmedResumes([{ ...cloud, impact }], ports)
+  await deleteConfirmedResumes([cloud], ports)
   expect(ports.removeCloud).not.toHaveBeenCalled()
   expect(ports.removeLocal).not.toHaveBeenCalled()
 
@@ -75,16 +62,9 @@ it('云端缺少删除影响或已切换账号时不删除，也不回退到本�
 
   const local = { id: 'local-1', revision: 'r1' }
 
-  const result = await deleteConfirmedResumes(
-    [{ ...cloud, impact }, local],
-    ports,
-  )
+  const result = await deleteConfirmedResumes([cloud, local], ports)
 
-  expect(ports.removeCloud).toHaveBeenCalledWith(
-    'user',
-    [{ ...cloud, impact }],
-    ports.current,
-  )
+  expect(ports.removeCloud).toHaveBeenCalledWith('user', [cloud], ports.current)
 
   expect(ports.removeLocal).toHaveBeenCalledWith([local], expect.any(Function))
 

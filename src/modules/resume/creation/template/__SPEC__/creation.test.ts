@@ -10,13 +10,8 @@ import {
 import { resolveDefaultTemplateBinding } from '@/modules/template/application/runtime/default-selection'
 import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 import type { TemplateSource } from '@/modules/template/adapters/source/types'
-import { browserResumePersistence } from '../browser-persistence'
-import { persistPreparedResume } from '../persist'
+import { persistPreparedResume } from '../browser-persistence'
 import { prepareTemplateResume } from '../prepare'
-import {
-  CreationWriteRejected,
-  CreationOutcomeUnknownError,
-} from '@/modules/resume/creation/contracts/creation'
 
 const storage = vi.hoisted(() => ({
   get: vi.fn(),
@@ -216,10 +211,7 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
     display_name: '修改后',
   })
 
-  const created = await persistPreparedResume(
-    prepared,
-    browserResumePersistence,
-  )
+  const created = await persistPreparedResume(prepared)
 
   expect(storage.get).not.toHaveBeenCalled()
 
@@ -230,10 +222,7 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
     displayName: '我的简历',
   })
 
-  expect(
-    (await persistPreparedResume(prepared, browserResumePersistence))
-      .displayName,
-  ).toBe('修改后')
+  expect((await persistPreparedResume(prepared)).displayName).toBe('修改后')
 
   expect(storage.local).toHaveBeenCalledTimes(2)
   expect(storage.get).toHaveBeenCalledWith('resumes', prepared.resumeId)
@@ -242,7 +231,7 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
 
 it('云端首次创建直接写入，只有回包不明或唯一键冲突时核实原记录', async () => {
   const prepared = await prepareTemplateResume(input, source, identity)
-  const save = () => persistPreparedResume(prepared, browserResumePersistence)
+  const save = () => persistPreparedResume(prepared)
 
   storage.cloud.mockResolvedValueOnce({
     resume_id: prepared.resumeId,
@@ -252,16 +241,16 @@ it('云端首次创建直接写入，只有回包不明或唯一键冲突时核�
   await expect(save()).resolves.toMatchObject({ resumeId: prepared.resumeId })
   expect(storage.find).not.toHaveBeenCalled()
   storage.cloud.mockRejectedValueOnce({ code: '42501' })
-  await expect(save()).rejects.toBeInstanceOf(CreationWriteRejected)
+  await expect(save()).rejects.toThrow('没有权限')
   expect(storage.find).not.toHaveBeenCalled()
 
   storage.cloud.mockRejectedValue(new Error('写入失败'))
   storage.find.mockRejectedValueOnce(new Error('断开'))
-  await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
+  await expect(save()).rejects.toThrow()
   storage.find.mockResolvedValue(null)
-  await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
-  storage.cloud.mockRejectedValueOnce({ code: '23505' })
-  await expect(save()).rejects.toBeInstanceOf(CreationOutcomeUnknownError)
+  await expect(save()).rejects.toThrow()
+  storage.cloud.mockRejectedValueOnce({ code: '23505', message: '已存在' })
+  await expect(save()).rejects.toThrow()
 
   storage.find.mockResolvedValueOnce({
     resume_id: prepared.resumeId,

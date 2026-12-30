@@ -14,10 +14,7 @@ export function openCreationEntry(entry: CreationEntry) {
   const previous = resumeDraftStep(draft)
 
   if (entry === 'resume') return setStep(previous)
-  if (
-    draft.creation ||
-    (previous !== 'choose' && !(entry === 'import' && previous === 'import'))
-  )
+  if (previous !== 'choose' && !(entry === 'import' && previous === 'import'))
     return setStep('choose')
   if (entry === 'blank') return prepareProfileDraft('blank')
 
@@ -27,7 +24,7 @@ export function openCreationEntry(entry: CreationEntry) {
 export function prepareProfileDraft(source: 'profile' | 'blank' = 'profile') {
   const { draft, ready, patch, setStep } = useCreationDraftStore.getState()
 
-  if (!ready || draft.creation) return
+  if (!ready) return
 
   const content =
     source === 'blank'

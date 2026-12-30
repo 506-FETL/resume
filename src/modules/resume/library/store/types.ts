@@ -1,13 +1,7 @@
 import type { ResumeChangesSlice } from './actions/resume-changes'
 import type { ResumeUiSlice } from './selection/resume-ui'
-import type { TemplateNamesSlice } from './items/template-names'
-import type { ResumeLibrarySlice } from './library'
 
-export interface ResumeListState
-  extends
-    ResumeChangesSlice,
-    ResumeUiSlice,
-    TemplateNamesSlice,
-    ResumeLibrarySlice {
-  setupRealtimeSubscription: () => () => void
+export interface ResumeListState extends ResumeChangesSlice, ResumeUiSlice {
+  libraryAccountId: string | null
+  invalidateLibrary: typeof import('./library/queries').invalidateLibrary
 }
