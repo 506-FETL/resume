@@ -15,25 +15,22 @@ SELECT extensions.ok(
 
 SELECT extensions.is(
   (SELECT count(*) FROM cron.job WHERE jobname IN ('resume-backend-ops-monitor',
-    'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup')),
+    'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup','resume-github-stars-refresh')),
   0::bigint, 'retired tasks no longer run'
 );
 SELECT extensions.ok(
   EXISTS (SELECT FROM cron.job WHERE jobname='resume-backend-ai-reconcile'
     AND command ILIKE '%reconcile_expired_ai_credit_requests(200)%' AND active)
-  AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-submission-cleanup'
+  AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-submission-cleanup' AND schedule='17 * * * *'
     AND command ILIKE '%dispatch_submission_cleanup()%')
-  AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-github-stars-refresh'
-    AND command ILIKE '%refresh_github_stars()%')
   AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-backend-transient-cleanup'
     AND command ILIKE '%cleanup_expired_data()%'),
-  'credit settlement, file cleanup, star refresh and expiry jobs use the current entry points'
+  'credit settlement, file cleanup and expiry jobs use the current entry points'
 );
 SELECT extensions.ok(
   NOT EXISTS (
     SELECT FROM (VALUES ('anon'),('authenticated'),('service_role')) r(name)
-    CROSS JOIN (VALUES ('private.cleanup_expired_data()'),('private.dispatch_submission_cleanup()'),
-      ('private.refresh_github_stars()')) f(signature)
+    CROSS JOIN (VALUES ('private.cleanup_expired_data()'),('private.dispatch_submission_cleanup()')) f(signature)
     WHERE has_function_privilege(r.name,f.signature,'EXECUTE')
   ), 'maintenance routines are not available through the API'
 );

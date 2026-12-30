@@ -50,23 +50,7 @@ export async function checkAtsProgress(
   const initial = await read(client, base)
 
   // 与编辑器一致，首次初始化单独提交。后续采纳失败时只保留原稿。
-  const beforeInitialization = await client.query(
-    "select public.load_resume_yjs_state($1)->>'revision' as rev",
-    [base._metadata.resumeId],
-  )
-
   await initializeDocument(client, base)
-
-  const afterInitialization = await client.query(
-    "select public.load_resume_yjs_state($1)->>'revision' as rev",
-    [base._metadata.resumeId],
-  )
-
-  assert.equal(
-    afterInitialization.rows[0].rev,
-    beforeInitialization.rows[0].rev,
-    '常规 Automerge 保存不能作废空的 Yjs 基线',
-  )
 
   const original = await read(client, base)
 
@@ -98,7 +82,7 @@ export async function checkAtsProgress(
     [resume, findings],
   )
 
-  const change = {
+  const legacy = {
     severity: 'high',
     finding: 0,
     index: 0,
@@ -107,7 +91,18 @@ export async function checkAtsProgress(
     after: patch.self_evaluation.content,
   }
 
-  const save = (next = change, updatedAt = original.config.updated_at) =>
+  const change = {
+    id: 'H',
+    severity: 'high',
+    suggestions: [
+      { ...expected, fixed: true, after: patch.self_evaluation.content },
+    ],
+  }
+
+  const save = (
+    next: typeof change | typeof legacy = change,
+    updatedAt = original.config.updated_at,
+  ) =>
     client.query(
       'select public.save_resume_with_ats_progress($1,$2,$3,$4,$5,$6,$7,$8) as receipt',
       [
@@ -128,13 +123,6 @@ export async function checkAtsProgress(
     await client.query('rollback to savepoint invalid_progress')
   }
 
-  const confirm = () =>
-    client.query('select public.apply_ats_suggestions($1,$2,$3) as result', [
-      id,
-      resume,
-      JSON.stringify([change]),
-    ])
-
   const pending = async () =>
     (
       await client.query('select * from public.pending_ats_progress($1,$2)', [
@@ -154,7 +142,7 @@ export async function checkAtsProgress(
   // 在旧协议下实际制造一次报告锁等待，分别升级未补记和已经补记的库。
   await client.query('savepoint old_protocol')
   await client.query("set local p0.ats_failure = 'locked'")
-  assert.equal((await save()).rows[0].receipt.ats.status, 'pending')
+  assert.equal((await save(legacy)).rows[0].receipt.ats.status, 'pending')
   await client.query("set local p0.ats_failure = ''")
 
   const tasks = await pending()
@@ -218,7 +206,12 @@ export async function checkAtsProgress(
 
   const retire = '20261230120000_retire_ats'
 
-  await upgrade(retire)
+  const progress = [
+    '20261231002500_retire_yjs_snapshots',
+    '20261231009000_ats_progress',
+  ]
+
+  await upgrade(retire, ...progress)
   assert.deepEqual(await pending(), tasks, '升级保留仍需补记的原操作')
 
   assert.equal(
@@ -229,7 +222,7 @@ export async function checkAtsProgress(
   assert.deepEqual(await pending(), [])
 
   await client.query('rollback to savepoint old_protocol')
-  await upgrade(repair, retire)
+  await upgrade(repair, retire, ...progress)
 
   assert.equal(
     (
@@ -240,45 +233,57 @@ export async function checkAtsProgress(
     true,
   )
 
-  await conflict(confirm)
   await login(other)
+
+  await conflict(() =>
+    client.query('select public.set_ats_suggestions($1,$2,$3)', [
+      id,
+      resume,
+      JSON.stringify([change]),
+    ]),
+  )
+
   await conflict(() => save(), '42501')
   await login(owner)
   await conflict(() => save(change, '2025-01-01'), '40001')
-  await conflict(() => save({ ...change, after: '与正文不一致' }))
+  await conflict(() => save({ ...change, id: 'missing' }))
 
-  await conflict(() =>
-    save({ ...change, expected: { ...expected, after: '已被改写的建议' } }),
+  await client.query('reset role')
+
+  await client.query(
+    "insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date) values('working',$1,$2,'{\"nodes\":[]}',repeat('a',64),current_date)",
+    [owner, resume],
   )
 
-  // 先写入 Yjs 持久化状态，验证采纳同事务将其清除。
   await client.query(
-    "select public.save_resume_yjs_state($1, 'AQID', '{}'::jsonb,public.load_resume_yjs_state($1)->>'revision')",
+    "insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at) select 'active-during-adoption',resume_id,id,owner_user_id,now()+interval '1 hour' from public.resume_comment_scopes where resume_id=$1 and kind='working'",
     [resume],
   )
 
-  const yjsRows = async () =>
-    (
-      await client.query(
-        'select * from public.resume_yjs_states where resume_id=$1',
-        [resume],
-      )
-    ).rows
+  const ended = async () => {
+    await client.query('reset role')
 
-  const before = await yjsRows()
+    const result = await client.query(
+      "select revoked_at is not null as ended from public.resume_comment_collaboration_sessions where session_id='active-during-adoption'",
+    )
 
-  assert.equal(before.length, 1)
+    await client.query('set local role authenticated')
+
+    return result.rows[0].ended
+  }
+
+  await client.query('set local role authenticated')
 
   // 锁超时与约束失败均整笔回滚，不留半提交或待补记回执。
   await client.query("set local p0.ats_failure = 'locked'")
   await conflict(() => save(), '55P03')
   assert.deepEqual(await read(client, base), original)
-  assert.deepEqual(await yjsRows(), before)
+  assert.equal(await ended(), false)
 
   await client.query("set local p0.ats_failure = 'unknown'")
   await conflict(() => save(), '23514')
   assert.deepEqual(await read(client, base), original)
-  assert.deepEqual(await yjsRows(), before)
+  assert.equal(await ended(), false)
 
   const report = async () =>
     (await client.query('select findings from public.ats where id = $1', [id]))
@@ -293,9 +298,28 @@ export async function checkAtsProgress(
   assert.equal(accepted.resume_id, resume)
   assert.equal(accepted.updated_at, stored.config.updated_at)
   assert.equal(accepted.ats.status, 'saved')
-  assert.equal(stored.config.self_evaluation.content, change.after)
+
+  assert.equal(
+    stored.config.self_evaluation.content,
+    change.suggestions[0].after,
+  )
+
   assert.deepEqual(stored.document.heads, doc.heads)
   assert.deepEqual(accepted.ats.findings, await report())
 
-  assert.deepEqual(await yjsRows(), [])
+  assert.deepEqual(
+    accepted.ats.findings.high[0].fix.suggestions,
+    change.suggestions,
+  )
+
+  assert.equal(
+    (
+      await client.query(
+        "select to_regtype('private.ats_suggestion_check') as old",
+      )
+    ).rows[0].old,
+    null,
+  )
+
+  assert.equal(await ended(), true)
 }

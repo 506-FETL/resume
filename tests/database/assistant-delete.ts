@@ -19,35 +19,23 @@ export async function checkAssistantDelete(admin: Client) {
       [owner, id],
     )
 
-    const inspect = async (user: string) => {
+    await admin.query('set local role authenticated')
+
+    async function rename(user: string) {
       await admin.query("select set_config('request.jwt.claim.sub',$1,true)", [
         user,
       ])
 
-      const { rows } = await admin.query(
-        'select public.inspect_ai_conversation_removal($1) as preview',
+      return admin.query(
+        "update public.ai_conversations set title='已改名' where id=$1 and title='新对话'",
         [id],
       )
-
-      return rows[0].preview
     }
 
-    assert.equal(await inspect(other), null)
-
-    assert.deepEqual(await inspect(owner), {
-      id,
-      userId: owner,
-      title: '新对话',
-      messageCount: 1,
-      attachmentCount: 0,
-    })
-
-    const renamed = await admin.query(
-      "select (public.rename_ai_conversation($1,'新对话','已改名')).metadata_revision as revision",
-      [id],
-    )
-
-    assert.equal(renamed.rows[0].revision, 1)
+    assert.equal((await rename(other)).rowCount, 0)
+    assert.equal((await rename(owner)).rowCount, 1)
+    assert.equal((await rename(owner)).rowCount, 0)
+    await admin.query('reset role')
 
     await admin.query(
       "insert into public.ai_messages(user_id,conversation_id,role) values ($1,$2,'assistant')",
@@ -65,7 +53,6 @@ export async function checkAssistantDelete(admin: Client) {
     )
 
     assert.equal(rows.length, 0)
-    assert.equal(await inspect(owner), null)
   } finally {
     await admin.query('rollback')
   }

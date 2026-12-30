@@ -14,6 +14,7 @@ const migrations = [
   '20261013092227_truncate_ai_messages',
   '20261114123139_assistant_context_checkpoints',
   '20261114123149_experience_sources',
+  '20261201010000_experience_model_files',
   '20261115074802_career_archive_name_dedup',
   '20261115090242_file_previews',
   '20261115102101_assistant_conversation_files',
@@ -28,13 +29,15 @@ const migrations = [
   '20261229113000_checkpoint',
   '20261229130000_source_row_locks',
   '20261230030000_experience_upload',
+  '20261231013000_experience',
+  '20261231014000_model_files',
   '20261230040000_assistant_delete',
+  '20261231017000_assistant_messages',
 ]
 
 interface Upload {
   ownerId: string
   operation: string
-  requestHash: string
   objectKey: string
   name: string
   hash: string
@@ -47,7 +50,6 @@ function upload(fields: Partial<Upload> = {}): Upload {
   return {
     ownerId: owner,
     operation: randomUUID(),
-    requestHash: randomUUID(),
     objectKey: (fields.ownerId ?? owner) + '/' + randomUUID(),
     name: '作品集',
     hash: randomUUID(),
@@ -63,7 +65,6 @@ async function save(client: Client, input: Upload) {
       input.ownerId,
       input.operation,
       {
-        requestHash: input.requestHash,
         objectKey: input.objectKey,
         sourceId: input.target?.id,
         expectedRevision: input.target?.updated_at,
@@ -133,7 +134,7 @@ async function checkUploads(
   assert.equal((await save(first, file)).unusedObjectKey, null)
 
   await assert.rejects(
-    save(first, { ...duplicate, requestHash: randomUUID() }),
+    save(first, { ...duplicate, hash: randomUUID() }),
     /operation_conflict/,
   )
 
@@ -190,7 +191,6 @@ async function checkUploads(
           name: '项目经历',
           sourceName: '项目经历',
           kind: 'paste',
-          requestHash: randomUUID(),
           contentHash: randomUUID(),
           extractorVersion: 1,
           text: '经历',
@@ -203,7 +203,6 @@ async function checkUploads(
     return rows[0].receipt
   }
 
-  await assert.rejects(paste('原名不符', 2), /source_name_conflict/)
   await assert.rejects(paste(file.name, 0), { code: '23514' })
 
   const changed = await paste(file.name, 2)
@@ -234,7 +233,6 @@ async function checkRewrite(
   admin: Client,
   first: Client,
   second: Client,
-  secondPid: number,
   conversationId: string,
   anotherConversation: string,
   saved: SourceReceipt,
@@ -246,7 +244,7 @@ async function checkRewrite(
 
   const branch = [
     { id: question, revision: 0 },
-    { id: answer, revision: 0 },
+    { id: answer, revision: 1 },
   ]
 
   await second.query('SET ROLE authenticated')
@@ -255,143 +253,96 @@ async function checkRewrite(
     owner,
   ])
 
-  async function write(id: string, parts: unknown[], checkOnly = false) {
+  async function write(id: string, parts: unknown[], last = answer) {
     const { rows } = await second.query(
-      'select to_jsonb(m) as message from public.write_ai_message($1,$2,$3,$4,$5,$6,$7,$8) m',
+      'select public.write_ai_message($1,$2,$3,$4,$5,$6,$7,$8) as result',
       [
         conversationId,
-        owner,
         id,
         id === answer ? 'assistant' : 'user',
         JSON.stringify(parts),
         id === answer ? question : null,
-        id === submission ? JSON.stringify(branch) : null,
-        checkOnly,
+        id === submission ? question : null,
+        id === submission ? last : null,
+        null,
       ],
     )
 
-    return rows[0].message
+    return rows[0].result.message
   }
+
+  const start = randomUUID()
+
+  const send = (parts: string) =>
+    second.query(
+      "select public.write_ai_message(null,$1,'user',$2,null,null,null,'首条消息') as result",
+      [start, parts],
+    )
+
+  await assert.rejects(send('[]'))
+
+  assert.equal(
+    (
+      await admin.query('select from public.ai_conversations where id=$1', [
+        start,
+      ])
+    ).rowCount,
+    0,
+  )
+
+  const initial = (await send('[{"type":"text","text":"你好"}]')).rows[0].result
+
+  assert.equal(initial.conversation.title, '首条消息')
+  assert.equal(initial.message.conversation_id, initial.conversation.id)
+
+  assert.deepEqual(
+    (await send('[{"type":"text","text":"你好"}]')).rows[0].result,
+    initial,
+  )
 
   await write(question, [{ type: 'text', text: '原提问' }])
   await write(answer, [{ type: 'text', text: '原回答' }])
 
-  const empty = randomUUID()
+  await assert.rejects(
+    write(submission, [{ type: 'text', text: '过期提问' }], question),
+    { code: 'PS409' },
+  )
 
-  const created = (
-    await admin.query(
-      'insert into public.ai_conversations(id,user_id) values ($1,$2) returning updated_at::text as stamp',
-      [empty, owner],
+  const checkpoint = () =>
+    second.query(
+      `insert into public.ai_context_checkpoints(conversation_id,user_id,boundary_message_id,boundary_created_at,summary,source_fingerprint,estimated_tokens)
+    select conversation_id,user_id,id,created_at,'摘要','v1',8 from public.ai_messages where id=$1
+    on conflict(conversation_id) do update set summary=excluded.summary`,
+      [answer],
     )
-  ).rows[0]
 
-  const discard = async (id: string, stamp: string) =>
+  await checkpoint()
+  await checkpoint()
+
+  const edit = (id: string) =>
+    second.query(
+      `update public.ai_messages set parts='[{"type":"text","text":"已编辑"}]',revision=1 where id=$1 and revision=0`,
+      [id],
+    )
+
+  assert.equal((await edit(question)).rowCount, 0)
+  assert.equal((await edit(answer)).rowCount, 1)
+  assert.equal((await edit(answer)).rowCount, 0)
+
+  assert.equal(
     (
       await second.query(
-        'select public.discard_empty_ai_conversation($1,$2,$3) as done',
-        [id, owner, stamp],
+        'select from public.ai_context_checkpoints where conversation_id=$1',
+        [conversationId],
       )
-    ).rows[0].done
-
-  const current = (
-    await admin.query(
-      'select updated_at::text as stamp from public.ai_conversations where id=$1',
-      [conversationId],
-    )
-  ).rows[0]
-
-  assert.equal(await discard(conversationId, current.stamp), false)
-
-  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
-    other,
-  ])
-
-  await assert.rejects(discard(empty, created.stamp), { code: '42501' })
-
-  await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
-    owner,
-  ])
-
-  assert.equal(await discard(empty, '2020-01-01'), false)
-  assert.equal(await discard(empty, created.stamp), true)
-  assert.equal(await discard(empty, created.stamp), false)
-
-  // 旧回答正在编辑，触发器已清掉当时的摘要。此时不能再用尚未提交的旧视图生成摘要。
-  const laterQuestion = randomUUID()
-
-  await write(laterQuestion, [{ type: 'text', text: '后续提问' }])
-  await admin.query('begin')
-
-  try {
-    await admin.query("select set_config('request.jwt.claim.sub',$1,true)", [
-      owner,
-    ])
-
-    await admin.query('set local role authenticated')
-
-    await admin.query(
-      `select public.edit_assistant_message($1,$2,
-        '[{"type":"text","text":"原回答"}]', '[{"type":"text","text":"已编辑"}]')`,
-      [conversationId, answer],
-    )
-
-    await second.query("set lock_timeout='500ms'")
-
-    await assert.rejects(
-      second.query(
-        "select public.save_ai_context_checkpoint($1,null,false,3,0,$2,'过期摘要','v1',8)",
-        [conversationId, laterQuestion],
-      ),
-      { code: 'PS409' },
-    )
-  } finally {
-    await admin.query('rollback')
-    await second.query('reset lock_timeout')
-
-    await admin.query('delete from public.ai_messages where id=$1', [
-      laterQuestion,
-    ])
-  }
-
-  // 其他操作锁住较早消息时，摘要仍能保存。缺失或修订不符的分支不能落库。
-  const checkpoint = (count: number, revision: number) =>
-    second.query(
-      "select public.save_ai_context_checkpoint($1,null,false,$2,$3,$4,'内容摘要','v1',8) as result",
-      [conversationId, count, revision, answer],
-    )
-
-  const legacyCheckpoint = (messages: typeof branch) =>
-    second.query(
-      "select public.save_ai_context_checkpoint($1,null,false,$2::jsonb,$3,'旧页面摘要','v1',8) as result",
-      [conversationId, JSON.stringify(messages), answer],
-    )
-
-  await assert.rejects(legacyCheckpoint(branch), {
-    code: '42883',
-  })
-
-  await assert.rejects(checkpoint(1, 0), { code: 'PS409' })
-  await assert.rejects(checkpoint(2, 1), { code: 'PS409' })
-  await admin.query('begin')
-
-  try {
-    await admin.query(
-      'select id from public.ai_messages where id=$1 for update',
-      [question],
-    )
-
-    await second.query("set lock_timeout='500ms'")
-    assert.ok((await checkpoint(2, 0)).rows[0].result)
-    await assert.rejects(checkpoint(2, 0), { code: 'PS409' })
-  } finally {
-    await admin.query('rollback')
-    await second.query('reset lock_timeout')
-  }
+    ).rowCount,
+    0,
+  )
 
   // 用对话列表与消息页的真实投影读取，并验证另一个账号看不到会话。
   const readConversation = () =>
     second.query(
-      `select c.id, c.metadata_revision, m.role, m.revision, m.reply_to
+      `select c.id, m.role, m.revision, m.reply_to
        from public.ai_conversations c
        join public.ai_messages m on m.conversation_id=c.id
        where c.id=$1 order by m.role desc`,
@@ -401,16 +352,14 @@ async function checkRewrite(
   assert.deepEqual((await readConversation()).rows, [
     {
       id: conversationId,
-      metadata_revision: 0,
       role: 'user',
       revision: 0,
       reply_to: null,
     },
     {
       id: conversationId,
-      metadata_revision: 0,
       role: 'assistant',
-      revision: 0,
+      revision: 1,
       reply_to: question,
     },
   ])
@@ -421,6 +370,10 @@ async function checkRewrite(
 
   assert.deepEqual((await readConversation()).rows, [])
 
+  await assert.rejects(write(randomUUID(), [{ type: 'text', text: '越权' }]), {
+    code: '42501',
+  })
+
   await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
     owner,
   ])
@@ -428,6 +381,29 @@ async function checkRewrite(
   async function create(input: Upload) {
     return save(first, input)
   }
+
+  const change = (sourceId: string, versionId: string | null) =>
+    first.query(
+      "select public.change_experience_source_relations($1,'conversation',$2,$3) as links",
+      [owner, conversationId, JSON.stringify([{ sourceId, versionId }])],
+    )
+
+  assert.equal(
+    (await change(saved.source.id, saved.versionId)).rows[0].links.length,
+    1,
+  )
+
+  assert.equal(
+    (await change(saved.source.id, saved.versionId)).rows[0].links.length,
+    1,
+  )
+
+  assert.equal((await change(saved.source.id, null)).rows[0].links.length, 0)
+
+  await assert.rejects(
+    change(saved.source.id, randomUUID()),
+    /source_not_found/,
+  )
 
   const replacement = upload({ target: saved.source })
   const latest = await create(replacement)
@@ -458,22 +434,6 @@ async function checkRewrite(
     await assert.rejects(write(submission, [ref, cite(saved)]), invalid)
   }
 
-  // 预检之后、提交之前另一窗口已经开始删除。替换必须等待并重新核实。
-  const disappearing = await create(upload())
-
-  await first.query('BEGIN')
-
-  await first.query('select public.begin_delete_archived_source($1,$2,$3)', [
-    owner,
-    disappearing.source.id,
-    disappearing.source.updated_at,
-  ])
-
-  await assert.rejects(
-    afterCommit(first, secondPid, write(submission, [cite(disappearing)])),
-    invalid,
-  )
-
   const previous = await admin.query(
     'select id, revision from public.ai_messages where conversation_id=$1 order by created_at,id',
     [conversationId],
@@ -487,7 +447,6 @@ async function checkRewrite(
 
   assert.equal(replaced.id, submission)
   assert.deepEqual(replaced.parts, parts)
-  assert.equal(replaced.replaces_id, question)
 
   // 原操作的回执不受资料后来删除的影响，但上传重试不能复活资料。
   const paths = await first.query(
@@ -502,14 +461,17 @@ async function checkRewrite(
     [owner, saved.source.id],
   )
 
-  assert.deepEqual(await write(submission, parts, true), replaced)
   assert.deepEqual(await write(submission, parts), replaced)
 
-  await assert.rejects(write(submission, [cite(local)], true), {
-    code: 'PS409',
-  })
-
-  await assert.rejects(save(first, file), /operation_missing/)
+  assert.equal(
+    (
+      await admin.query(
+        'select 1 from public.experience_source_operations where operation_id=$1',
+        [file.operation],
+      )
+    ).rowCount,
+    0,
+  )
 }
 
 export async function checkAssistantSources(
@@ -558,7 +520,7 @@ export async function checkAssistantSources(
     // 仅给这两张新表补齐 Supabase 初始读权限，后续迁移仍能收回授权。
     if (name === '20260804000002_add_ai_messages') {
       await admin.query(
-        'GRANT SELECT ON public.ai_conversations, public.ai_messages TO authenticated',
+        'GRANT SELECT ON public.ai_conversations, public.ai_messages TO authenticated; GRANT SELECT ON public.ai_conversations TO service_role',
       )
     }
   }
@@ -618,7 +580,6 @@ export async function checkAssistantSources(
       admin,
       first,
       second,
-      secondPid,
       conversationId,
       anotherConversation,
       saved,

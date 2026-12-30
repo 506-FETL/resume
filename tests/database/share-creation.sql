@@ -80,18 +80,25 @@ begin
   assert (select count(*)=1 from public.resume_share_releases where share_id=link);
 
   set local role service_role;
-  command := command || jsonb_build_object('p_operation_id',gen_random_uuid());
+  command := command || jsonb_build_object(
+    'p_operation_id',gen_random_uuid(),'p_source_kind','history',
+    'p_version_id',(result#>>'{record,version_id}')::bigint,
+    'p_expected_document_revision',1,'p_source_version_label','伪造标题'
+  );
   result := public.create_share_once(own,command,null);
   assert result->>'replayed'='false' and result#>>'{record,id}'<>link::text;
+  assert result#>>'{record,current_release,source_version_label}'='投递';
   reset role;
   assert (select count(*)=2 from public.resume_shares where resume_id=resume);
   perform set_config('request.jwt.claim.sub',own::text,true);
   set local role authenticated;
   select p.record into strict result from public.publish_share_revision(
     rev+1, link, (result#>>'{record,version_id}')::bigint, '{}','{}','重新发布','history',
-    (result#>>'{record,version_id}')::bigint,1,'投递',now(),'{"nodes":[]}',repeat('a',64),current_date,1) p;
+    '{"nodes":[]}',repeat('a',64),current_date,1) p;
   assert result->>'id'=link::text and result->>'label'='已修改';
   assert result#>>'{current_release,release_no}'='2';
+  assert result#>>'{current_release,source_version_label}'='投递';
+  assert result#>>'{current_release,source_version_id}'=result->>'version_id';
   assert result->>'current_release_id'=result#>>'{current_release,id}';
   assert not (result ? 'password_hash' or result ? 'snapshot');
   rev := rev + 1;

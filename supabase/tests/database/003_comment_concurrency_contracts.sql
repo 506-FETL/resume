@@ -4,6 +4,10 @@ CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
 SELECT extensions.plan(13);
 
+SELECT extensions.col_is_pk('public', 'resume_comment_requests',
+  ARRAY['actor_key', 'request_id'],
+  'comment receipts are unique per actor and request');
+
 SELECT extensions.ok(
   position(
     'pg_advisory_xact_lock' IN pg_catalog.pg_get_functiondef(
@@ -75,13 +79,6 @@ SELECT extensions.ok(
       AND functions.proconfig @> ARRAY['lock_timeout=3s']::text[]
   ),
   'conflicting version operations have a bounded lock timeout'
-);
-
-SELECT extensions.ok(
-  pg_catalog.pg_get_functiondef(
-    'public.execute_resume_comment_mutation_v1(text,uuid,text,uuid,text,uuid,jsonb,text,uuid)'::regprocedure
-  ) LIKE '%pg_advisory_xact_lock%',
-  'comment mutation locks its idempotency identity first'
 );
 
 SELECT extensions.ok(

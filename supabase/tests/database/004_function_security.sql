@@ -68,7 +68,8 @@ SELECT extensions.ok(
           AND functions.oid NOT IN (
             'private.ats_nonempty_text(jsonb)'::regprocedure,
             'private.can_receive_automerge(text)'::regprocedure,
-            'private.clear_resume_yjs_state(uuid)'::regprocedure,
+            'private.can_use_editor_caret(text)'::regprocedure,
+            'private.end_resume_collaboration(uuid)'::regprocedure,
             'private.current_user_owns_resume(uuid)'::regprocedure,
             'private.dashboard_ats_assessment_rows(uuid,integer,integer,text[],text[])'::regprocedure,
             'private.share_management_matches(text,uuid[])'::regprocedure,

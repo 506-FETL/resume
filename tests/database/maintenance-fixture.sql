@@ -2,18 +2,18 @@
 create schema cron;
 create table cron.job (
   jobid bigint generated always as identity primary key,
-  jobname text unique, command text, active boolean default true
+  jobname text unique, schedule text, command text, active boolean default true
 );
 create table cron.job_run_details (jobid bigint, end_time timestamptz);
 create function cron.schedule(text,text,text) returns bigint language sql as $$
-  insert into cron.job(jobname,command) values ($1,$3) returning jobid
+  insert into cron.job(jobname,schedule,command) values ($1,$2,$3) returning jobid
 $$;
 create function cron.unschedule(bigint) returns boolean language sql as $$
   delete from cron.job where jobid=$1 returning true
 $$;
-create function cron.alter_job(bigint, command text, active boolean default null)
+create function cron.alter_job(bigint, command text default null, active boolean default null, schedule text default null)
 returns void language sql as $$
-  update cron.job j set command=$2, active=coalesce($3,j.active) where j.jobid=$1
+  update cron.job j set command=coalesce($2,j.command), schedule=coalesce($4,j.schedule), active=coalesce($3,j.active) where j.jobid=$1
 $$;
 
 -- 本场景只核对这三项的收权，完整函数随 Supabase 演练重建。

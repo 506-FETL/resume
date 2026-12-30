@@ -124,7 +124,15 @@ BEGIN
     RAISE EXCEPTION '没有管理权限不能改写他人的回复';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
-  result := public.execute_resume_comment_mutation_v1('edit_comment',scope,'user',guest_id,visitor,gen_random_uuid(),payload,'local');
+  operation := gen_random_uuid();
+  result := public.execute_resume_comment_mutation_v1('edit_comment',scope,'user',guest_id,visitor,operation,payload,'local');
+  ASSERT NOT EXISTS (SELECT FROM public.resume_comment_requests WHERE actor_key = visitor AND request_id = operation),
+    '普通编辑只检查修订号，不写回执';
+  BEGIN
+    PERFORM public.execute_resume_comment_mutation_v1('edit_comment',scope,'user',guest_id,visitor,operation,payload,'local');
+    RAISE EXCEPTION '过期编辑不能重放';
+  EXCEPTION WHEN SQLSTATE 'P0409' THEN ASSERT SQLERRM = 'stale_revision';
+  END;
   ASSERT result #>> '{data,comment,body}' = '修改回复';
   ASSERT (SELECT last_read_event_seq FROM public.resume_comment_read_states
     WHERE scope_id = scope AND principal_user_id = guest_id) = 2, '写单条回复不推进范围已读';
@@ -207,15 +215,12 @@ BEGIN
   ASSERT (result ->> 'expiresAt')::timestamptz = now() + interval '8 hours'
      AND (result ->> 'hostLeaseId')::uuid = host_lease, '恢复主持不延长或更换权限';
   member_lease := gen_random_uuid();
-  PERFORM public.claim_resume_comment_collaboration_member_v2(
-    sid, resume, guest_id, member_lease, 2::smallint
-  );
-  result := public.renew_resume_comment_collaboration_member_v2(
+  result := public.claim_resume_comment_collaboration_member_v2(
     sid, resume, guest_id, member_lease, 2::smallint
   );
   ASSERT (result ->> 'scopeId')::uuid = scope AND (result ->> 'versionId')::bigint = version
     AND (result ->> 'expiresAt')::timestamptz <= clock_timestamp() + interval '120 seconds',
-    '续期应返回所属版本与短期成员凭证';
+    '加入应返回所属版本与当前成员身份';
   ASSERT NOT public.revoke_resume_comment_collaboration_session_v2(
     sid, resume, guest_id, host_lease, 2::smallint
   ), '非房主不可关闭会话';
@@ -223,10 +228,10 @@ BEGIN
     sid, resume, owner_id, host_lease, 2::smallint
   ), '房主可关闭会话';
   BEGIN
-    PERFORM public.renew_resume_comment_collaboration_member_v2(
+    PERFORM public.claim_resume_comment_collaboration_member_v2(
       sid, resume, guest_id, member_lease, 2::smallint
     );
-    RAISE EXCEPTION '会话被关闭后仍能续期';
+    RAISE EXCEPTION '会话被关闭后仍能加入';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 END;

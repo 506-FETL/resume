@@ -79,6 +79,23 @@ async function rehearse(files, count) {
       ],
     )
 
+    const interrupted = files
+      .slice(count)
+      .includes('20261231020000_finish_interrupted_variants.sql')
+
+    if (interrupted) {
+      await client.query(
+        "select set_config('request.jwt.claim.sub',$1,false)",
+        [user],
+      )
+
+      await client.query(
+        `insert into public.resume_config(user_id,display_name,parent_resume_id,derived_status)
+         values ($1,'interrupted',$2,'generating'), ($1,'completed',$2,'ready')`,
+        [user, resume],
+      )
+    }
+
     const retireLegacy = files
       .slice(count)
       .includes('20261230130000_retire_unused.sql')
@@ -133,40 +150,37 @@ async function rehearse(files, count) {
       [resume],
     )
 
+    if (interrupted) {
+      const variants = await client.query(
+        'select derived_status from public.resume_config where parent_resume_id=$1 order by display_name',
+        [resume],
+      )
+
+      assert.deepEqual(variants.rows, [
+        { derived_status: 'ready' },
+        { derived_status: 'failed' },
+      ])
+    }
+
     const history = await client.query(
       "select public.list_history_version_page($1,'','all',false,false,0) as page",
       [resume],
     )
 
     assert(
-      Array.isArray(history.rows[0].page.pending),
-      '历史时间线缺少待确认恢复记录',
-    )
-
-    await client.query(
-      'select metadata_revision from public.ai_conversations limit 1',
+      Array.isArray(history.rows[0].page.items) &&
+        !('pending' in history.rows[0].page),
+      '历史时间线返回结构不符',
     )
 
     const rights = await client.query(
-      `
-      select has_function_privilege('public.open_resume_editor_inbox(text,uuid,text,smallint,uuid,jsonb)','execute') as inbox,
-        to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null as retired,
-        has_table_privilege('public.resume_yjs_states','insert,update,delete') as writable,
-        public.load_resume_yjs_state($1)->>'revision' as baseline
-    `,
-      [resume],
+      "select has_function_privilege('public.open_resume_editor_inbox(text,uuid,text,smallint,uuid,jsonb)','execute') as inbox, to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null as retired, to_regclass('public.resume_yjs_states') is null as removed",
     )
 
-    const { inbox, retired, writable, baseline } = rights.rows[0]
-
-    assert(
-      inbox && retired && !writable && baseline,
-      '升级后的协作入口或快照权限不符',
-    )
-
-    await client.query(
-      "select public.save_resume_yjs_state($1,'AQID','{}',$2)",
-      [resume, baseline],
+    assert.deepEqual(
+      rights.rows,
+      [{ inbox: true, retired: true, removed: true }],
+      '升级后的协作入口或旧快照清理不符',
     )
 
     await client.query('select revision from public.ai_messages limit 1')

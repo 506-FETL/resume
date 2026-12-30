@@ -85,14 +85,9 @@ SELECT extensions.is(
   'quota rejection is persisted for idempotent replay'
 );
 
-SELECT extensions.is(
-  (public.mark_ai_request_delivery_started(
-    '50000000-0000-0000-0000-000000000001',
-    '40000000-0000-0000-0000-000000000001',
-    'upstream-1'
-  ) ->> 'ok')::boolean,
-  true,
-  'delivery start is persisted before content is emitted'
+SELECT extensions.ok(
+  to_regprocedure('public.mark_ai_request_delivery_started(uuid,uuid,text)') is null,
+  'settlement no longer requires a separate delivery RPC'
 );
 
 SELECT extensions.is(
@@ -118,6 +113,7 @@ SELECT extensions.ok(
     WHERE request_id = '50000000-0000-0000-0000-000000000001'
       AND state = 'settled'
       AND delivery_state = 'completed'
+      AND delivery_started_at IS NOT NULL
       AND prompt_tokens = 10
       AND completion_tokens = 20
       AND total_tokens = 30

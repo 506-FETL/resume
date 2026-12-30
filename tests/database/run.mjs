@@ -118,6 +118,8 @@ async function installCollaboration(admin) {
   await applyInTransaction(admin, [
     '20261230070000_yjs_peer_priority',
     '20261230080000_comment_mutations',
+    '20261231002000_comment_writes',
+    '20261231018000_editor_transport',
   ])
 
   const legacy = await admin.query(`
@@ -241,6 +243,8 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       await admin.query(await readFile(file, 'utf8'))
     }
 
+    await applyInTransaction(admin, ['20261231003000_document_write'])
+
     // 在实际写入之后注入异常，让 PostgreSQL 自行回滚整个 RPC。
     if (!rows[0].prepared) {
       await admin.query(`
@@ -262,12 +266,70 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await admin.query('COMMIT')
     await checkSave(t, admin, options)
 
+    await t.test(
+      '迁移只补齐云端旧稿的无效模板，保留原修订和绑定的历史版本',
+      async () => {
+        await admin.query('BEGIN')
+
+        try {
+          const original = {
+            source: 'official',
+            templateId: 'classic',
+            templateVersion: 3,
+          }
+
+          const target = {
+            source: 'official',
+            templateId: 'default',
+            templateVersion: 7,
+          }
+
+          await admin.query(`
+          CREATE TABLE public.official_resume_template_catalog(template_id text PRIMARY KEY,current_version int,listed boolean);
+          INSERT INTO public.official_resume_template_catalog VALUES ('default',7,true);
+        `)
+
+          const {
+            rows: [{ id }],
+          } = await admin.query(
+            'INSERT INTO auth.users VALUES (gen_random_uuid()) RETURNING id',
+          )
+
+          await admin.query(
+            `
+          INSERT INTO public.resume_config(user_id,updated_at,template_binding)
+          SELECT $1, '2026-01-01', binding FROM (VALUES(null::jsonb),('{}'),($2)) v(binding)
+        `,
+            [id, original],
+          )
+
+          await applyInTransaction(admin, [
+            '20261231019000_resume_template_binding',
+          ])
+
+          const { rows } = await admin.query(
+            `SELECT template_binding,updated_at='2026-01-01' AS unchanged FROM public.resume_config WHERE user_id=$1 ORDER BY id`,
+            [id],
+          )
+
+          assert.deepEqual(
+            rows.map((row) => row.template_binding),
+            [target, target, original],
+          )
+
+          assert(rows.every((row) => row.unchanged))
+        } finally {
+          await admin.query('ROLLBACK')
+        }
+      },
+    )
+
     await t.test('先升级账号投影，兼容旧认证更新并防止重复写入', () =>
       checkProfileProjection(admin),
     )
 
     await t.test(
-      '正文和报告联合提交，锁超时整笔回滚，采纳后清除旧富文本',
+      '正文和报告联合提交，锁超时整笔回滚，采纳后结束旧会话',
       async () => {
         await admin.query('BEGIN')
 
@@ -282,6 +344,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             '20261223102000_ats_adoption',
           ])
 
+          await applyInTransaction(admin, ['20261229010000_resume_yjs_states'])
           await admin.query('savepoint old_editor')
 
           await admin.query(`
@@ -297,12 +360,11 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           `)
 
           await assert.rejects(
-            applyInTransaction(admin, ['20261229010000_resume_yjs_states']),
+            applyInTransaction(admin, ['20261231002500_retire_yjs_snapshots']),
             { code: '55006' },
           )
 
           await admin.query('rollback to savepoint old_editor')
-          await applyInTransaction(admin, ['20261229010000_resume_yjs_states'])
 
           await checkAtsProgress(admin, (files) =>
             applyInTransaction(admin, files),
@@ -388,6 +450,9 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           await applyInTransaction(admin, [
             '20261230060000_maintenance',
             '20261230100000_admission',
+            '20261231000000_retire_star_cache',
+            '20261231001000_ai_settlement',
+            '20261231015000_recognition',
           ])
 
           await admin.query(
@@ -494,6 +559,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           await applyInTransaction(admin, [
             '20261230010000_share_creation',
             '20261230090000_share_publication',
+            '20261231016000_share_metadata',
           ])
 
           await admin.query(
@@ -538,6 +604,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           ...publicationMigrations,
           '20261223040000_share_creation_checkpoints',
           '20261223072000_restore_resume_version',
+          '20261223080000_delete_confirmed_history_version',
           '20261223091000_history_write_receipts',
           '20261223100000_version_write_grants',
           '20261229010000_resume_yjs_states',
@@ -553,6 +620,10 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         await applyInTransaction(admin, [
           '20261229111000_history_snapshot',
           '20261229115000_history_restore_projection',
+          '20261231002500_retire_yjs_snapshots',
+          '20261231004000_history_save',
+          '20261231005000_history_restore',
+          '20261231006000_history_delete',
         ])
 
         await admin.query(
@@ -579,9 +650,14 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       updates: [
         ...publicationMigrations,
         ...shareSettingsMigrations,
+        '20261223061000_resume_metadata_edits',
+        '20261223080000_delete_confirmed_history_version',
         '20261229114000_share_publish',
         '20261230010000_share_creation',
         '20261230090000_share_publication',
+        '20261231006000_history_delete',
+        '20261231008000_metadata_updates',
+        '20261231016000_share_metadata',
       ],
     })
   } finally {

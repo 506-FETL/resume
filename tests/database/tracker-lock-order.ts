@@ -84,14 +84,14 @@ export async function checkTrackerLockOrder(
         if (action === 'submit') {
           return second.query(
             `select public.save_job_submission_material($1,gen_random_uuid(),$2,
-               '{"submittedOn":"2026-12-22","expectedWorkflowRevision":0}','{"kind":"pending"}')`,
+               '{"submittedOn":"2026-12-22"}','{"kind":"pending"}')`,
             [owner, job],
           )
         }
 
         if (action === 'reopen') {
           return second.query(
-            "select public.reopen_tracker_process($1,gen_random_uuid(),'interview',current_date,'补面',0,false)",
+            "select public.reopen_tracker_process($1,'interview',current_date,'补面')",
             [job],
           )
         }

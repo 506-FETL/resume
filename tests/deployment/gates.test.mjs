@@ -507,11 +507,6 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
       ),
     '/assets/site.js': () =>
       new Response('js', { headers: { 'content-type': 'text/javascript' } }),
-    '/api/workspace-start': () =>
-      new Response('', {
-        status: 400,
-        headers: { 'cache-control': 'no-store' },
-      }),
     '/api/experience-file-view': () =>
       Response.json({ error: '请先登录后查看资料。' }, { status: 401 }),
   }
@@ -538,7 +533,6 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
     '/': () => new Response('200'),
     '/workspace': () => Response.redirect('https://wrong.invalid'),
     '/assets/site.js': () => new Response('html'),
-    '/api/workspace-start': () => new Response('', { status: 400 }),
     '/api/experience-file-view': () => Response.json({}),
     '/gresume-release.json': () => Response.json({ sha, run: '41' }),
   })) {
@@ -577,9 +571,9 @@ test('维护授权包含协作同伴优先级和后续精简迁移', () => {
 
   const plan = inspectPending(files)
 
-  assert.equal(files.length, 26)
+  assert.equal(files.length, 48)
   assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
-  assert.equal(files.at(-1), '20261230130000_retire_unused.sql')
+  assert.equal(files.at(-1), '20261231020000_finish_interrupted_variants.sql')
 
   assert.deepEqual(
     plan.maintenance,

@@ -1,4 +1,4 @@
--- 快捷保存会切换活动版本。操作号必须绑定原简历和提交的版本名，旧页面还会传入保存前基线。
+-- 快捷保存会切换活动版本。操作号绑定原简历，重复请求只返回已保存版本，旧页面还会传入保存前基线。
 do $test$
 declare
   own uuid := gen_random_uuid();
@@ -20,7 +20,7 @@ begin
   perform set_config('request.jwt.claim.sub',own::text,true);
   set local role authenticated;
   select jsonb_build_object(
-    'version_name','手动保存','base_updated_at',updated_at,'snapshot','{}'::jsonb,'tags','[]'::jsonb,
+    'version_name','手动保存','content_hash',repeat('a',64),'base_updated_at',updated_at,'snapshot','{}'::jsonb,'tags','[]'::jsonb,
     'projection_reference_date',current_date
   ) into strict old_command from public.resume_config where resume_id=first_resume;
   perform public.save_resume_version_once(own,first_resume,null,'manual',
@@ -33,12 +33,8 @@ begin
     raise exception '同号不能切换另一份简历的活动版本';
   exception when sqlstate 'PS409' then null;
   end;
-  begin
-    perform public.save_resume_version_once(own,first_resume,op,'quick','{"version_name":"另一版本"}');
-    raise exception '同号不能绑定两个名称';
-  exception when sqlstate 'PS409' then null;
-  end;
-  repeated := public.save_resume_version_once(own,first_resume,op,'quick',command);
+  repeated := public.save_resume_version_once(own,first_resume,op,'quick','{"version_name":"另一版本"}');
+  assert repeated#>>'{version,version_name}'='投递版';
   assert repeated->'active_id'=result->'active_id' and (repeated->>'replayed')::boolean;
   assert (select current_version_id from public.resume_config where resume_id=second_resume)=other_active;
   select jsonb_build_object('version_name',null,'active_id',current_version_id,'base_updated_at',updated_at)
