@@ -61,10 +61,6 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
     releaseSlow = resolve
   })
 
-  await page.route(rest + '/rpc/get_app_github_stars', (r) =>
-    r.fulfill({ json: null }),
-  )
-
   await page.route(rest + '/official_resume_template_catalog?*', (route) => {
     const params = new URL(route.request().url()).searchParams
 
@@ -113,28 +109,24 @@ test('时间轴快速切换，错误可重试，比较和编辑对应所选存�
     })
   })
 
-  await page.route(rest + '/rpc/edit_resume_version_metadata?*', (route) => {
-    const input = route.request().postDataJSON()
-
-    expect(input).toEqual({
-      p_resume_id: resumeId,
-      p_version_id: 4,
-      p_original: { version_name: '设计岗投递版' },
-      p_changes: { version_name: '设计岗二面' },
-    })
-
-    const row = items.find((item) => item.id === input.p_version_id)!
-
-    Object.assign(row, input.p_changes)
-    updates.push(row.id)
-
-    return route.fulfill({ json: row })
-  })
-
   await page.route(rest + '/resume_config_versions?*', async (route) => {
     const id = Number(
       new URL(route.request().url()).searchParams.get('id')?.slice(3),
     )
+
+    if (route.request().method() === 'PATCH') {
+      const params = new URL(route.request().url()).searchParams
+      const input = route.request().postDataJSON()
+      const row = items.find((item) => item.id === id)!
+
+      expect(id).toBe(4)
+      expect(params.get('updated_at')).toBe('eq.' + row.updated_at)
+      expect(input).toEqual({ version_name: '设计岗二面' })
+      Object.assign(row, input)
+      updates.push(id)
+
+      return route.fulfill({ json: [row] })
+    }
 
     expect(route.request().method()).toBe('GET')
     reads.push(id)

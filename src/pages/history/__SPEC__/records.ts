@@ -7,10 +7,8 @@ const db = vi.hoisted(() => ({
   snapshot: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
-  prepareDelete: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
-  acknowledge: vi.fn(),
   jobs: vi.fn(),
   from: vi.fn(),
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -54,9 +52,7 @@ vi.mock(
 vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
-  prepareHistoryVersionDeletion: db.prepareDelete,
   deleteResumeHistoryVersion: db.remove,
-  acknowledgeResumeRestores: db.acknowledge,
 }))
 
 vi.mock('@/modules/tracker/adapters/job-options', async (importOriginal) => ({
@@ -109,7 +105,6 @@ export function version(no: number) {
 }
 
 export const first = {
-  pending: [],
   total: 3,
   items: [version(3), version(2)],
   latest: version(3),
@@ -125,7 +120,6 @@ export const oldSnapshot = buildResumeSnapshot({
 export function setupDB() {
   vi.clearAllMocks()
   db.resume.mockResolvedValue(record)
-  db.acknowledge.mockResolvedValue(undefined)
 
   db.timeline.mockImplementation(async (_id, _filter, page) =>
     page === 1 ? last : first,

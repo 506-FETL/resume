@@ -1,24 +1,13 @@
-import useResumeListStore from '@/modules/resume/library/store'
+import useUserStore from '@/modules/identity/store'
+import { cachedResume } from '@/modules/resume/library/store/library/queries'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useResumeStore from '@/modules/resume/store/form'
 
 export function useResumeDisplayName() {
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
 
-  const cached = useResumeListStore((state) => {
-    const page = state.libraryItems.find((item) => item.resume_id === resumeId)
-    const source = resumeId ? state.libraryParents[resumeId] : null
-
-    if (!page) return source
-    if (
-      source?.updated_at &&
-      page.updated_at &&
-      Date.parse(source.updated_at) > Date.parse(page.updated_at)
-    )
-      return source
-
-    return page
-  })
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
+  const cached = resumeId ? cachedResume(owner, resumeId) : undefined
 
   const name = useResumeStore((state) => {
     if (

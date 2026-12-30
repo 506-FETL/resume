@@ -18,8 +18,7 @@ export interface CollaborationSelf extends CollaborationIdentity {
 export interface CollaborationCommentAccess {
   protocolVersion: 2
   memberLeaseId: string
-  accessToken: string
-  expiresAt: string
+  scopeId: string
   sessionId: string
   resumeId: string
   versionId: number
@@ -106,7 +105,6 @@ export interface CollaborationSessionActions {
     silent?: boolean
     bestEffort?: boolean
   }) => Promise<void>
-  refreshCommentAccess: () => Promise<CollaborationCommentAccess>
   handleRemoteShareEnd: () => void
   acknowledgeRemoteShareEnd: () => void
 }

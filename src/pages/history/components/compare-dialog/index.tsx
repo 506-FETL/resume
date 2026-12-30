@@ -16,7 +16,7 @@ import { staggerDelay } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import FieldChange from './field-change'
 import { useHistoryDialogMotion } from '../../hooks/use-history-dialog-motion'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import { useComparison, useDefaultBase } from './use-comparison'
 import VersionPicker from './version-picker'
 import { versionName, useVersionOptions } from './version-options'
@@ -39,8 +39,7 @@ export default function CompareDialog({
   const dialogMotion = useHistoryDialogMotion()
   const [chosenBase, setChosenBase] = useState<ComparisonChoice>()
   const [chosenTarget, setChosenTarget] = useState<ComparisonChoice>()
-  const resumeId = useHistoryStore((s) => s.resumeId)
-  const versionTotal = useHistoryStore((s) => s.versionTotal)
+  const { resumeId, versionTotal } = useHistory()
 
   const defaultBase = useDefaultBase(
     !withCurrent && open && !chosenBase,

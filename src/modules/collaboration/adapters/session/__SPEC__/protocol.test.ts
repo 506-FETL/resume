@@ -2,7 +2,6 @@
 import { expect, it, vi } from 'vitest'
 import {
   joinCollaborationCommentSession as join,
-  renewCollaborationCommentSession as renew,
   leaveCollaborationCommentSession as leave,
   registerCollaborationCommentSession as register,
 } from '../service'
@@ -77,8 +76,6 @@ it('拒绝无快照的邀请、错误协议和其他成员的租约', async () =
 
   reply(stale)
   await expect(join(params)).rejects.toThrow('租约不匹配')
-  reply(stale)
-  await expect(renew(params)).rejects.toThrow('租约不匹配')
   reply({ sessionId: 's', protocolVersion: 1 })
   await expect(leave(params)).rejects.toThrow('协议版本')
   reply({ ...params, sessionId: 'other', revoked: true })
@@ -102,6 +99,4 @@ it('只发送当前协议，拒绝旧版主持或成员授权', async () => {
   await expect(register(params)).rejects.toThrow('协议版本')
   reply({ ...legacy, bootstrap: { documentData: 'cv' } })
   await expect(join(params)).rejects.toThrow('协议版本')
-  reply(legacy)
-  await expect(renew(params)).rejects.toThrow('协议版本')
 })

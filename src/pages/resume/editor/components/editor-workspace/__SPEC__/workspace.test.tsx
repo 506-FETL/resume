@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { usePreparationUiStore as prep } from '../../../preparation-store'
@@ -22,7 +23,6 @@ const ui = vi.hoisted(() => ({
   nav: vi.fn(),
   role: 'host',
   commentAccess: { token: 'access' },
-  refreshCommentAccess: vi.fn(),
 }))
 
 const form = vi.hoisted(() => ({
@@ -85,27 +85,6 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-const library = {
-  libraryParents: {
-    r: {
-      resume_id: 'r',
-      display_name: '旧标题',
-      updated_at: '2026-12-01T00:00:00Z',
-    },
-  },
-  libraryItems: [
-    {
-      resume_id: 'r',
-      display_name: '展示名',
-      updated_at: '2026-12-02T00:00:00Z',
-    },
-  ],
-}
-
-vi.mock('@/modules/resume/library/store', () => ({
-  default: (select: (s: typeof library) => unknown) => select(library),
-}))
-
 vi.mock('../../../hooks/paper/use-paper-editing', () => ({
   usePaperEditing: () => null,
 }))
@@ -141,12 +120,10 @@ function mount(route = '/', loading = false) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  client.clear()
   prep.setState(prep.getInitialState())
   checks.setState(checks.getInitialState())
   Object.assign(ui, { mobile: false, working: true, role: 'host' })
-
-  library.libraryItems[0].display_name = '展示名'
-  library.libraryItems[0].updated_at = '2026-12-02T00:00:00Z'
 
   Object.assign(form, {
     documentDisplayName: '展示名',
@@ -259,16 +236,11 @@ test('只定位当前文档的指定经历，切离编辑页签取消待处理�
   expect(ui.focus).toHaveBeenCalledWith(target, true)
   act(() => checks.getState().setTab('layout'))
   expect(ui.cancel).toHaveBeenCalledOnce()
-  ui.refreshCommentAccess.mockResolvedValue({ token: 'new' })
 
   expect(result.current.collaboratorCommentContext).toEqual({
     kind: 'collaborator',
     token: 'access',
   })
-
-  await expect(
-    result.current.refreshCollaboratorCommentAccess(),
-  ).resolves.toEqual({ kind: 'collaborator', token: 'new' })
 })
 
 test('共享前先同步，按持久化后的内容生成快照，卸载时解除打印绑定', async () => {
@@ -330,8 +302,22 @@ test('外部改名后从分页卡片打开，文档和新分享均不沿用旧�
   rerender()
   await name('文档新名')
   form.documentUpdatedAt = '2026-12-03T00:00:00Z'
-  library.libraryItems[0].display_name = '后续改名'
-  library.libraryItems[0].updated_at = '2026-12-04T00:00:00Z'
+
+  client.setQueryData(['resume-library', 'pages', null, 'all', ''], {
+    pages: [
+      {
+        items: [
+          {
+            resume_id: 'r',
+            display_name: '后续改名',
+            updated_at: '2026-12-04T00:00:00Z',
+          },
+        ],
+      },
+    ],
+    pageParams: [0],
+  })
+
   rerender()
   await name('后续改名')
   form.documentDisplayName = null

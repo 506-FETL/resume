@@ -125,7 +125,6 @@ it('迟到的清理回调不能覆盖当前会话', async () => {
       form as unknown as ReturnType<SessionRuntime['readDocument']>,
     generation: 1,
     richTextStore: null,
-    stopLeaseMonitor: null,
   }
 
   useStore.setState({ sessionId: 'active' })
@@ -221,9 +220,8 @@ it.each(['success', 'error'])(
   },
 )
 
-it('尚无成员凭证时不发送续期或撤销请求', async () => {
+it('尚无成员凭证时不发送撤销请求', async () => {
   useStore.setState({ sessionId: 'invite', resumeId: 'cv', role: 'guest' })
-  await expect(get().refreshCommentAccess()).rejects.toThrow('评论权限缺失')
   await get().stopSharing()
   expect(get().phase).toBe('idle')
   expect(invoke).not.toHaveBeenCalled()

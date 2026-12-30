@@ -27,9 +27,6 @@ interface DocumentInputs<Editor, Saved> {
   loadEditor(): Promise<Editor>
   readAppearance(): Promise<CloudAppearance>
   readPersisted(): Promise<Saved>
-  takeCreation():
-    | { updatedAt: string; snapshot: Partial<PersistedResumeSnapshot> }
-    | undefined
 }
 
 function settle<T>(request: Promise<T>) {
@@ -45,11 +42,9 @@ export async function prepareCloudDocument<Editor, Saved>({
   loadEditor,
   readAppearance,
   readPersisted,
-  takeCreation,
 }: DocumentInputs<Editor, Saved>) {
   // 协作已由授权引导提供内容，绝不回退到所有者的文档或外观。
   const owner = source === 'owner'
-  const created = owner ? takeCreation() : undefined
   const pendingSnapshot = owner ? settle(readPersisted()) : null
   const pendingEditor = settle(loadEditor())
   const appearance = owner ? await readAppearance() : null
@@ -75,10 +70,6 @@ export async function prepareCloudDocument<Editor, Saved>({
     editor: editor.value,
     saved: saved?.value,
     appearance,
-    initial:
-      created && created.updatedAt === appearance?.updatedAt
-        ? created.snapshot
-        : undefined,
   }
 }
 

@@ -1,7 +1,4 @@
-import type {
-  ResumeHistoryVersionMeta,
-  HistoryVersionDeletion,
-} from '../../../contracts/history'
+import type { ResumeHistoryVersionMeta } from '../../../contracts/history'
 
 export function versionRow(resumeId: string): ResumeHistoryVersionMeta {
   return {
@@ -26,7 +23,7 @@ export function versionRow(resumeId: string): ResumeHistoryVersionMeta {
   }
 }
 
-export function deletionTarget(resumeId: string): HistoryVersionDeletion {
+export function deletionTarget(resumeId: string) {
   const row = versionRow(resumeId)
 
   return {
@@ -36,7 +33,5 @@ export function deletionTarget(resumeId: string): HistoryVersionDeletion {
     versionId: row.id,
     versionNo: row.version_no,
     name: null,
-    revision: row.updated_at,
-    events: [],
   }
 }

@@ -7,28 +7,23 @@ import {
   applyRemoteFormSyncPlan,
   planRemoteFormSync,
 } from '@/modules/resume/application/document/form-remote-sync'
-import { getActiveTextField } from '../collab/focus-registry'
 
 function Fields({ value }: { value: string }) {
-  const form = useForm({ defaultValues: { summary: '项目开发' } })
+  const form = useForm({ defaultValues: { projectName: '项目开发' } })
 
   const syncing = useFormRemoteSync(
     form,
-    { summary: value },
+    { projectName: value },
     {},
-    {
-      sectionKey: 'project',
-      classify: () => 'freeText',
-      getActiveField: getActiveTextField,
-    },
+    'project_experience',
   )
 
   return (
     <>
-      <input {...form.register('summary')} />
+      <input {...form.register('projectName')} />
       <button
         onClick={() => {
-          if (!syncing.current) form.setValue('summary', '本地编辑')
+          if (!syncing.current) form.setValue('projectName', '本地编辑')
         }}
       >
         写入
@@ -41,64 +36,31 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('远端插入前缀后保留选区，写入期间阻止本地回传', () => {
-  vi.useFakeTimers()
-
+it('聚焦期间不改动输入内容和选区，失焦后显示最新值', () => {
   const { rerender } = render(<Fields value='项目开发' />)
   const el = screen.getByRole<HTMLInputElement>('textbox')
 
   el.focus()
   el.setSelectionRange(2, 4)
   rerender(<Fields value='负责项目开发' />)
-  act(() => screen.getByRole('button').click())
-  expect(el).toHaveValue('负责项目开发')
-  act(() => vi.advanceTimersToNextFrame())
-  expect(el).toHaveFocus()
-  expect([el.selectionStart, el.selectionEnd]).toEqual([4, 6])
-  act(() => screen.getByRole('button').click())
-  expect(el).toHaveValue('本地编辑')
+  rerender(<Fields value='参与项目开发' />)
+  expect(el).toHaveValue('项目开发')
+  expect([el.selectionStart, el.selectionEnd]).toEqual([2, 4])
+  act(() => screen.getByRole('button').focus())
+  expect(el).toHaveValue('参与项目开发')
+  expect(screen.getByRole('button')).toHaveFocus()
 })
 
-it('连续更新时只恢复最后一帧，焦点已移走就不抢回', () => {
-  vi.useFakeTimers()
-
+it('输入中的本地编辑已同步，失焦不再写入旧的远端值', () => {
   const { rerender } = render(<Fields value='项目开发' />)
   const el = screen.getByRole<HTMLInputElement>('textbox')
 
   el.focus()
-
-  const restore = vi.spyOn(el, 'setSelectionRange')
-
-  rerender(<Fields value='负责项目开发' />)
-  rerender(<Fields value='参与项目开发' />)
-
-  const button = screen.getByRole('button')
-
-  button.focus()
-  act(() => vi.advanceTimersToNextFrame())
-  expect(restore).not.toHaveBeenCalled()
-  expect(button).toHaveFocus()
-  expect(getActiveTextField()).toBeNull()
-})
-
-it('只采集有名称的文本字段，不把日期或复选框当作光标来源', () => {
-  render(
-    <>
-      <textarea name='note' />
-      <input type='date' name='date' />
-      <input type='checkbox' name='ok' />
-    </>,
-  )
-
-  const note = screen.getByRole('textbox')
-
-  note.focus()
-  expect(getActiveTextField()).toEqual({ name: 'note', el: note })
-
-  for (const input of document.querySelectorAll('input')) {
-    input.focus()
-    expect(getActiveTextField()).toBeNull()
-  }
+  rerender(<Fields value='远端编辑' />)
+  act(() => screen.getByRole('button').click())
+  rerender(<Fields value='本地编辑' />)
+  act(() => el.blur())
+  expect(el).toHaveValue('本地编辑')
 })
 
 it('字段数组保留已有控件，逆序删除且追加不抢焦点，普通数组按长度选择增量更新', () => {

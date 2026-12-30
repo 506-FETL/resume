@@ -1,7 +1,6 @@
 import { notifyRichTextExternalWrite } from '../../rich-text-hook'
 import { RICH_TEXT_FIELDS } from '@/modules/resume/application/document/classify-leaf'
 import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
-import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
 import {
   assertDocumentSource,
   openCloudDocument,
@@ -9,7 +8,6 @@ import {
   type WorkingDocument,
 } from '@/modules/resume/adapters/open-document'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { OfflineDocumentConflict } from '@/modules/resume/domain/offline-document'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
@@ -76,23 +74,6 @@ export function createDocumentSlice(
         if (!isCurrentRequest()) throw new ResumeLoadSupersededError()
       }
 
-      let conflict: OfflineDocumentConflict | undefined
-
-      try {
-        await get().waitForResumePersist(resumeId)
-      } catch (error) {
-        if (
-          !isOfflineResumeId(resumeId) ||
-          !(error instanceof OfflineDocumentConflict)
-        )
-          throw error
-
-        conflict = error
-      }
-
-      assertCurrentRequest()
-
-      // 等待目标旧写入时，原文档仍可编辑。最后统一提交，失败则保留原会话。
       await get().flushPendingChanges()
       assertCurrentRequest()
 
@@ -133,7 +114,6 @@ export function createDocumentSlice(
           resumeId,
           assertCurrentRequest,
           options?.preloadTemplate,
-          conflict,
         )
       }
 
@@ -144,7 +124,6 @@ export function createDocumentSlice(
           id: resumeId,
           owner: owner.id,
           source,
-          resolveBinding: resolveTemplateBinding,
           readAppearance: getCloudAppearanceSource,
           assertCurrent: assertCurrentRequest,
           preloadTemplate(binding) {
@@ -250,7 +229,7 @@ export function createDocumentSlice(
       latestLoadRequestId += 1
 
       get()
-        .flushPendingChanges()
+        .flushPendingChanges('leave')
         .catch((error) =>
           toast.error(
             `离开前保存失败：${error instanceof Error ? error.message : '同步失败'}`,

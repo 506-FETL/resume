@@ -56,7 +56,7 @@ const row = {
   work_experience: work(),
 }
 
-const sync = () => syncAutomergeDocument(async () => templateBinding, 'r', plan)
+const sync = () => syncAutomergeDocument('r', plan)
 let document = { work_experience: work() }
 
 beforeEach(() => {
@@ -69,20 +69,14 @@ beforeEach(() => {
 })
 
 it('同一条目对应的文档和配置一起更新，写入时附带最近的时间戳', async () => {
-  io.row.mockResolvedValueOnce({
-    ...row,
-    template_binding: null,
-    updated_at: 'old',
-  })
-
   const result = await sync()
 
-  expect(io.row).toHaveBeenCalledTimes(2)
+  expect(io.row).toHaveBeenCalledOnce()
 
   expect(io.row).toHaveBeenCalledWith(
     'r',
     'owner',
-    'updated_at,template_binding,work_experience',
+    'updated_at,work_experience',
   )
 
   expect(result.work_experience).toMatchObject(work('前端开发'))
@@ -154,9 +148,9 @@ it('报告待办和正文沿用同一个保存步骤，失败不得再走普通�
 
   io.save.mockRejectedValueOnce(Error('登记失败'))
 
-  await expect(
-    syncAutomergeDocument(async () => templateBinding, 'r', plan, commit),
-  ).rejects.toThrow('登记失败')
+  await expect(syncAutomergeDocument('r', plan, commit)).rejects.toThrow(
+    '登记失败',
+  )
 
   expect(io.save).toHaveBeenCalledExactlyOnceWith(
     expect.anything(),

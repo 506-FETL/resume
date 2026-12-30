@@ -8,7 +8,6 @@ import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import type { FormDataMap } from '../contracts/fields'
 import isEqual from 'es-toolkit/compat/isEqual'
-import { accountIdentity } from '@/modules/identity/store/account'
 import useResumeStore from './form'
 
 // 助手、画布调用时编辑器可能没有挂载，不能把空文档或协作者的只读保存当作成功。
@@ -18,17 +17,13 @@ export async function applyResumeFieldToDocument<K extends keyof FormDataMap>(
   change: SectionChange,
 ) {
   const initial = useResumeStore.getState()
-  const { accountRevision } = accountIdentity.getState()
 
   if (initial.currentResumeId !== resumeId)
     await initial.loadResumeData(resumeId)
 
   const target = useResumeStore.getState()
 
-  if (
-    accountIdentity.getState().accountRevision !== accountRevision ||
-    target.currentResumeId !== resumeId
-  )
+  if (target.currentResumeId !== resumeId)
     throw new Error('账号或简历已切换，请重新确认修改')
 
   const offline = target.mode === 'offline'
@@ -83,7 +78,6 @@ export async function applyResumeFieldToDocument<K extends keyof FormDataMap>(
   const saved = useResumeStore.getState()
 
   if (
-    accountIdentity.getState().accountRevision !== accountRevision ||
     saved.currentResumeId !== resumeId ||
     saved.documentSessionId !== target.documentSessionId
   )

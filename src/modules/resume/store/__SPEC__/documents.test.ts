@@ -50,13 +50,13 @@ vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
 
 vi.mock('@/modules/identity/store/account', () => ({
   accountIdentity: {
-    getState: () => ({ userId: 'owner', accountRevision: 1 }),
+    getState: () => ({ userId: 'owner' }),
     subscribe: io.subscribe,
   },
 }))
 
-vi.mock('@/modules/template/store', () => ({
-  useResumeTemplateStore: { getState: () => ({ loadDefinition: io.preload }) },
+vi.mock('@/modules/resume/flows/preload-template', () => ({
+  preloadTemplate: io.preload,
 }))
 
 vi.mock('@/modules/resume/application/working-document-sync', () => ({
@@ -146,7 +146,7 @@ it('连续输入只在防抖到期时捕获最后一稿，手动保存不重复�
 
   expect(manager.cloneDocument).not.toHaveBeenCalled()
   await vi.runAllTimersAsync()
-  expect(manager.cloneDocument).toHaveBeenCalledOnce()
+  expect(manager.cloneDocument).not.toHaveBeenCalled()
 
   expect(manager.saveToSupabase.mock.calls[0][1].config.basics.name).toBe(
     '小林同学',
@@ -173,7 +173,7 @@ it('自动保存中继续输入仍按防抖等待，手动和离开同时提交�
   await Promise.all([state().manualSync(), state().flushPendingChanges()])
   await vi.runAllTimersAsync()
   expect(manager.saveToSupabase).toHaveBeenCalledTimes(2)
-  expect(manager.cloneDocument).toHaveBeenCalledTimes(2)
+  expect(manager.cloneDocument).not.toHaveBeenCalled()
 
   expect(manager.saveToSupabase.mock.calls[1][1].config.basics.name).toBe(
     '第二稿',
@@ -181,7 +181,7 @@ it('自动保存中继续输入仍按防抖等待，手动和离开同时提交�
 })
 
 it.each([false, true])(
-  '慢网连续到达三轮防抖，只克隆和保存首稿与末稿，手动提交后切稿 %s',
+  '慢网连续到达三轮防抖，只保存首稿与末稿，手动提交后切稿 %s',
   async (switching) => {
     vi.useFakeTimers()
     await state().loadResumeData('cloud')
@@ -213,8 +213,8 @@ it.each([false, true])(
 
     if (switching) expect(state().currentResumeId).toBe('other')
 
-    expect(clonesDuringSave).toBe(1)
-    expect(manager.cloneDocument).toHaveBeenCalledTimes(2)
+    expect(clonesDuringSave).toBe(0)
+    expect(manager.cloneDocument).not.toHaveBeenCalled()
 
     expect(
       manager.saveToSupabase.mock.calls.map(
@@ -296,7 +296,6 @@ it.each(['local-3', 'cloud'])(
   async (id) => {
     await state().loadResumeData(id)
 
-    const base = state().getPersistedSnapshot()
     const binding = { ...templateBinding, templateVersion: 3 }
 
     state().setTemplateBinding(binding)
@@ -332,7 +331,11 @@ it.each(['local-3', 'cloud'])(
     if (id === 'cloud') {
       expect(doc).toMatchObject(snapshot)
       expect(io.notify).toHaveBeenLastCalledWith(id, snapshot)
-    } else expect(io.saveLocal).toHaveBeenLastCalledWith(id, { base, snapshot })
+    } else
+      expect(io.saveLocal).toHaveBeenLastCalledWith(id, {
+        expectedUpdatedAt: '2026-01-01',
+        snapshot,
+      })
   },
 )
 
@@ -465,27 +468,13 @@ it('云端请求暂时失败时区分未知归属，后台保存失败时保留�
   expect(log).toHaveBeenCalledTimes(2)
 })
 
-it('捕获失败的离线快照后，等待切换时自动重试原来的保存', async () => {
-  await state().loadResumeData('local-1')
-  io.saveLocal.mockRejectedValueOnce(new Error('繁忙'))
-  state().updateForm('basics', { name: '甲' })
-
-  const request = state().capturePersistRequest()!
-  const write = request()
-  const waiting = state().waitForResumePersist('local-1')
-
-  await expect(write).rejects.toThrow('繁忙')
-  await waiting
-  expect(io.saveLocal).toHaveBeenCalledTimes(2)
-  expect(io.saveLocal.mock.calls[0]).toEqual(io.saveLocal.mock.calls[1])
-  expect(state().pendingChanges).toBe(false)
-})
-
 it('保存期间继续输入时等待新一轮落盘，离开前最后的失败会提示', async () => {
   await state().loadResumeData('local-2')
 
   io.saveLocal.mockImplementationOnce(async () => {
     state().updateForm('basics', { name: '第二稿' })
+
+    return 'new-revision'
   })
 
   state().updateForm('basics', { name: '初稿' })
@@ -495,9 +484,7 @@ it('保存期间继续输入时等待新一轮落盘，离开前最后的失败�
     io.saveLocal.mock.calls.map(([, write]) => write.snapshot.basics.name),
   ).toEqual(['初稿', '第二稿'])
 
-  expect(io.saveLocal.mock.calls[1][1].base).toEqual(
-    io.saveLocal.mock.calls[0][1].snapshot,
-  )
+  expect(io.saveLocal.mock.calls[1][1].expectedUpdatedAt).toBe('new-revision')
 
   io.saveLocal.mockRejectedValueOnce(new Error('磁盘已满'))
   state().updateForm('basics', { name: '第三稿' })
@@ -588,7 +575,6 @@ it('本地输入只更新一次，外部字段变更保留无关栏目和外观'
     })
 
     expect(config().font.fontSize).toBe(18)
-    manager.cloneDocument.mockImplementationOnce((d) => Automerge.clone(d))
     await state().manualSync()
 
     expect(manager.saveToSupabase.mock.calls[0][1].config.basics.name).toBe(
@@ -598,4 +584,51 @@ it('本地输入只更新一次，外部字段变更保留无关栏目和外观'
     clearSyncTimers()
     await repo.shutdown()
   }
+})
+
+it('保存失败后只提交当前编辑，不重放旧稿', async () => {
+  await state().loadResumeData('local-1')
+  io.saveLocal.mockRejectedValueOnce(new Error('繁忙'))
+  state().updateForm('basics', { name: '甲' })
+  await expect(state().flushPendingChanges()).rejects.toThrow('繁忙')
+  expect(state().pendingChanges).toBe(true)
+  state().updateForm('basics', { name: '乙' })
+  await state().flushPendingChanges()
+
+  expect(
+    io.saveLocal.mock.calls.map(([, write]) => write.snapshot.basics.name),
+  ).toEqual(['甲', '乙'])
+
+  expect(state().pendingChanges).toBe(false)
+})
+
+it('云端保存中输入后直接卸载，保留离开时的最后一稿，重新加载前等它写完', async () => {
+  await state().loadResumeData('cloud')
+
+  let finish!: () => void
+
+  manager.saveToSupabase.mockClear().mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve
+    }),
+  )
+
+  state().updateForm('basics', { name: '甲' })
+
+  const pending = state().flushPendingChanges('auto')
+
+  state().updateForm('basics', { name: '乙' })
+  state().cleanup()
+
+  const reopen = state().loadResumeData('cloud')
+
+  expect(manager.saveToSupabase).toHaveBeenCalledTimes(1)
+  finish()
+  await Promise.all([pending, reopen])
+
+  expect(
+    manager.saveToSupabase.mock.calls.map(
+      ([, write]) => write.config.basics.name,
+    ),
+  ).toEqual(['甲', '乙'])
 })

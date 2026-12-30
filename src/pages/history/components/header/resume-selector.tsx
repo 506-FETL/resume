@@ -5,7 +5,7 @@ import useUserStore from '@/modules/identity/store'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import TemplateLabel from '../shared/template-label'
 import { useResumeOptions } from '../../store/options'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
 
 export default function HistoryResumeSelector({
@@ -16,14 +16,9 @@ export default function HistoryResumeSelector({
   const data = useResumeOptions()
   const owner = useUserStore((s) => s.currentUser?.id)
 
-  const current = useHistoryStore((s) =>
-    s.currentResume?.resumeId === value ? s.currentResume : null,
-  )
-
-  const unavailable = useHistoryStore(
-    (s) => s.resumeId === value && Boolean(s.currentResumeError),
-  )
-
+  const { currentResume, resumeId, currentResumeError } = useHistory()
+  const current = currentResume?.resumeId === value ? currentResume : null
+  const unavailable = resumeId === value && !!currentResumeError
   const selected = current ?? data.items.find((item) => item.resumeId === value)
 
   return (

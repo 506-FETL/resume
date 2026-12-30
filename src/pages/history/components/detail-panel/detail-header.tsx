@@ -2,10 +2,6 @@ import type { RestoreSelection, RestoreStrategy } from '../../types'
 import type { HistoryDetailPanelState } from './use-detail-panel-state'
 import { GitCompare, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
-import { Spinner } from '@/components/ui/spinner'
-import type { HistoryVersionDeletion } from '@/modules/resume/contracts/history'
-import { prepareHistoryVersionDeletion } from '@/modules/resume/adapters/history/commands'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,7 +14,7 @@ import { SaveHistoryButton } from '../header/actions'
 import { formatDateTime } from '@/utils/date'
 import { SOURCE_META } from '../../const'
 import { useHistoryMotion } from '../../hooks/use-history-motion'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import { getCurrentSyncState } from '../../utils'
 import HistoryDialogs from '../dialogs'
 import { deferDialog } from '@/components/deferred-dialog'
@@ -39,32 +35,24 @@ interface DetailHeaderProps {
 export default function DetailHeader({ state }: DetailHeaderProps) {
   const { surfaceProps } = useHistoryMotion()
 
-  const currentResume = useHistoryStore((s) => s.currentResume)
-  const latestVersion = useHistoryStore((s) => s.latestVersion)
-
-  const latestEntry = useHistoryStore((s) =>
-    s.versions.find((row) => row.id === s.latestVersion?.id),
-  )
-
-  const versionTotal = useHistoryStore((s) => s.versionTotal)
-  const versionSummaryReady = useHistoryStore((s) => s.versionSummaryReady)
-  const versionsError = useHistoryStore((s) => s.versionsError)
-  const currentResumeLoading = useHistoryStore((s) => s.currentResumeLoading)
-  const currentResumeError = useHistoryStore((s) => s.currentResumeError)
-  const { restoreVersion, deleteVersion } = useHistoryStore.getState()
+  const {
+    currentResume,
+    latestVersion,
+    latestEntry,
+    versionTotal,
+    versionSummaryReady,
+    versionsError,
+    currentResumeLoading,
+    currentResumeError,
+    restoreVersion,
+    deleteVersion,
+  } = useHistory()
 
   const [restoreTarget, setRestoreTarget] = useState<RestoreSelection | null>(
     null,
   )
 
-  const [deletion, setDeletion] = useState<{
-    target: HistoryVersionDeletion
-    generation: number
-  } | null>(null)
-
-  const [checkingDelete, setCheckingDelete] = useState(false)
-  const deleteRequestRef = useRef<symbol | null>(null)
-  const generation = useHistoryStore((s) => s.snapshotGeneration)
+  const [deletion, setDeletion] = useState<number | null>(null)
   const [withCurrent, setWithCurrent] = useState(false)
   const [compareOpen, setCompareOpen] = useState(false)
   const { selectedEntry, selectedVersion } = state
@@ -75,65 +63,20 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
   const handleConfirmRestore = async (strategy: RestoreStrategy) => {
     if (!restoreTarget) return
 
-    const restoredVersion = await restoreVersion(restoreTarget, strategy)
-
-    if (!restoredVersion) {
-      if (
-        restoreTarget.generation !==
-        useHistoryStore.getState().snapshotGeneration
-      )
-        setRestoreTarget(null)
-
-      return
-    }
-
-    setRestoreTarget(null)
-    state.selectEntry(restoredVersion.id)
+    if (await restoreVersion(restoreTarget, strategy)) setRestoreTarget(null)
   }
 
   useEffect(() => {
-    setCheckingDelete(false)
     setDeletion(null)
     setRestoreTarget(null)
-
-    return () => {
-      deleteRequestRef.current = null
-    }
-  }, [generation, selectedEntry])
-
-  const prepareDelete = async () => {
-    if (!selectedVersion || deleteRequestRef.current) return
-
-    const request = Symbol()
-
-    deleteRequestRef.current = request
-    setCheckingDelete(true)
-
-    const current = () =>
-      deleteRequestRef.current === request &&
-      generation === useHistoryStore.getState().snapshotGeneration
-
-    try {
-      const target = await prepareHistoryVersionDeletion(
-        selectedVersion.id,
-        selectedVersion,
-      )
-
-      if (current() && target.resumeId === useHistoryStore.getState().resumeId)
-        setDeletion({ target, generation })
-    } catch (error) {
-      if (current())
-        toast.error(error instanceof Error ? error.message : '暂时无法核对版本')
-    } finally {
-      if (deleteRequestRef.current === request) {
-        deleteRequestRef.current = null
-        setCheckingDelete(false)
-      }
-    }
-  }
+  }, [selectedEntry])
 
   const handleConfirmDelete = async () => {
-    if (deletion && (await deleteVersion(deletion.target, deletion.generation)))
+    if (
+      selectedVersion &&
+      deletion === selectedVersion.id &&
+      (await deleteVersion(selectedVersion))
+    )
       setDeletion(null)
   }
 
@@ -275,7 +218,6 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
               targetRevision: selectedVersion.updated_at,
               revision: currentResume.updatedAt,
               operationId: crypto.randomUUID(),
-              generation: useHistoryStore.getState().snapshotGeneration,
             })
           }}
         >
@@ -290,14 +232,8 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
               size='icon-sm'
               className='max-md:size-9'
               aria-label='更多版本操作'
-              disabled={checkingDelete}
-              aria-busy={checkingDelete}
             >
-              {checkingDelete ? (
-                <Spinner aria-label='正在核对版本' />
-              ) : (
-                <MoreHorizontal />
-              )}
+              <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -315,7 +251,10 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
               <GitCompare />
               与其他版本对比
             </DropdownMenuItem>
-            <DropdownMenuItem variant='destructive' onClick={prepareDelete}>
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => setDeletion(selectedVersion.id)}
+            >
               <Trash2 />
               删除版本
             </DropdownMenuItem>
@@ -340,7 +279,7 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
       <HistoryDialogs
         returnFocusTo={deletion ? moreRef.current : restoreRef.current}
         restoreTargetId={restoreTarget?.versionId ?? null}
-        deleteTargetId={deletion?.target.versionId ?? null}
+        deleteTargetId={deletion}
         onCloseRestore={() => setRestoreTarget(null)}
         onConfirmRestore={handleConfirmRestore}
         onCloseDelete={() => setDeletion(null)}

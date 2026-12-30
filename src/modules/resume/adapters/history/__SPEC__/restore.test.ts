@@ -6,6 +6,7 @@ import {
   result,
   user,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
+import { registerRichTextSession } from '../../../application/document/rich-text-session'
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import { prepareRestore, readFrozenVersion } from '../restore'
 import { versionRow } from './fixtures'
@@ -168,6 +169,31 @@ it.each([
     expect(db.rpc).toHaveBeenCalledOnce()
   },
 )
+
+it('恢复冲突时继续协作，确认提交后才丢弃旧镜像', async () => {
+  const end = vi.fn().mockResolvedValue(undefined)
+
+  const unregister = registerRichTextSession({
+    resumeId: resume,
+    end,
+    flush: vi.fn(),
+    disconnect: vi.fn(),
+  })
+
+  try {
+    const prepared = await prepareRestore(resume, owner, snapshot)
+
+    reject('版本冲突', { code: 'PS409' })
+    expect((await prepared.commit(command)).status).toBe('rejected')
+    expect(end).not.toHaveBeenCalled()
+
+    result(receipt)
+    expect((await prepared.commit(command)).status).toBe('committed')
+    expect(end).toHaveBeenCalledExactlyOnceWith(true)
+  } finally {
+    unregister()
+  }
+})
 
 it('读取冻结版本按指定账号和简历筛选，不重复读取会话', async () => {
   const row = {

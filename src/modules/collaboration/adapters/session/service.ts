@@ -12,7 +12,6 @@ export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
   | 'join_collaboration_session'
-  | 'renew_collaboration_session'
   | 'leave_collaboration_session'
 
 // 尝试从 FunctionsHttpError 的响应体读取后端返回的 { ok, error: { code, message } }
@@ -136,16 +135,6 @@ export async function joinCollaborationCommentSession(
   }
 
   return { commentAccess: requireMember(access, input), bootstrap }
-}
-
-export async function renewCollaborationCommentSession(input: MemberIdentity) {
-  const access =
-    await callCollaborationCommentOperation<CollaborationCommentAccess>(
-      'renew_collaboration_session',
-      input,
-    )
-
-  return requireMember(access, input)
 }
 
 export async function leaveCollaborationCommentSession(input: {

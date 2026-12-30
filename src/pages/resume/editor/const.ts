@@ -33,7 +33,7 @@ function deferForm(
     loadComponent(loader, 'default'),
     label,
     fallback,
-    { wrapFallback: false, revealOnLoad: true },
+    { wrapFallback: false },
   )
 }
 

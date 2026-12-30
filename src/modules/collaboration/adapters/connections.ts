@@ -8,10 +8,7 @@ export {
   joinCollaborationCommentSession,
   leaveCollaborationCommentSession,
   registerCollaborationCommentSession,
-  renewCollaborationCommentSession,
 } from '@/modules/collaboration/adapters/session/service'
-
-export { startCollaborationLeaseMonitor } from '@/modules/collaboration/adapters/session/lease'
 
 export function connectDocumentSession(options: DocumentSessionOptions) {
   return activate(options, createSessionCallbacks)

@@ -64,6 +64,7 @@ export class CollaborationSessionManager {
     const adapter = new SupabaseNetworkAdapter(
       this.options.resumeId,
       sessionId,
+      handle.documentId,
       callbacks,
     )
 
@@ -72,7 +73,6 @@ export class CollaborationSessionManager {
     this.adapter = adapter
     this.currentSessionId = sessionId
     this.currentActivationId = activationId
-    this.syncHandle(handle)
 
     return { adapter, activationId }
   }
@@ -103,8 +103,8 @@ export class CollaborationSessionManager {
     return true
   }
 
-  syncHandle(handle: SessionHandle | null = this.options.getHandle()) {
-    this.adapter?.setLocalDocumentId(handle?.documentId ?? null)
+  syncHandle(handle: SessionHandle) {
+    this.adapter?.setLocalDocumentId(handle.documentId)
   }
 
   getChannelName(): string | null {

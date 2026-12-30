@@ -33,11 +33,10 @@ function fixture() {
     loadEditor: vi.fn(async () => 'editor'),
     readAppearance: vi.fn(async () => appearance),
     readPersisted: vi.fn(async () => 'saved'),
-    takeCreation: vi.fn(() => ({ snapshot, updatedAt: 'v1' })),
   }
 }
 
-it('读取所有者文档时并发加载快照、编辑器和配置，版本相同时才使用一次性交接内容', async () => {
+it('读取所有者文档时并发加载快照、编辑器和配置', async () => {
   const ports = fixture()
   const request = prepareCloudDocument(ports)
 
@@ -48,17 +47,10 @@ it('读取所有者文档时并发加载快照、编辑器和配置，版本相�
   await expect(request).resolves.toMatchObject({
     editor: 'editor',
     saved: 'saved',
-    initial: snapshot,
-  })
-
-  ports.readAppearance.mockResolvedValueOnce({ ...appearance, updatedAt: 'v2' })
-
-  await expect(prepareCloudDocument(ports)).resolves.toMatchObject({
-    initial: undefined,
   })
 })
 
-it('协作初始化不访问所有者文档或首次创建结果', async () => {
+it('协作初始化不访问所有者文档', async () => {
   const ports = fixture()
 
   await expect(
@@ -66,11 +58,9 @@ it('协作初始化不访问所有者文档或首次创建结果', async () => {
   ).resolves.toEqual({
     editor: 'editor',
     saved: undefined,
-    initial: undefined,
     appearance: null,
   })
 
-  expect(ports.takeCreation).not.toHaveBeenCalled()
   expect(ports.readAppearance).not.toHaveBeenCalled()
   expect(ports.readPersisted).not.toHaveBeenCalled()
 })

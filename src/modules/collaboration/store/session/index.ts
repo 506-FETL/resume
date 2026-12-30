@@ -145,7 +145,6 @@ export const useCollaborationStore = create<CollaborationSessionStore>()((
     generation: 0,
     richTextStore: null,
     unregisterRichTextExternalHook: null,
-    stopLeaseMonitor: null,
   }
 
   return {

@@ -72,12 +72,6 @@ export function useEditorWorkspace(loading: boolean) {
     [collaborationCommentAccess],
   )
 
-  const refreshCollaboratorCommentAccess = useCallback(async () => {
-    const access = await useCollaborationStore.getState().refreshCommentAccess()
-
-    return { kind: 'collaborator' as const, ...access }
-  }, [])
-
   const activeTabId = useResumeStore((state) => state.activeTabId)
   const order = useResumeStore((state) => state.order)
   const updateActiveTabId = useResumeStore((state) => state.updateActiveTabId)
@@ -351,7 +345,6 @@ export function useEditorWorkspace(loading: boolean) {
     editorMode,
     collaboratorMode,
     collaboratorCommentContext,
-    refreshCollaboratorCommentAccess,
     activeTabId,
     order,
     updateActiveTabId,

@@ -11,7 +11,6 @@ import type {
   ResumeTemplateBinding,
   ResolveTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
-import { takeCreatedResumeInitialization } from './automerge/initialization'
 import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
 import { accountIdentity } from '@/modules/identity/store/account'
 import {
@@ -81,7 +80,6 @@ export async function openCloudDocument({
   id,
   owner,
   source,
-  resolveBinding,
   readAppearance,
   assertCurrent,
   preloadTemplate,
@@ -91,7 +89,6 @@ export async function openCloudDocument({
   id: string
   owner: string
   source: DocumentSource
-  resolveBinding: ResolveTemplateBinding
   readAppearance: (resumeId: string) => Promise<CloudAppearance>
   assertCurrent: () => void
   preloadTemplate: (binding: ResumeTemplateBinding) => void
@@ -108,25 +105,17 @@ export async function openCloudDocument({
     assertCurrent,
     readAppearance: () => readAppearance(id),
     readPersisted: () => readAutomergeSnapshot(id, owner),
-    takeCreation: () => takeCreatedResumeInitialization(id, owner),
     loadEditor: loadDocumentManager,
   })
 
   assertCurrent()
 
-  const manager = new prepared.editor.DocumentManager(id, owner, {
-    source,
-    resolveBinding,
-  })
+  const manager = new prepared.editor.DocumentManager(id, owner, source)
 
   try {
     const start = performance.now()
 
-    const handle = await manager.initialize(
-      prepared.saved,
-      preloadTemplate,
-      prepared.initial,
-    )
+    const handle = await manager.initialize(prepared.saved, preloadTemplate)
 
     // 同步导入大快照占用一帧后让出主线程，再迁移旧条目。
     if (prepared.saved && performance.now() - start >= 16)

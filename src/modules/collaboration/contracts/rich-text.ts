@@ -16,7 +16,6 @@ export interface RichTextInbox {
     ready: () => void
   }): () => void
   peerCount(): number
-  topic(): string
 }
 
 export interface StartRichTextSession {

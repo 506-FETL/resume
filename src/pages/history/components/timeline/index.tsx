@@ -14,7 +14,7 @@ import {
   isFilterActive,
 } from '../../filter'
 import { useHistoryMotion } from '../../hooks/use-history-motion'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryLoadError from '../shared/history-load-error'
 import CurrentVersionCard from './current-version-card'
 import TimelineEmptyState from './empty-state'
@@ -31,18 +31,19 @@ export default function HistoryTimeline({
   selectedEntry,
   onSelectEntry,
 }: HistoryTimelineProps) {
-  const resumeId = useHistoryStore((state) => state.resumeId)
+  const {
+    resumeId,
+    timelineVersions,
+    versionTotal,
+    matchingVersions,
+    versionFilter,
+    showVersionPage,
+    versionsLoaded,
+    versionsLoading,
+    versionsError,
+    reloadVersions,
+  } = useHistory()
 
-  const timelineVersions = useHistoryStore((state) => state.timelineVersions)
-  const versionTotal = useHistoryStore((state) => state.versionTotal)
-  const matchingVersions = useHistoryStore((state) => state.matchingVersions)
-  const versionFilter = useHistoryStore((state) => state.versionFilter)
-  const showVersionPage = useHistoryStore((state) => state.showVersionPage)
-  const versionsLoaded = useHistoryStore((state) => state.versionsLoaded)
-  const versionsLoading = useHistoryStore((state) => state.versionsLoading)
-  const versionsError = useHistoryStore((state) => state.versionsError)
-
-  const reloadVersions = useHistoryStore((s) => s.reloadVersions)
   const [filter, setFilter] = useState(versionFilter)
   const { reduceMotion } = useHistoryMotion()
   const layoutId = useSharedLayoutId()

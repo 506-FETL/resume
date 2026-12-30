@@ -1,11 +1,7 @@
 import type { AutomergeResumeDocument } from './schema'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { FieldEditPlan } from '../../../domain/field-edits'
-import {
-  type ResolveTemplateBinding,
-  readResumeListTemplateBinding,
-  resolveResumeTemplateBinding,
-} from '@/modules/resume/contracts/schema/template-binding'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { readOwnedResumeRow } from '@/modules/resume/adapters/supabase/read-owned-row'
 import {
   normalizeResumeFormData,
@@ -27,7 +23,6 @@ import { decodeDocumentData, encodeBytesToBase64 } from '../shared/utils'
 export type ResumeDocumentSnapshot = PersistedResumeSnapshot
 
 export async function syncAutomergeDocument(
-  resolveBinding: ResolveTemplateBinding,
   resumeId: string,
   { keys, pending }: FieldEditPlan,
   commit?: CommitDocument,
@@ -36,25 +31,16 @@ export async function syncAutomergeDocument(
 
   if (!user) throw new Error('用户未登录')
 
-  const manager = new DocumentManager(resumeId, user.id, { resolveBinding })
+  const manager = new DocumentManager(resumeId, user.id)
 
   try {
     const readSections = () =>
-      readOwnedResumeRow(
-        resumeId,
-        user.id,
-        ['updated_at', 'template_binding', ...keys].join(','),
-      )
+      readOwnedResumeRow(resumeId, user.id, ['updated_at', ...keys].join(','))
 
-    const [handle, initialRow] = await Promise.all([
+    const [handle, row] = await Promise.all([
       manager.initialize(),
       readSections(),
     ])
-
-    // 初始化旧文档可能补写模板并改变 updated_at。
-    const row = !readResumeListTemplateBinding(initialRow.template_binding)
-      ? await readSections()
-      : initialRow
 
     if (row.updated_at !== null && typeof row.updated_at !== 'string')
       throw new Error('未取得简历的更新记录，请重新加载')

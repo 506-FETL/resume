@@ -4,7 +4,7 @@ import { useVersionSnapshot } from '../../hooks/use-version-snapshot'
 import { useState } from 'react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import DepartingPaper from './departing-paper'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import { HistoryPreview } from '../shared/history-resume-preview/deferred'
 import VersionPdfExportButton from '../version-pdf-export'
 import { getVersionTitle } from '../../utils/versions'
@@ -24,12 +24,8 @@ export default function HistoryDetailContent({
   const [documentState, setDocumentState] =
     useState<ResumeDocumentState | null>(null)
 
-  const empty = useHistoryStore(
-    (s) => s.versionTotal === 0 && s.versionSummaryReady,
-  )
-
-  const currentResume = useHistoryStore((state) => state.currentResume)
-
+  const { versionTotal, versionSummaryReady, currentResume } = useHistory()
+  const empty = versionTotal === 0 && versionSummaryReady
   const isCurrent = state.selectedEntry === 'current'
 
   const selectedVersionId = isCurrent

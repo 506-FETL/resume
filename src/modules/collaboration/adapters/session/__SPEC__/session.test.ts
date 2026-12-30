@@ -172,62 +172,34 @@ it('鉴权前取消邀请不会锁住下次开启', async () => {
   get().markInviteAuthenticating()
   await get().stopSharing()
   expect(get().isConnecting).toBe(false)
-  await expect(get().refreshCommentAccess()).rejects.toThrow('不处于')
 })
 
-it('续期使用同一个成员租约，短暂离线保留连接，撤权后停止轮询', async () => {
+it('编辑和评论共用成员身份，停留和切回页面都不额外请求续期', async () => {
   await connectGuest()
 
-  const { memberLeaseId } = get().commentAccess!
-
-  expect(callbacks().authorization?.leaseId).toBe(memberLeaseId)
-  await get().refreshCommentAccess()
-
-  expect(invoke.mock.calls[1][1].body).toMatchObject({
-    op: 'renew_collaboration_session',
-    memberLeaseId,
-  })
-
-  invoke.mockRejectedValueOnce(new Error('离线'))
-  await vi.advanceTimersByTimeAsync(30000)
-  expect(get().phase).toBe('connected')
-
-  invoke.mockResolvedValueOnce(
-    ok({ protocolVersion: 2, memberLeaseId, accessToken: 'renewed' }),
+  expect(callbacks().authorization?.leaseId).toBe(
+    get().commentAccess!.memberLeaseId,
   )
 
   document.dispatchEvent(new Event('visibilitychange'))
-  document.dispatchEvent(new Event('visibilitychange'))
-  await vi.advanceTimersByTimeAsync(0)
-  expect(get().commentAccess?.accessToken).toBe('renewed')
-  invoke.mockResolvedValueOnce({ data: { error: { code: 'unauthorized' } } })
-  await vi.advanceTimersByTimeAsync(60000)
-  expect(invoke).toHaveBeenCalledTimes(5)
-
-  expect(get()).toMatchObject({
-    phase: 'ended',
-    shareEndedByRemote: true,
-    commentAccess: null,
-  })
-
-  get().acknowledgeRemoteShareEnd()
-  expect(get().shareEndedByRemote).toBe(false)
-  expect(get().role).toBeNull()
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(invoke).toHaveBeenCalledOnce()
+  expect(get().phase).toBe('connected')
 })
 
 it.each(['disconnect', 'control'])(
-  '访客通过 %s 接收远端结束，迟到续期不能恢复权限',
+  '访客通过 %s 接收远端结束后释放评论权限',
   async (kind) => {
     await connectGuest()
-
-    const renewal = get().refreshCommentAccess()
 
     if (kind === 'control')
       callbacks().onControlMessage?.({ type: 'share-ended' })
     else callbacks().onDisconnect?.()
 
-    await expect(renewal).rejects.toThrow('已切换')
     expect(get()).toMatchObject({ phase: 'ended', commentAccess: null })
+    get().acknowledgeRemoteShareEnd()
+    expect(get().shareEndedByRemote).toBe(false)
+    expect(get().role).toBeNull()
   },
 )
 

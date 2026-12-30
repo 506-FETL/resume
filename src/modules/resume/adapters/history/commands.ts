@@ -4,24 +4,20 @@ import {
 } from '@/modules/resume/application/restore-version'
 import {
   prepareRestore,
-  inspectResumeRestore,
   readFrozenVersion,
 } from '@/modules/resume/adapters/history/restore'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
 import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
 import { getResumeHistoryResume as readHistory } from '@/modules/resume/adapters/history/queries/resume'
-import { bindResumeContentReader } from '@/modules/resume/adapters/supabase/get-by-id'
 import { readVersionSnapshot } from '@/modules/resume/adapters/history/queries/versions'
 
 export { createResumeHistoryVersion }
 
-export { acknowledgeResumeRestores } from '@/modules/resume/adapters/history/restore'
-
 export {
   createNextResumeVersion,
   deleteResumeHistoryVersion,
-  prepareHistoryVersionDeletion,
+  readHistoryDeletionSummary,
   updateResumeHistoryVersion,
 } from '@/modules/resume/adapters/history/mutations'
 
@@ -30,7 +26,6 @@ export function bindResumeHistoryRestore(
 ) {
   return restoreVersion.bind(null, {
     createResumeSnapshotHash,
-    inspectResumeRestore,
     readFrozenVersion,
     resolveBinding,
     prepareRestore,
@@ -38,10 +33,8 @@ export function bindResumeHistoryRestore(
 }
 
 export function bindResumeHistoryReads(resolveBinding: ResolveTemplateBinding) {
-  const readContent = bindResumeContentReader(resolveBinding)
-
   return {
-    getResumeHistoryResume: readHistory.bind(null, readContent),
+    getResumeHistoryResume: readHistory,
     async getResumeHistoryVersionSnapshot(id: number, resumeId?: string) {
       const source = await readVersionSnapshot(id, resumeId)
 

@@ -1,7 +1,6 @@
 import type { AnyExtension } from '@tiptap/core'
 import type { Awareness } from 'y-protocols/awareness'
 import type { XmlFragment } from 'yjs'
-import type { AwarenessLikeState } from '../caret/caret-dedupe'
 import { Collaboration } from '@tiptap/extension-collaboration'
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret'
 import { Highlight } from '@tiptap/extension-highlight'
@@ -13,11 +12,9 @@ import { TextAlign } from '@tiptap/extension-text-align'
 import { Typography } from '@tiptap/extension-typography'
 import { Selection } from '@tiptap/extensions'
 import { StarterKit } from '@tiptap/starter-kit'
-import { yCursorPlugin } from '@tiptap/y-tiptap'
 import { HorizontalRule } from '../extensions/horizontal-rule'
 import { ImageUploadSchema } from '../extensions/image-upload'
 import type { UploadFunction } from '../extensions/image-upload'
-import { createDedupeAwarenessFilter } from '../caret/caret-dedupe'
 import { createCollaborationCaret } from '../caret/caret-dom'
 
 export interface CollabExtensionConfig {
@@ -37,64 +34,6 @@ interface BuildExtensionsOptions {
   onImageError?: (message: string) => void
   collab?: CollabExtensionConfig
 }
-
-/**
- * `CollaborationCaret` 的去重变体：其余行为完全一致，但给内部的 `yCursorPlugin`
- * 注入一个 `awarenessStateFilter`，按 `user.id`（稳定人类身份）去重——同一个人只渲染
- * “最活跃”的那个 clientId 光标（按是否持有 cursor + awareness.meta.lastUpdated 排序，
- * 注意 Yjs clientID 是随机值不能用于判活），避免重连 / StrictMode / provider 连接竞态
- * 遗留的幽灵 clientId 在 30s 超时回收前叠出多个重复标签。
- *
- * 需重写 `addProseMirrorPlugins`（官方扩展未透出 `awarenessStateFilter` 配置项）。
- * 保持与官方一致：初始化时写入本地 `user`，并把 awareness 状态镜像到 storage.users。
- */
-const DedupeCollaborationCaret = CollaborationCaret.extend({
-  addProseMirrorPlugins() {
-    const awareness = this.options.provider.awareness as Awareness
-
-    const awarenessStatesToArray = (states: Map<number, AwarenessLikeState>) =>
-      Array.from(states.entries()).map(([clientId, value]) => ({
-        clientId,
-        ...(value.user ?? {}),
-      }))
-
-    return [
-      yCursorPlugin(
-        (() => {
-          awareness.setLocalStateField('user', this.options.user)
-
-          this.storage.users = awarenessStatesToArray(
-            awareness.states as Map<number, AwarenessLikeState>,
-          )
-
-          const update = () => {
-            this.storage.users = awarenessStatesToArray(
-              awareness.states as Map<number, AwarenessLikeState>,
-            )
-          }
-
-          awareness.on('update', update)
-          this.editor.on('destroy', () => awareness.off('update', update))
-
-          return awareness
-        })(),
-        {
-          awarenessStateFilter: createDedupeAwarenessFilter(
-            () => awareness.getStates() as Map<number, AwarenessLikeState>,
-            () =>
-              (
-                awareness as unknown as {
-                  meta: Map<number, { lastUpdated?: number }>
-                }
-              ).meta,
-          ),
-          cursorBuilder: this.options.render,
-          selectionBuilder: this.options.selectionRender,
-        },
-      ),
-    ]
-  },
-})
 
 /**
  * 构造 SimpleEditor 的扩展数组。
@@ -146,7 +85,7 @@ export function buildEditorExtensions({
   if (collab) {
     extensions.push(
       Collaboration.configure({ fragment: collab.fragment }),
-      DedupeCollaborationCaret.configure({
+      CollaborationCaret.configure({
         provider: collab.provider,
         user: collab.user,
         render: createCollaborationCaret,

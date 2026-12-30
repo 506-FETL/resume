@@ -6,7 +6,6 @@ export function wire(room: ReturnType<typeof createChannel>): RichTextInbox {
     send(packet) {
       room.send({ event: 'yjs-packet', payload: packet })
     },
-    topic: () => 'automerge:inbox:box',
     peerCount: () =>
       Object.keys(room.presenceState()).filter((key) => key !== 'self').length,
     listen(handlers) {

@@ -1,70 +1,16 @@
 import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { z } from 'zod'
+import { backgroundFailure } from '@/lib/diagnostics'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import { confirmResumeSave } from '../../application/save-receipt'
 import type { ResumeSnapshot } from '../../contracts/history'
 import type {
-  RestoreIntent,
   RestoreCommit,
   RestoreReceipt,
 } from '../../application/restore-version'
 import { frozenVersion } from './frozen-version'
-
-async function assertOwner(ownerId: string) {
-  if ((await readSessionOwner())?.id !== ownerId)
-    throw new Error('账号已切换，请回到原账号核对恢复记录')
-}
-
-export async function inspectResumeRestore(input: RestoreIntent) {
-  const {
-    ownerId,
-    operationId,
-    resumeId,
-    targetVersion,
-    currentUpdatedAt,
-    strategy,
-  } = input
-
-  const { data, error } = await supabase.rpc('inspect_resume_restore', {
-    p_owner: ownerId,
-    p_operation: operationId,
-    p_resume_id: resumeId,
-    p_target_id: targetVersion.id,
-    p_target_no: targetVersion.version_no,
-    p_target_revision: targetVersion.updated_at,
-    p_expected_revision: currentUpdatedAt,
-    p_with_backup: strategy === 'with_backup',
-  })
-
-  await assertOwner(ownerId)
-
-  if (error?.code === 'PS409')
-    return {
-      status: 'rejected',
-      reason: 'conflict',
-      message: '恢复请求已变化，请重新核对',
-    } as const
-  if (error?.code === '42501')
-    return {
-      status: 'rejected',
-      reason: 'denied',
-      message: '当前账号无法恢复这份简历',
-    } as const
-  if (error || typeof data !== 'boolean')
-    return {
-      status: 'unconfirmed',
-      error: new Error('未能核实恢复记录，请重试', { cause: error }),
-    } as const
-  if (!data) return null
-
-  notifyResumeReadChanged(resumeId)
-  resumeChanges.publish(ownerId, 'version')
-
-  return { status: 'replayed' } as const
-}
 
 export async function readFrozenVersion(
   ownerId: string,
@@ -123,9 +69,6 @@ async function commitRestore(
 ): Promise<RestoreReceipt> {
   const { operationId, target } = command
 
-  await currentRichTextSession(resumeId)?.end(true)
-  await assertOwner(ownerId)
-
   // 协作文档已包含照片。恢复投影直接复用锁定版本的照片，避免重复上传。
   const { photo: _photo, ...basics } = prepared.snapshot.basics
 
@@ -178,38 +121,38 @@ async function commitRestore(
       error: new Error(unknown, { cause: error }),
     }
 
-  await assertOwner(ownerId)
   notifyResumeReadChanged(resumeId)
   resumeChanges.publish(ownerId, 'version')
 
   if (data.replayed === true) return { status: 'replayed' }
 
-  const version = (source: 'restore' | 'autosave', hash: string) =>
-    frozenVersion.extend({
-      user_id: z.literal(ownerId),
-      resume_id: z.literal(resumeId),
-      source_type: z.literal(source),
-      content_hash: z.literal(hash),
-    })
-
   const receipt = z
     .object({
       replayed: z.literal(false),
-      restored: version('restore', command.contentHash),
-      backup:
-        command.backupHash === null
-          ? z.null()
-          : version('autosave', command.backupHash),
+      restored: frozenVersion,
+      backup: command.backupHash ? frozenVersion : z.null(),
     })
     .safeParse(data)
 
-  if (!receipt.success)
+  if (
+    !receipt.success ||
+    receipt.data.restored.user_id !== ownerId ||
+    receipt.data.restored.resume_id !== resumeId ||
+    receipt.data.restored.content_hash !== command.contentHash ||
+    (receipt.data.backup?.content_hash ?? null) !== command.backupHash
+  )
     return { status: 'unconfirmed', error: new Error(unknown) }
 
   try {
+    const current = confirmResumeSave(data.current, resumeId, true)
+
+    await currentRichTextSession(resumeId)
+      ?.end(true)
+      .catch(backgroundFailure.request)
+
     return {
       status: 'committed',
-      current: confirmResumeSave(data.current, resumeId, true),
+      current,
       restored: receipt.data.restored,
       backup: receipt.data.backup,
     }
@@ -219,21 +162,4 @@ async function commitRestore(
       error: cause instanceof Error ? cause : new Error(unknown, { cause }),
     }
   }
-}
-
-export async function acknowledgeResumeRestores(
-  ownerId: string,
-  resumeId: string,
-  operations: string[],
-) {
-  if (!operations.length) return
-
-  await assertOwner(ownerId)
-
-  const { error } = await supabase.rpc('acknowledge_resume_restores', {
-    p_resume_id: resumeId,
-    p_operations: operations,
-  })
-
-  if (error) throw error
 }

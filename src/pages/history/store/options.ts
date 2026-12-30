@@ -34,14 +34,6 @@ export function jobSummaryQuery(owner: string, companyId: string) {
   })
 }
 
-export function resetHistoryOptions() {
-  client.removeQueries({ queryKey: ['history-options'] })
-}
-
-useUserStore.subscribe((state, previous) => {
-  if (state.currentUser?.id !== previous.currentUser?.id) resetHistoryOptions()
-})
-
 subscribeResumeReadChanges(() =>
   client.resetQueries({ queryKey: ['history-options', 'resume'] }),
 )

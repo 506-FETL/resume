@@ -51,7 +51,6 @@ const peer = {
       currentResumeId: doc._metadata.resumeId,
       work_experience: project(),
       docManager: manager as ResumeState['docManager'],
-      capturePersistRequest: () => null,
     })
 
     createRoot(document.querySelector('main')!).render(<WorkForm />)

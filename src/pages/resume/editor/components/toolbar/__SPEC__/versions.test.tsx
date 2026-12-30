@@ -39,12 +39,14 @@ vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createNextResumeVersion: io.create,
 }))
 
+vi.mock('@/modules/resume/library/store/library/queries', () => ({
+  cachedResume: (_owner: string, id: string) =>
+    id === 'parent' ? { type: 'modern' } : undefined,
+}))
+
 vi.mock('@/modules/resume/library/store', () => ({
   default: {
-    getState: () => ({
-      libraryParents: { parent: { type: 'modern' } },
-      libraryItems: [],
-    }),
+    getState: () => ({ libraryAccountId: 'user' }),
   },
 }))
 
@@ -142,7 +144,12 @@ test('保存新版本前等待同步，期间拒绝重复提交，成功后通�
     finish()
   })
 
-  expect(io.create).toHaveBeenCalledExactlyOnceWith('r', '投递版')
+  expect(io.create).toHaveBeenCalledExactlyOnceWith(
+    'r',
+    '投递版',
+    expect.any(String),
+  )
+
   expect(event.mock.calls[0][0].detail).toEqual({ resumeId: 'r' })
   expect(close).toHaveBeenCalledWith(false)
 })
@@ -165,7 +172,8 @@ test('同步未完成或创建失败时保留输入，空白名称按默认版�
   expect(close).not.toHaveBeenCalled()
   fireEvent.click(save())
   await waitFor(() => expect(close).toHaveBeenCalledWith(false))
-  expect(io.create).toHaveBeenLastCalledWith('r', null)
+  expect(io.create).toHaveBeenLastCalledWith('r', null, expect.any(String))
+  expect(io.create.mock.calls[1]).toEqual(io.create.mock.calls[0])
 })
 
 test('离线、历史审阅和未初始化时禁用版本入口，恢复后可以跳转', async () => {

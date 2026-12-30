@@ -9,24 +9,20 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import {
-  db,
-  id,
-  setupDB,
-  first,
-  version,
-  range,
-  delayed,
-  record,
-} from './records'
-import useHistoryStore from '../store'
+import { db, id, setupDB, first, version, range, record } from './records'
+import type { ReactNode } from 'react'
+import { HistoryContext, useHistoryData } from '../store'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { snapshotQuery } from '../store/history-data/queries'
+import {
+  snapshotQuery,
+  preloadHistory,
+  currentQuery,
+  timelineQuery,
+} from '../store/queries'
 import {
   preloadResumeOptions,
   useResumeOptions,
   useJobOptions,
-  resetHistoryOptions,
 } from '../store/options'
 import CompareDialog from '../components/compare-dialog'
 import {
@@ -42,7 +38,11 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-const state = useHistoryStore.getState
+function Wrapper({ children }: { children: ReactNode }) {
+  const history = useHistoryData('owner', id)
+
+  return <HistoryContext value={history}>{children}</HistoryContext>
+}
 
 const query = {
   select: vi.fn().mockReturnThis(),
@@ -58,8 +58,8 @@ const query = {
 beforeEach(async () => {
   setupDB()
   db.from.mockReturnValue(query)
-  resetHistoryOptions()
-  await state().init(id)
+  client.clear()
+  await preloadHistory('owner', id)
   Object.assign(Element.prototype, { getAnimations: () => [] })
 })
 
@@ -88,6 +88,7 @@ test('跨页对比先找较早版本，失败后允许重试；载入更多时�
       onOpenChange={vi.fn()}
       returnFocusTo={null}
     />,
+    { wrapper: Wrapper },
   )
 
   await click('重新加载')
@@ -117,24 +118,17 @@ test('跨页对比先找较早版本，失败后允许重试；载入更多时�
   ).toHaveTextContent('第 1 版')
 })
 
-test('没有较早版本时查询更晚版本，关闭中途收到的旧结果不能成为下次基准', async () => {
-  const delayedResult = delayed<object>()
-
+test('没有较早版本时查询更晚版本，关闭时不发起请求', async () => {
   query.maybeSingle
-    .mockReturnValueOnce(delayedResult.promise)
     .mockResolvedValueOnce({ data: null })
     .mockResolvedValueOnce({ data: version(7) })
 
-  const selected = version(6)
-
   const { result, rerender } = renderHook(
-    (open) => useDefaultBase(open, selected),
-    { initialProps: true },
+    (open) => useDefaultBase(open, version(6)),
+    { initialProps: false, wrapper: Wrapper },
   )
 
-  rerender(false)
-  await act(async () => delayedResult.resolve({ data: version(4) }))
-  expect(result.current.choice).toBeUndefined()
+  expect(query.maybeSingle).not.toHaveBeenCalled()
   rerender(true)
   await waitFor(() => expect(result.current.choice).toMatchObject({ id: 7 }))
   expect(query.gt).toHaveBeenCalledWith('version_no', 6)
@@ -154,16 +148,15 @@ test('两边读取分别失败后重试，保留已读回的快照，当前内�
 
   const { result, rerender } = renderHook(
     (current: boolean) => useComparison(true, a, current ? 'current' : b),
-    { initialProps: false },
+    { initialProps: false, wrapper: Wrapper },
   )
 
   await waitFor(() =>
     expect(
       [3, 2].map(
         (v) =>
-          client.getQueryState(
-            snapshotQuery(id, state().snapshotGeneration, v).queryKey,
-          )?.error?.message,
+          client.getQueryState(snapshotQuery('owner', id, v).queryKey)?.error
+            ?.message,
       ),
     ).toEqual(['左边', '右边']),
   )
@@ -175,8 +168,8 @@ test('两边读取分别失败后重试，保留已读回的快照，当前内�
   expect(result.current.changed).toBe(0)
   rerender(true)
   db.resume.mockRejectedValueOnce(new Error('刷新当前简历失败'))
-  await act(() => state().reloadCurrentResume())
-  expect(result.current.failed).toBe(true)
+  await client.refetchQueries(currentQuery('owner', id))
+  await waitFor(() => expect(result.current.failed).toBe(true))
   db.resume.mockResolvedValueOnce({ ...record, basics: { name: '新姓名' } })
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.failed).toBe(false))
@@ -185,7 +178,9 @@ test('两边读取分别失败后重试，保留已读回的快照，当前内�
 })
 
 test('同一简历刷新后版本总数不变，选择器跟随新时间线更新', async () => {
-  const { result } = renderHook(() => useVersionOptions(id, 3))
+  const { result } = renderHook(() => useVersionOptions(id, 3), {
+    wrapper: Wrapper,
+  })
 
   expect(result.current.items.map((item) => item.id)).toEqual([3, 2])
 
@@ -195,7 +190,7 @@ test('同一简历刷新后版本总数不变，选择器跟随新时间线更�
     latest: version(4),
   })
 
-  await act(async () => state().reload())
+  await client.refetchQueries(timelineQuery('owner', id))
 
   await waitFor(() =>
     expect(result.current.items.map((item) => item.id)).toEqual([4, 2]),
@@ -205,12 +200,24 @@ test('同一简历刷新后版本总数不变，选择器跟随新时间线更�
 })
 
 test('非默认时间线不能成为全量版本选择器的首页，选项失败可以重新加载', async () => {
-  await state().showVersionPage(
-    { ...state().versionFilter, keyword: '前端' },
-    0,
-  )
+  function Filtered({ children }: { children: ReactNode }) {
+    const data = useHistoryData('owner', id)
 
-  const { result } = renderHook(() => useVersionOptions(id, 3))
+    return (
+      <HistoryContext
+        value={{
+          ...data,
+          versionFilter: { ...data.versionFilter, keyword: '前端' },
+        }}
+      >
+        {children}
+      </HistoryContext>
+    )
+  }
+
+  const { result } = renderHook(() => useVersionOptions(id, 3), {
+    wrapper: Filtered,
+  })
 
   expect(result.current.items).toHaveLength(0)
 

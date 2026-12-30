@@ -2,7 +2,7 @@ import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import type { RichFieldMirrorUpdate } from '../../../contracts/rich-text'
 import { buildFragmentKey } from './fragment-key'
 import { RICH_FIELDS } from './rich-fields'
-import { fragmentToHtml, hashRichHtml } from './seed'
+import { fragmentToHtml, normalizedHtml } from './seed'
 import type { RichTextCollabSession } from './yjs-doc'
 
 /**
@@ -13,8 +13,6 @@ export function collectHostMirrorUpdates(
   dirtyKeys: ReadonlySet<string>,
   currentData: FormDataMap,
 ) {
-  // Yjs 与 Automerge 分开传输，尚未收到条目结构的键留给下一次镜像。
-  const unmatched = new Set(dirtyKeys)
   const updates: RichFieldMirrorUpdate[] = []
 
   for (const entry of RICH_FIELDS) {
@@ -31,12 +29,10 @@ export function collectHostMirrorUpdates(
         continue
       }
 
-      unmatched.delete(key)
-
       const fragment = session.getFieldFragment(key)
       const nextHtml = fragmentToHtml(fragment, session.schema)
 
-      if (hashRichHtml(nextHtml) !== hashRichHtml(currentHtml)) {
+      if (normalizedHtml(nextHtml) !== normalizedHtml(currentHtml)) {
         updates.push({
           sectionKey: entry.sectionKey,
           relativePath,
@@ -47,5 +43,5 @@ export function collectHostMirrorUpdates(
     }
   }
 
-  return { updates, unmatched }
+  return updates
 }

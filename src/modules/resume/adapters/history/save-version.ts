@@ -7,13 +7,11 @@ import { frozenVersion } from './frozen-version'
 
 type Kind = 'manual' | 'ai_optimize' | 'quick'
 
-// 只有快捷保存会切换活动版本和评论范围。结果未知时，同一页面重试沿用原操作。
-const quickSaves = new Map<string, string>()
-
 export async function saveHistoryVersion(
   resumeId: string,
   kind: Kind,
   command: Record<string, unknown>,
+  operation: string | null,
   assertCurrent?: (id: string) => void,
 ) {
   const owner = (await readSessionOwner())?.id
@@ -22,23 +20,18 @@ export async function saveHistoryVersion(
 
   assertCurrent?.(owner)
 
-  const key = JSON.stringify([owner, resumeId, command.version_name])
-  const quick = kind === 'quick'
-  const operation = quick ? (quickSaves.get(key) ?? crypto.randomUUID()) : null
-
-  if (operation) quickSaves.set(key, operation)
-
   const { data, error } = await supabase.rpc('save_resume_version_once', {
     p_owner: owner,
     p_operation: operation,
     p_resume_id: resumeId,
     p_kind: kind,
-    p_command: quick
-      ? command
-      : {
-          ...command,
-          projection_reference_date: resumeReferenceDate(new Date()),
-        },
+    p_command:
+      kind === 'quick'
+        ? command
+        : {
+            ...command,
+            projection_reference_date: resumeReferenceDate(new Date()),
+          },
   })
 
   if ((await readSessionOwner())?.id !== owner)
@@ -47,7 +40,6 @@ export async function saveHistoryVersion(
   assertCurrent?.(owner)
 
   if (['PS409', 'PS410', '23505', '42501'].includes(error?.code ?? '')) {
-    if (operation && quickSaves.get(key) === operation) quickSaves.delete(key)
     if (error?.code === '42501')
       throw new Error('当前账号无法保存这份简历或关联岗位')
 
@@ -59,7 +51,7 @@ export async function saveHistoryVersion(
       operation_id: z.literal(operation),
       resume_id: z.literal(resumeId),
       replayed: z.boolean(),
-      active_id: quick ? z.int().positive() : z.null(),
+      active_id: kind === 'quick' ? z.int().positive() : z.null(),
       version: frozenVersion.extend({
         user_id: z.literal(owner),
         resume_id: z.literal(resumeId),
@@ -71,8 +63,6 @@ export async function saveHistoryVersion(
     throw new Error('未能确认版本已保存，请按原内容重试', {
       cause: error ?? result.error,
     })
-
-  if (operation && quickSaves.get(key) === operation) quickSaves.delete(key)
 
   resumeChanges.publish(owner, 'version')
 

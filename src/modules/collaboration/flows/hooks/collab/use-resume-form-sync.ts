@@ -1,7 +1,6 @@
 import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
 import type { RemoteFieldArrayAdapters } from '@/modules/resume/application/document/form-remote-sync'
-import type { CaretPreservationConfig } from '../use-form-remote-sync'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
 import { useEffect } from 'react'
 import useResumeStore from '@/modules/resume/store/form'
@@ -11,7 +10,6 @@ import {
   classifyLeaf,
   RICH_TEXT_FIELDS,
 } from '@/modules/resume/application/document/classify-leaf'
-import { getActiveTextField } from './focus-registry'
 import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
 
 // RHF 的 effect 可能还没收到最新镜像。先按条目身份恢复富文本，再计算 diff 和乐观状态。
@@ -44,7 +42,7 @@ const NO_ATOMIC_PATHS: readonly string[] = []
 /**
  * 简历表单与协作 store 的双向字段级同步。
  *
- * 读路径：复用 `useFormRemoteSync` 增量同步远端变更到 RHF，并对同字段并发保持光标。
+ * 读路径：复用 `useFormRemoteSync` 增量同步远端变更到 RHF，聚焦字段在失焦后更新。
  * 写路径：本地表单变化时，以「变更前的 store 值」为 base 计算最小 diff，
  * 翻译成字段级写操作后交给 `updateFormFields`，只写实际变化的叶子，
  * 从而避免整段 section 覆盖导致的跨字段抢占与输入吞没。
@@ -60,12 +58,6 @@ export function useResumeFormSync<T extends FieldValues>(
   storeData: T,
   fieldArrays: RemoteFieldArrayAdapters = {},
 ) {
-  const caret: CaretPreservationConfig = {
-    sectionKey: sectionKey as string,
-    classify: classifyLeaf,
-    getActiveField: getActiveTextField,
-  }
-
   // 图像字节与尺寸必须同一次替换，防止协作合并出不匹配的照片描述。
   const atomicPaths =
     sectionKey === 'basics' ? PHOTO_ATOMIC_PATHS : NO_ATOMIC_PATHS
@@ -74,7 +66,7 @@ export function useResumeFormSync<T extends FieldValues>(
     form,
     storeData,
     fieldArrays,
-    caret,
+    sectionKey,
     atomicPaths,
   )
 

@@ -13,7 +13,6 @@ export interface RestoreSelection {
   targetRevision: string
   revision: string | null
   operationId: string
-  generation: number
 }
 
 export type HistorySelection = number | 'current'

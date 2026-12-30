@@ -4,7 +4,6 @@ import { removeRealtimeCursor } from '../cursor/state'
 import { getParticipantColor } from '../../domain/participant-color'
 import { createRealtimeUserId } from '../shared/realtime-user'
 import { projectPointToViewport } from '../shared/viewport'
-import { startCollaborationLeaseMonitor } from '../session/lease'
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: {} }))
 
@@ -33,7 +32,7 @@ it('同一用户复用光标颜色，缺少视口或移除不存在的成员时�
   expect(removeRealtimeCursor(empty, 1)).toBe(empty)
 })
 
-it('无窗口时不启动租约轮询，临时编号仍可生成', () => {
+it('缺少 crypto 时仍可生成临时编号', () => {
   vi.useFakeTimers()
   vi.setSystemTime(123456)
   vi.stubGlobal('crypto', undefined)
@@ -42,16 +41,4 @@ it('无窗口时不启动租约轮询，临时编号仍可生成', () => {
 
   expect(id).toBeGreaterThanOrEqual(123456)
   expect(id).toBeLessThan(124456)
-
-  const renew = vi.fn()
-
-  const stop = startCollaborationLeaseMonitor({
-    renew,
-    onRevoked: vi.fn(),
-    onTransientError: vi.fn(),
-  })
-
-  vi.advanceTimersByTime(60000)
-  stop()
-  expect(renew).not.toHaveBeenCalled()
 })

@@ -7,8 +7,6 @@ import type {
   CollaborationCallbacks,
   CollaborationPeer,
 } from '@/modules/resume/contracts/collaboration'
-import { PendingMessageBuffer } from './pending-messages'
-import { CollaborationSendQueue } from './send-queue'
 import {
   closeInbox,
   decodeSyncMessage,
@@ -28,40 +26,63 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   private inboxId: string | null = null
   private heartbeat: ReturnType<typeof setTimeout> | null = null
   private peers = new Map<string, Record<string, unknown>>()
-  private sendQueue = new CollaborationSendQueue(
-    () => ({
-      generation: this.connectionGeneration,
-      inboxId: this.inboxId,
-      ready: this.ready,
-    }),
-    (generation) => this.failConnection(generation),
-  )
+  private pending: ReturnType<typeof encodeSyncMessage>[] = []
+  private sending = Promise.resolve()
+  private caret?: RealtimeChannel
   private presenceMetadata: Record<string, unknown> = {}
   private richTextListener?: Parameters<RichTextInbox['listen']>[0]
   // 同一租约只打开一个私有收件箱。监听必须在 subscribe 之前注册。
   readonly richText: RichTextInbox = {
-    topic: () => this.channelName,
     // 刷新后旧连接会短暂留在成员列表。恢复正文只需等其他用户应答。
     peerCount: () =>
       [...this.peers.values()].filter(
         (peer) => peer.userId !== this.presenceMetadata.userId,
       ).length,
-    send: (packet) => this.sendQueue.sendRichText(packet),
+    send: (packet) => {
+      if (packet.kind === 'awareness') {
+        this.caret?.send({
+          type: 'broadcast',
+          event: 'awareness',
+          payload: { senderId: this.peerId, packet },
+        })
+      } else {
+        this.enqueue('send_resume_yjs_packet', { p_packet: packet })
+      }
+    },
     listen: (listener) => {
       if (!this.ready || !this.inboxId) throw new Error('协作收件箱未就绪')
 
       this.richTextListener = listener
+
+      const caret = supabase.channel('editor-caret:' + this.sessionId, {
+        config: { private: true, broadcast: { self: false } },
+      })
+
+      caret.on('broadcast', { event: 'awareness' }, ({ payload }) => {
+        if (
+          payload?.packet?.kind === 'awareness' &&
+          typeof payload.senderId === 'string'
+        )
+          listener.packet(payload.senderId, payload.packet)
+      })
+
+      caret.subscribe((status) => {
+        this.caret = status === 'SUBSCRIBED' ? caret : undefined
+      })
+
       listener.ready()
 
       return () => {
+        this.caret = undefined
+        unsubscribe(caret)
+
         if (this.richTextListener === listener)
           this.richTextListener = undefined
       }
     },
   }
   private ready = false
-  private localDocumentId: string | null = null
-  private pendingMessages = new PendingMessageBuffer()
+  private localDocumentId: string
   private connectionGeneration = 0
   private readyWaiters = new Set<() => void>()
   private closed = false
@@ -69,11 +90,13 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   constructor(
     resumeId: string,
     sessionId: string,
+    localDocumentId: string,
     callbacks: CollaborationCallbacks = {},
   ) {
     super()
     this.resumeId = resumeId
     this.sessionId = sessionId
+    this.localDocumentId = localDocumentId
     this.setCallbacks(callbacks)
   }
 
@@ -82,12 +105,8 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     this.presenceMetadata = callbacks.presenceMetadata ?? {}
   }
 
-  setLocalDocumentId(documentId: string | null) {
+  setLocalDocumentId(documentId: string) {
     this.localDocumentId = documentId
-
-    if (documentId) {
-      this.flushPendingMessages()
-    }
   }
 
   isReady(): boolean {
@@ -121,7 +140,6 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     this.closed = false
     this.peerId = peerId
     this.peerMetadata = peerMetadata
-    this.sendQueue.reset()
     this.openConnection(generation).catch(() => this.failConnection(generation))
   }
 
@@ -190,8 +208,8 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
     this.inboxId = null
     this.ready = false
     this.closed = true
-    this.pendingMessages.clear()
-    this.sendQueue.clearBatch()
+    this.pending = []
+    this.sending = Promise.resolve()
 
     if (this.heartbeat) {
       clearTimeout(this.heartbeat)
@@ -233,7 +251,32 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
       return
     }
 
-    this.sendQueue.send(encodeSyncMessage(message, this.localDocumentId))
+    const batch = this.pending
+
+    batch.push(encodeSyncMessage(message, this.localDocumentId))
+
+    if (batch.length === 32) this.pending = []
+    if (batch.length === 1)
+      this.enqueue('send_automerge_sync_batch', { p_payloads: batch })
+  }
+
+  private enqueue(method: string, params: Record<string, unknown>) {
+    const inbox = this.inboxId
+    const generation = this.connectionGeneration
+
+    this.sending = this.sending
+      .then(async () => {
+        if (!inbox || inbox !== this.inboxId) return
+        if (params.p_payloads === this.pending) this.pending = []
+
+        const { error } = await supabase.rpc(method, {
+          p_inbox_id: inbox,
+          ...params,
+        })
+
+        if (error) throw error
+      })
+      .catch(() => this.failConnection(generation))
   }
 
   getChannelName() {
@@ -267,20 +310,14 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
         return
       }
 
-      if (!this.localDocumentId) {
-        this.pendingMessages.enqueue(incoming)
-
-        return
+      try {
+        this.emit(
+          'message',
+          decodeSyncMessage(incoming, this.peerId!, this.localDocumentId),
+        )
+      } catch {
+        // 无法解码的消息不交给当前文档。
       }
-
-      this.emitSyncMessage({
-        senderId: incoming.senderId,
-        targetId: incoming.targetId,
-        messageType: incoming.messageType,
-        documentId: incoming.documentId || null,
-        message: incoming.message,
-        timestamp: Date.now(),
-      })
     })
   }
 
@@ -361,7 +398,7 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
       this.refreshPeers(channel, generation).catch(() =>
         this.failConnection(generation),
       )
-    }, 10_000)
+    }, 45_000)
   }
 
   private subscribeToChannel(channel: RealtimeChannel, generation: number) {
@@ -392,32 +429,5 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
 
   private isCurrentConnection(channel: RealtimeChannel, generation: number) {
     return this.channel === channel && this.connectionGeneration === generation
-  }
-
-  private flushPendingMessages() {
-    if (!this.localDocumentId) {
-      return
-    }
-
-    const messages = this.pendingMessages.drain()
-
-    messages.forEach((message) => this.emitSyncMessage(message))
-  }
-
-  private emitSyncMessage(
-    message: ReturnType<PendingMessageBuffer['drain']>[number],
-  ) {
-    try {
-      const payload = decodeSyncMessage(
-        message,
-        this.peerId!,
-        this.localDocumentId,
-        this.resumeId,
-      )
-
-      this.emit('message', payload)
-    } catch {
-      // 忽略单条消息解析失败
-    }
   }
 }

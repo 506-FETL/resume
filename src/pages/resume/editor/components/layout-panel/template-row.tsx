@@ -7,13 +7,13 @@ import {
   themeOptions,
   themeColorMap,
 } from '@/modules/resume/contracts/schema/config/theme'
-import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/modules/resume/store/config'
 import useResumeStore from '@/modules/resume/store/form'
-import { useResumeTemplateStore } from '@/modules/template/store'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery } from '@/modules/template/store'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
-import { useTemplateCatalogDetails } from '../../template-switch/const'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 import TemplateSwitchDialog from '../template-switch-dialog'
 
@@ -92,8 +92,9 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
   const binding = useResumeStore((s) => s.templateBinding)
   const current = useTemplateCatalogEntry(binding?.templateId)
 
-  const definition = useResumeTemplateStore((s) =>
-    binding ? s.definitions[templateKey(binding)] : undefined,
+  const { data: definition } = useQuery(
+    definitionQuery(binding),
+    workspaceQueryClient,
   )
 
   const undo = useTemplateSwitchStore((s) => s.undoRecord)
@@ -101,8 +102,8 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
   const updateTheme = useResumeConfigStore((s) => s.updateTheme)
 
   const color =
-    theme === 'default' && definition?.status === 'ready'
-      ? definition.data.tokens.primary
+    theme === 'default' && definition
+      ? definition.tokens.primary
       : themeColorMap[theme].primaryColor
 
   const category = current.item?.category
@@ -116,15 +117,7 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
         />
         <div className='min-w-0 flex-1'>
           {!current.item && current.error && binding ? (
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() =>
-                useTemplateCatalogDetails
-                  .getState()
-                  .load(binding.templateId, true)
-              }
-            >
+            <Button variant='ghost' size='sm' onClick={() => current.refetch()}>
               重新加载模板
             </Button>
           ) : binding && current.item === undefined ? (

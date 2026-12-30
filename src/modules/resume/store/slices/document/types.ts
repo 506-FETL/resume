@@ -25,11 +25,7 @@ export interface DocumentSlice {
   documentWriteFailed: boolean
   documentSessionId: number
   saveOffline:
-    | ((
-        snapshot: ResumeLoadResult['snapshot'],
-        revision: number,
-        isStable: () => boolean,
-      ) => Promise<void>)
+    | ((snapshot: ResumeLoadResult['snapshot']) => Promise<void>)
     | null
 
   loadResumeData: (

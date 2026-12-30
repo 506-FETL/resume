@@ -39,5 +39,4 @@ export interface SessionRuntime {
   generation: number
   richTextStore: RichTextSessionStore | null
   unregisterRichTextExternalHook?: (() => void) | null
-  stopLeaseMonitor: (() => void) | null
 }

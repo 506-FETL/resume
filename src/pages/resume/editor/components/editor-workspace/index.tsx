@@ -59,7 +59,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     editorMode,
     collaboratorMode,
     collaboratorCommentContext,
-    refreshCollaboratorCommentAccess,
     activeTabId,
     order,
     updateActiveTabId,
@@ -287,9 +286,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             !collaboratorMode && commentReview.isWorking
               ? prepareCommentWrite
               : undefined
-          }
-          refreshAccess={
-            collaboratorMode ? refreshCollaboratorCommentAccess : undefined
           }
           panelHeaderContent={
             <>

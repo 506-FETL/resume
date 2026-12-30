@@ -3,7 +3,6 @@ import {
   connectDocumentSession,
   joinCollaborationCommentSession,
   leaveCollaborationCommentSession,
-  renewCollaborationCommentSession,
 } from '@/modules/collaboration/adapters/connections'
 import { createConnectedSessionState } from '@/modules/collaboration/domain/session'
 import type {
@@ -11,7 +10,6 @@ import type {
   CollaborationSessionStore,
 } from '@/modules/collaboration/contracts/session'
 import { assertPreparedSession, getErrorMessage } from '../lifecycle/guards'
-import { startGuestLease } from './guest-lease'
 import { cleanupSession, setPhase } from '../lifecycle/lifecycle'
 import { loadRichTextCollabStore, startRichTextSession } from '../rich-text'
 import type { SessionRuntime } from '../types'
@@ -42,7 +40,6 @@ export function createGuestActions(
   | 'markGuestSessionHydrating'
   | 'connectPreparedGuestSession'
   | 'abortPreparedGuestSession'
-  | 'refreshCommentAccess'
 > {
   return {
     prepareGuestSession: async (params) => {
@@ -151,9 +148,6 @@ export function createGuestActions(
       }
 
       set(createConnectedSessionState(result))
-
-      if (prepared.generation === runtime.generation)
-        startGuestLease(runtime, set, get, prepared)
     },
     abortPreparedGuestSession: async (prepared) => {
       if (prepared.generation !== runtime.generation) return
@@ -169,31 +163,6 @@ export function createGuestActions(
         prepared.resumeId,
         prepared.authorization.commentAccess.memberLeaseId,
       )
-    },
-    refreshCommentAccess: async () => {
-      const state = get()
-      const generation = runtime.generation
-
-      if (state.role !== 'guest' || !state.sessionId || !state.resumeId) {
-        throw new Error('当前不处于协作者评论会话')
-      }
-      if (!state.commentAccess?.memberLeaseId) {
-        throw new Error('协作者评论权限缺失，请重新加载邀请')
-      }
-
-      const commentAccess = await renewCollaborationCommentSession({
-        sessionId: state.sessionId,
-        resumeId: state.resumeId,
-        memberLeaseId: state.commentAccess.memberLeaseId,
-      })
-
-      if (generation !== runtime.generation) {
-        throw new Error('协作会话已切换')
-      }
-
-      set({ commentAccess })
-
-      return commentAccess
     },
   }
 }

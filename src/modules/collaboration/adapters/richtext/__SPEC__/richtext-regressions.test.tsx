@@ -3,16 +3,11 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { generateHTML } from '@tiptap/core'
 import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap'
-import { encodeStateAsUpdate } from 'yjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { encodeBytesToBase64 } from '@/lib/data/base64'
 import { wire } from './wire'
 import { createChannel } from '../../__SPEC__/realtime-channel'
 import { buildEditorExtensions } from '../binding/collab-extensions'
-import {
-  computeRichFieldHashes,
-  replaceFragmentFromHtml,
-} from '../document/seed'
+import { replaceFragmentFromHtml } from '../document/seed'
 import { SupabaseYjsProvider } from '../transport/supabase-yjs-provider'
 import { RichTextCollabSession } from '../document/yjs-doc'
 import useRichText from '../../../store/editor-session'
@@ -20,20 +15,6 @@ import { SimpleEditor } from '@/modules/resume/rich-text/simple/simple-editor'
 import useResumeStore from '@/modules/resume/store/form'
 import { registerRichTextExternalWriteHook } from '@/modules/resume/store/rich-text-hook'
 import type { FormDataMap } from '@/modules/resume/contracts/fields'
-
-const { channel, rpc } = vi.hoisted(() => ({
-  channel: vi.fn(),
-  rpc: vi.fn(async (_fn: string, _args?: unknown) => ({
-    data: (_fn === 'load_resume_yjs_state'
-      ? { state: null, revision: 'base', field_hashes: {} }
-      : 'saved') as unknown,
-    error: null as unknown,
-  })),
-}))
-
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: { channel, rpc },
-}))
 
 vi.mock('@/hooks/viewport/use-mobile', () => ({
   useIsMobile: () => false,
@@ -63,31 +44,13 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   vi.useRealTimers()
-
-  rpc.mockImplementation(async (fn) => ({
-    data:
-      fn === 'load_resume_yjs_state'
-        ? { state: null, revision: 'base', field_hashes: {} }
-        : 'saved',
-    error: null,
-  }))
 })
 
 describe('富文本协作衔接缺陷回归', () => {
-  it('读取完成前禁止编辑，恢复前丢弃镜像和持久化队列', async () => {
+  it('恢复前丢弃本次会话尚未写入的编辑', async () => {
     vi.useFakeTimers()
 
     const room = createChannel()
-
-    channel.mockReturnValueOnce(room)
-
-    rpc.mockImplementation(async (name) => ({
-      data:
-        name === 'load_resume_yjs_state'
-          ? { state: null, revision: 'base', field_hashes: {} }
-          : 'revision',
-      error: null,
-    }))
 
     const mirror = vi.fn()
 
@@ -106,7 +69,6 @@ describe('富文本协作衔接缺陷回归', () => {
       onHostMirror: mirror,
     })
 
-    expect(useRichText.getState().ready).toBe(false)
     await vi.advanceTimersByTimeAsync(50)
     room.status()
 
@@ -118,23 +80,16 @@ describe('富文本协作衔接缺陷回归', () => {
       session.schema,
     )
 
-    rpc.mockClear()
     useRichText.getState().stop({ skipFlush: true })
     await vi.advanceTimersByTimeAsync(2000)
     expect(mirror).not.toHaveBeenCalled()
-
-    expect(
-      rpc.mock.calls.filter(([name]) => name === 'save_resume_yjs_state'),
-    ).toHaveLength(0)
   })
 
-  it('缺陷 2a：房主慢网重连超过 800ms 且 presence 尚未同步时，不得重复填充正文', async () => {
+  it('房主重连时采用同伴正文，不重复填充', async () => {
     vi.useFakeTimers()
 
     const guestRoom = createChannel()
     const hostRoom = createChannel()
-
-    hostRoom.presenceState.mockReturnValue({})
 
     const guestSession = new RichTextCollabSession()
 
@@ -153,8 +108,11 @@ describe('富文本协作衔接缺陷回归', () => {
       guestSession.schema,
     )
 
-    useRichText.getState().start({
+    const mirror = vi.fn()
+
+    const starting = useRichText.getState().start({
       inbox: wire(hostRoom),
+      onHostMirror: mirror,
       resumeId: 'cv',
       sessionId: 'room',
       role: 'host',
@@ -164,19 +122,21 @@ describe('富文本协作衔接缺陷回归', () => {
       seed: false,
       readSeed: () =>
         ({
-          self_evaluation: { content: '<p>已有段落</p>' },
+          self_evaluation: { content: '<p>旧段落</p>' },
         }) as unknown as FormDataMap,
     })
 
-    // 慢网超过 800ms 才完成订阅和 presence sync
     await vi.advanceTimersByTimeAsync(900)
 
-    hostRoom.presenceState.mockReturnValue({ self: [], peer: [] })
     hostRoom.send.mockImplementation((data) => guestRoom.emit(data.event, data))
     guestRoom.send.mockImplementation((data) => hostRoom.emit(data.event, data))
     hostRoom.status('SUBSCRIBED')
     hostRoom.emit('sync', {})
-    await vi.advanceTimersByTimeAsync(200)
+    await starting
+
+    expect(mirror).toHaveBeenCalledWith([
+      expect.objectContaining({ html: '<p>已有段落</p>' }),
+    ])
 
     const hostSession = useRichText.getState().session!
     const html = readFragmentHtml(hostSession, 'self_evaluation.content')
@@ -188,84 +148,7 @@ describe('富文本协作衔接缺陷回归', () => {
     expect(occurrences).toBe(1)
   })
 
-  it('缺陷 2b：新会话加载持久化 Yjs 状态，仅重建单人编辑发生差异的字段并落库', async () => {
-    vi.useFakeTimers()
-
-    const persistedSession = new RichTextCollabSession()
-
-    replaceFragmentFromHtml(
-      persistedSession.getFieldFragment('self_evaluation.content'),
-      '<p>保留历史自评</p>',
-      persistedSession.schema,
-    )
-
-    replaceFragmentFromHtml(
-      persistedSession.getFieldFragment('hobbies.description'),
-      '<p>旧爱好</p>',
-      persistedSession.schema,
-    )
-
-    const persistedHashes = computeRichFieldHashes({
-      self_evaluation: { content: '<p>保留历史自评</p>' },
-      hobbies: { description: '<p>旧爱好</p>' },
-    } as unknown as FormDataMap)
-
-    const persistedBytes = encodeStateAsUpdate(persistedSession.doc)
-
-    persistedSession.destroy()
-
-    rpc.mockImplementation(async (fn) => {
-      if (fn === 'load_resume_yjs_state') {
-        return {
-          data: {
-            state: encodeBytesToBase64(persistedBytes),
-            field_hashes: persistedHashes,
-            revision: 'v1',
-          },
-          error: null,
-        }
-      }
-
-      return { data: '2026-12-29T00:01:00Z', error: null }
-    })
-
-    const hostRoom = createChannel()
-
-    useRichText.getState().start({
-      inbox: wire(hostRoom),
-      resumeId: 'cv-persisted',
-      sessionId: 'room-new',
-      role: 'host',
-      userName: '房主',
-      color: '#111',
-      userId: 'host-1',
-      seed: true,
-      readSeed: () =>
-        ({
-          self_evaluation: { content: '<p>保留历史自评</p>' },
-          hobbies: { description: '<p>单人改过的新爱好</p>' },
-        }) as unknown as FormDataMap,
-    })
-
-    await vi.advanceTimersByTimeAsync(50)
-
-    const session = useRichText.getState().session!
-
-    expect(readFragmentHtml(session, 'self_evaluation.content')).toBe(
-      '<p>保留历史自评</p>',
-    )
-
-    expect(readFragmentHtml(session, 'hobbies.description')).toBe(
-      '<p>单人改过的新爱好</p>',
-    )
-
-    expect(rpc).toHaveBeenCalledWith(
-      'save_resume_yjs_state',
-      expect.objectContaining({ p_resume_id: 'cv-persisted' }),
-    )
-  })
-
-  it('缺陷 3：断线期间双方各自编辑，重连后经两步状态向量同步双向收敛', () => {
+  it('断线期间双方各自编辑，重连后经两步状态向量同步双向收敛', () => {
     const roomA = createChannel()
     const roomB = createChannel()
 
@@ -330,7 +213,7 @@ describe('富文本协作衔接缺陷回归', () => {
     }
   })
 
-  it('缺陷 1：协作会话期间外部通过 store 修改富文本后，Yjs 片段同步更新且广播给协作者', async () => {
+  it('协作会话期间外部通过 store 修改富文本后，Yjs 片段同步更新且广播给协作者', async () => {
     vi.useFakeTimers()
 
     const hostRoom = createChannel()
@@ -400,7 +283,7 @@ describe('富文本协作衔接缺陷回归', () => {
     guestSession.destroy()
   })
 
-  it('缺陷 4：协作模式下访客编辑器不触发 onChange，房主未挂载编辑器也由文档层单写者去抖镜像', async () => {
+  it('协作模式下访客编辑器不触发 onChange，房主未挂载编辑器也由文档层单写者去抖镜像', async () => {
     const guestRoom = createChannel()
     const hostRoom = createChannel()
 

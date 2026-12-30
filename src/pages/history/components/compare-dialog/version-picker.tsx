@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { versionName, type useVersionOptions } from './version-options'
 import useUserStore from '@/modules/identity/store'
 import { formatDate } from '@/utils/date'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
 
 function label(option: ComparisonChoice) {
@@ -29,9 +29,8 @@ export default function VersionPicker({
   pages: ReturnType<typeof useVersionOptions>
 }) {
   const owner = useUserStore((s) => s.currentUser?.id)
-  const versions = useHistoryStore((s) => s.versions)
-  const total = useHistoryStore((s) => s.versionTotal)
-  const hasCurrent = useHistoryStore((s) => Boolean(s.currentResume))
+  const { versions, versionTotal: total } = useHistory()
+  const hasCurrent = Boolean(useHistory().currentResume)
   const local = versions.length === total
 
   const ordered = useMemo(

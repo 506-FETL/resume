@@ -1,5 +1,0 @@
-export const PENDING_MESSAGE_TTL_MS = 30_000
-
-export const PENDING_MESSAGE_LIMIT = 1000
-
-export const PENDING_MESSAGE_FLUSH_LIMIT = 200

@@ -31,8 +31,6 @@ export const cleanupSession = (
   const state = get()
 
   runtime.generation += 1
-  runtime.stopLeaseMonitor?.()
-  runtime.stopLeaseMonitor = null
 
   const docManager = runtime.readDocument().docManager
 

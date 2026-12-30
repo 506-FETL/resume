@@ -36,8 +36,6 @@ const binding = {
   templateVersion: 2,
 }
 
-const resolveBinding = async () => binding
-
 const record = {
   resume_id: 'cv',
   updated_at: '2026-01-01T00:00:00Z',
@@ -52,7 +50,7 @@ let manager: DocumentManager
 beforeEach(() => {
   repository = new Repo({ network: [] })
   repo.mockReturnValue(repository)
-  manager = new DocumentManager('cv', 'owner', { resolveBinding })
+  manager = new DocumentManager('cv', 'owner')
 })
 
 afterEach(async () => {
@@ -139,12 +137,11 @@ it('首次打开获取模板和正文，保存基准只在确认后前移，监�
   expect(end).toHaveBeenCalledTimes(3)
 })
 
-it('已保存文档缺少模板时只查模板引用并持久化，绑定在下次打开时复用', async () => {
+it('旧文档缺少模板时只读一次简历引用，不因为预览单独写库', async () => {
   const first = Automerge.from({ basics: { name: '已有' } })
   const snapshot = { document_data: Automerge.save(first) }
 
   result({ template_binding: binding })
-  result(record)
 
   const ready = vi.fn()
   const handle = await manager.initialize(snapshot, ready)
@@ -153,19 +150,18 @@ it('已保存文档缺少模板时只查模板引用并持久化，绑定在下�
   expect(handle.doc().templateBinding).toEqual(binding)
   expect(ready).toHaveBeenCalledWith(binding)
 
-  const second = new DocumentManager('cv', 'owner', { resolveBinding })
+  const second = new DocumentManager('cv', 'owner')
 
   await second.initialize({ document_data: Automerge.save(handle.doc()) })
-  expect(db.rpc).toHaveBeenCalledOnce()
+  expect(db.rpc).not.toHaveBeenCalled()
   second.destroy()
 })
 
 it('访客通过授权快照加载同一文档，拒绝保存、错误身份及空内容', async () => {
+  result({ template_binding: binding })
   result(record)
 
-  const own = await manager.initialize(null, undefined, {
-    templateBinding: binding,
-  })
+  const own = await manager.initialize(null)
 
   const source = {
     kind: 'collaboration' as const,
@@ -174,7 +170,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     sessionId: 's',
   }
 
-  const guest = new DocumentManager('cv', 'guest', { source, resolveBinding })
+  const guest = new DocumentManager('cv', 'guest', source)
   const ready = vi.fn()
   const handle = await guest.initialize(undefined, ready)
 
@@ -192,8 +188,8 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     ['cv', ''],
   ]) {
     const wrong = new DocumentManager(id, 'guest', {
-      resolveBinding,
-      source: { ...source, documentData: data },
+      ...source,
+      documentData: data,
     })
 
     await expect(wrong.initialize()).rejects.toMatchObject({
@@ -219,8 +215,9 @@ it('同会话重新激活后旧连接的清理不能断开新连接', async () =
     manager.enableCollaboration('s', {}, CollaborationSessionManager),
   ).rejects.toThrow('未初始化')
 
+  result({ template_binding: binding })
   result(record)
-  await manager.initialize(null, undefined, { templateBinding: binding })
+  await manager.initialize(null)
 
   const old = await manager.enableCollaboration(
     's',
@@ -246,14 +243,9 @@ it('同会话重新激活后旧连接的清理不能断开新连接', async () =
 })
 
 it('无记录、出错、空字节和损坏文档分别处理，不覆盖已有内容', async () => {
-  const persistence = new AutomergeDocumentPersistence(
-    'cv',
-    'owner',
-    {
-      kind: 'owner',
-    },
-    resolveBinding,
-  )
+  const persistence = new AutomergeDocumentPersistence('cv', 'owner', {
+    kind: 'owner',
+  })
 
   result(undefined)
   await expect(manager.readPersistedSnapshot()).rejects.toThrow('明确结果')

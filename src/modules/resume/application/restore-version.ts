@@ -10,20 +10,6 @@ import type {
   ResumeSnapshot,
 } from '../contracts/history'
 
-export type RestoreIntent = Pick<
-  RestoreResumeHistoryVersionInput,
-  | 'ownerId'
-  | 'resumeId'
-  | 'operationId'
-  | 'currentUpdatedAt'
-  | 'targetVersion'
-  | 'strategy'
->
-
-type RestoreRequest =
-  | RestoreResumeHistoryVersionInput
-  | (RestoreIntent & { verificationOnly: true })
-
 type RestoreTarget = RestoreResumeHistoryVersionInput['targetVersion']
 
 export interface RestoreCommit {
@@ -51,9 +37,6 @@ export type RestoreReceipt =
 
 interface RestorePorts {
   resolveBinding: ResolveTemplateBinding
-  inspectResumeRestore(
-    input: RestoreIntent,
-  ): Promise<Exclude<RestoreReceipt, { status: 'committed' }> | null>
   readFrozenVersion(
     ownerId: string,
     resumeId: string,
@@ -87,27 +70,13 @@ export async function resolveVersionSnapshot(
 
 export async function restoreVersion(
   ports: RestorePorts,
-  input: RestoreRequest,
+  input: RestoreResumeHistoryVersionInput,
   assertCurrent: () => void,
 ) {
   const { ownerId, operationId, resumeId, targetVersion, currentUpdatedAt } =
     input
 
   assertCurrent()
-
-  async function inspectPrevious(message: string) {
-    const receipt = await ports.inspectResumeRestore(input)
-
-    assertCurrent()
-
-    return (
-      receipt ?? ({ status: 'rejected', reason: 'conflict', message } as const)
-    )
-  }
-
-  // 旧确认页只能核实，正常恢复由提交事务按操作号处理重放。
-  if ('verificationOnly' in input)
-    return inspectPrevious('当前简历或版本已变化，请关闭弹窗后重新核对')
 
   const target = await ports.readFrozenVersion(
     ownerId,
@@ -123,11 +92,11 @@ export async function restoreVersion(
     target.version_no !== targetVersion.version_no ||
     target.updated_at !== targetVersion.updated_at
   ) {
-    return inspectPrevious(
-      target
-        ? '目标版本已变化，请刷新后重新确认'
-        : '未找到该历史版本，请刷新后重新确认',
-    )
+    return {
+      status: 'rejected',
+      reason: 'conflict',
+      message: '目标版本已变化或已删除，请刷新后重新确认',
+    } as const
   }
 
   const targetSnapshot = await resolveVersionSnapshot(

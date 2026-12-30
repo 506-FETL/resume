@@ -27,10 +27,7 @@ const data = vi.hoisted(() => {
   return {
     item: template,
     catalog: { status: 'ready', data: [template] },
-    catalogQuery: {},
-    facets: { status: 'idle' },
     loadCatalog: vi.fn(),
-    loadFacets: vi.fn(),
     loadMore: vi.fn(),
     nextOffset: 8,
     loadMoreError: '暂不可用',
@@ -41,8 +38,19 @@ const data = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../../template-switch/const', () => ({
-  useTemplateSwitchCatalog: Object.assign(() => data, { getState: () => data }),
+vi.mock('@/modules/template/store/catalog', () => ({
+  useCatalog: () => ({
+    ...data,
+    items: data.catalog.data,
+    ready: data.catalog.status === 'ready',
+    error: data.catalog.status === 'error',
+    retry: data.loadCatalog,
+  }),
+  facetsQuery: {
+    queryKey: ['facets'],
+    queryFn: async () => ({ styles: [], layouts: [] }),
+  },
+  catalogQuery: () => ({}),
 }))
 
 vi.mock('../../../hooks/templates/use-template-catalog-entry', () => ({
@@ -208,7 +216,7 @@ test('列表请求失败时重试原筛选，取消不写当前模板', () => {
   data.catalog.status = 'error'
   render(<DialogBody />)
   fireEvent.click(button('重试列表'))
-  expect(data.loadCatalog).toHaveBeenLastCalledWith({}, true)
+  expect(data.loadCatalog).toHaveBeenCalledOnce()
   fireEvent.click(button('取消'))
   expect(state().open).toBe(false)
   expect(write).not.toHaveBeenCalled()

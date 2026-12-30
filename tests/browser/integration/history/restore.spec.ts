@@ -60,29 +60,8 @@ async function serveHistory(page: Page) {
     window.assistant.snapshot('历史正文'),
   )
 
-  const completed = new Set<string>()
   const actions: string[] = []
   let lost = false
-
-  await page.route(
-    'https://p0.invalid/rest/v1/rpc/inspect_resume_restore',
-    (route) => {
-      const request = route.request().postDataJSON()
-
-      actions.push('inspect')
-
-      expect(request).toMatchObject({
-        p_owner: ownerId,
-        p_resume_id: resumeId,
-        p_target_revision: targetRevision,
-        p_with_backup: true,
-        p_target_id: 3,
-        p_target_no: 3,
-      })
-
-      return route.fulfill({ json: completed.has(request.p_operation) })
-    },
-  )
 
   await page.route(
     'https://p0.invalid/rest/v1/resume_config_versions?*',
@@ -122,7 +101,6 @@ async function serveHistory(page: Page) {
           json: { code: 'PS409', message: '版本冲突' },
         })
 
-      completed.add(body.p_operation)
       cloud.config.self_evaluation.content = '历史正文'
       cloud.summary.updated_at = '2026-12-10T00:00:00.000Z'
 
@@ -229,41 +207,20 @@ test('原事务已提交但回执丢失，后续编辑与目标删除都不能�
   )
 
   expect(await restore(page, revision, operation)).toEqual({
-    status: 'replayed',
+    status: 'rejected',
   })
 
   expect(cloud.config.self_evaluation.content).toBe('继续编辑')
-  expect(actions).toEqual(['target', 'commit', 'missing', 'inspect'])
+  expect(actions).toEqual(['target', 'commit', 'missing'])
   expect(cloud.calls).toEqual([])
 })
 
-test('历史基线补齐旧模板后，从同一行读回最新正文和更新时间', async ({
-  page,
-}) => {
+test('读取历史基线不写回模板，也不改变正文时间', async ({ page }) => {
   const cloud = await serveCloudResume(page)
-  const binding = cloud.config.template_binding
   const calls: string[] = []
 
   await page.route('https://p0.invalid/rest/v1/resume_config?*', (route) => {
-    const method = route.request().method()
-
-    calls.push(method)
-
-    if (method === 'PATCH') {
-      expect(route.request().postDataJSON()).toEqual({
-        template_binding: binding,
-      })
-
-      cloud.summary.updated_at = '2026-12-02T00:00:00.000Z'
-      cloud.config.self_evaluation.content = '并发更新后的内容'
-
-      return route.fulfill({ json: [{ template_binding: binding }] })
-    }
-
-    if (calls.length === 1)
-      return route.fulfill({
-        json: [{ ...cloud.summary, ...cloud.config, template_binding: null }],
-      })
+    calls.push(route.request().method())
 
     return route.fallback()
   })
@@ -274,11 +231,11 @@ test('历史基线补齐旧模板后，从同一行读回最新正文和更新�
     return getResumeHistoryResume(id)
   }, resumeId)
 
-  expect(calls).toEqual(['GET', 'PATCH', 'GET'])
+  expect(calls).toEqual(['GET'])
 
   expect(row).toMatchObject({
-    self_evaluation: { content: '并发更新后的内容' },
-    updated_at: '2026-12-02T00:00:00.000Z',
-    template_binding: binding,
+    self_evaluation: { content: '原文' },
+    updated_at: cloud.summary.updated_at,
+    template_binding: cloud.config.template_binding,
   })
 })

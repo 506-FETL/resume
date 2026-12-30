@@ -36,5 +36,4 @@ it('未打开文档时重置表单，不产生模板绑定或待保存的改动'
   expect(state().basics).toEqual(useResumeStore.getInitialState().basics)
   expect(state().templateBinding).toBeUndefined()
   expect(state().pendingChanges).toBe(false)
-  expect(state().capturePersistRequest()).toBeNull()
 })

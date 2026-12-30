@@ -2,7 +2,7 @@ import type { HistorySelection } from '../../types'
 import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import type { OutgoingPaper } from './departing-paper'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 
 export type HistoryDetailPanelState = ReturnType<
   typeof useHistoryDetailPanelState
@@ -37,38 +37,39 @@ export function useHistoryDetailPanelState() {
   const departingRef = useRef<OutgoingPaper | null>(null)
   const reduced = useReducedMotion()
 
-  const [selection, setSelection] = useState<{
-    entry: HistorySelection
-    direction?: 'left' | 'right'
-  }>({ entry: 'current' })
+  const [direction, setDirection] = useState<'left' | 'right'>()
 
-  const selectedVersion = useHistoryStore(
-    (s) => s.versions.find((v) => v.id === selection.entry) ?? null,
-  )
+  const {
+    timelineVersions,
+    latestEntry,
+    selected: selectedVersion,
+    setSelected,
+  } = useHistory()
 
   const selectedEntry: HistorySelection = selectedVersion?.id ?? 'current'
 
   function selectEntry(target: HistorySelection, source?: 'arrow-key') {
     if (target === selectedEntry) return
 
+    const row =
+      timelineVersions.find((item) => item.id === target) ??
+      (latestEntry?.id === target ? latestEntry : null)
+
+    setSelected(row)
+
     if (reduced || source === 'arrow-key') {
       departingRef.current = null
-      setSelection({ entry: target })
+      setDirection(undefined)
 
       return
     }
-
-    const { timelineVersions } = useHistoryStore.getState()
 
     const position = (id: HistorySelection) =>
       timelineVersions.findIndex((item) => item.id === id)
 
     departingRef.current = capturePaper(documentRef.current)
 
-    setSelection({
-      entry: target,
-      direction: position(target) > position(selectedEntry) ? 'right' : 'left',
-    })
+    setDirection(position(target) > position(selectedEntry) ? 'right' : 'left')
   }
 
   return {
@@ -76,7 +77,7 @@ export function useHistoryDetailPanelState() {
     departingRef,
     selectedEntry,
     selectedVersion,
-    direction: selection.direction,
+    direction,
     selectEntry,
   }
 }

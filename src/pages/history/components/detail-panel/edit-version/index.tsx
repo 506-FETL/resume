@@ -21,7 +21,7 @@ import {
   createMetadataDraft,
   isMetadataDraftDirty,
 } from '../../../utils'
-import useHistoryStore from '../../../store'
+import useHistory from '../../../store'
 import DetailDiscardDialog from '../discard-dialog'
 
 const VersionMetadataFields = createDeferredComponent(
@@ -43,7 +43,7 @@ export default function EditVersion({
   const [discard, setDiscard] = useState(false)
   const [original, setOriginal] = useState(version)
   const [draft, setDraft] = useState(() => createMetadataDraft(version))
-  const saving = useHistoryStore((s) => s.savingMetadata)
+  const { savingMetadata: saving, updateVersionMetadata } = useHistory()
   const motion = useHistoryDialogMotion()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dirty = isMetadataDraftDirty(draft, original)
@@ -67,9 +67,7 @@ export default function EditVersion({
   async function submit() {
     if (!dirty || saving) return
 
-    const updated = await useHistoryStore
-      .getState()
-      .updateVersionMetadata(original, draft)
+    const updated = await updateVersionMetadata(original, draft)
 
     if (updated) setOpen(false)
   }

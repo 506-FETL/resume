@@ -15,17 +15,6 @@ export type ResumeVersionSourceType =
   | 'ai_optimize'
   | 'import'
 
-export interface HistoryVersionDeletion {
-  ownerId: string
-  resumeId: string
-  resumeName: string | null
-  versionId: number
-  versionNo: number
-  name: string | null
-  revision: string
-  events: [string, number][]
-}
-
 export type RestoreStrategy = 'with_backup' | 'without_backup'
 
 export type ResumeVersionStatus = 'active' | 'frozen'
@@ -71,10 +60,7 @@ export type ResumeHistoryVersionListRow = Pick<
   | 'projection_reference_date'
 >
 
-export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow & {
-  // 展示层会去重、修剪标签。比较数据库原值时需要保留旧格式。
-  storedTags?: string[] | null
-}
+export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow
 
 export type LatestHistoryVersion = Pick<
   ResumeHistoryVersionMeta,

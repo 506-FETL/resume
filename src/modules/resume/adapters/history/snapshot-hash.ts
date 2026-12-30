@@ -7,15 +7,5 @@ export async function createResumeSnapshotHash(snapshot: ResumeSnapshot) {
 }
 
 export async function historyDigest(value: unknown) {
-  const content = stableSerialize(value)
-
-  // 摘要字段不能回退成完整正文（可能包含照片）。
-  if (!globalThis.crypto?.subtle) return sha256Hex(content)
-
-  const encoded = new TextEncoder().encode(content)
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded)
-
-  return Array.from(new Uint8Array(digest))
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')
+  return sha256Hex(stableSerialize(value))
 }

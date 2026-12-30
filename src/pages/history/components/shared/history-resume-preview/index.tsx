@@ -19,8 +19,8 @@ import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/r
 import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import { templateKey } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/modules/template/store'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery } from '@/modules/template/store'
 import { useTemplateImageStore } from '@/modules/template/store/images'
 import { HistoryPaperContext, paperViewport } from './paper'
 
@@ -125,15 +125,15 @@ function LivePreview({
       )
         return
 
-      const key = templateKey(
-        resolveTemplateReference(snapshot.templateBinding),
+      const ref = resolveTemplateReference(snapshot.templateBinding)
+
+      const definition = workspaceQueryClient.getQueryData(
+        definitionQuery(ref).queryKey,
       )
 
-      const definition = useResumeTemplateStore.getState().definitions[key]
+      if (!definition) return
 
-      if (definition?.status !== 'ready') return
-
-      const releases = definition.data.assets.map((asset) =>
+      const releases = definition.assets.map((asset) =>
         useTemplateImageStore.getState().retain(asset.sha256),
       )
 

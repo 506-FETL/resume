@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PeerId } from '@automerge/automerge-repo'
 import { SupabaseNetworkAdapter } from '../adapter'
-import { PendingMessageBuffer } from '../pending-messages'
 import { deferred } from '../../../../../../../tests/support/vitest/deferred'
 
 const rpc = vi.hoisted(() => vi.fn())
@@ -53,13 +52,18 @@ function transport() {
       subscribe = cb
     },
     emit(event: string, payload: unknown) {
-      listeners.get(event === 'yjs-packet' ? event : 'automerge-' + event)!({
+      listeners.get(
+        event === 'yjs-packet' || event === 'awareness'
+          ? event
+          : 'automerge-' + event,
+      )!({
         payload,
       })
     },
     state(value: string) {
       subscribe(value)
     },
+    send: vi.fn(),
     unsubscribe: vi.fn().mockResolvedValue('ok'),
   }
 }
@@ -79,7 +83,13 @@ function create() {
     onControlMessage: vi.fn(),
   }
 
-  const adapter = new SupabaseNetworkAdapter('resume', 's', callbacks)
+  const adapter = new SupabaseNetworkAdapter(
+    'resume',
+    's',
+    'local-copy',
+    callbacks,
+  )
+
   const received = vi.fn()
 
   adapter.on('message', received)
@@ -128,7 +138,7 @@ test('刷新时不等待本人旧连接应答，仍会等待真正的协作者',
   expect(adapter.getPeers()).toEqual([previous])
 
   rpc.mockResolvedValueOnce({ data: [previous, remote] })
-  await vi.advanceTimersByTimeAsync(10000)
+  await vi.advanceTimersByTimeAsync(45000)
   expect(adapter.richText.peerCount()).toBe(1)
 })
 
@@ -143,7 +153,7 @@ test('订阅后核对成员，心跳能移除离开的协作者，关闭只通�
   adapter.getPeers()[0].metadata!.userId = 'modified'
   expect(adapter.getPeers()[0].metadata!.userId).toBe('visitor')
   rpc.mockResolvedValueOnce({ data: [] })
-  await vi.advanceTimersByTimeAsync(10000)
+  await vi.advanceTimersByTimeAsync(45000)
   expect(callbacks.onPeerLeave).toHaveBeenCalledWith({ peerId: other })
 
   const close = vi.fn()
@@ -161,7 +171,7 @@ test('订阅后核对成员，心跳能移除离开的协作者，关闭只通�
   expect(vi.getTimerCount()).toBe(0)
 })
 
-test('只接收同一会话中发给本端的正文，文档加载后按本机标识交付', async () => {
+test('只接收同一会话中发给本端的正文，首次到达即按本机标识交付', async () => {
   const { adapter, received, callbacks, stream } = await connect()
 
   for (const diff of [
@@ -175,8 +185,6 @@ test('只接收同一会话中发给本端的正文，文档加载后按本机�
   }
 
   stream.emit('sync', { ...incoming, documentId: 'remote-id' })
-  expect(received).not.toHaveBeenCalled()
-  adapter.setLocalDocumentId('local-copy')
 
   expect(received).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
@@ -295,7 +303,7 @@ test('成员信息异常或发送失败时中断当前连接', async () => {
   const { adapter, callbacks } = await connect()
 
   rpc.mockResolvedValueOnce({ data: [{ peerId: 'lost', metadata: {} }] })
-  await vi.advanceTimersByTimeAsync(10000)
+  await vi.advanceTimersByTimeAsync(45000)
   expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
   expect(adapter.getPeers()).toEqual([])
 
@@ -309,18 +317,6 @@ test('成员信息异常或发送失败时中断当前连接', async () => {
   expect(next.adapter.isReady()).toBe(false)
 })
 
-test('积压队列拒收超出上限的消息，分批读取，过期后只保留新消息', () => {
-  const buffer = new PendingMessageBuffer()
-
-  for (let i = 0; i < 1001; i++)
-    buffer.enqueue({ ...incoming, message: String(i) })
-  expect(buffer.drain()).toHaveLength(200)
-  expect(buffer.drain()[0].message).toBe('200')
-  vi.advanceTimersByTime(30000)
-  buffer.enqueue(incoming)
-  expect(buffer.drain().map((m) => m.message)).toEqual(['AQID'])
-})
-
 test('富文本复用已授权的私有收件箱，忽略串房及自身回声，拒绝发送时关闭共享连接', async () => {
   const { adapter, stream, callbacks } = await connect()
 
@@ -329,12 +325,43 @@ test('富文本复用已授权的私有收件箱，忽略串房及自身回声�
   })
 
   const listener = { ready: vi.fn(), leave: vi.fn(), packet: vi.fn() }
+  const caret = transport()
+
+  channel.mockReturnValueOnce(caret)
+
   const detach = adapter.richText.listen(listener)
+
+  expect(channel).toHaveBeenCalledWith('editor-caret:s', {
+    config: { private: true, broadcast: { self: false } },
+  })
+
+  caret.state('SUBSCRIBED')
+
+  const cursor = { kind: 'awareness', data: 'AQ==' }
+
+  rpc.mockClear()
+  adapter.richText.send(cursor)
+
+  expect(caret.send).toHaveBeenCalledWith(
+    expect.objectContaining({ payload: { senderId: local, packet: cursor } }),
+  )
+
+  expect(rpc).not.toHaveBeenCalled()
+
+  caret.emit('awareness', {
+    senderId: other,
+    packet: { kind: 'update', data: 'ignored' },
+  })
+
+  expect(listener.packet).not.toHaveBeenCalled()
+  caret.emit('awareness', { senderId: other, packet: cursor })
+  expect(listener.packet).toHaveBeenCalledWith(other, cursor)
+  listener.packet.mockClear()
 
   expect(listener.ready).toHaveBeenCalledOnce()
   expect(adapter.richText.peerCount()).toBe(1)
 
-  const packet = { kind: 'update', index: 0, count: 1, part: 'fragment' }
+  const packet = { kind: 'update', data: 'AQ==' }
   const payload = { senderId: other, sessionId: 's', packet }
 
   stream.emit('yjs-packet', { ...payload, sessionId: 'other' })

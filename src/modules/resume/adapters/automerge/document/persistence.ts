@@ -1,4 +1,4 @@
-import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
+import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { CloudDocumentWrite } from '../../supabase/document'
 import type { AutomergeUrl, DocHandle, Repo } from '@automerge/automerge-repo'
 import type { DocumentInitializationSource } from '../shared/types'
@@ -10,7 +10,6 @@ import { next as Automerge } from '@automerge/automerge'
 import { parseAutomergeUrl } from '@automerge/automerge-repo'
 import supabase from '@/lib/transport/supabase/client'
 import { RESUME_PERSISTED_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
-import { ensureCloudResumeTemplateBinding } from '@/modules/resume/adapters/supabase/template-binding'
 import { CollaborationDocumentLoadError } from '../shared/types'
 import { decodeDocumentData, encodeBytesToBase64 } from '../shared/utils'
 import { readAutomergeSnapshot } from './read-snapshot'
@@ -21,16 +20,13 @@ export class AutomergeDocumentPersistence {
   private readonly resumeId: string
   private readonly userId: string
   private readonly canPersistToSupabase: boolean
-  private readonly resolveBinding: ResolveTemplateBinding
   private savedHeads: string[] | null = null
 
   constructor(
     resumeId: string,
     userId: string,
     source: DocumentInitializationSource,
-    resolveBinding: ResolveTemplateBinding,
   ) {
-    this.resolveBinding = resolveBinding
     this.resumeId = resumeId
     this.userId = userId
     this.canPersistToSupabase = source.kind === 'owner'
@@ -160,14 +156,10 @@ export class AutomergeDocumentPersistence {
       this.seedRevision = updated_at
     }
 
-    const templateBinding = await ensureCloudResumeTemplateBinding(
-      this.resolveBinding,
-      this.resumeId,
-      this.userId,
-      template_binding,
-    )
-
-    return { ...snapshot, templateBinding } as Partial<PersistedResumeSnapshot>
+    return {
+      ...snapshot,
+      templateBinding: resolveResumeTemplateBinding(template_binding),
+    } as Partial<PersistedResumeSnapshot>
   }
 
   async saveHandle(

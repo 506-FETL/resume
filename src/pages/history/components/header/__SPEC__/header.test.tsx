@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../store', () => ({
-  default: (read: (s: typeof state) => unknown) => read(state),
+  default: () => state,
 }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({

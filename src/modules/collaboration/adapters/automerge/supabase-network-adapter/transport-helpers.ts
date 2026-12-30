@@ -2,7 +2,6 @@ import supabase from '@/lib/transport/supabase/client'
 import type { DocumentId, Message, PeerId } from '@automerge/automerge-repo'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
-import type { PendingMessageBuffer } from './pending-messages'
 
 export function closeInbox(inboxId: string) {
   Promise.resolve(
@@ -25,10 +24,14 @@ export function unsubscribe(channel: RealtimeChannel) {
 }
 
 export function decodeSyncMessage(
-  message: ReturnType<PendingMessageBuffer['drain']>[number],
+  message: {
+    senderId: PeerId
+    targetId?: PeerId
+    messageType: Message['type']
+    message: string
+  },
   peerId: PeerId,
-  localDocumentId: string | null,
-  resumeId: string,
+  localDocumentId: string,
 ): Message {
   const payload: Message = {
     type: message.messageType || 'message',
@@ -40,12 +43,10 @@ export function decodeSyncMessage(
   // An owner restore imports the same resume with a new Automerge ID while
   // guests retain the invite's ID. Server authorization binds this transport
   // to one resume/session; map its messages onto this repo's local handle.
-  const resolvedDocumentId = localDocumentId || message.documentId || resumeId
-
   const routed = {
     ...payload,
-    documentId: resolvedDocumentId as DocumentId,
-    channelId: resolvedDocumentId,
+    documentId: localDocumentId as DocumentId,
+    channelId: localDocumentId,
   }
 
   return routed
@@ -58,10 +59,7 @@ export function settleReadyWaiters(readyWaiters: Set<() => void>) {
   waiters.forEach((resolve) => resolve())
 }
 
-export function encodeSyncMessage(
-  message: Message,
-  localDocumentId: string | null,
-) {
+export function encodeSyncMessage(message: Message, localDocumentId: string) {
   return {
     targetId: message.targetId,
     messageType: message.type,

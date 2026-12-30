@@ -32,6 +32,7 @@ export function QuickSaveVersionDialog({
   const [saving, setSaving] = useState(false)
   const isMountedRef = useRef(true)
   const savingRef = useRef(false)
+  const requestRef = useRef<{ name: string; id: string } | null>(null)
 
   useEffect(() => {
     isMountedRef.current = true
@@ -43,7 +44,10 @@ export function QuickSaveVersionDialog({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen && savingRef.current) return
-    if (!nextOpen) setVersionName('')
+    if (!nextOpen) {
+      requestRef.current = null
+      setVersionName('')
+    }
 
     onOpenChange(nextOpen)
   }
@@ -87,10 +91,19 @@ export function QuickSaveVersionDialog({
       )
         throw new Error('当前简历已变化或尚未同步，请确认后再保存')
 
+      if (requestRef.current?.name !== normalizedVersionName)
+        requestRef.current = {
+          name: normalizedVersionName,
+          id: crypto.randomUUID(),
+        }
+
       const { replayed } = await createNextResumeVersion(
         resumeId,
         normalizedVersionName || null,
+        requestRef.current.id,
       )
+
+      requestRef.current = null
 
       if (useResumeStore.getState().currentResumeId !== resumeId) return
 
