@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import QueryProvider from '@/lib/data/query-provider'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import {
-  getCachedSourcePage,
-  sourceKey,
-  metadataKey,
-  type SourceKind,
-} from '../pages'
+import { pageKey, sourceKey, metadataKey, type SourceKind } from '../pages'
 import { sourcePageQuery } from '../reads'
 import { useSourceMetadata } from '@/modules/experience/flows/library/use-source-metadata'
 import { useSourceList } from '@/modules/experience/flows/library/use-source-list'
@@ -16,7 +11,11 @@ import user, { type SupabaseUser } from '@/modules/identity/store'
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import {
   preloadExperienceList,
-  useExperienceSourcesStore as store,
+  readExperience,
+  downloadExperienceOriginal,
+  renameExperience,
+  removeExperience,
+  invalidateExperience,
 } from '@/modules/experience/store'
 
 const api = vi.hoisted(() => ({
@@ -48,10 +47,16 @@ const source = {
 const paste = { ...source, id: 'text', kind: 'paste' }
 const page = { items: [paste, source], total: 2, hasMore: false }
 const read = { source, version: { id: 'v1' }, blocks: [] }
-const state = store.getState
 
 const load = (query = '', offset = 0, kind?: SourceKind) =>
-  client.fetchQuery(sourcePageQuery(state().ownerId, query, offset, kind))
+  client.fetchQuery(
+    sourcePageQuery(
+      user.getState().currentUser?.id ?? null,
+      query,
+      offset,
+      kind,
+    ),
+  )
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -104,15 +109,15 @@ test('翻页等待期间不把上一页的资料当成新页可选项', async ()
 })
 
 test('同一版本原件共享在途请求，失效只清除目标，不同用户独立缓存', async () => {
-  const original = () => state().original('file', 'v1')
+  const original = () => downloadExperienceOriginal('file', 'v1')
 
   await Promise.all([original(), original()])
   await original()
   expect(api.downloadExperienceSource).toHaveBeenCalledOnce()
-  state().invalidate('another')
+  invalidateExperience('another')
   await original()
   expect(api.downloadExperienceSource).toHaveBeenCalledOnce()
-  state().invalidate('file')
+  invalidateExperience('file')
 
   await load()
   login('other')
@@ -133,9 +138,15 @@ test('分类单独读取，改名后刷新列表，搜索结果不手动拼页',
   const renamed = { ...source, name: '新名称' }
 
   api.renameExperienceSource.mockResolvedValueOnce(renamed)
-  await state().rename('file', '新名称', source.name)
-  expect(getCachedSourcePage(state(), '', 0)).toBeUndefined()
-  expect(getCachedSourcePage(state(), '资料', 0)).toBeUndefined()
+  await renameExperience('file', '新名称', source.name)
+
+  expect(client.getQueryState(pageKey('owner', '', 0))?.isInvalidated).toBe(
+    true,
+  )
+
+  expect(client.getQueryState(pageKey('owner', '资料', 0))?.isInvalidated).toBe(
+    true,
+  )
 
   expect(client.getQueryData(metadataKey('owner', 'file'))).toMatchObject(
     renamed,
@@ -147,18 +158,21 @@ test('分类单独读取，改名后刷新列表，搜索结果不手动拼页',
 
 test('删除失败不清除资料或自动重发，确认成功后清除正文和原件', async () => {
   await load()
-  await state().read('file')
-  await state().original('file', 'v1')
+  await readExperience('file')
+  await downloadExperienceOriginal('file', 'v1')
 
   api.deleteExperienceSource.mockRejectedValueOnce(
     new ExperienceSourceError('断线', 'network', 'unknown'),
   )
 
-  await expect(state().remove('file', 'rev')).rejects.toThrow('断线')
+  await expect(removeExperience('file', 'rev')).rejects.toThrow('断线')
   expect(api.deleteExperienceSource).toHaveBeenCalledOnce()
-  expect(getCachedSourcePage(state(), '', 0)).toEqual(page)
-  await state().remove('file', 'rev')
-  expect(getCachedSourcePage(state(), '', 0)).toBeUndefined()
+  expect(client.getQueryData(pageKey('owner', '', 0))).toEqual(page)
+  await removeExperience('file', 'rev')
+
+  expect(client.getQueryState(pageKey('owner', '', 0))?.isInvalidated).toBe(
+    true,
+  )
 
   for (const kind of ['read', 'original'])
     expect(
@@ -195,4 +209,53 @@ test('元数据按百条批量读取，区分查无记录、响应遗漏和请�
   expect(result.current['97']).toEqual({ status: 'error', error: '读取出错' })
   rerender()
   expect(query).toHaveBeenCalledTimes(2)
+})
+
+test('已挂载的资料列表和元数据跟随账号切换，不复用上一用户的数据', async () => {
+  api.readExperienceSourceMetadata
+    .mockResolvedValueOnce({ items: [source], missingIds: [] })
+    .mockResolvedValueOnce({ items: [], missingIds: ['file'] })
+
+  const { result } = renderHook(
+    () => ({
+      page: useSourceList('').page,
+      source: useSourceMetadata(['file']).file,
+    }),
+    { wrapper: QueryProvider },
+  )
+
+  await waitFor(() => expect(result.current.source.status).toBe('ready'))
+  expect(result.current.page).toEqual(page)
+
+  api.listArchivePage.mockResolvedValueOnce({
+    items: [],
+    total: 0,
+    hasMore: false,
+  })
+
+  act(() => login('other'))
+  expect(result.current.page).toBeUndefined()
+  expect(result.current.source.status).toBe('loading')
+  await waitFor(() => expect(result.current.source.status).toBe('missing'))
+  expect(result.current.page?.items).toEqual([])
+})
+
+test('只订阅当前搜索和分类的变更，阅读时不请求列表', async () => {
+  const { result } = renderHook(
+    () => useSourceList('面试', 0, false, 'paste'),
+    { wrapper: QueryProvider },
+  )
+
+  act(() => {
+    client.setQueryData(pageKey('owner', '面试', 0, 'files'), page)
+  })
+
+  expect(result.current.page).toBeUndefined()
+
+  act(() => {
+    client.setQueryData(pageKey('owner', '面试', 0, 'paste'), page)
+  })
+
+  await waitFor(() => expect(result.current.page).toEqual(page))
+  expect(api.listArchivePage).not.toHaveBeenCalled()
 })

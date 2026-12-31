@@ -54,12 +54,10 @@ export function createScopeActions(
           workspaceQueryClient.setQueryData<
             CommentApiSuccess<CommentScopeSnapshot>
           >(queryKey, (old) => ({
-            requestId: null,
             eventSeq: input.eventSeq,
             data: {
               ...old?.data,
               scope: input.scope,
-              version: input.version,
               threads: orderThreads(input.threads, input.scope),
               threadReadStates: input.threadReadStates ?? [],
               lastReadEventSeq: input.lastReadEventSeq,
@@ -80,7 +78,6 @@ export function createScopeActions(
         return {
           scope: input.scope,
           scopeEpoch: scopeChanged ? state.scopeEpoch + 1 : state.scopeEpoch,
-          version: input.version,
           queryKey,
           activeThreadId:
             !scopeChanged &&
@@ -110,7 +107,6 @@ export function createScopeActions(
           // 把刚刚在界面里确认过的已读状态回滚成“有新评论”。
           lastReadEventSeq,
           threadReadStateById,
-          lastError: null,
           pendingEntities: scopeChanged ? {} : state.pendingEntities,
           mutationErrors: scopeChanged ? {} : state.mutationErrors,
         }
@@ -119,7 +115,6 @@ export function createScopeActions(
       set((state) => ({
         scope: null,
         scopeEpoch: state.scopeEpoch + 1,
-        version: null,
         queryKey: [],
         activeThreadId: null,
         hoveredThreadId: null,
@@ -132,7 +127,6 @@ export function createScopeActions(
         lastEventSeq: 0,
         lastReadEventSeq: 0,
         threadReadStateById: {},
-        connection: 'connecting',
         pendingEntities: {},
         mutationErrors: {},
         contentNotice: null,

@@ -16,8 +16,6 @@ export const PRESET_HOBBIES = [
   '吃鸡',
 ] as const
 
-export type PresetHobby = (typeof PRESET_HOBBIES)[number]
-
 export const hobbyItemSchema = z.object({
   entryId: resumeEntryIdSchema,
   hidden: hiddenField,
@@ -32,8 +30,6 @@ export const hobbiesFormSchema = z.object({
 })
 
 export type HobbiesFormType = z.infer<typeof hobbiesFormSchema>
-
-export type HobbyItem = z.infer<typeof hobbyItemSchema>
 
 export const DEFAULT_HOBBIES: HobbiesFormType = {
   description: '',

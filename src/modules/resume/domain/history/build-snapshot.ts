@@ -4,7 +4,6 @@ import {
   DEFAULT_ORDER,
 } from '../../contracts/fields'
 import { setFormDataField } from '../fields'
-import { stableSerialize } from './snapshot'
 import type { ResumeSnapshot } from '../../contracts/history'
 import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import {
@@ -87,15 +86,4 @@ export function getOrderedSections(
   const merged = ['basics', ...snapshot.order] as SnapshotSectionKey[]
 
   return Array.from(new Set(merged))
-}
-
-export function areSnapshotsEqual(
-  left: ResumeSnapshot,
-  right?: ResumeSnapshot | null,
-) {
-  if (!right) {
-    return false
-  }
-
-  return stableSerialize(left) === stableSerialize(right)
 }

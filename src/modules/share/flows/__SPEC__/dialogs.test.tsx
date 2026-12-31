@@ -20,8 +20,10 @@ import {
   creationPorts,
   source,
 } from '@/modules/share/application/__SPEC__/fixtures'
+import type { ReactNode } from 'react'
+import { ShareDialogRowsContext } from '../hooks/use-share-dialog-snapshot'
 import QueryProvider from '@/lib/data/query-provider'
-import { clearOptionPages } from '@/modules/resume/flows/options/pages'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import ArchiveDialog from '../components/archive-dialog'
 import DeleteDialog from '../components/delete-dialog'
 import SettingsDialog from '../components/settings-dialog'
@@ -52,7 +54,7 @@ const { state, toast, list, resolve } = vi.hoisted(() => ({
     closeDialog: vi.fn(),
     createRelease: vi.fn(),
     loadDialogShares: vi.fn(),
-    shares: [] as object[],
+    shares: [] as (typeof share)[],
     pendingShareIds: [] as string[],
     versionDialogOpen: false,
     settingsDialogOpen: false,
@@ -80,8 +82,6 @@ vi.mock('@/modules/share/store/quick-dialog', () => ({
 
 vi.mock('@/modules/share/store', () => ({
   useDialogShares: () => state,
-  useCurrentShare: (id: string) =>
-    state.shares.find((row) => (row as { id: string }).id === id) ?? null,
   default: Object.assign(
     (select: (value: object) => unknown) => select(state),
     { getState: () => state },
@@ -116,6 +116,16 @@ vi.mock('@/modules/identity/store', () => ({
   ),
 }))
 
+function DialogRows({ children }: { children: ReactNode }) {
+  return (
+    <QueryProvider>
+      <ShareDialogRowsContext value={state.shares}>
+        {children}
+      </ShareDialogRowsContext>
+    </QueryProvider>
+  )
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   state.shares = [share]
@@ -130,7 +140,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  clearOptionPages()
+  workspaceQueryClient.clear()
   Reflect.deleteProperty(navigator, 'clipboard')
 })
 
@@ -148,7 +158,7 @@ test('快速分享已有链接读取失败可重试，正式投递切换固定�
       <QuickDialog getSnapshot={vi.fn()} />
       <CurrentPath />
     </MemoryRouter>,
-    { wrapper: QueryProvider },
+    { wrapper: DialogRows },
   )
 
   await click('重试')
@@ -218,6 +228,30 @@ test('快速分享已有链接读取失败可重试，正式投递切换固定�
   expect(screen.getByText('/share')).toBeInTheDocument()
 })
 
+test('弹窗打开后链接已过期，再点启用提示修改日期', async () => {
+  const deadline = Date.now() + 60_000
+
+  render(
+    <LinkRow
+      share={{
+        ...share,
+        is_active: false,
+        expires_at: new Date(deadline).toISOString(),
+      }}
+      busy={false}
+    />,
+  )
+
+  expect(screen.queryByText('已过期')).toBeNull()
+
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(deadline + 1)
+
+  await click(/启用或关闭/, 'switch')
+  clock.mockRestore()
+  expect(toast.error).toHaveBeenCalledWith('链接已过期，请先修改到期日期')
+  expect(state.setActive).not.toHaveBeenCalled()
+})
+
 test('复制完整链接与展示短地址分开，管理操作指向该分享，归档后无法再次启用', async () => {
   const writeText = vi
     .fn()
@@ -282,7 +316,7 @@ test.each(['archive', 'delete'])(
 
     state.pendingShareIds = ['link']
 
-    const { rerender } = render(<Dialog />, { wrapper: QueryProvider })
+    const { rerender } = render(<Dialog />, { wrapper: DialogRows })
 
     expect(screen.getByRole('button', { name: '加载中' + name })).toBeDisabled()
     state.pendingShareIds = []
@@ -317,7 +351,7 @@ test('编辑分享设置携带原始记录，保留原过期时刻并允许独�
 
   state.settingsDialogOpen = true
   state.shares = [{ ...share, expires_at: expires }]
-  render(<SettingsDialog />)
+  render(<SettingsDialog />, { wrapper: DialogRows })
   expect(screen.getByRole('button', { name: '保存设置' })).toBeDisabled()
   await click('显示邮箱', 'switch')
   await click(/需要访问密码/, 'switch')
@@ -366,7 +400,7 @@ test('编辑分享设置携带原始记录，保留原过期时刻并允许独�
 test('设置弹窗打开后收到新修订，提交仍绑定原记录，冲突后关闭且不显示成功', async () => {
   state.settingsDialogOpen = true
 
-  const { rerender } = render(<SettingsDialog />)
+  const { rerender } = render(<SettingsDialog />, { wrapper: DialogRows })
 
   await click('显示邮箱', 'switch')
   state.shares = [{ ...share, settings_revision: 2, label: '另一窗口已改名' }]
@@ -397,7 +431,7 @@ test.each([new ShareChangeUnconfirmed(), new SharePublishTimeout()])(
     state.publishRelease.mockRejectedValueOnce(error)
 
     render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
-      wrapper: QueryProvider,
+      wrapper: DialogRows,
     })
 
     await click('发布所选版本')
@@ -416,7 +450,7 @@ test('老链接标记原版本已删除时禁用发布，重新选择其他版�
   ])
 
   render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
-    wrapper: QueryProvider,
+    wrapper: DialogRows,
   })
 
   await screen.findByText(/原历史版本已删除/)
@@ -444,7 +478,7 @@ test('打开版本弹窗直接使用现有版本，发布失败不会额外探�
   state.publishRelease.mockRejectedValueOnce(new Error('网络失败'))
 
   render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
-    wrapper: QueryProvider,
+    wrapper: DialogRows,
   })
 
   await click('发布所选版本')
@@ -472,7 +506,7 @@ test('快速分享超时后重试会准备最新快照，沿用操作号避免�
     <MemoryRouter>
       <QuickDialog getSnapshot={getSnapshot} />
     </MemoryRouter>,
-    { wrapper: QueryProvider },
+    { wrapper: DialogRows },
   )
 
   await click('正式投递', 'radio')

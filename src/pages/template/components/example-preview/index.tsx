@@ -139,7 +139,6 @@ function PreviewDocument({
         <ScaledReadonlyPreview
           data={data}
           definition={template.resource.data}
-          assetUrls={template.assetUrls}
           appearance={template.resource.data.appearanceDefaults}
           projectionReferenceDate={sample.projectionReferenceDate}
           onDocumentStateChange={onDocumentStateChange}

@@ -1,22 +1,20 @@
+import { queryOptions } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { preparationDatabase } from '@/lib/data/preparation-database'
 import type { ImportDraft } from '../contracts/drafts'
 
-const listeners = new Set<() => void>()
-let revision = 0
-
-export function subscribeDraft(listener: () => void) {
-  listeners.add(listener)
-
-  return () => {
-    listeners.delete(listener)
-  }
+export function importDraftQuery(scope: string) {
+  return queryOptions({
+    queryKey: ['import-draft', scope],
+    networkMode: 'always',
+    queryFn: () => readDraft(scope),
+  })
 }
 
-export const getDraftRevision = () => revision
+export const loadImportDraft = (scope: string) =>
+  client.fetchQuery(importDraftQuery(scope))
 
-export async function loadImportDraft(
-  scope: string,
-): Promise<ImportDraft | null> {
+async function readDraft(scope: string): Promise<ImportDraft | null> {
   const db = await preparationDatabase()
   const stored = await db.get('drafts', scope)
 
@@ -44,6 +42,5 @@ export async function saveImportDraft(
   if (draft) await db.put('drafts', draft, scope)
   else await db.delete('drafts', scope)
 
-  revision++
-  listeners.forEach((listener) => listener())
+  client.setQueryData(importDraftQuery(scope).queryKey, draft)
 }

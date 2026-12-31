@@ -16,6 +16,7 @@ const testUser = {
 
 const quota = {
   plan: 'free',
+  unlimited: false,
   remaining: 18,
   used_today: 12,
   daily_limit: 30,

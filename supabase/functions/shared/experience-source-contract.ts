@@ -19,7 +19,6 @@ export type ExperienceSourceKind =
   | 'spreadsheet'
 
 export type ExperienceSourceStatus =
-  | 'uploading'
   | 'upload-failed'
   | 'ready'
   | 'deleting'

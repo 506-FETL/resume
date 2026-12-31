@@ -2,12 +2,15 @@ import type { TrackerFilters } from '../../contracts/reads'
 import type { PersistenceState } from '../workflow/types'
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 
+export const jobDetailKey = (owner: string | null, id: string) =>
+  ['tracker-detail', owner, id] as const
+
 export function trackerBase(state: PersistenceState) {
   const base: TrackerFilters = {}
   const keyword = state.searchKeyword.trim().toLowerCase()
 
   if (keyword) base.keyword = keyword
-  if (state.filterCompanyId) base.companyId = state.filterCompanyId
+  if (state.filterCompany) base.companyId = state.filterCompany.id
   if (state.focusedOnly) base.focused = true
 
   return base

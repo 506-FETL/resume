@@ -21,7 +21,7 @@ vi.mock('@/modules/assistant/application/conversations-service', () => ({
 }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: { getState: () => io },
+  invalidateExperience: io.invalidate,
 }))
 
 const file = new File(['abc'], '条目.txt')

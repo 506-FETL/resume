@@ -1,17 +1,10 @@
-import { FileText, PanelRight, Search, SquarePen } from 'lucide-react'
+import { FileText, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
+import { SidebarTrigger } from '@/components/ui/sidebar'
 import { readAssistantCanvasPreferences } from '@/modules/assistant/store/preferences/canvas-preferences'
 import { CHAT_MIN_WIDTH } from '@/modules/assistant/store/preferences/preferences'
 import { isWinterSeason } from '@/modules/assistant/store/preferences/winter-season'
@@ -50,32 +43,6 @@ export function AssistantConversationListSkeleton() {
         <Skeleton key={item} className='h-9 w-full rounded-lg' />
       ))}
     </LoadingRegion>
-  )
-}
-
-export function AssistantNavigationSkeleton() {
-  return (
-    <>
-      <SidebarGroup className='shrink-0'>
-        <SidebarGroupLabel>对话</SidebarGroupLabel>
-        <SidebarMenu>
-          {[
-            { label: '新建对话', icon: SquarePen },
-            { label: '搜索历史', icon: Search },
-          ].map(({ label, icon: Icon }) => (
-            <SidebarMenuItem key={label}>
-              <SidebarMenuButton disabled>
-                <Icon />
-                <span>{label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroup>
-      <div className='flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:hidden'>
-        <AssistantConversationListSkeleton />
-      </div>
-    </>
   )
 }
 

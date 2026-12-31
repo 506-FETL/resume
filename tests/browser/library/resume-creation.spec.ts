@@ -354,7 +354,7 @@ async function interruptRestore(page: Page, mode: Interruption) {
       document.querySelector<HTMLElement>('[data-resume-row]')?.dataset
         .resumeRow
 
-    if (original) current.getState().setCurrentResume(original, 'default')
+    if (original) current.getState().setCurrentResume(original)
 
     if (mode === 'saved') {
       const { setCurrentResume } = current.getState()

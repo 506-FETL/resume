@@ -124,8 +124,13 @@ test('校对导入内容可修改姓名、分配段落、跨栏目移动和删�
   await click('对照原文')
   expect(screen.queryByText('原始导入文本')).toBeNull()
   await click('修改内容')
+
+  const before = draft().content!
+
   await enter('姓名', '测试姓名')
   expect(draft().content?.basics.name).toBe('测试姓名')
+  expect(before.basics.name).toBe('')
+  expect(draft().content?.work_experience).toBe(before.work_experience)
   await enter('未归类内容', '第一行\n第二行')
   await choose('未归类内容放入模块', /工作经历/)
   await click('移入所选模块')
@@ -321,6 +326,12 @@ test('草稿写入失败后可恢复，删除失败重新显示原始文本', as
 test('切换账户读取失败后不泄露旧文或覆盖未读草稿，重读成功后可保存', async () => {
   load.mockRejectedValueOnce(new Error('读取失败'))
   await state().load('other')
+
+  expect(save).toHaveBeenCalledWith(
+    'user',
+    expect.objectContaining({ sourceText: '原始导入文本' }),
+  )
+
   expect(state().ready).toBe(false)
   expect(state().loadError).toContain('无法读取本地草稿')
   expect(draft().sourceText).toBe('')

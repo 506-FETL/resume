@@ -21,18 +21,6 @@ export interface ComposerTool {
   disabled?: boolean
 }
 
-export interface ComposerSkill {
-  id: string
-  displayName: string
-}
-
-export interface ComposerSkillPickerProps {
-  skills: ComposerSkill[]
-  disabled?: boolean
-  onRemove: (id: string) => void
-  label?: string
-}
-
 export interface ComposerResumeReference {
   resumeId: string
   name: string

@@ -1,4 +1,4 @@
-import type { VariantChange } from '../../types'
+import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
 import { Check } from 'lucide-react'
 import {
   Accordion,
@@ -9,7 +9,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { parseSanitizedHtml } from '@/lib/html/safe-html'
-import { SECTION_LABEL } from '../../const'
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
 
 export interface StepResultProps {
   matchRate: number | null
@@ -62,8 +62,7 @@ export function StepResult({ matchRate, changes }: StepResultProps) {
           <AccordionItem key={section} value={section}>
             <AccordionTrigger className='items-center py-4'>
               <span className='flex min-w-0 items-center gap-2'>
-                {SECTION_LABEL[section as keyof typeof SECTION_LABEL] ??
-                  section}
+                {getSectionLabel(section)}
                 <span className='text-xs font-normal tabular-nums text-muted-foreground'>
                   {items.length} 处
                 </span>

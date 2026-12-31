@@ -1,9 +1,5 @@
 import { test, expect } from 'vitest'
-import {
-  DEFAULT_VERSION_FILTER,
-  isFilterActive,
-  matchesVersionFilter,
-} from '../filter'
+import { DEFAULT_VERSION_FILTER, isFilterActive } from '../filter'
 import {
   applyMetadataDraftPatch,
   createMetadataDraft,
@@ -27,36 +23,18 @@ const version = normalizeHistoryVersionListItem({
   projection_reference_date: '2026-03-01',
 })
 
-test.each(['投递', ' designER ', '春招', '作品', 'ui', ' '])(
-  '按名称、描述、里程碑和标签查找版本 %s',
-  (keyword) => {
-    const filter = { ...DEFAULT_VERSION_FILTER, keyword }
-
-    expect(matchesVersionFilter(version, filter)).toBe(true)
-    expect(isFilterActive(filter)).toBe(false)
-  },
-)
-
-test('来源与里程碑必须同时满足，不把空白名称当作里程碑', () => {
-  const filter = { ...DEFAULT_VERSION_FILTER, milestoneOnly: true }
-
-  expect(isFilterActive(filter)).toBe(true)
-  expect(matchesVersionFilter(version, filter)).toBe(true)
-
-  expect(
-    matchesVersionFilter({ ...version, milestone_name: ' ' }, filter),
-  ).toBe(false)
-
-  expect(
-    matchesVersionFilter(
-      { ...version, description: null, tags: null },
-      { ...filter, keyword: 'design' },
-    ),
-  ).toBe(false)
-
-  expect(matchesVersionFilter(version, { ...filter, source: 'restore' })).toBe(
+test('筛选标志只随来源、重点和排序变化，关键词由搜索框单独展示', () => {
+  expect(isFilterActive({ ...DEFAULT_VERSION_FILTER, keyword: '作品集' })).toBe(
     false,
   )
+
+  expect(isFilterActive({ ...DEFAULT_VERSION_FILTER, source: 'manual' })).toBe(
+    true,
+  )
+
+  expect(
+    isFilterActive({ ...DEFAULT_VERSION_FILTER, milestoneOnly: true }),
+  ).toBe(true)
 
   expect(isFilterActive({ ...DEFAULT_VERSION_FILTER, sort: 'oldest' })).toBe(
     true,

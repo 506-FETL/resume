@@ -12,7 +12,7 @@ import { it, expect, vi } from 'vitest'
 import { useVariantLineage } from '../hooks/use-lineage'
 import { VariantLineageTreeDialog } from '../components/lineage-dialog'
 import { VariantLineagePath } from '../components/lineage-tree'
-import type { VariantTreeNode } from '../types'
+import type { ResumeLineageEntry } from '@/modules/resume/contracts/lineage'
 
 const api = vi.hoisted(() => ({
   tree: vi.fn(),
@@ -32,7 +32,10 @@ vi.mock('@/modules/resume/application/read-events', () => ({
   subscribeResumeReadChanges: api.change,
 }))
 
-function node(id: string, children: VariantTreeNode[] = []): VariantTreeNode {
+function node(
+  id: string,
+  children: ResumeLineageEntry[] = [],
+): ResumeLineageEntry {
   return {
     resumeId: id,
     displayName: '简历' + id,

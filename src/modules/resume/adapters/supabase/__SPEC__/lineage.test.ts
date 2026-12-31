@@ -60,6 +60,30 @@ it('从当前简历向上找到根，按层读取子项，不重复获取会话�
   )
 })
 
+it('云端原稿无权访问时不虚构节点', async () => {
+  result(null)
+  await expect(fetchVariantTree('missing')).rejects.toThrow('源简历不存在')
+  expect(db.in).not.toHaveBeenCalled()
+})
+
+it('派生父链出现循环就停止，不把重复节点当作根稿', async () => {
+  result(node('copy', 'parent'))
+  result(node('parent', 'copy'))
+  await expect(fetchVariantTree('copy')).rejects.toThrow('循环')
+  expect(db.in).not.toHaveBeenCalled()
+})
+
+it('父稿消失时从可见子稿开始展示', async () => {
+  result(node('copy', 'deleted'))
+  result(null)
+  result([])
+
+  expect((await fetchVariantTree('copy')).root).toMatchObject({
+    resumeId: 'copy',
+    children: [],
+  })
+})
+
 it('优化入口保留当前简历标识，后代最多读取五层', async () => {
   result(node('0', null))
 

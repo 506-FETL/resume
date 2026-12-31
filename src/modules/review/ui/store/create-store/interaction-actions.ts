@@ -21,7 +21,6 @@ export function createInteractionActions(
   | 'cancelRelink'
   | 'setRelinkError'
   | 'setHighlightsHidden'
-  | 'setConnection'
   | 'setAccessState'
   | 'markReadLocally'
   | 'markThreadReadLocally'
@@ -126,9 +125,7 @@ export function createInteractionActions(
       set({ relinkThreadId: null, relinkError: null, selection: null }),
     setRelinkError: (relinkError) => set({ relinkError }),
     setHighlightsHidden: (hidden) => set({ highlightsHidden: hidden }),
-    setConnection: (connection) => set({ connection }),
-    setAccessState: (accessState, lastError = null) =>
-      set({ accessState, lastError }),
+    setAccessState: (accessState) => set({ accessState }),
     markReadLocally: (eventSeq) =>
       set((state) => ({
         lastReadEventSeq: Math.max(state.lastReadEventSeq, eventSeq),

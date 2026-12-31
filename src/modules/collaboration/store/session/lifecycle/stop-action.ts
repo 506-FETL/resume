@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { backgroundFailure } from '@/lib/diagnostics'
 import { leaveCollaborationCommentSession } from '@/modules/collaboration/adapters/connections'
 import type {
   CollaborationSessionSetState,
@@ -17,14 +18,7 @@ export function releaseSession(
     sessionId,
     resumeId,
     ...(memberLeaseId && { memberLeaseId }),
-  }).catch((error) => {
-    console.warn(
-      memberLeaseId
-        ? '[collaboration] failed to release guest membership:'
-        : '[collaboration] best-effort leave failed:',
-      error,
-    )
-  })
+  }).catch(backgroundFailure.cleanup)
 }
 
 export function createStopAction(

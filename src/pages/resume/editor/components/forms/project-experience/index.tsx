@@ -62,7 +62,7 @@ function ProjectExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>项目名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入项目名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function ProjectExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>参与角色</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入参与角色' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

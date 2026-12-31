@@ -30,7 +30,6 @@ it('岗位解析通过注入的流能力转发更新与取消，必须收到完�
 
   expect(options).toEqual({
     throttleMs: 18,
-    requireComplete: true,
     signal,
   })
 })

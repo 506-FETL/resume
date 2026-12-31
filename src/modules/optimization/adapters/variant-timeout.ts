@@ -1,4 +1,4 @@
-import { UPSTREAM_TIMEOUT_MS } from '../../../../supabase/functions/shared/model-timeout'
+import { UPSTREAM_TIMEOUT_MS } from '../../../../supabase/functions/shared/model-contract'
 
 export async function readVariantModel<T>(
   task: AbortSignal,

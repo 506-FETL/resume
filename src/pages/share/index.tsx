@@ -1,3 +1,4 @@
+import { ShareDialogRowsContext } from '@/modules/share/flows/hooks/use-share-dialog-snapshot'
 import { lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ManagementDialogs from './components/management-dialogs'
@@ -45,7 +46,9 @@ export default function Management() {
             <Header showManagement={!start} />
           </div>
           <Content showManagement={!start} />
-          <ManagementDialogs />
+          <ShareDialogRowsContext value={management.pageShares}>
+            <ManagementDialogs />
+          </ShareDialogRowsContext>
         </motion.div>
       </PageLayout>
     </ManagementContext>

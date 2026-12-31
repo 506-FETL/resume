@@ -235,6 +235,7 @@ async function run() {
   const { job } = (
     await query('select (public.create_tracker_process($1)).id as job', [
       {
+        id: randomUUID(),
         company: '新城',
         position: '前端负责人',
         location: '上海',

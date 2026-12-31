@@ -1,7 +1,9 @@
 import { useConversationList } from '../../hooks/conversation/conversation-reads'
 import { useShallow } from 'zustand/react/shallow'
 import { MessageSquare, Search } from 'lucide-react'
-import { useEffect } from 'react'
+import type { RefObject } from 'react'
+import { useDialogOpener } from '@/hooks/a11y/use-dialog-opener'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
 import {
   CommandDialog,
@@ -16,19 +18,16 @@ import {
   CONVERSATION_SEARCH_MIN_LENGTH,
 } from '../../const'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useUserStore from '@/modules/identity/store'
 import { useConversationSearch } from '../../hooks/conversation/use-conversation-search'
 import useAssistantStore from '@/modules/assistant/store'
 import SearchEmpty from './search-empty'
 import ConversationSearchResult from './search-result'
 
-export default function ConversationSearch() {
-  const owner = useUserStore((state) => state.currentUser?.id)
-
-  return <SearchDialog key={owner} />
-}
-
-function SearchDialog() {
+export default function ConversationSearch({
+  triggerRef,
+}: {
+  triggerRef: RefObject<HTMLButtonElement | null>
+}) {
   const { searchOpen, setSearchOpen } = useAssistantStore(
     useShallow((state) => ({
       searchOpen: state.searchOpen,
@@ -58,18 +57,18 @@ function SearchDialog() {
   const normalizedQuery = query.trim()
   const showRecent = normalizedQuery.length < CONVERSATION_SEARCH_MIN_LENGTH
 
-  useEffect(() => {
-    if (searchOpen) return
-
-    const timer = window.setTimeout(() => setQuery(''), 200)
-
-    return () => window.clearTimeout(timer)
-  }, [setQuery, searchOpen])
+  const opener = useDialogOpener(searchOpen)
 
   return (
     <CommandDialog
       open={searchOpen}
       onOpenChange={setSearchOpen}
+      onCloseAutoFocus={(event) => {
+        setQuery('')
+
+        // 从近期对话进入时，原菜单项已随弹层卸载。
+        if (!opener?.isConnected) restoreDialogFocus(event, triggerRef.current)
+      }}
       title='搜索对话历史'
       description='搜索会话标题和历史消息正文'
       commandProps={{ shouldFilter: false }}

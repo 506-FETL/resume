@@ -1,23 +1,8 @@
 import type { DocumentSlice } from './types'
 
-export const documentDefaults: Pick<
+export const documentDefaults: Omit<
   DocumentSlice,
-  | 'mode'
-  | 'currentResumeId'
-  | 'documentDisplayName'
-  | 'documentUpdatedAt'
-  | 'documentParentResumeId'
-  | 'docManager'
-  | 'docHandle'
-  | 'cleanupFns'
-  | 'isInitialized'
-  | 'cloudAppearanceStatus'
-  | 'docHasPersistedAppearance'
-  | 'appearanceDirty'
-  | 'documentChangeRevision'
-  | 'documentWriteFailed'
-  | 'documentSessionId'
-  | 'saveOffline'
+  'loadResumeData' | 'cleanup'
 > = {
   mode: null,
   currentResumeId: null,
@@ -28,9 +13,7 @@ export const documentDefaults: Pick<
   docHandle: null,
   cleanupFns: [],
   isInitialized: false,
-  cloudAppearanceStatus: 'not_applicable',
-  docHasPersistedAppearance: false,
-  appearanceDirty: false,
+  hasCloudAppearance: false,
   documentChangeRevision: 0,
   documentWriteFailed: false,
   documentSessionId: 0,

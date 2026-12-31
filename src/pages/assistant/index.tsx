@@ -7,7 +7,6 @@ import { useExperienceHandoff } from './hooks/composer/use-experience-handoff'
 import AssistantCanvas from './components/assistant-canvas'
 import ChatHeader from './components/chat-header'
 import Composer from './components/composer'
-import ConversationSearch from './components/conversation-search'
 import MessageList from './components/message-list'
 import SourceViewer from './components/source-viewer'
 import Snowfall from './components/winter-scene/snowfall'
@@ -92,7 +91,6 @@ function AssistantWorkspace({ owner }: { owner: string }) {
         </div>
       </div>
       <AssistantCanvas />
-      <ConversationSearch />
       <SourceViewer />
     </div>
   )

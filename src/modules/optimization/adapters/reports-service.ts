@@ -3,6 +3,7 @@ import { bindLatestAtsSelection } from '@/modules/optimization/adapters/ats'
 
 export {
   createAtsConfig,
+  findSavedAtsReport,
   getAtsFromUserId,
   getAtsReport,
   setChecklistProgress,

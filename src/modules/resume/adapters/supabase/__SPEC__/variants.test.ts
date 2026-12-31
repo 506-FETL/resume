@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import {
   db,
   changed,
-  reject,
+  resolveRequest,
   result,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import { saveCloudVariant } from '../variants'
@@ -45,7 +45,11 @@ it('云端按当前用户直接插入已完成的副本', async () => {
 })
 
 it('写入响应丢失，只按当前用户和本次编号读回一次，不重复创建', async () => {
-  reject('超时')
+  resolveRequest.mockReturnValueOnce({
+    status: 504,
+    error: { message: '超时' },
+  })
+
   result({ updated_at: 'saved' })
 
   const { draftId, revision } = await saveCloudVariant(input, 'owner', vi.fn())
@@ -62,12 +66,16 @@ it('未登录或写入失败不通知保存成功', async () => {
   )
 
   expect(db.insert).not.toHaveBeenCalled()
-  reject('写入失败')
-  result(null)
+
+  resolveRequest.mockReturnValueOnce({
+    status: 403,
+    error: { message: '写入失败' },
+  })
 
   await expect(saveCloudVariant(input, 'owner', vi.fn())).rejects.toMatchObject(
     { message: '写入失败' },
   )
 
+  expect(db.maybeSingle).not.toHaveBeenCalled()
   expect(changed).not.toHaveBeenCalled()
 })

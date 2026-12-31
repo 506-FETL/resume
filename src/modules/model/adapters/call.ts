@@ -9,6 +9,7 @@ export interface CallLLMExtras {
 interface ModelPorts {
   session: () => Promise<{ access_token: string; user: { id: string } } | null>
   applyReservation: (receipt: AiQuotaReservation, userId: string) => void
+  refetchQuota: () => void
 }
 
 export function createModelClient(ports: ModelPorts) {
@@ -28,7 +29,7 @@ export function createModelClient(ports: ModelPorts) {
       signal,
     )
 
-    return readDeltas(response)
+    return readDeltas(response, ports.refetchQuota)
   }
 
   async function requestLLM(
@@ -90,6 +91,8 @@ export function createModelClient(ports: ModelPorts) {
       response.headers.get('x-ai-quota-unlimited') === 'true'
 
     if (
+      // 上游失败后代理已释放预扣，预扣时的余额不再有效。
+      (response.ok || response.status === 403) &&
       Number.isFinite(quotaRemaining) &&
       Number.isFinite(quotaDailyLimit) &&
       quotaResetAt
@@ -106,42 +109,20 @@ export function createModelClient(ports: ModelPorts) {
     }
 
     if (!response.ok) {
-      const errorText = await response.text()
-      let errorCode: string | undefined
-      let fileMessage: string | undefined
+      const failure = await response.json().catch(() => null)
 
-      // 额度超限：抛出可识别的 QuotaExceededError，供上层兜底处理（本阶段不做专门 UI）
-      try {
-        const parsed = JSON.parse(errorText) as {
-          error?: string
-          message?: string
-          remaining?: number
-          daily_limit?: number
-          reset_at?: string
-        }
-
-        errorCode = parsed?.error
-
-        if (req.experienceFiles && typeof parsed?.message === 'string')
-          fileMessage = parsed.message
-
-        if (response.status === 403 && errorCode === 'quota_exceeded') {
-          throw new QuotaExceededError({
-            remaining: parsed.remaining,
-            dailyLimit: parsed.daily_limit,
-            resetAt: parsed.reset_at,
-          })
-        }
-      } catch (e) {
-        if (e instanceof QuotaExceededError) throw e
-        // JSON 解析失败则回退到通用错误
-      }
-
-      if (fileMessage) throw new Error(fileMessage)
-      if (errorCode === 'upstream_timeout')
+      if (response.status === 403 && failure?.error === 'quota_exceeded')
+        throw new QuotaExceededError({
+          remaining: failure.remaining,
+          dailyLimit: failure.daily_limit,
+          resetAt: failure.reset_at,
+        })
+      if (req.experienceFiles && typeof failure?.message === 'string')
+        throw new Error(failure.message)
+      if (failure?.error === 'upstream_timeout')
         throw new Error('AI 处理超时，结果未完成，请重试')
 
-      throw new Error(`LLM request failed: ${response.status} ${errorText}`)
+      throw new Error(`AI 请求失败（${response.status}），请重试`)
     }
 
     return response
@@ -150,7 +131,10 @@ export function createModelClient(ports: ModelPorts) {
   return { callLLM, requestLLM }
 }
 
-async function* readDeltas(response: Response): AsyncIterable<ModelDelta> {
+async function* readDeltas(
+  response: Response,
+  refetchQuota: () => void,
+): AsyncIterable<ModelDelta> {
   if (!response.body) throw new Error('模型响应缺少数据流')
 
   const reader = response.body.getReader()
@@ -204,6 +188,11 @@ async function* readDeltas(response: Response): AsyncIterable<ModelDelta> {
 
       if (done) throw new Error('模型响应中断')
     }
+  } catch (error) {
+    // 流返回 200 后仍可能没有交付任何内容，实际退款以服务端余额为准。
+    refetchQuota()
+
+    throw error
   } finally {
     await reader.cancel().catch(backgroundFailure.cleanup)
     reader.releaseLock()

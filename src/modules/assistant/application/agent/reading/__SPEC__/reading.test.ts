@@ -24,7 +24,8 @@ const { read, original, view, content } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: { getState: () => ({ read, original }) },
+  readExperience: read,
+  downloadExperienceOriginal: original,
 }))
 
 vi.mock('@/modules/experience/adapters/file-view/render', () => ({

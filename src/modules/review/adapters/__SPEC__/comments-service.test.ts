@@ -104,7 +104,7 @@ test('发布前的同步只允许过期修订由调用方重读，其他错误�
     name: 'ResumeCommentClientError',
     code: 'unauthorized',
     message: '访问已失效',
-    requestId: expect.any(String),
+    requestId: 'edge-error',
     retryAfterSeconds: 10,
   })
 

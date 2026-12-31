@@ -6,13 +6,11 @@ import {
   type ResumeEntryIdPatch,
 } from '../contracts/schema/entry-id'
 import {
-  hasPersistedAppearance,
   mapSourceToPersistedSnapshot,
   mergeSnapshotAppearance,
 } from '../domain/snapshot'
 
 export interface CloudAppearance {
-  status: 'present' | 'missing' | 'error'
   resumeExists: boolean | null
   updatedAt: string | null
   displayName: string | null
@@ -22,54 +20,36 @@ export interface CloudAppearance {
 
 interface DocumentInputs<Editor, Saved> {
   source: 'owner' | 'collaboration'
-  assertCurrent(): void
   loadEditor(): Promise<Editor>
   readAppearance(): Promise<CloudAppearance>
   readPersisted(): Promise<Saved>
 }
 
-function settle<T>(request: Promise<T>) {
-  return request.then(
-    (value) => ({ ok: true as const, value }),
-    (error: unknown) => ({ ok: false as const, error }),
-  )
-}
-
 export async function prepareCloudDocument<Editor, Saved>({
   source,
-  assertCurrent,
   loadEditor,
   readAppearance,
   readPersisted,
 }: DocumentInputs<Editor, Saved>) {
   // 协作已由授权引导提供内容，绝不回退到所有者的文档或外观。
   const owner = source === 'owner'
-  const pendingSnapshot = owner ? settle(readPersisted()) : null
-  const pendingEditor = settle(loadEditor())
-  const appearance = owner ? await readAppearance() : null
 
-  assertCurrent()
+  const pending = Promise.allSettled([
+    owner ? readPersisted() : undefined,
+    loadEditor(),
+  ])
+
+  const appearance = owner ? await readAppearance() : null
 
   if (appearance?.resumeExists === false) throw new ResumeNotFoundError()
 
-  const saved = await pendingSnapshot
+  const [saved, editor] = await pending
 
-  assertCurrent()
+  if (saved.status === 'rejected') throw saved.reason
+  if (editor.status === 'rejected')
+    throw new Error('简历编辑组件加载失败，请重试', { cause: editor.reason })
 
-  if (saved && !saved.ok) throw saved.error
-
-  const editor = await pendingEditor
-
-  assertCurrent()
-
-  if (!editor.ok)
-    throw new Error('简历编辑组件加载失败，请重试', { cause: editor.error })
-
-  return {
-    editor: editor.value,
-    saved: saved?.value,
-    appearance,
-  }
+  return { editor: editor.value, saved: saved.value, appearance }
 }
 
 export function projectOpenedDocument(
@@ -86,17 +66,11 @@ export function projectOpenedDocument(
     snapshot = mapSourceToPersistedSnapshot(read())
   }
 
-  const doc = read()
-  const docHasPersistedAppearance = hasPersistedAppearance(doc)
-  const hasCloudAppearance = appearance?.status === 'present'
-
   return {
-    snapshot: hasCloudAppearance
+    snapshot: appearance?.appearance
       ? mergeSnapshotAppearance(snapshot, appearance.appearance)
       : snapshot,
-    hasPersistedAppearance: hasCloudAppearance || docHasPersistedAppearance,
-    docHasPersistedAppearance,
-    cloudAppearanceStatus: appearance?.status ?? ('not_applicable' as const),
+    hasCloudAppearance: !!appearance?.appearance,
     documentDisplayName: appearance?.displayName ?? null,
     documentUpdatedAt: appearance?.updatedAt ?? null,
     documentParentResumeId: appearance?.parentResumeId ?? null,

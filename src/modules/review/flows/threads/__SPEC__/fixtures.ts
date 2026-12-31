@@ -10,6 +10,7 @@ export const owner = { kind: 'owner', resumeId: 'resume' } as const
 export const share = {
   kind: 'share',
   shareId: 'share',
+  privacyKey: 'share:true:true',
   releaseId: 'release',
   versionId: 3,
   accessToken: 'test',
@@ -82,13 +83,6 @@ export const realtime = {
 
 export const raw = {
   scope,
-  version: {
-    id: 3,
-    version_no: 1,
-    milestone_name: '校招',
-    document_revision: 2,
-    content_hash: 'doc',
-  },
   profiles: [author],
   threads: [thread],
   scopeRealtime: realtime,
@@ -126,7 +120,7 @@ export function response(data: unknown, eventSeq = 9) {
 export function failure(code: string, message = code) {
   return Response.json(
     { ok: false, error: { code, message, retryAfterSeconds: 10 } },
-    { status: 400 },
+    { status: 400, headers: { 'x-request-id': 'edge-error' } },
   )
 }
 

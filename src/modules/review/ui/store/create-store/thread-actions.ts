@@ -21,7 +21,6 @@ function updateThreads(
         data: {
           ...old.data,
           scope: state.scope!,
-          version: state.version!,
           threads: orderThreads(threads, state.scope),
         },
       },
@@ -52,9 +51,10 @@ export function createThreadActions(
 
         return { lastEventSeq: eventSeq }
       }),
-    removeComment: (threadId, commentId) =>
+    removeComment: (threadId, commentId, eventSeq) =>
       set((state) => {
         const threads = state.threads()
+        const lastEventSeq = Math.max(state.lastEventSeq, eventSeq ?? 0)
 
         if (commentId) {
           updateThreads(
@@ -75,14 +75,16 @@ export function createThreadActions(
                   }
                 : thread,
             ),
+            lastEventSeq,
           )
 
-          return {}
+          return { lastEventSeq }
         }
 
         updateThreads(
           state,
           threads.filter((item) => item.id !== threadId),
+          lastEventSeq,
         )
 
         const reads = { ...state.threadReadStateById }
@@ -90,6 +92,7 @@ export function createThreadActions(
         delete reads[threadId]
 
         return {
+          lastEventSeq,
           threadReadStateById: reads,
           activeThreadId:
             state.activeThreadId === threadId ? null : state.activeThreadId,
@@ -100,6 +103,7 @@ export function createThreadActions(
     applyDocumentSync: ({
       documentHash,
       documentRevision,
+      nodeOrder,
       eventSeq,
       changes,
     }) =>
@@ -111,12 +115,13 @@ export function createThreadActions(
           ...state.scope,
           documentHash,
           documentRevision,
+          nodeOrder,
           nextEventSeq: Math.max(state.scope.nextEventSeq, eventSeq),
         }
 
-        const version = state.version
-          ? { ...state.version, documentHash, documentRevision }
-          : null
+        // 中间缺了其他人的评论时，仍让实时通知触发重读。
+        const lastEventSeq =
+          eventSeq === state.lastEventSeq + 1 ? eventSeq : state.lastEventSeq
 
         const updated = new Map(changes.map((item) => [item.id, item]))
 
@@ -128,9 +133,9 @@ export function createThreadActions(
               : thread,
           )
 
-        updateThreads({ ...state, scope, version }, threads)
+        updateThreads({ ...state, scope }, threads, lastEventSeq)
 
-        return { scope, version }
+        return { scope, lastEventSeq }
       }),
   }
 }

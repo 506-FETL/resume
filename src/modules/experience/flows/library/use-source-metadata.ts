@@ -1,14 +1,12 @@
 import { metadataQuery } from '@/modules/experience/store/metadata'
 import { useQueries } from '@tanstack/react-query'
-import {
-  useExperienceSourcesStore,
-  type SourceMetadataState,
-} from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
+import type { SourceMetadataState } from '@/modules/experience/store/types'
 import { metadataKey } from '@/modules/experience/store/pages'
 import { refreshQueries } from '@/lib/data/query-client'
 
 export function useSourceMetadata(sourceIds: string[]) {
-  const owner = useExperienceSourcesStore((state) => state.ownerId)
+  const owner = useUserStore((state) => state.currentUser?.id ?? null)
   const ids = [...new Set(sourceIds)]
 
   const results = useQueries({
@@ -31,7 +29,7 @@ export function useSourceMetadata(sourceIds: string[]) {
 }
 
 export function retrySourceMetadata(id: string) {
-  const { ownerId } = useExperienceSourcesStore.getState()
+  const ownerId = useUserStore.getState().currentUser?.id ?? null
 
   refreshQueries({ queryKey: metadataKey(ownerId, id) })
 }

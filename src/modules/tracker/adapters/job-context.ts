@@ -1,4 +1,3 @@
-import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { JobContext } from '../contracts/job-reference'
 import type { JobContextRepository } from '../application/job-context'
 import supabase from '@/lib/transport/supabase/client'
@@ -15,7 +14,7 @@ interface JobContextRow {
   position: string
   jd_text?: string | null
   resume_id: string | null
-  resume: { type: ResumeType; display_name: string | null } | null
+  resume: { display_name: string | null } | null
 }
 
 const JOB_REFERENCE_FIELDS = `id,user_id,company,position,resume_id,${jobResumeReference}`
@@ -33,7 +32,6 @@ function toJobContext(job: JobContextRow): JobContext {
     position: job.position,
     jdText: job.jd_text === undefined ? undefined : (job.jd_text ?? ''),
     resumeId: job.resume_id,
-    resumeType: job.resume?.type ?? null,
     resumeName: job.resume?.display_name ?? null,
   }
 }

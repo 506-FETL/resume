@@ -22,7 +22,6 @@ export interface AtsReportsState {
   pendingChecklist: ReadonlySet<string>
   selectedResumeId: string | null
   selectedResumeType: ResumeSource | null
-  analysisError: string | null
 }
 
 type Selection = Awaited<ReturnType<typeof readLatestAtsSelection>>
@@ -99,7 +98,7 @@ export function createAtsReports(
   }
 
   function setSelectedResume(id: string, type: ResumeSource) {
-    set({ selectedResumeId: id, selectedResumeType: type, analysisError: null })
+    set({ selectedResumeId: id, selectedResumeType: type })
   }
 
   function selectReport(data: Selection) {

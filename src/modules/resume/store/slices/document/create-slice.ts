@@ -25,6 +25,7 @@ import {
   schedulePersist,
 } from '@/modules/resume/store/helpers/sync-service'
 import { documentDefaults, ResumeLoadSupersededError } from './defaults'
+import { syncDefaults } from '../sync'
 import { loadOfflineDocument } from './offline'
 import type { DocumentSlice, ResumeLoadOptions } from './types'
 
@@ -44,7 +45,17 @@ function projectDocumentChange({ doc, patches }: DocumentChange) {
 
   const snapshot = mapSourceToPersistedSnapshot(doc)
 
-  useResumeConfigStore.getState().replaceConfig(snapshot)
+  // 调整栏目顺序和显隐不能把旧文档的默认样式覆盖到当前稿。
+  const appearance = (['spacing', 'font', 'theme'] as const).filter(
+    (key) => !patches || keys.has(key),
+  )
+
+  if (appearance.length)
+    useResumeConfigStore
+      .getState()
+      .replaceConfig(
+        Object.fromEntries(appearance.map((key) => [key, doc[key]])),
+      )
 
   return mapSnapshotToState(snapshot)
 }
@@ -70,54 +81,40 @@ export function createDocumentSlice(
         if (!isCurrentRequest()) throw new ResumeLoadSupersededError()
       }
 
+      currentRichTextSession(get().currentResumeId)?.flush()
       await get().flushPendingChanges()
       assertCurrentRequest()
 
       const { docManager, cleanupFns } = get()
 
-      if (cleanupFns.length > 0) {
-        cleanupFns.forEach((fn) => fn())
-      }
-      if (docManager) {
-        docManager.destroy()
-      }
+      cleanupFns.forEach((fn) => fn())
+      docManager?.destroy()
+
+      const offline = isOfflineResumeId(resumeId)
 
       set({
+        ...documentDefaults,
+        ...syncDefaults,
         isSyncing: true,
-        syncError: null,
-        pendingChanges: false,
-        docManager: null,
-        docHandle: null,
-        saveOffline: null,
-        cleanupFns: [],
         currentResumeId: resumeId,
-        documentDisplayName: null,
-        documentUpdatedAt: null,
-        documentParentResumeId: null,
-        mode: isOfflineResumeId(resumeId) ? 'offline' : 'online',
-        isInitialized: false,
-        cloudAppearanceStatus:
-          source.kind === 'collaboration' ? 'not_applicable' : 'error',
-        documentChangeRevision: 0,
-        documentWriteFailed: false,
+        mode: offline ? 'offline' : 'online',
         documentSessionId: get().documentSessionId + 1,
       })
 
-      if (isOfflineResumeId(resumeId)) {
-        return loadOfflineDocument(
-          set,
-          resumeId,
-          assertCurrentRequest,
-          options?.preloadTemplate,
-        )
-      }
-
-      const owner = accountIdentity.getState().userId
-
-      if (!owner) throw new Error('用户未登录')
-
       try {
-        return await openCloudDocument({
+        if (offline)
+          return await loadOfflineDocument(
+            set,
+            resumeId,
+            assertCurrentRequest,
+            options?.preloadTemplate,
+          )
+
+        const owner = accountIdentity.getState().userId
+
+        if (!owner) throw new Error('用户未登录')
+
+        await openCloudDocument({
           id: resumeId,
           owner,
           source,
@@ -176,7 +173,8 @@ export function createDocumentSlice(
 
             const offChange = () => handle.off('change', changeHandler)
 
-            assertCurrentRequest()
+            // 助手改稿和旧条目补写都可能早于编辑页挂载。
+            useResumeConfigStore.getState().hydrateFromSnapshot(view.snapshot)
 
             set({
               ...mapSnapshotToState(view.snapshot),
@@ -187,15 +185,8 @@ export function createDocumentSlice(
               docHandle: handle,
               cleanupFns: [offChange],
               isSyncing: false,
-              pendingChanges: false,
-              syncError: null,
-              mode: 'online',
               isInitialized: true,
-              cloudAppearanceStatus: view.cloudAppearanceStatus,
-              docHasPersistedAppearance: view.docHasPersistedAppearance,
-              appearanceDirty: false,
-              documentChangeRevision: 0,
-              documentWriteFailed: false,
+              hasCloudAppearance: view.hasCloudAppearance,
             })
           },
         })
@@ -204,10 +195,9 @@ export function createDocumentSlice(
 
         set({
           isSyncing: false,
+          currentResumeId: null,
+          mode: null,
           syncError: error instanceof Error ? error.message : '初始化失败',
-          mode: 'online',
-          cloudAppearanceStatus:
-            source.kind === 'collaboration' ? 'not_applicable' : 'error',
         })
 
         throw error
@@ -231,23 +221,9 @@ export function createDocumentSlice(
       docManager?.destroy()
 
       set({
-        cleanupFns: [],
-        docManager: null,
-        docHandle: null,
-        saveOffline: null,
-        mode: null,
-        currentResumeId: null,
-        documentDisplayName: null,
-        documentUpdatedAt: null,
-        documentParentResumeId: null,
-        isInitialized: false,
-        cloudAppearanceStatus: 'not_applicable',
-        docHasPersistedAppearance: false,
-        appearanceDirty: false,
-        documentChangeRevision: 0,
-        documentWriteFailed: false,
+        ...documentDefaults,
+        ...syncDefaults,
         documentSessionId: get().documentSessionId + 1,
-        isSyncing: false,
       })
     },
   }

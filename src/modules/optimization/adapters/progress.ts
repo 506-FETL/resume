@@ -8,9 +8,6 @@ export async function saveWithProgress(
   report: ProgressReport,
   changes: ReturnType<typeof suggestionChanges>,
 ) {
-  if (input.p_resume_id !== report.resume_id)
-    throw new Error('简历已切换，请重新读取。')
-
   const { data, error } = await supabase.rpc('save_resume_with_ats_progress', {
     ...input,
     p_report: report.id,

@@ -23,7 +23,7 @@ export type ExperienceInput =
   | {
       action: 'save'
       expectedVersionId?: string
-      operationId: string
+      operationId?: string
       sourceId?: string
       conversationId?: string
       name: string
@@ -174,30 +174,27 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
   switch (action) {
     case 'save-archive':
     case 'replace-archive': {
+      const replace = action === 'replace-archive'
+
       if (
-        (action === 'replace-archive') !== (input.sourceId !== undefined) ||
-        (input.sourceId !== undefined) !==
-          (input.expectedVersionId !== undefined)
+        !replace &&
+        (input.sourceId !== undefined || input.expectedVersionId !== undefined)
       )
         invalid('请刷新页面后重新保存这个版本。')
 
       const file = extracted(input.extracted)
 
-      if (
-        input.rename === true &&
-        (input.sourceId === undefined || file.kind !== 'paste')
-      )
+      if (input.rename === true && (!replace || file.kind !== 'paste'))
         invalid('只有更新文字资料时才能同时修改名称。')
 
       return {
         action: 'save',
-        ...(input.expectedVersionId === undefined
-          ? {}
-          : { expectedVersionId: uuid(input.expectedVersionId) }),
-        operationId: uuid(input.operationId),
-        ...(input.sourceId === undefined
-          ? {}
-          : { sourceId: uuid(input.sourceId) }),
+        ...(replace
+          ? {
+              sourceId: uuid(input.sourceId),
+              expectedVersionId: uuid(input.expectedVersionId),
+            }
+          : { operationId: uuid(input.operationId) }),
         ...(input.conversationId === undefined
           ? {}
           : { conversationId: uuid(input.conversationId) }),

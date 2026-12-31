@@ -2,7 +2,7 @@ import { expect, test } from '../../../support/playwright/test'
 import type { OfflineResumeRecord } from '@/modules/resume/adapters/indexeddb/storage/database'
 import { setupNetwork } from '../../../support/playwright/network'
 
-test('本地名称、版本与存在性走索引，仅缺少日期的旧记录读正文', async ({
+test('本地名称和版本走索引，旧稿按需读正文，改名在写事务里检查原稿', async ({
   page,
   baseURL,
 }) => {
@@ -10,7 +10,8 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
   await page.goto('/tests/browser/fixtures/options/options.html')
 
   const result = await page.evaluate(async () => {
-    const dir = '/src/modules/resume/adapters/indexeddb'
+    const src = '/src/modules/resume'
+    const dir = src + '/adapters/indexeddb'
 
     const { getDB } = (await import(
       dir + '/storage/database.ts'
@@ -54,9 +55,15 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
     const name = await read('local-21', ['display_name', 'resume_id'])
     const old = await read('local-0', ['updated_at'])
 
-    const missing = await read('local-missing', ['resume_id']).catch(
-      (e) => e.code,
-    )
+    const { updateAccessibleResumeMeta } = (await import(
+      src + '/flows/access.ts'
+    )) as typeof import('@/modules/resume/flows/access')
+
+    const missing = await updateAccessibleResumeMeta(
+      'local-missing',
+      { display_name: '改名' },
+      { display_name: '原名' },
+    ).catch((e) => e.code)
 
     const { getOfflineResumeOptions } = (await import(
       dir + '/options.ts'
@@ -107,7 +114,7 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
 
   expect(result.old && result.body).toBe(true)
   expect(result.missing).toBe('RESUME_NOT_FOUND')
-  expect(result.reads).toEqual(['local-0', 'local-0'])
+  expect(result.reads).toEqual(['local-0', 'local-missing', 'local-0'])
 })
 
 test('本地库同批搜索顺序扫描名称和描述各一次，写入失效后重新读取', async ({

@@ -1,22 +1,11 @@
-import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import { beforeEach, it, expect, vi } from 'vitest'
 import { readExperienceContent as read } from '@/modules/experience/flows/read-content'
 
-const { store, listeners } = vi.hoisted(() => {
-  const store = { revision: 1, read: vi.fn(), original: vi.fn() }
-  const listeners = new Set<(state: typeof store) => void>()
-
-  return { store, listeners }
-})
+const store = vi.hoisted(() => ({ read: vi.fn(), original: vi.fn() }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: {
-    getState: () => store,
-    subscribe: (listener: (state: typeof store) => void) => {
-      listeners.add(listener)
-
-      return () => listeners.delete(listener)
-    },
-  },
+  readExperience: store.read,
+  downloadExperienceOriginal: store.original,
 }))
 
 const target = { sourceId: 'cv' }
@@ -33,10 +22,6 @@ beforeEach(() => {
   vi.resetAllMocks()
   store.read.mockImplementation(async (_id, _v, offset) => page(offset))
   store.original.mockResolvedValue(new Blob(['甲\n\n乙\n\n丙']))
-})
-
-afterEach(() => {
-  expect(listeners.size).toBe(0)
 })
 
 it('全文固定首次返回的版本，最多并发三页，保留原文顺序', async () => {
@@ -133,7 +118,7 @@ it('共享原件解析，一个读者取消不影响另一个，失效段落必�
   expect(bytes).toHaveBeenCalledOnce()
 })
 
-it('其他资料变化不影响已选版本的在途解析，结果仍可复用', async () => {
+it('同一原件完成解析后复用结果', async () => {
   store.read.mockResolvedValue(page(0, 0))
 
   const blob: Blob = await store.original()
@@ -141,13 +126,10 @@ it('其他资料变化不影响已选版本的在途解析，结果仍可复用'
   const bytes = vi
     .spyOn(blob, 'arrayBuffer')
     .mockImplementationOnce(async () => {
-      listeners.forEach((fn) => fn({ ...store, revision: 2 }))
-
       return new TextEncoder().encode('甲\n\n乙\n\n丙').buffer
     })
 
   expect((await read(target)).blocks).toHaveLength(3)
-  await vi.waitFor(() => expect(listeners.size).toBe(0), { interval: 1 })
   expect((await read(target)).blocks).toHaveLength(3)
   expect(bytes).toHaveBeenCalledOnce()
 })

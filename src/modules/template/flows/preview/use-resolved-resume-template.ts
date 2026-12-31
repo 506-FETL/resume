@@ -11,12 +11,8 @@ import {
   TemplateResolutionError,
 } from '@/modules/template/domain/definition-schema'
 
-const noImages = new Map<string, string>()
-
 async function loadImages(assets: TemplateDefinition['assets']) {
-  const urls = new Map<string, string>()
-
-  await Promise.all(
+  const loaded = await Promise.all(
     assets.map(async (asset) => {
       const image = new Image()
 
@@ -24,30 +20,31 @@ async function loadImages(assets: TemplateDefinition['assets']) {
 
       try {
         await image.decode()
-        urls.set(asset.id, image.src)
+
+        return asset
       } catch {
         if (asset.required)
           throw new TemplateResolutionError(
             'LOAD_FAILED',
             '模板必需图片加载失败，请重试',
           )
+
+        return null
       }
     }),
   )
 
-  return urls
+  return loaded.filter((asset) => asset !== null)
 }
 
 export function useResolvedResumeTemplate({
   binding,
   definition,
   enabled = true,
-  assetUrls: suppliedAssetUrls,
 }: {
   binding?: unknown
   definition?: TemplateDefinition | null
   enabled?: boolean
-  assetUrls?: ReadonlyMap<string, string>
 }) {
   const request = useMemo(() => {
     if (!enabled || definition) return {}
@@ -66,11 +63,8 @@ export function useResolvedResumeTemplate({
 
   const readyDefinition = enabled ? (definition ?? data ?? null) : null
 
-  // 每份文档在进入分页之前加载一次；测量、展示与打印副本共用同一 URL 映射。
-  const images =
-    !suppliedAssetUrls && readyDefinition?.assets.length
-      ? readyDefinition
-      : null
+  // 预览、测量和打印共用同一发布版本的解码结果。
+  const images = readyDefinition?.assets.length ? readyDefinition : null
 
   const {
     data: loaded,
@@ -86,18 +80,28 @@ export function useResolvedResumeTemplate({
     workspaceQueryClient,
   )
 
-  const assetUrls = suppliedAssetUrls ?? (images ? loaded : noImages)
-
   const resource = useMemo<ResourceState<TemplateDefinition>>(() => {
     if (!enabled) return { status: 'idle' }
     if (request.error || error)
       return { status: 'error', error: request.error ?? asTemplateError(error) }
     if (assetError)
       return { status: 'error', error: asTemplateError(assetError) }
-    if (!readyDefinition || !assetUrls) return { status: 'loading' }
+    if (!readyDefinition || (images && !loaded)) return { status: 'loading' }
+
+    // 只在可选图片失败时裁剪本次渲染的素材，保留缓存中的完整定义。
+    if (loaded && loaded.length !== readyDefinition.assets.length)
+      return { status: 'ready', data: { ...readyDefinition, assets: loaded } }
 
     return { status: 'ready', data: readyDefinition }
-  }, [enabled, request.error, error, readyDefinition, assetUrls, assetError])
+  }, [
+    enabled,
+    request.error,
+    error,
+    readyDefinition,
+    images,
+    loaded,
+    assetError,
+  ])
 
   const retry = useCallback(async () => {
     if (images) await retryAssets()
@@ -106,7 +110,6 @@ export function useResolvedResumeTemplate({
 
   return {
     resource,
-    assetUrls: assetUrls ?? noImages,
     retry: request.ref || readyDefinition ? retry : undefined,
   }
 }

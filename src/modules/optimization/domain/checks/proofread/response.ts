@@ -1,44 +1,8 @@
 import { findCheckTerms } from '../terms'
 import { checkIssueSignature } from '../targets'
 import type { CheckSnapshot, CheckTarget, ResumeCheckIssue } from '../types'
-import type { ModelIssue, ProofreadCategory } from './contract'
-import {
-  CATEGORIES,
-  invalidResult,
-  isRecord,
-  MAX_ISSUES,
-  MAX_TARGETS,
-} from './contract'
+import { modelIssue, proofreadResult, MAX_TARGETS } from './contract'
 import { validCorrection } from './correction'
-
-function readModelIssue(value: unknown): ModelIssue | null {
-  const keys = [
-    'section',
-    'path',
-    'quote',
-    'replacement',
-    'category',
-    'confidence',
-  ]
-
-  if (
-    !isRecord(value) ||
-    Object.keys(value).length !== keys.length ||
-    keys.some((key) => !(key in value)) ||
-    ['section', 'path', 'quote', 'replacement', 'category'].some(
-      (key) => typeof value[key] !== 'string',
-    ) ||
-    !CATEGORIES.includes(value.category as ProofreadCategory) ||
-    typeof value.confidence !== 'number' ||
-    !Number.isFinite(value.confidence) ||
-    value.confidence < 0 ||
-    value.confidence > 1
-  ) {
-    return null
-  }
-
-  return value as unknown as ModelIssue
-}
 
 /** 严格解析模型返回，不修复畸形 JSON，也不把不可信输出转换成“没有问题”。 */
 export function validateProofreadResponse(
@@ -54,23 +18,17 @@ export function validateProofreadResponse(
     throw new Error('AI 校对未返回完整的有效结果，请重试')
   }
 
-  if (
-    !isRecord(parsed) ||
-    Object.keys(parsed).length !== 1 ||
-    !Array.isArray(parsed.issues) ||
-    parsed.issues.length > MAX_ISSUES
-  ) {
-    invalidResult()
-  }
+  const result = proofreadResult.safeParse(parsed)
+
+  if (!result.success) throw new Error('AI 校对结果无法与原文安全对应，请重试')
 
   const groups = new Map<string, ResumeCheckIssue>()
   let targetCount = 0
 
-  for (const value of parsed.issues) {
-    const issue = readModelIssue(value)
+  for (const value of result.data.issues) {
+    const { data: issue } = modelIssue.safeParse(value)
 
-    if (!issue || issue.confidence < 0.95 || !validCorrection(issue, fields))
-      continue
+    if (!issue || !validCorrection(issue, fields)) continue
 
     const field = fields.find(
       (candidate) =>

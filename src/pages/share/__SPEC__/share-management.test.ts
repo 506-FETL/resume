@@ -16,7 +16,6 @@ const empty = {
     hasResumes: false,
     overview: { total: 0, active: 0, views: 0 },
     counts: { all: 0, active: 0, inactive: 0, expired: 0, archived: 0 },
-    nextExpiry: null,
   },
 }
 

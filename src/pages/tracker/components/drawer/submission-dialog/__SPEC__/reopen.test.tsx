@@ -1,5 +1,15 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  renderHook,
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+} from '@testing-library/react'
+import { StrictMode } from 'react'
+import { SubmissionForm } from '..'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import user, { type SupabaseUser } from '@/modules/identity/store'
 import type {
@@ -39,15 +49,38 @@ const recordSubmission =
   vi.fn<ReturnType<typeof store.getState>['recordSubmission']>()
 
 function open(props: SubmissionTarget) {
-  return renderHook(() => useSubmissionForm({ ...props, onClose: vi.fn() }))
+  return renderHook(() => useSubmissionForm(props))
 }
+
+it('投递弹窗只在用户关闭后结束请求，焦点回到打开按钮', async () => {
+  const onClose = vi.fn()
+  const { getByRole } = render(<button>记录</button>)
+  const opener = getByRole('button')
+
+  opener.focus()
+
+  render(
+    <StrictMode>
+      <SubmissionForm {...target} opener={opener} onClose={onClose} />
+    </StrictMode>,
+  )
+
+  const cancel = await screen.findByRole('button', { name: '取消' })
+
+  expect(onClose).not.toHaveBeenCalled()
+  fireEvent.click(cancel)
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  expect(opener).toHaveFocus()
+})
 
 beforeEach(() => {
   vi.resetAllMocks()
   user.getState().setCurrentUser({ id: 'account' } as SupabaseUser)
 
+  const jobs = [job('a'), job('b')]
+
   store.setState({
-    jobs: [job('a'), job('b')],
+    findJob: (id) => jobs.find((item) => item.id === id),
     recordSubmission,
     refreshSubmissionJob: vi.fn(async () => {}),
   })

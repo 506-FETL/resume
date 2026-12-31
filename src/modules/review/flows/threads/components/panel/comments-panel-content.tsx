@@ -5,6 +5,7 @@ import type { CommentPermissions } from '@/modules/review/contracts/threads'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -82,7 +83,8 @@ export default function CommentsPanelContent({
   keyboardAwareReply: boolean
 }) {
   const [filter, setFilter] = useState<CommentThreadFilter>('open')
-  const { panelHeaderContent } = useResumeCommentContext()
+  const { panelHeaderContent, loadError } = useResumeCommentContext()
+  const ready = useResumeCommentStore((state) => !!state.scope)
   const actions = useCommentActions()
 
   const threads = useResumeCommentStore(useShallow((state) => state.threads()))
@@ -115,11 +117,6 @@ export default function CommentsPanelContent({
   const activeThread = activeThreadId
     ? threads.find((thread) => thread.id === activeThreadId)
     : null
-
-  const selectThread = (threadId: string) => {
-    setActiveThread(threadId)
-    actions.markThreadRead(threadId).catch(backgroundFailure.save)
-  }
 
   if (activeThread) {
     return (
@@ -187,13 +184,33 @@ export default function CommentsPanelContent({
           </div>
         ) : null}
         {panelHeaderContent}
+        {loadError && accessState !== 'unavailable' ? (
+          <div
+            role='alert'
+            className='mt-2 flex items-center justify-between gap-2 text-xs text-destructive'
+          >
+            {loadError}
+            <Button
+              size='xs'
+              variant='ghost'
+              onClick={() =>
+                actions.refreshThreads().catch(backgroundFailure.request)
+              }
+            >
+              重试
+            </Button>
+          </div>
+        ) : null}
         {!creationSnapshot && actions.errorMessage ? (
           <p role='alert' className='mt-2 text-xs text-destructive'>
             {actions.errorMessage}
           </p>
         ) : null}
       </header>
-      {creationSnapshot ? (
+      {!ready && !loadError && accessState !== 'unavailable' ? (
+        <ContentSkeleton label='正在加载评论' />
+      ) : null}
+      {!ready ? null : creationSnapshot ? (
         <div className='min-h-0 flex-1 overflow-y-auto p-4'>
           <p className='mb-3 border-l-2 border-amber-300 pl-3 text-sm text-muted-foreground'>
             {creationSnapshot.selection.exactQuote}
@@ -252,7 +269,7 @@ export default function CommentsPanelContent({
               filter={filter}
               permissions={permissions}
               unreadThreadIds={unreadThreadIds}
-              onSelect={selectThread}
+              onSelect={actions.selectThread}
             />
           </div>
         </>

@@ -68,6 +68,7 @@ export default function AddJobDrawer({
 
   const fields = (
     <AddJobForm
+      submitting={submitting}
       formData={formData}
       onChange={handleChange}
       onCompanyChange={handleCompanyChange}

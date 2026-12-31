@@ -1,6 +1,6 @@
 # 95. 简历库第二阶段 11 项修复与复验（2026-12-27）
 
-[原始复现](2026-12-27-library-cohesion-recheck.md) · [规格](../archive/superpowers/2026-Q4/specs/2026-12-27-library-cohesion-resolution-design.md) · [实施记录](../archive/superpowers/2026-Q4/plans/2026-12-27-library-cohesion-resolution.md) · [测试清单、变更摘要和实际读回](../archive/superpowers/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)
+[原始复现](2026-12-27-library-cohesion-recheck.md) · [规格](../archive/2026-Q4/specs/2026-12-27-library-cohesion-resolution-design.md) · [实施记录](../archive/2026-Q4/plans/2026-12-27-library-cohesion-resolution.md) · [测试清单、变更摘要和实际读回](../archive/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)
 
 **11 项均已修复，固定版本的全量回归已通过。第二阶段仍待用户审查。** 维护题从 6 处改到 4 处，但两人定位合计 35 文件次，未达到严格低于 35 的目标。遵照后台验收要求，日常 Dia 未复测。没有推进其他模块。
 
@@ -29,9 +29,9 @@
 在原 11 项中继续追踪入口和写入结果。新发现的路径都先有失败用例，再修复并重跑。相关 15 个文件共 256 项通过，包含下列补充检查。
 
 - **旧稿派生。** [本机写入](../../src/modules/resume/adapters/indexeddb/variants.ts)只处理本次改写的栏目。两键原来同为甲，改成乙后父子稿从只传成功一份变成两份均成功。原稿和无关旧键不变。两键原来已有分歧则保留原文并拒绝上传。[派生与迁移测试](../../src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts)还核对了证据。
-- **清理中的原稿。** 主卡片和[子稿上的来源链接](../../src/pages/resume/components/resume-card/variant-details/index.tsx)都可能指向正在清理的本机稿。[单份回执](../../src/flows/resume/offline-transfer/sync.ts)到达后立即让当前页、候选、待处理列表和刷新前的来源缓存失效。已退场的旧入口不能覆盖新选择。[卡片测试](../../src/pages/resume/components/resume-card/__SPEC__/card.test.tsx)与[同步测试](../../tests/integration/library/sync.test.ts)覆盖原稿在当前页和页外两种情况。
-- **任务归属与读回。** 一个窗口恢复失败副本时，另一个窗口用相同岗位新建，不能接管或取消它。[任务回执](../../src/flows/optimization/variants.ts)在草稿写入、改写完成或失败标记落库后通知列表更新，解析失败、逐字输出、旧账户回执不反复刷新。[生成测试](../../src/store/jd-variant/__SPEC__/generation.test.ts)核对调用顺序，另以真实 IndexedDB 预热候选与待办后复查。
-- **搜索的末页。** 搜索索引和当前页可能来自不同时间。[重新计数](../../src/store/resume-library/library/load-cache.ts)遇到本机或来源不明的矛盾时一并失效共享索引、分组和基础页，纯云端命中仅重取当前查询。在原 11 份、现 10 份的混合账户试验中，自动修正多读一次全库计数。正常路径没有逐页全读。手动重试再遇矛盾仍有上限。[刷新测试](../../tests/integration/library/refresh.test.tsx)还核对了清空搜索后总数为 10，界面没有多出一页。
+- **清理中的原稿。** 主卡片和[子稿上的来源链接](../../src/pages/resume/components/resume-card/variant-details/index.tsx)都可能指向正在清理的本机稿。[单份回执](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/offline-transfer/sync.ts)到达后立即让当前页、候选、待处理列表和刷新前的来源缓存失效。已退场的旧入口不能覆盖新选择。[卡片测试](../../src/pages/resume/components/resume-card/__SPEC__/card.test.tsx)与[同步测试](../../tests/integration/library/sync.test.ts)覆盖原稿在当前页和页外两种情况。
+- **任务归属与读回。** 一个窗口恢复失败副本时，另一个窗口用相同岗位新建，不能接管或取消它。[任务回执](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/optimization/variants.ts)在草稿写入、改写完成或失败标记落库后通知列表更新，解析失败、逐字输出、旧账户回执不反复刷新。[生成测试](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/jd-variant/__SPEC__/generation.test.ts)核对调用顺序，另以真实 IndexedDB 预热候选与待办后复查。
+- **搜索的末页。** 搜索索引和当前页可能来自不同时间。[重新计数](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/library/load-cache.ts)遇到本机或来源不明的矛盾时一并失效共享索引、分组和基础页，纯云端命中仅重取当前查询。在原 11 份、现 10 份的混合账户试验中，自动修正多读一次全库计数。正常路径没有逐页全读。手动重试再遇矛盾仍有上限。[刷新测试](../../tests/integration/library/refresh.test.tsx)还核对了清空搜索后总数为 10，界面没有多出一页。
 
 ## 服务端写入和读回
 
@@ -42,15 +42,15 @@
 
 ## 维护成本复核
 
-沿用[原题与统计口径](../archive/superpowers/2026-Q4/plans/2026-12-26-library-cohesion.md#51-同题源码走查)。最后一次修复后由两名未参与设计和实施的阅读者独立从生产源码搜索，事前不给路径、旧答案或目标值。每题内按文件去重，跨题重读重计。走查只定位改动，实际产品排序和提示保持原状。
+沿用[原题与统计口径](../archive/2026-Q4/plans/2026-12-26-library-cohesion.md#51-同题源码走查)。最后一次修复后由两名未参与设计和实施的阅读者独立从生产源码搜索，事前不给路径、旧答案或目标值。每题内按文件去重，跨题重读重计。走查只定位改动，实际产品排序和提示保持原状。
 
-| 维护任务                       | 第一阶段两人合计 | 上轮收尾两人合计 | 本轮两位分别阅读 | 本轮合计 | 拟改的唯一位置                                                            |
-| ------------------------------ | ---------------: | ---------------: | ---------------: | -------: | ------------------------------------------------------------------------- |
-| A 刷新中保留创建引导           |               12 |               10 |             3、4 |        7 | [已确认整库为空的判断](../../src/store/resume-library/selection/empty.ts) |
-| B 两个岗位入口改关联失败提示   |               10 |                4 |             4、4 |        8 | [岗位准备的失败分支](../../src/pages/resume/hooks/use-job-preparation.ts) |
-| C 三种未分页读取统一改排列顺序 |                7 |                7 |             5、8 |       13 | [两侧合并](../../src/store/resume-library/listing/resume-list.ts)         |
-| D 改已上传但清理未确认的提示   |                6 |                6 |             3、4 |        7 | [同步任务的回执解释](../../src/flows/resume/offline-transfer/sync.ts)     |
-| 合计                           |               35 |               27 |           15、20 |       35 | 4 个业务位置                                                              |
+| 维护任务                       | 第一阶段两人合计 | 上轮收尾两人合计 | 本轮两位分别阅读 | 本轮合计 | 拟改的唯一位置                                                                                                                                       |
+| ------------------------------ | ---------------: | ---------------: | ---------------: | -------: | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A 刷新中保留创建引导           |               12 |               10 |             3、4 |        7 | [已确认整库为空的判断](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/selection/empty.ts) |
+| B 两个岗位入口改关联失败提示   |               10 |                4 |             4、4 |        8 | [岗位准备的失败分支](../../src/pages/resume/hooks/use-job-preparation.ts)                                                                            |
+| C 三种未分页读取统一改排列顺序 |                7 |                7 |             5、8 |       13 | [两侧合并](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/listing/resume-list.ts)         |
+| D 改已上传但清理未确认的提示   |                6 |                6 |             3、4 |        7 | [同步任务的回执解释](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/offline-transfer/sync.ts)     |
+| 合计                           |               35 |               27 |           15、20 |       35 | 4 个业务位置                                                                                                                                         |
 
 **修改范围达标。** 每题各改一份业务文件和一条业务规则，纯接线、类型同步和架构规则改动都是 0。四题合计从第一阶段的 6 处降到 4 处，与上轮收尾相同。
 
@@ -58,11 +58,11 @@
 
 **记录读数的波动。** 最后四处补修前另两人分别读了 35、16 次，合计 51 次，按题为 12、14、13、12。第一人还读了预览、菜单等旁支，首题搜索意外返回两份测试的三行文案，纠正后未用作答。各轮的搜索范围存在差异，不能把 51 到 35 当成修改带来的提速，也不能推算人时。已在[架构文档](../architecture.md)按操作列出判断位置和读回条件。文档导航收益单列，未用于源码题计分。
 
-**一次性成本。** 对照复审前快照，47 份生产源码变更，其中页面 9、流程 8、状态 10、领域模块 20。共新增一份旧字段处理实现，测试及辅助文件变更 19 份，其中新增 2 份。没有移动目录、撤销测试、改数据库迁移或放宽导入治理。跨越简历库目录的修改涉及已获准修复的共享岗位入口、旧字段、本机与云端数据接口、岗位副本及相应契约。原规格的库外零变更条件本轮不成立。架构扫描中涉及多个领域的运行时宿主从 85 增至 87。一处是[任务](../../src/flows/optimization/variants.ts)使用公开的账户标识和代次，另一处是[结果弹窗](../../src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx)识别本机稿。未在别处增加转发来隐藏依赖。
+**一次性成本。** 对照复审前快照，47 份生产源码变更，其中页面 9、流程 8、状态 10、领域模块 20。共新增一份旧字段处理实现，测试及辅助文件变更 19 份，其中新增 2 份。没有移动目录、撤销测试、改数据库迁移或放宽导入治理。跨越简历库目录的修改涉及已获准修复的共享岗位入口、旧字段、本机与云端数据接口、岗位副本及相应契约。原规格的库外零变更条件本轮不成立。架构扫描中涉及多个领域的运行时宿主从 85 增至 87。一处是[任务](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/optimization/variants.ts)使用公开的账户标识和代次，另一处是[结果弹窗](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx)识别本机稿。未在别处增加转发来隐藏依赖。
 
 ## 两次走查的路径
 
-以下名称省略目录与扩展名，逐项路径和搜索词随[数据记录](../archive/superpowers/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)保存。
+以下名称省略目录与扩展名，逐项路径和搜索词随[数据记录](../archive/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)保存。
 
 - A 共用空库条件只在无输入、无查询、全部分类、列表已加载且无错时成立。刷新中还要求计数明确为零。首开只服务允许展示引导的匿名访问，正式页允许身份已经匹配的登录用户。两人都核对了首开、正式页和空库条件，第二人还看了结果区。
 - B 卡片、结果区、页面、岗位准备共四处。执行时核对原绑定和上笔回执，只有同账户、同队列、原上下文未变的结果可以回写。只有最新编辑能跳转。兜底提示不覆盖已有异常消息和编辑器打开失败的提示。
@@ -80,7 +80,7 @@
 | 数据与服务   |                           PostgreSQL 17 空库 29 项，135 项迁移回放通过 | 本机权限与读回另见上文。部署脚本 35 项，Deno 检查和打包 9 个函数、12 项测试通过                              |
 | 操作与焦点   | 4 个宽度各 3 种触控操作、4 次退出中重开、两版各 3 种按下与释放时序通过 | 390、767、768、1440 像素。创建、导入、取消，导入启用减少动效。同步弹窗退出中重新打开，关闭后回焦，未发生上传 |
 
-按路径和标题逐项对比。单元及集成测试 2,297 → 2,396，101 条新标题中有 2 条来自旧例扩展。[岗位选稿](../../src/flows/resume/creation/__SPEC__/review.test.tsx)保留生成中稿过滤与缺描述分支，增加失败副本过滤。[派生稿](../../src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts)保留原稿、重试和上传证据断言，增加旧键与分歧核对。浏览器 242 → 243，生产冒烟 141 → 141，两类原用例名称均保留。不同套件的数字不相加。
+按路径和标题逐项对比。单元及集成测试 2,297 → 2,396，101 条新标题中有 2 条来自旧例扩展。[岗位选稿](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/creation/__SPEC__/review.test.tsx)保留生成中稿过滤与缺描述分支，增加失败副本过滤。[派生稿](../../src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts)保留原稿、重试和上传证据断言，增加旧键与分歧核对。浏览器 242 → 243，生产冒烟 141 → 141，两类原用例名称均保留。不同套件的数字不相加。
 
 开发中的一次检查发现测试变量重名，修正后通过。修改源码期间的一轮 Chromium 有 6 项失败、237 项通过，涉及编辑器、选稿与备份。继续复审发现原稿链接等遗漏后中止了未完成的重跑和中间包计时。最终在固定版本从头运行，6 项旧失败均逐条匹配到通过记录，未调低阈值。最后比对 2,743 份源码及测试文件的摘要和文件集合。
 
@@ -93,7 +93,7 @@
 | 简历库 390 像素  | 36 → 36 | 1,016,864 → 1,022,368 |   +5,504 | 36 个，1,025,000 字节 |
 | 简历库 1440 像素 | 40 → 40 | 1,100,480 → 1,105,984 |   +5,504 | 52 个，1,120,000 字节 |
 
-两个宽度均符合原预算。手机脚本数已到上限，解码体积余量为 2,632 字节。下表单位为毫秒，修复前后各列为各自中位数。“配对差”先在同一对内相减，再取中位数。完整的[逐次配对](../archive/superpowers/2026-Q4/assets/2026-12-27-library-cohesion-resolution.csv)和[原始采样](../archive/superpowers/2026-Q4/assets/2026-12-27-library-cohesion-resolution.jsonl.gz)保留慢样本，大正文单列在[数据记录](../archive/superpowers/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)。
+两个宽度均符合原预算。手机脚本数已到上限，解码体积余量为 2,632 字节。下表单位为毫秒，修复前后各列为各自中位数。“配对差”先在同一对内相减，再取中位数。完整的[逐次配对](../archive/2026-Q4/assets/2026-12-27-library-cohesion-resolution.csv)和[原始采样](../archive/2026-Q4/assets/2026-12-27-library-cohesion-resolution.jsonl.gz)保留慢样本，大正文单列在[数据记录](../archive/2026-Q4/assets/2026-12-27-library-cohesion-resolution.json)。
 
 | 操作                 | 11 项修复前 | 本轮修复后 | 配对差中位数 | 变慢对数 |  两版最慢样本 |
 | -------------------- | ----------: | ---------: | -----------: | -------: | ------------: |

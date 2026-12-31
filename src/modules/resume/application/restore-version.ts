@@ -72,8 +72,6 @@ export async function restoreVersion(
   const { ownerId, operationId, resumeId, targetVersion, currentUpdatedAt } =
     input
 
-  assertCurrent()
-
   const target = await ports.readFrozenVersion(
     ownerId,
     resumeId,

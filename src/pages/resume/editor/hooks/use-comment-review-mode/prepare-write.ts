@@ -1,3 +1,4 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { useCallback } from 'react'
 import { assertWorkingDocumentCommentsReady } from '@/modules/review/flows/sync/subscriptions'
@@ -7,6 +8,8 @@ import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 export function usePrepareWorkingCommentWrite(resumeId: string | null) {
   return useCallback(async () => {
     if (!resumeId) throw new Error('离线简历不能评论')
+
+    currentRichTextSession(resumeId)?.flush()
 
     const before = useResumeStore.getState()
 

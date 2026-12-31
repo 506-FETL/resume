@@ -21,7 +21,6 @@ const db = vi.hoisted(() => ({
   getAtsFromUserId: vi.fn(),
   listResumeHistoryVersionSummaries: vi.fn(),
   createNewResume: vi.fn(),
-  findPreparedCloudResume: vi.fn(),
 }))
 
 const access = vi.hoisted(() => ({
@@ -52,7 +51,6 @@ vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   ...access,
 }))
 
-vi.mock('@/modules/resume/adapters/supabase/create-snapshot', () => db)
 vi.mock('@/modules/template/application/resume-history', () => db)
 vi.mock('@/modules/resume/adapters/supabase/deletion', () => access)
 
@@ -248,20 +246,18 @@ test('打开简历绑定指定会话，删除当前简历后清理编辑目标',
   expect(app.clearCurrentResume).toHaveBeenCalledOnce()
 })
 
-test('读取简历失败或编号不符时不发起删除确认', async () => {
+test('读取简历失败时不发起删除确认', async () => {
   const decide = vi.fn()
 
   setConfirmHandler(decide)
 
-  access.getAccessibleResumeMetadata
-    .mockRejectedValueOnce(new Error('读取失败'))
-    .mockResolvedValueOnce({ ...resume, resume_id: 'other' })
+  access.getAccessibleResumeMetadata.mockRejectedValueOnce(
+    new Error('读取失败'),
+  )
 
-  for (const error of ['读取失败', '无法核对简历编号']) {
-    expect(await run('delete_resume', { resumeId: 'r' })).toMatchObject({
-      error: expect.stringContaining(error),
-    })
-  }
+  expect(await run('delete_resume', { resumeId: 'r' })).toMatchObject({
+    error: '读取失败',
+  })
 
   expect(access.readResumeDeletionImpact).not.toHaveBeenCalled()
   expect(decide).not.toHaveBeenCalled()
@@ -349,7 +345,7 @@ test('创建时仅接受已知非空模块，按原账号写入，未知模板�
     },
   )
 
-  expect(app.setCurrentResume).toHaveBeenCalledWith('new', 'default')
+  expect(app.setCurrentResume).toHaveBeenCalledWith('new')
 
   expect(db.createNewResume).toHaveBeenCalledOnce()
 })
@@ -407,6 +403,73 @@ test('按目标简历最新正文合并字段，拒绝照片、无效模块与�
   })
 
   expect(app.record).toHaveBeenCalledOnce()
+})
+
+test('读取旧版条目时提供与改写相同的编号，支持直接修改', async () => {
+  const hobbies = { description: '', hobbies: [{ name: '摄影', hidden: true }] }
+
+  access.getAccessibleResumeById.mockResolvedValueOnce({ ...resume, hobbies })
+  access.getAccessibleResumeSection.mockResolvedValueOnce({ hobbies })
+
+  const detail = (await run('get_resume_detail', { resumeId: 'r' })) as {
+    hobbies: { hobbies: [{ entryId: string }] }
+  }
+
+  const id = detail.hobbies.hobbies[0].entryId
+
+  expect(id).toBeTruthy()
+
+  const result = await run('update_current_resume_field', {
+    sectionKey: 'hobbies',
+    value: { hobbies: [{ entryId: id, name: '户外摄影' }] },
+  })
+
+  expect(result).toMatchObject({
+    ok: true,
+    after: { hobbies: [{ entryId: id, hidden: true, name: '户外摄影' }] },
+  })
+})
+
+test('助手改写列表保留原条目和隐藏状态，仅给新增项分配编号', async () => {
+  const prior = {
+    description: '',
+    hobbies: [
+      { entryId: 'private', name: '摄影', hidden: true },
+      { entryId: 'public', name: '旅行' },
+    ],
+  }
+
+  access.getAccessibleResumeSection.mockResolvedValue({ hobbies: prior })
+
+  const update = (hobbies: unknown[]) =>
+    run('update_current_resume_field', {
+      sectionKey: 'hobbies',
+      value: { hobbies },
+    })
+
+  expect(await update([{ name: '街头摄影' }, { name: '旅行' }])).toHaveProperty(
+    'error',
+  )
+
+  expect(app.write).not.toHaveBeenCalled()
+
+  await update([
+    prior.hobbies[1],
+    { entryId: 'private', name: '街头摄影' },
+    { name: '跑步' },
+  ])
+
+  expect(app.write).toHaveBeenCalledWith('r', 'hobbies', {
+    expected: prior,
+    next: {
+      description: '',
+      hobbies: [
+        prior.hobbies[1],
+        { entryId: 'private', name: '街头摄影', hidden: true },
+        { entryId: expect.any(String), name: '跑步' },
+      ],
+    },
+  })
 })
 
 test('历史版本保存记录基线和摘要，恢复可选择是否自动备份', async () => {
@@ -478,18 +541,17 @@ test('历史版本保存记录基线和摘要，恢复可选择是否自动备�
 })
 
 test('拒绝删除属于其他账户的历史版本', async () => {
-  db.readHistoryDeletionSummary.mockResolvedValueOnce({ ownerId: 'other' })
+  db.readHistoryDeletionSummary.mockRejectedValueOnce(
+    new Error('未找到该历史版本'),
+  )
 
   const decide = vi.fn()
 
   setConfirmHandler(decide)
 
-  expect(
-    await getTool('delete_resume_version')!.execute(
-      { versionId: 2 },
-      { target },
-    ),
-  ).toMatchObject({ error: expect.stringContaining('不属于当前账号') })
+  await expect(
+    getTool('delete_resume_version')!.execute({ versionId: 2 }, { target }),
+  ).rejects.toThrow('未找到该历史版本')
 
   expect(decide).not.toHaveBeenCalled()
   expect(db.deleteResumeHistoryVersion).not.toHaveBeenCalled()
@@ -538,11 +600,11 @@ test.each([
 
 test('账号资料、评估记录、派生树、模板与历史只返回所请求的数据', async () => {
   app.profile
-    .mockResolvedValueOnce(null)
-    .mockRejectedValueOnce(Error('网络异常'))
+    .mockResolvedValueOnce({ full_name: '示例' })
+    .mockRejectedValueOnce(Error('内部详情'))
 
-  expect(await run('get_user_profile')).toHaveProperty('message')
-  expect(await run('get_user_profile')).toHaveProperty('error')
+  expect(await run('get_user_profile')).toEqual({ full_name: '示例' })
+  expect(await run('get_user_profile')).toEqual({ error: '读取用户资料失败' })
   expect(await run('get_current_time')).toHaveProperty('now')
 
   db.getAtsFromUserId
@@ -628,8 +690,6 @@ test('确定的创建错误原样返回，下一次独立确认使用新编号',
   await expect(run('create_resume', args)).rejects.toThrow('默认模板无法加载')
 
   const id = db.createNewResume.mock.calls[0][3].operationId
-
-  expect(db.findPreparedCloudResume).not.toHaveBeenCalled()
 
   db.createNewResume.mockResolvedValueOnce({ resume_id: 'another' })
   await run('create_resume', args)

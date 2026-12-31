@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { preloadTrackerView } from './lib/preload-view'
-import { memo, useState, useEffect, useMemo, useRef } from 'react'
+import { memo, useState, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
@@ -33,12 +33,11 @@ import {
   TrackerPagesContext,
 } from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
-import { useTrackerRules } from './utils/current'
 import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 function TrackerContent() {
   const {
-    jobs,
+    jobs: visibleJobs,
     loading,
     error,
     isInitialized,
@@ -60,7 +59,7 @@ function TrackerContent() {
       filterStatus: state.filterStatus,
       metricFilter: state.metricFilter,
       searchKeyword: state.searchKeyword,
-      filterCompanyId: state.filterCompanyId,
+      filterCompanyId: state.filterCompany?.id,
       focusedOnly: state.focusedOnly,
     })),
   )
@@ -130,32 +129,6 @@ function TrackerContent() {
   const ListView = isMobile ? MobileList : DesktopList
   const busy = !isInitialized && (loading || !error)
   const showRefreshing = useDelayedBusy(isInitialized && loading)
-  const rules = useTrackerRules()
-
-  const visibleJobs = useMemo(
-    () =>
-      rules?.filterJobs(
-        filterCompanyId
-          ? jobs.filter((job) => job.tracker_company_id === filterCompanyId)
-          : jobs,
-        filterStatus,
-        searchKeyword,
-        showArchived,
-        metricFilter,
-        focusedOnly,
-      ) ?? [],
-    [
-      rules,
-      jobs,
-      filterStatus,
-      metricFilter,
-      searchKeyword,
-      showArchived,
-      filterCompanyId,
-      focusedOnly,
-    ],
-  )
-
   const overview = useTrackerOverview()
 
   const noArchives = overview.archivedCount === 0 && !overview.countsError

@@ -60,14 +60,8 @@ export function presentBootstrap(
   payload: unknown,
   scopeRealtime: { topic: string },
 ) {
-  const {
-    scope,
-    version,
-    threads,
-    profiles,
-    lastReadEventSeq,
-    threadReadStates,
-  } = payload as BootstrapPayload
+  const { scope, threads, profiles, lastReadEventSeq, threadReadStates } =
+    payload as BootstrapPayload
 
   return {
     scope: {
@@ -81,16 +75,6 @@ export function presentBootstrap(
       nodeOrder: scope.anchor_document.nodes.map((node) => node.nodeKey),
       projectionReferenceDate: scope.projection_reference_date,
       nextEventSeq: scope.next_event_seq,
-    },
-    version: {
-      versionId: version.id,
-      versionNo: version.version_no,
-      versionName: version.version_name ?? version.milestone_name ?? null,
-      status: version.status,
-      documentHash: version.content_hash ?? '',
-      documentRevision: version.document_revision,
-      projectionReferenceDate: version.projection_reference_date,
-      sharedLinkCount: version.shared_link_count,
     },
     threads: threadsFor(threads as Row[], profiles as Row[]),
     lastReadEventSeq,

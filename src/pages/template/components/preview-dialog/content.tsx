@@ -38,16 +38,12 @@ export default function PreviewContent({
 }) {
   const previewStep = useTemplatePageStore((state) => state.previewStep)
 
-  const selection = useTemplatePageStore(
-    (state) => state.selectedExamples[item.templateId],
-  )
-
   const { selectExample, setPreviewStep, setPreviewOpen } =
     useTemplatePageStore.getState()
 
   const creation = useTemplateCreation(item)
 
-  const selectedExample = selection?.example ?? item.defaultExample
+  const selectedExample = creation.example
 
   const details = previewStep === 'details'
   const currentFormId = useId()
@@ -119,7 +115,6 @@ export default function PreviewContent({
             formId={currentFormId}
             formRef={setForm}
             creation={creation}
-            onCreate={() => creation.create(selectedExample)}
           />
         )}
       </PreviewWorkspace>
@@ -160,7 +155,7 @@ export default function PreviewContent({
             (details && (!formReady || !creation.ready)) ||
             creation.loading ||
             !entry ||
-            !creation.isExampleReady(selectedExample)
+            !creation.exampleReady
           }
           onClick={
             details

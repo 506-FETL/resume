@@ -19,8 +19,8 @@ export const jobsPort = {
   list: listAssistantJobs,
   read: workflowReads.readJobWorkflow,
   summary: getCompanySummaryById,
-  async create(input: CreateJobInput) {
-    const job = await createCompany(input)
+  async create(input: CreateJobInput, id: string) {
+    const job = await createCompany(input, id)
 
     useTrackerStore.getState().prependJob(job)
 

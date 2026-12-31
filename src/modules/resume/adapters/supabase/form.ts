@@ -13,32 +13,33 @@ import supabase from '@/lib/transport/supabase/client'
 import { accountIdentity } from '@/modules/identity/store/account'
 import { RENDER_FIELDS } from '../../contracts/persisted-fields'
 import type { VariantPersistedFields } from '../../contracts/schema/variant/types'
+import { assertCreatedResumeId, mayHaveCommitted } from './write-result'
 
 type OfflineUploadInfo = {
   display_name: string
   description?: string
 } & Partial<VariantPersistedFields>
 
-type SyncUpload = {
+type UploadTarget = {
   resumeId: string
   expectedOwner: string
 }
-
-type AnalysisUpload = { forAnalysis: true; expectedOwner: string }
 
 function uploadFields(
   resumeData: Record<string, unknown>,
   info: OfflineUploadInfo,
   type: ResumeType,
-  owner: string,
-  sync?: SyncUpload,
 ): Record<string, unknown> {
   const fields: Record<string, unknown> = {
     type,
     ...DEFAULT_RESUME_APPEARANCE,
-    user_id: owner,
+    order: DEFAULT_ORDER,
     display_name: info.display_name,
     description: info.description,
+    parent_resume_id: info.parent_resume_id,
+    linked_jd_text: info.linked_jd_text,
+    derived_metadata: info.derived_metadata,
+    derived_status: info.derived_status,
   }
 
   // 旧正文不能覆盖账号、编号和派生关系。
@@ -49,14 +50,6 @@ function uploadFields(
   if (!('template_binding' in fields) && 'templateBinding' in resumeData)
     fields.template_binding = resumeData.templateBinding
 
-  if (sync) {
-    fields.resume_id = sync.resumeId
-    fields.parent_resume_id = info.parent_resume_id
-    fields.linked_jd_text = info.linked_jd_text
-    fields.derived_metadata = info.derived_metadata
-    fields.derived_status = info.derived_status
-  }
-
   return fields
 }
 
@@ -64,66 +57,80 @@ export function uploadOfflineResumeToCloud(
   resumeData: Record<string, unknown>,
   info: OfflineUploadInfo,
   type: ResumeType,
-  options: AnalysisUpload,
+  options: UploadTarget & { forAnalysis: true },
 ): Promise<ResumeLabel & Record<string, unknown>>
 
 export function uploadOfflineResumeToCloud(
   resumeData: Record<string, unknown>,
   info: OfflineUploadInfo,
-  type?: ResumeType,
-  options?: SyncUpload,
+  type: ResumeType,
+  options: UploadTarget,
 ): Promise<{ resume_id: string }>
 
 export async function uploadOfflineResumeToCloud(
   resumeData: Record<string, unknown>,
   info: OfflineUploadInfo,
-  type: ResumeType = 'default',
-  options?: SyncUpload | AnalysisUpload,
+  type: ResumeType,
+  options: UploadTarget & { forAnalysis?: true },
 ) {
-  const sync = options && 'resumeId' in options ? options : undefined
-
-  const returning =
-    options && 'forAnalysis' in options
-      ? ['resume_id', 'display_name', 'updated_at', ...FORM_DATA_KEYS].join(',')
-      : 'resume_id'
+  const returning = options.forAnalysis
+    ? ['resume_id', 'display_name', 'updated_at', ...FORM_DATA_KEYS].join(',')
+    : 'resume_id'
 
   const { userId } = accountIdentity.getState()
 
   if (!userId) throw new Error('用户未登录')
-  if (options && userId !== options.expectedOwner)
+  if (userId !== options.expectedOwner)
     throw new Error('登录状态已改变，请使用发起同步时的账号重试')
 
-  const payload = uploadFields(resumeData, info, type, userId, sync)
+  return insertResume<ResumeLabel & Record<string, unknown>>(
+    userId,
+    uploadFields(resumeData, info, type),
+    options.resumeId,
+    returning,
+  )
+}
 
-  if (sync && payload.order === undefined) payload.order = DEFAULT_ORDER
-
-  const { data, error } = await supabase
+export async function insertResume<
+  Row extends { resume_id: string } = { resume_id: string },
+>(
+  userId: string,
+  fields: Record<string, unknown>,
+  operationId?: string,
+  returning = 'resume_id',
+) {
+  const { data, error, status } = await supabase
     .from('resume_config')
-    .insert(payload)
+    .insert({ ...fields, user_id: userId, resume_id: operationId })
     .select(returning)
-    .single()
-    .overrideTypes<ResumeLabel & Record<string, unknown>, { merge: false }>()
+    .single<Row>()
+
+  let saved = data
 
   if (error) {
-    // 唯一键冲突可能是上一次同步已成功，只核对本人名下的目标编号。
-    if (sync && error.code === '23505') {
-      const existing = await supabase
-        .from('resume_config')
-        .select('resume_id')
-        .eq('user_id', userId)
-        .eq('resume_id', sync.resumeId)
-        .maybeSingle()
+    if (error.code === '42501')
+      throw new Error('没有权限创建这份云端简历', { cause: error })
+    if (!operationId || (error.code !== '23505' && !mayHaveCommitted(status)))
+      throw error
 
-      if (existing.data?.resume_id === sync.resumeId) return existing.data
-    }
+    const existing = await supabase
+      .from('resume_config')
+      .select(returning)
+      .eq('user_id', userId)
+      .eq('resume_id', operationId)
+      .maybeSingle<Row>()
 
-    throw error
+    if (!existing.data) throw error
+
+    saved = existing.data
   }
 
-  resumeChanges.publish(userId, 'created')
-  notifyResumeReadChanged(data.resume_id)
+  assertCreatedResumeId(saved?.resume_id, operationId)
 
-  return data
+  resumeChanges.publish(userId, 'created')
+  notifyResumeReadChanged(saved.resume_id)
+
+  return saved
 }
 
 export async function createNewResume(
@@ -152,39 +159,17 @@ export async function createNewResume(
 
   const { binding, appearance } = await loadDefaults(options?.templateBinding)
 
-  const { data, error, status } = await supabase
-    .from('resume_config')
-    .insert({
+  const { resume_id } = await insertResume(
+    userId,
+    {
       ...options?.sections,
-      ...(options?.operationId && { resume_id: options.operationId }),
-      user_id: userId,
       type,
       template_binding: binding,
       ...appearance,
       ...info,
-    })
-    .select('resume_id')
-    .single()
+    },
+    options?.operationId,
+  )
 
-  let id = data?.resume_id
-
-  if (error) {
-    if (!options?.operationId || status !== 0) throw error
-
-    const existing = await supabase
-      .from('resume_config')
-      .select('resume_id')
-      .eq('user_id', userId)
-      .eq('resume_id', options.operationId)
-      .maybeSingle()
-
-    id = existing.data?.resume_id
-  }
-
-  if (!id) throw new Error('未收到新简历的编号，请在简历库中核对')
-
-  resumeChanges.publish(userId, 'created')
-  notifyResumeReadChanged(id)
-
-  return { resume_id: id }
+  return { resume_id }
 }

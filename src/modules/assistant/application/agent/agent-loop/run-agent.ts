@@ -1,4 +1,5 @@
 import { backgroundFailure } from '@/lib/diagnostics'
+import { assertCompleteReply } from '@/modules/model/contracts/stream'
 import { mergeCompletedTools } from './completed-tools'
 import { getSkillReferences } from '@/modules/assistant/skills/references'
 import {
@@ -81,7 +82,7 @@ export async function runAgent(
   let step = 0
   let failure: unknown
   let requestFailure: unknown
-  let reachedStepLimit = false
+  let completion: { steps: number; reason: string; text: string } | undefined
   let finalParts: AiMessagePart[] = []
 
   const onError = (error: unknown) => {
@@ -245,8 +246,8 @@ export async function runAgent(
           callbacks.onUsage?.({ ...usage })
         },
 
-        onFinish(steps, finishReason) {
-          reachedStepLimit = steps >= maxSteps && finishReason === 'tool-calls'
+        onFinish(steps, reason, text) {
+          completion = { steps, reason, text }
         },
       }
     },
@@ -285,14 +286,14 @@ export async function runAgent(
   signal.throwIfAborted()
 
   if (failure) throw failure
-  if (reachedStepLimit) {
+  if (completion?.reason === 'tool-calls' && completion.steps >= maxSteps) {
     finalParts.push({
       type: 'text',
       text: '（已达到工具调用步数上限，以上为当前进展）',
     })
 
     callbacks.onParts?.(finalParts)
-  }
+  } else assertCompleteReply(completion?.reason, completion?.text)
 
   return finalParts
 }

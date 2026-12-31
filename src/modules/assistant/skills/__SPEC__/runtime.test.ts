@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest'
-import {createSkillReferences,getEditableMessageText,getSkillReferences} from '../references'
+import {createSkillReferences,getSkillReferences} from '../references'
 import {loadSkill,readSkillResource} from '../../adapters/skills/loader'
 import {createSkillRuntime,summarizeSkillToolResult} from '../../application/skills/runtime'
 import {getSkillToolLabel} from '../../ui/skills/presentation'
@@ -16,7 +16,7 @@ expect(()=>createSkillReferences('$unknown')).toThrow(/未找到/)
 
 const parts=createUserParts('  核对  ',[reference,reference])
 
-expect(getEditableMessageText(parts)).toBe('核对')
+expect(parts).toContainEqual({type:'text',text:'核对',inputFormat:'plain'})
 expect(getSkillReferences(parts)).toEqual([reference])
 expect(visibleMessageText(parts)).toContain(reference.displayName)
 expect(referenceModelText(reference)).toContain(skillId+'@'+version)

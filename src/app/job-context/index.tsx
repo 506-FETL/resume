@@ -9,7 +9,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
@@ -55,10 +54,8 @@ export function JobContextGate({ children }: { children: ReactNode }) {
 
     useJobContextStore.getState().setContext(data)
 
-    if (data.resumeId && data.resumeType) {
-      useCurrentResumeStore
-        .getState()
-        .setCurrentResume(data.resumeId, data.resumeType)
+    if (data.resumeId) {
+      useCurrentResumeStore.getState().setCurrentResume(data.resumeId)
 
       if (historyPage) prepareHistoryTarget(data.userId, data.resumeId)
       else if (!includeDescription)
@@ -97,7 +94,6 @@ export function JobContextGate({ children }: { children: ReactNode }) {
       <Empty>
         <EmptyHeader>
           <EmptyTitle>还没有准备中的简历</EmptyTitle>
-          <EmptyDescription>请先选择或创建一份简历。</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button asChild>

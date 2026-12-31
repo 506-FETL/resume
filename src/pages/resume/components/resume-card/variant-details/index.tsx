@@ -93,9 +93,7 @@ function VariantSource({
         className='h-auto min-w-0 max-w-full px-0 py-0 text-xs font-normal text-muted-foreground'
         disabled={syncing}
         onClick={() => {
-          useCurrentResumeStore
-            .getState()
-            .setCurrentResume(parent.resume_id, parent.type)
+          useCurrentResumeStore.getState().setCurrentResume(parent.resume_id)
 
           navigate('/resume/editor')
         }}

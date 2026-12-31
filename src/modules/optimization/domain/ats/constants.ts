@@ -1,3 +1,4 @@
+import { SECTION_LABELS } from '../../../resume/contracts/fields.ts'
 import type { ScoreKey } from '../../contracts/ats.ts'
 
 export const ATS_SCORE_MAX = {
@@ -8,24 +9,10 @@ export const ATS_SCORE_MAX = {
   format_readability: 15,
 } satisfies Record<ScoreKey, number>
 
-export const ATS_SCORE_TOTAL = Object.values(ATS_SCORE_MAX).reduce(
-  (sum, value) => sum + value,
-  0,
-)
+// 报考院校和专业不参与岗位匹配评分。
+const { application_info: _application, ...ATS_SECTION_LABELS } = SECTION_LABELS
 
-export const ATS_SECTION_LABELS = {
-  basics: '基本信息',
-  job_intent: '求职意向',
-  edu_background: '教育背景',
-  work_experience: '工作经历',
-  internship_experience: '实习经历',
-  campus_experience: '校园经历',
-  project_experience: '项目经历',
-  skill_specialty: '技能特长',
-  honors_certificates: '荣誉证书',
-  self_evaluation: '自我评价',
-  hobbies: '兴趣爱好',
-} as const
+export { ATS_SECTION_LABELS }
 
 export const ATS_FIELD_LABELS: Record<string, string> = {
   name: '姓名',

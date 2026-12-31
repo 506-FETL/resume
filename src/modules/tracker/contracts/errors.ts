@@ -40,3 +40,10 @@ export class WorkflowRevisionConflict extends TrackerProcessError {
     this.name = 'WorkflowRevisionConflict'
   }
 }
+
+export function isUnconfirmedTrackerWrite(error: unknown) {
+  return (
+    error instanceof TrackerProcessError &&
+    (error.reason === 'network' || error.reason === 'temporary')
+  )
+}

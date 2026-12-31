@@ -78,10 +78,6 @@ export function companyJobsChanged(
     invalidateCompany(id, 'facts')
 }
 
-export function clearCompanyReads() {
-  workspaceQueryClient.removeQueries({ queryKey: ['tracker-company'] })
-}
-
 export function acceptCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
   const { queryKey } = companyFactsQuery(accountIdentity.getState().userId, id)
 

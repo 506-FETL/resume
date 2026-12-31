@@ -1,23 +1,25 @@
 import { Infinity as InfinityIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { QuotaMeterSkeleton } from '@/modules/model/flows/components/quota/skeleton'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
 import { cn } from '@/lib/utils'
-import { getQuotaTone, getUsedPercent } from './utils'
+import { formatResetTime, getQuotaTone, getUsedPercent } from './utils'
 
-/**
- * Composer 底部的轻量额度提示：`今日剩余 X/20` + 细进度条。
- * 低额度（≤3）文案转告警色，用尽时提示明日恢复。低饱和、不喧宾夺主。
- */
 export function QuotaMeter({ className }: { className?: string }) {
-  const { quota, loading, error } = useAiQuota()
+  const { quota, loading, error, refetch, refreshing } = useAiQuota()
 
   if (loading) {
     return <QuotaMeterSkeleton className={className} />
   }
 
-  // 拉取失败或无数据时静默隐藏，不打扰输入
-  if (error || !quota) return null
+  const retry = error ? (
+    <Button variant='link' size='xs' disabled={refreshing} onClick={refetch}>
+      {quota ? '额度刷新失败，点击重试' : '额度加载失败，点击重试'}
+    </Button>
+  ) : null
+
+  if (!quota) return retry
 
   const { remaining, dailyLimit, usedToday, unlimited } = quota
   const tone = getQuotaTone(remaining)
@@ -33,6 +35,7 @@ export function QuotaMeter({ className }: { className?: string }) {
       >
         <InfinityIcon className='size-3' />
         AI 额度无限
+        {retry}
       </div>
     )
   }
@@ -40,7 +43,7 @@ export function QuotaMeter({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'flex items-center justify-center gap-2 py-1 text-xs',
+        'flex flex-wrap items-center justify-center gap-2 py-1 text-xs',
         className,
       )}
     >
@@ -52,10 +55,11 @@ export function QuotaMeter({ className }: { className?: string }) {
         )}
       >
         {tone === 'empty'
-          ? '今日额度已用完，明日 0 点恢复'
+          ? `今日额度已用完，${formatResetTime(quota.resetAt)}`
           : `今日剩余 ${remaining}/${dailyLimit}`}
       </span>
       {tone !== 'empty' && <Progress value={percent} className='h-1 w-16' />}
+      {retry}
     </div>
   )
 }

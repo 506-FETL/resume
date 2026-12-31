@@ -1,16 +1,9 @@
-import {
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { isResumeLibrary } from '@/routes/policy'
 import { useLocation } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import useResumeListStore from '@/modules/resume/library/store'
 import useQuickShare from '@/modules/share/store/quick-dialog'
-import type { VariantTask } from './variant-dialog'
 import type { JobContext } from '@/modules/tracker/store/job-context'
 import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import {
@@ -33,16 +26,14 @@ export function LibraryActions({
 }) {
   const {
     showSyncDialog,
-    derivePendingFor,
-    deriveRequestId,
+    deriveTarget,
     openDeriveFor,
     derivedJobsOpen,
     setDerivedJobsOpen,
   } = useResumeListStore(
     useShallow((s) => ({
       showSyncDialog: s.showSyncDialog,
-      derivePendingFor: s.derivePendingFor,
-      deriveRequestId: s.deriveRequestId,
+      deriveTarget: s.deriveTarget,
       openDeriveFor: s.openDeriveFor,
       derivedJobsOpen: s.derivedJobsOpen,
       setDerivedJobsOpen: s.setDerivedJobsOpen,
@@ -53,79 +44,43 @@ export function LibraryActions({
   const location = useLocation()
   const active = isResumeLibrary(location.pathname)
 
-  const visit = useMemo(
-    () => ({
-      active,
-      jobContext,
-    }),
-    [active, jobContext],
-  )
-
-  const [otherTask, setOtherTask] = useState<
-    (VariantTask & { visit: typeof visit; requestId: number }) | null
-  >(null)
-
-  const progress =
-    otherTask?.visit === visit &&
-    otherTask.requestId === deriveRequestId &&
-    derivePendingFor
-      ? otherTask
-      : null
-
-  const currentVisitRef = useRef<typeof visit | null>(null)
+  const activeJobRef = useRef<JobContext | null | undefined>(undefined)
 
   useLayoutEffect(() => {
-    if (!visit.active) return
+    if (!active) return
 
-    currentVisitRef.current = visit
+    activeJobRef.current = jobContext
 
     return () => {
-      currentVisitRef.current = null
+      activeJobRef.current = undefined
 
       const share = useQuickShare.getState()
       const library = useResumeListStore.getState()
 
-      // StrictMode 会立即重新挂载同一次访问。只收起旧窗口，不中止已提交的任务。
+      // StrictMode 会立即重挂当前页面。只关闭离开时的窗口，已提交任务继续运行。
       queueMicrotask(() => {
-        if (currentVisitRef.current === visit) return
+        if (activeJobRef.current === jobContext) return
 
         if (share.target && share.target === useQuickShare.getState().target)
           share.closeDialog()
-
         if (
-          library.derivePendingFor &&
-          useResumeListStore.getState().deriveRequestId ===
-            library.deriveRequestId
+          library.deriveTarget &&
+          library.deriveTarget === useResumeListStore.getState().deriveTarget
         )
           library.openDeriveFor(null)
         if (library.derivedJobsOpen) library.setDerivedJobsOpen(false)
       })
     }
-  }, [visit])
+  }, [active, jobContext])
 
-  const retainedDeriveParentIdRef = useRef<string | null>(derivePendingFor)
+  // 保留退出动画期间的内容。
+  const lastTargetRef = useRef(deriveTarget)
 
-  if (derivePendingFor) {
-    retainedDeriveParentIdRef.current = derivePendingFor
-  }
-
-  const deriveDialogParentId =
-    derivePendingFor ?? retainedDeriveParentIdRef.current
-
+  if (deriveTarget) lastTargetRef.current = deriveTarget
   if (!active) return null
 
-  function closeVariant() {
-    const current = useResumeListStore.getState()
-
-    if (
-      current.deriveRequestId !== deriveRequestId ||
-      current.derivePendingFor !== deriveDialogParentId
-    )
-      return
-
-    setOtherTask(null)
-    openDeriveFor(null)
-  }
+  const target = lastTargetRef.current
+  const closeVariant = () => openDeriveFor(null)
 
   return (
     <>
@@ -148,10 +103,10 @@ export function LibraryActions({
         )}
       </LibraryShareDialog>
 
-      {deriveDialogParentId && (
+      {target && (
         <LibraryVariantDialog
-          key={deriveRequestId}
-          open={Boolean(derivePendingFor)}
+          key={target.parentResumeId}
+          open={Boolean(deriveTarget)}
           onClose={closeVariant}
         >
           {(VariantDialog, opener) => (
@@ -161,12 +116,11 @@ export function LibraryActions({
                   ? creationOpener
                   : opener
               }
-              open={Boolean(derivePendingFor)}
+              open={Boolean(deriveTarget)}
               onClose={closeVariant}
-              parentResumeId={deriveDialogParentId}
+              target={target}
               resumes={resumes}
               jobContext={jobContext}
-              task={progress}
             />
           )}
         </LibraryVariantDialog>
@@ -189,22 +143,14 @@ export function LibraryActions({
             open={derivedJobsOpen}
             onOpenChange={setDerivedJobsOpen}
             onShowProgress={({ parentResumeId, job }) => {
-              if (currentVisitRef.current !== visit) return
-
               const same =
                 job?.id === jobContext?.id && job?.jdText === jobContext?.jdText
 
-              openDeriveFor(parentResumeId)
-
-              setOtherTask(
+              openDeriveFor(
+                parentResumeId,
                 same
-                  ? null
-                  : {
-                      visit,
-                      requestId: useResumeListStore.getState().deriveRequestId,
-                      jobId: job?.id,
-                      jdText: job?.jdText ?? '',
-                    },
+                  ? undefined
+                  : { jobId: job?.id, jdText: job?.jdText ?? '' },
               )
             }}
           />

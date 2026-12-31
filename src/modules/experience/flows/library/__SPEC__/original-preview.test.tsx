@@ -18,7 +18,7 @@ vi.mock('@/modules/experience/adapters/files/spreadsheet-session', () => ({
 }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: { getState: () => ({ original }) },
+  downloadExperienceOriginal: original,
 }))
 
 vi.mock('@/modules/experience/adapters/file-view/render', () => ({

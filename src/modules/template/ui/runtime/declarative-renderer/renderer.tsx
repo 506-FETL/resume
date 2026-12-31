@@ -17,7 +17,6 @@ export function createTemplateRenderer({
   definition,
   content,
   environment,
-  assetUrls,
 }: DeclarativeRendererProps) {
   const primaryFields = new Set<string>()
   const additionalProfileFields = completeProfileFields(definition, content)
@@ -36,7 +35,6 @@ export function createTemplateRenderer({
   const context: TemplateRenderContext = {
     definition,
     environment,
-    assetUrls,
     additionalProfileFields,
     claimProjection,
   }

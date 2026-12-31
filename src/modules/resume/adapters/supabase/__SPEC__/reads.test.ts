@@ -22,6 +22,8 @@ it('摘要按页读取，指定数量时限制结果且不改写模板', async (
   expect(await getResumeSummaries(3)).toMatchObject([{ templateBinding: null }])
   expect(db.range).toHaveBeenLastCalledWith(0, 2)
   expect(db.update).not.toHaveBeenCalled()
+  result(null)
+  await expect(getResumeSummaries()).rejects.toThrow('返回格式异常')
   await expect(collectPages(async () => [], 0)).rejects.toThrow('正整数')
 })
 

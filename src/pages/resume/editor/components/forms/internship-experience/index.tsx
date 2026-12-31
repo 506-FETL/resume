@@ -62,7 +62,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>公司名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入公司名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>职位</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入职位' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

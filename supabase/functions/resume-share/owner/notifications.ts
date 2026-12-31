@@ -4,11 +4,9 @@ import { broadcastCommentInvalidation } from '../../shared/review/resume-comment
 export async function notifyShareCommentSettings({
   admin,
   share,
-  userId,
 }: {
   admin: AdminClient
   share: SavedShareSettings
-  userId: string
 }) {
   if (!share.current_release_id || !share.version_id)
     throw new Error('Current share release not found')
@@ -24,15 +22,8 @@ export async function notifyShareCommentSettings({
   if (scopeError) throw scopeError
 
   const { data: eventSeqValue, error: eventError } = await admin.rpc(
-    'append_resume_comment_event',
-    {
-      p_scope_id: scope.id,
-      p_thread_id: null,
-      p_type: 'settings_changed',
-      p_actor_kind: 'user',
-      p_actor_id: userId,
-      p_payload: { allowComments: share.allow_comments },
-    },
+    'next_resume_comment_event_seq',
+    { p_scope_id: scope.id },
   )
 
   if (eventError) throw eventError

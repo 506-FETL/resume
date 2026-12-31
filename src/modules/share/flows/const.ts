@@ -1,18 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
-import type { SharePurpose } from '@/modules/share/contracts/share.types'
-import {
-  Archive,
-  Ban,
-  BriefcaseBusiness,
-  CircleCheck,
-  CircleX,
-  FileUser,
-  Globe,
-  MessageSquareText,
-  Send,
-  Target,
-} from 'lucide-react'
+import { Archive, Ban, CircleCheck, CircleX } from 'lucide-react'
 import { DURATION, EASE } from '@/lib/motion'
 
 export const SHARE_SEARCH_INPUT_ID = 'share-management-search'
@@ -38,12 +26,6 @@ export const SHARE_RESULTS_CLASS =
 
 export const SHARE_DETAIL_CLASS =
   'hidden min-h-0 min-w-0 w-[46%] shrink-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/70 @min-[860px]/workspace:flex'
-
-export const SHARE_PURPOSE_ICONS: Record<SharePurpose, LucideIcon> = {
-  review: MessageSquareText,
-  application: BriefcaseBusiness,
-  showcase: Globe,
-}
 
 export const SHARE_STATUS_META: Record<
   Exclude<ShareStatusFilter, 'all'>,
@@ -88,20 +70,6 @@ export const SHARE_STATUS_META: Record<
       'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/50 dark:text-violet-300',
   },
 }
-
-export const SHARE_ICON_STYLES = [
-  'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-  'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
-] as const
-
-export const SHARE_CARD_ICONS = [
-  FileUser,
-  BriefcaseBusiness,
-  Send,
-  Target,
-] as const
 
 export const SHARE_MOTION = {
   page: {

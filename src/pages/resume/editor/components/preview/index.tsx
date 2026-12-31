@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
-import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
   useCallback,
@@ -27,7 +26,6 @@ interface ResumePreviewProps {
   onDocumentStateChange?: ResumeDocumentStateChange
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   snapshotOverride?: PersistedResumeSnapshot | null
-  definitionOverride?: TemplateDefinition | null
   projectionReferenceDate?: string
 }
 
@@ -39,7 +37,6 @@ export default function ResumePreview({
   onDocumentStateChange,
   scrollContainerRef,
   snapshotOverride,
-  definitionOverride,
   projectionReferenceDate,
 }: ResumePreviewProps) {
   const fallbackScrollRef = useRef<HTMLDivElement | null>(null)
@@ -140,7 +137,6 @@ export default function ResumePreview({
       <ScaledReadonlyPreview
         data={previewData}
         appearance={editorAppearance}
-        definition={definitionOverride}
         documentRef={resumeRef}
         sourceRef={sourceRef}
         onDocumentStateChange={handleDocumentStateChange}

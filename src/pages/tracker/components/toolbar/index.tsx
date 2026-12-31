@@ -31,9 +31,9 @@ export default function TrackerToolbar({
     isSelectMode,
     enterSelectMode,
     exitSelectMode,
-    filterCompanyId,
+    filterCompany,
     focusedOnly,
-    setFilterCompanyId,
+    setFilterCompany,
     groupByCompany,
     setGroupByCompany,
   } = useTrackerStore(
@@ -44,9 +44,9 @@ export default function TrackerToolbar({
       isSelectMode: state.isSelectMode,
       enterSelectMode: state.enterSelectMode,
       exitSelectMode: state.exitSelectMode,
-      filterCompanyId: state.filterCompanyId,
+      filterCompany: state.filterCompany,
       focusedOnly: state.focusedOnly,
-      setFilterCompanyId: state.setFilterCompanyId,
+      setFilterCompany: state.setFilterCompany,
       groupByCompany: state.groupByCompany,
       setGroupByCompany: state.setGroupByCompany,
     })),
@@ -181,8 +181,9 @@ export default function TrackerToolbar({
             </label>
             <CompanyPicker
               id='tracker-company-filter'
-              value={filterCompanyId}
-              onChange={setFilterCompanyId}
+              value={filterCompany?.id ?? null}
+              name={filterCompany?.name}
+              onChange={setFilterCompany}
               allLabel='全部公司'
               feedbackPlacement='inline'
               inputClassName={

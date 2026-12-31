@@ -140,6 +140,10 @@ it('读谱系失败要传回原错误，不发送记为成功的通知', async (
     message: '子节点不可读',
   })
 
+  result({ resume_id: id, parent_resume_id: null })
+  result(null)
+  await expect(fetchVariantTree(id)).rejects.toThrow('返回格式异常')
+
   expect(changed).not.toHaveBeenCalled()
   expect(notify).not.toHaveBeenCalled()
 })
@@ -180,16 +184,47 @@ it('简历列表与增删失败时保留原错误，拒绝无效云端编号', a
   expect(notify).not.toHaveBeenCalled()
 })
 
-it('权限问题与回执丢失给出不同的保存提示', async () => {
-  const save = () =>
-    saveResumeDocument(
-      id,
-      'owner',
-      { document_data: 'bytes', metadata: {}, heads: [], document_version: 1 },
-      null,
-      { config: {} },
-    )
+function save(config: Record<string, unknown> = {}) {
+  return saveResumeDocument(
+    id,
+    'owner',
+    { document_data: 'bytes', metadata: {}, heads: [], document_version: 1 },
+    null,
+    { config },
+  )
+}
 
+it('配置提交必须返回本简历的有效保存时间，单独写文档可以没有时间', async () => {
+  const saved = {
+    resume_id: id,
+    updated_at: '2026-12-21T10:30:00+08:00',
+    display_name: '原稿',
+    description: null,
+    type: 'default',
+  }
+
+  const documentOnly = { ...saved, updated_at: null }
+  const config = { display_name: '原稿' }
+
+  for (const invalid of [
+    null,
+    {},
+    documentOnly,
+    { ...saved, resume_id: 'other' },
+    { ...saved, updated_at: '错误时间' },
+  ]) {
+    result(invalid)
+    await expect(save(config)).rejects.toThrow('保存结果')
+  }
+
+  expect(changed).not.toHaveBeenCalled()
+  result(documentOnly)
+  await expect(save()).resolves.toMatchObject(documentOnly)
+  result(saved)
+  await expect(save(config)).resolves.toMatchObject(saved)
+})
+
+it('权限问题与回执丢失给出不同的保存提示', async () => {
   reject('denied', { code: '42501' })
   await expect(save()).rejects.toThrow('当前账号无法保存')
   reject('transport')
@@ -269,7 +304,7 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
 
   reject('创建失败')
 
-  await expect(createCompany(job)).rejects.toMatchObject({
+  await expect(createCompany(job, crypto.randomUUID())).rejects.toMatchObject({
     name: 'TrackerProcessError',
     message: '创建失败',
   })

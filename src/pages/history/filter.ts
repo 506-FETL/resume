@@ -1,6 +1,4 @@
-import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import type { HistoryTimelineFilter as VersionFilterCriteria } from '@/modules/resume/contracts/history-list'
-import { getVersionTitle } from './utils'
 
 export type { VersionFilterCriteria }
 
@@ -20,35 +18,4 @@ export function isFilterActive(criteria: VersionFilterCriteria): boolean {
     criteria.milestoneOnly ||
     criteria.sort !== 'newest'
   )
-}
-
-function matchesKeyword(
-  version: ResumeHistoryVersionListItem,
-  keyword: string,
-): boolean {
-  const q = keyword.trim().toLowerCase()
-
-  if (!q) return true
-
-  const haystack = [
-    getVersionTitle(version),
-    version.description ?? '',
-    version.milestone_name ?? '',
-    ...(version.tags ?? []),
-  ]
-    .join('\n')
-    .toLowerCase()
-
-  return haystack.includes(q)
-}
-
-export function matchesVersionFilter(
-  version: ResumeHistoryVersionListItem,
-  criteria: VersionFilterCriteria,
-) {
-  if (criteria.source !== 'all' && version.source_type !== criteria.source)
-    return false
-  if (criteria.milestoneOnly && !version.milestone_name?.trim()) return false
-
-  return matchesKeyword(version, criteria.keyword)
 }

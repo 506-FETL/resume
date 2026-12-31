@@ -51,12 +51,7 @@ export function decideLinkChange(
 
   validateLinkSettings(command.settings)
 
-  const { password } = command.settings
-
-  // 未完成首次设密的链接不能借一次普通编辑撤销保护。
-  if (password === null && !link.has_password) throw new SharePasswordRequired()
-
-  const { label, expiresAt, allowComments, showPhone, showEmail } =
+  const { label, expiresAt, allowComments, showPhone, showEmail, password } =
     command.settings
 
   const changes: Partial<SettingsPayload> = {}

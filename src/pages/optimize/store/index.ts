@@ -13,7 +13,7 @@ import {
   updateResumeLabel,
 } from './reports'
 import { invalidateResumeOptions } from './resume-options'
-import { getErrorMessage } from '@/utils/error'
+import { QuotaExceededError } from '@/modules/model/contracts/quota'
 
 const INITIAL_PROGRESS: AtsProgress = { status: 'idle' }
 
@@ -27,7 +27,7 @@ interface AtsStore
   analysisOpen: boolean
   setAnalysisOpen: (open: boolean) => void
 
-  startAnalysis: () => Promise<void>
+  startAnalysis: (retry?: 'save') => Promise<void>
 
   writingDrafts: Record<string, { before: string; after: string } | undefined>
   setWritingDraft: (
@@ -50,7 +50,7 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     }))
   }
 
-  const startAnalysis = async () => {
+  const startAnalysis = async (retry?: 'save') => {
     const { selectedResumeId, selectedResumeType, analysisState } = get()
 
     if (!selectedResumeId || !selectedResumeType) {
@@ -69,16 +69,52 @@ const useAtsStore = create<AtsStore>()((set, get) => {
       return
     }
 
+    const pending = retry === 'save' ? analysisState.pending : undefined
+
+    if (
+      retry === 'save' &&
+      (pending?.owner !== owner ||
+        pending.payload.resume_id !== selectedResumeId)
+    )
+      return
+
     const offline = selectedResumeType === 'offline'
 
+    function fail(error: string, failedStep = get().analysisState.status) {
+      if (!get().analysisOpen) toast.error(error)
+
+      setAnalysisState({
+        status: 'idle',
+        failedStep,
+        error,
+        pending:
+          failedStep === 'saving' ? get().analysisState.pending : undefined,
+      })
+    }
+
+    const uploadId = (revision: string) => {
+      const previous = analysisState.upload
+
+      const id =
+        analysisState.resumeId === selectedResumeId &&
+        previous?.owner === owner &&
+        previous.revision === revision
+          ? previous.id
+          : crypto.randomUUID()
+
+      setAnalysisState({ upload: { owner, revision, id } })
+
+      return id
+    }
+
     set({
-      analysisError: null,
       analysisOpen: true,
       analysisState: {
         ...INITIAL_PROGRESS,
         resumeId: selectedResumeId,
-        status: offline ? 'uploading' : 'fetching',
-        offline,
+        status: pending ? 'saving' : offline ? 'uploading' : 'fetching',
+        offline: pending ? analysisState.offline : offline,
+        pending,
       },
     })
 
@@ -88,20 +124,28 @@ const useAtsStore = create<AtsStore>()((set, get) => {
       const report = await analyzeResume({
         id: selectedResumeId,
         owner,
-        offline,
+        uploadId: offline ? uploadId : undefined,
+        pending,
 
         selectUploaded: (label) => {
-          setAnalysisState({ resumeId: label.resume_id })
+          setAnalysisState({ resumeId: label.resume_id, upload: undefined })
 
           if (get().selectedResumeId === selectedResumeId)
             reportActions.selectReport({ resume: label, report: null })
         },
-        progress: (status) => setAnalysisState({ status }),
+        progress: (status, pending) => setAnalysisState({ status, pending }),
       })
+
+      if (report === 'changed')
+        return fail('简历内容已变化，请重新检测。', 'fetching')
 
       reportActions.acceptReport(report)
 
-      setAnalysisState({ status: 'complete', reportId: report.id })
+      setAnalysisState({
+        status: 'complete',
+        reportId: report.id,
+        pending: undefined,
+      })
 
       if (get().selectedResumeId !== report.resume_id) {
         toast.success('另一份简历的检测报告已保存')
@@ -110,39 +154,19 @@ const useAtsStore = create<AtsStore>()((set, get) => {
       }
     } catch (error) {
       const step = get().analysisState.status
-      const reason = getErrorMessage(error)
 
-      const message =
-        /额度|登录|超时|网络|权限/.test(reason) &&
-        reason.length < 80 &&
-        !/[{}]/.test(reason)
-          ? reason
-          : step === 'saving'
-            ? '报告未能保存，请稍后重试。'
-            : step === 'uploading'
-              ? '本地简历上传失败，请检查网络后重试。'
-              : step === 'fetching'
-                ? '无法读取简历，请检查简历是否还在。'
-                : '暂时无法生成完整报告，请稍后重新检测。'
+      if (step === 'saving')
+        return fail('报告保存结果未确认，重试保存不再扣费。')
+      if (error instanceof QuotaExceededError) return fail(error.message)
+      if (step === 'uploading')
+        return fail('本地简历上传失败，请检查网络后重试。')
+      if (step === 'fetching') return fail('无法读取简历，请检查简历是否还在。')
 
-      if (!get().analysisOpen) toast.error(message)
-
-      set({
-        analysisError:
-          get().selectedResumeId === get().analysisState.resumeId
-            ? message
-            : null,
-        analysisState: {
-          ...get().analysisState,
-          failedStep: step,
-          status: 'idle',
-        },
-      })
+      fail('暂时无法生成完整报告，请稍后重新检测。')
     }
   }
 
   return {
-    analysisError: null,
     pendingChecklist: new Set<string>(),
     selectedResumeId: null,
     selectedResumeType: null,

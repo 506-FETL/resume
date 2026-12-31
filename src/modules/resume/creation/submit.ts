@@ -8,7 +8,6 @@ import {
   collectSectionEvidence,
   recordPreparationEvidence,
 } from '@/modules/optimization/adapters/evidence-service'
-import useResumeListStore from '@/modules/resume/library/store'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useUserStore from '@/modules/identity/store'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
@@ -55,11 +54,7 @@ export async function submitResume({
     ).catch(backgroundFailure.save)
   }
 
-  useResumeListStore.getState().invalidateLibrary('on-next-visit')
-
-  useCurrentResumeStore
-    .getState()
-    .setCurrentResume(result.resumeId, result.type)
+  useCurrentResumeStore.getState().setCurrentResume(result.resumeId)
 
   return result
 }

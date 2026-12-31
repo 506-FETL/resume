@@ -90,7 +90,6 @@ test('历史版本按来源选择，切换后重新加载期间禁止继续操�
             key: `history:${id}`,
             label: '历史版' + id,
             historyVersionId: id,
-            versionNo: id,
             projectionReferenceDate: date,
           }) as const,
       ),

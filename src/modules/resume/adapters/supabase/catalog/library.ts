@@ -98,33 +98,19 @@ export async function getResumeLibraryCounts(
 
   if (error) throw error
 
-  return readResumeLibraryCounts(data)
-}
-
-function readResumeLibraryCounts(value: unknown): ResumeLibraryCloudCounts {
-  const fields = [
-    'all',
-    'roots',
-    'variants',
-    'readyVariants',
-    'pending',
-  ] as const
-
   if (
-    !value ||
-    typeof value !== 'object' ||
-    fields.some((field) => {
-      const count = (value as Record<string, unknown>)[field]
-
-      return (
-        typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0
-      )
-    })
-  ) {
+    !data ||
+    ![
+      data.all,
+      data.roots,
+      data.variants,
+      data.readyVariants,
+      data.pending,
+    ].every((count) => Number.isSafeInteger(count) && count >= 0)
+  )
     throw new Error('未能读取简历数量，请重试')
-  }
 
-  return value as ResumeLibraryCloudCounts
+  return data
 }
 
 export async function getResumeLibraryParents(

@@ -12,9 +12,10 @@ import { AnalysisDialog } from './analysis-dialog'
 import { ResumeManager } from './resume-manager'
 
 function Header() {
-  const selected = useAtsStore((s) => Boolean(s.selectedResumeId))
+  const selected = useAtsStore((s) => s.selectedResumeId)
   const startAnalysis = useAtsStore((s) => s.startAnalysis)
-  const status = useAtsStore((s) => s.analysisState.status)
+  const progress = useAtsStore((s) => s.analysisState)
+  const { status } = progress
 
   const {
     report: currentAtsConfig,
@@ -24,7 +25,9 @@ function Header() {
   } = useAtsReport()
 
   const hasReport = !!currentAtsConfig
-  const analysisError = useAtsStore((s) => s.analysisError)
+  const current = progress.resumeId === selected
+  const analysisError = current && progress.error
+  const retrySave = Boolean(analysisError && progress.pending)
   const reduceMotion = useReducedMotion()
 
   const isOpen = useAtsStore((s) => s.analysisOpen)
@@ -34,13 +37,11 @@ function Header() {
 
   const [opener, setOpener] = useState<HTMLElement | null>(null)
 
-  const hasAnalysis = useAtsStore(
-    ({ analysisState, selectedResumeId, analysisError }) =>
-      analysisState.resumeId === selectedResumeId &&
-      (analysisState.status === 'complete'
-        ? currentAtsConfig?.id === analysisState.reportId
-        : analysisState.status !== 'idle' || Boolean(analysisError)),
-  )
+  const hasAnalysis =
+    current &&
+    (status === 'complete'
+      ? currentAtsConfig?.id === progress.reportId
+      : status !== 'idle' || Boolean(analysisError))
 
   const isProcessing = status !== 'idle' && status !== 'complete'
 
@@ -58,7 +59,7 @@ function Header() {
 
   function handleStartAnalysis() {
     setOpener(document.getElementById('optimize-start-analysis'))
-    startAnalysis()
+    startAnalysis(retrySave ? 'save' : undefined)
   }
 
   function handleViewAnalysis() {
@@ -97,6 +98,7 @@ function Header() {
             <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
               <AnalysisActions
                 hasAnalysis={hasAnalysis}
+                retrySave={retrySave}
                 hasReport={hasReport}
                 isProcessing={isProcessing}
                 onViewAnalysis={handleViewAnalysis}
@@ -147,9 +149,7 @@ function Header() {
             className='mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm'
           >
             <p>
-              {loadError
-                ? '报告加载失败，请重试。'
-                : '本次检测未完成，请重试。'}
+              {loadError ? '报告加载失败，请重试。' : analysisError}
               {hasReport && '已有报告仍可查看。'}
             </p>
             {loadError && (

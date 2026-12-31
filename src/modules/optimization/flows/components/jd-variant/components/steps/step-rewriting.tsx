@@ -1,10 +1,10 @@
-import type { VariantChange } from '../../types'
+import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
 import { motion } from 'motion/react'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { SECTION_LABEL } from '../../const'
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
 import { GenerationDetails } from '../generation-details'
 
 export interface StepRewritingProps {
@@ -63,7 +63,7 @@ export function StepRewriting({
                 className='space-y-2 py-4'
               >
                 <p className='text-sm font-medium'>
-                  {SECTION_LABEL[change.section] ?? change.section}
+                  {getSectionLabel(change.section)}
                 </p>
                 <p className='text-sm leading-relaxed wrap-anywhere text-muted-foreground'>
                   {change.reason}

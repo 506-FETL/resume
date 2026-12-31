@@ -113,11 +113,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   <CommentReviewBanner
                     sourceLabel={commentReview.sourceLabel}
                     switching={commentReview.switching}
-                    onReturn={() =>
-                      handleCommentSourceChange('working').catch(
-                        () => undefined,
-                      )
-                    }
+                    onReturn={() => handleCommentSourceChange('working')}
                   />
                 ) : null}
               </AnimatePresence>
@@ -129,7 +125,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 onDocumentStateChange={setDocumentState}
                 scrollContainerRef={previewScrollRef}
                 snapshotOverride={commentReview.snapshotOverride}
-                definitionOverride={commentReview.definitionOverride}
                 projectionReferenceDate={commentReview.projectionReferenceDate}
               />
             </div>
@@ -251,11 +246,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 <CommentReviewBanner
                   sourceLabel={commentReview.sourceLabel}
                   switching={commentReview.switching}
-                  onReturn={() =>
-                    handleCommentSourceChange('working').catch(
-                      backgroundFailure.request,
-                    )
-                  }
+                  onReturn={() => handleCommentSourceChange('working')}
                 />
               ) : null}
             </AnimatePresence>
@@ -266,7 +257,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               onDocumentStateChange={setDocumentState}
               scrollContainerRef={previewScrollRef}
               snapshotOverride={commentReview.snapshotOverride}
-              definitionOverride={commentReview.definitionOverride}
               projectionReferenceDate={commentReview.projectionReferenceDate}
             />
           </div>
@@ -292,11 +282,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 loading={
                   commentReview.sourcesLoading || commentReview.switching
                 }
-                onChange={(value) =>
-                  handleCommentSourceChange(value).catch(
-                    backgroundFailure.request,
-                  )
-                }
+                onChange={handleCommentSourceChange}
               />
               {commentReview.error ? (
                 <p className='mt-2 text-xs text-destructive'>

@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
 import { textToResumeHtml } from '@/modules/import/domain/text'
-import { SECTION_LABELS } from '@/modules/optimization/domain/preparation/const'
+import { SECTION_LABELS } from '@/modules/resume/contracts/fields'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { cn } from '@/lib/utils'
 import { ArrowRightLeft, ListTree, Plus, Trash2 } from 'lucide-react'
@@ -22,6 +22,8 @@ import { populatedSections } from '@/modules/resume/creation/utils'
 import { ReviewInput } from '../review-input'
 import { blankRow } from '../rows'
 
+type Row = Record<string, unknown>
+
 export function ImportReview() {
   const reduceMotion = useReducedMotion()
   const reducedDuration = reduceMotion ? '0s' : undefined
@@ -30,28 +32,30 @@ export function ImportReview() {
   const patch = useCreationDraftStore((state) => state.patch)
   const [activeSection, setActiveSection] = useState<ORDERType>('basics')
   const [destination, setDestination] = useState<ORDERType>('self_evaluation')
+
+  if (!draft.content) return null
+
   const content = draft.content
-
-  if (!content) return null
-
   const active = REVIEW_MODULES.find((item) => item.section === activeSection)!
-  const section = content[activeSection] as unknown as Record<string, unknown>
+  const section = content[activeSection] as unknown as Row
 
-  const rows = active.arrayKey
-    ? (section[active.arrayKey] as Record<string, unknown>[])
-    : [section]
+  const rows = active.arrayKey ? (section[active.arrayKey] as Row[]) : [section]
 
   const populated = populatedSections(content)
 
+  function updateRows(next: Row[]) {
+    const edited = active.arrayKey
+      ? { ...section, [active.arrayKey]: next }
+      : next[0]
+
+    patch({ content: { ...content, [activeSection]: edited } })
+  }
+
   function updateRow(index: number, key: string, value: unknown) {
-    const next = structuredClone(content!)
-    const target = next[activeSection] as unknown as Record<string, unknown>
+    const next = [...rows]
 
-    if (active.arrayKey)
-      (target[active.arrayKey] as Record<string, unknown>[])[index][key] = value
-    else target[key] = value
-
-    patch({ content: next })
+    next[index] = { ...rows[index], [key]: value }
+    updateRows(next)
   }
 
   function moveRow(index: number, targetSection: ORDERType) {
@@ -59,7 +63,6 @@ export function ImportReview() {
       (module) => module.section === targetSection,
     )!
 
-    const next = structuredClone(content!)
     const original = rows[index]
     const converted = blankRow(targetModule)
 
@@ -79,45 +82,45 @@ export function ImportReview() {
     })
 
     // 额外字段仍留在原文中；移动不改变用户的原始文本。
-    const from = next[activeSection] as unknown as {
-      items: Record<string, unknown>[]
-    }
+    const to = content[targetSection] as unknown as { items: Row[] }
 
-    const to = next[targetSection] as unknown as {
-      items: Record<string, unknown>[]
-    }
+    patch({
+      content: {
+        ...content,
+        [activeSection]: {
+          ...section,
+          items: rows.filter((_, i) => i !== index),
+        },
+        [targetSection]: { ...to, items: [...to.items, converted] },
+      },
+    })
 
-    from.items.splice(index, 1)
-    to.items.push(converted)
-    patch({ content: next })
     setActiveSection(targetSection)
   }
 
   function assignUnmatched() {
-    const next = structuredClone(content!)
-
     const targetModule = REVIEW_MODULES.find(
       (module) => module.section === destination,
     )!
 
-    const target = next[destination] as unknown as Record<string, unknown>
+    const target: Row = { ...content[destination] }
     const field = targetModule.fields.find((item) => item.kind === 'rich')!
     const html = textToResumeHtml(draft.unassignedText)
 
     if (targetModule.arrayKey) {
-      const row = blankRow(targetModule)
+      const row = { ...blankRow(targetModule), [field.key]: html }
 
-      row[field.key] = html
-
-      const targetRows = target[targetModule.arrayKey] as Record<
-        string,
-        unknown
-      >[]
-
-      targetRows.push(row)
+      target[targetModule.arrayKey] = [
+        ...(target[targetModule.arrayKey] as Row[]),
+        row,
+      ]
     } else target[field.key] = `${target[field.key] ?? ''}${html}`
 
-    patch({ content: next, unassignedText: '' })
+    patch({
+      content: { ...content, [destination]: target },
+      unassignedText: '',
+    })
+
     setActiveSection(destination)
   }
 
@@ -221,16 +224,9 @@ export function ImportReview() {
                         variant='ghost'
                         size='icon-sm'
                         aria-label={`删除第${index + 1}条`}
-                        onClick={() => {
-                          const next = structuredClone(content)
-
-                          const target = next[activeSection] as unknown as {
-                            items: unknown[]
-                          }
-
-                          target.items.splice(index, 1)
-                          patch({ content: next })
-                        }}
+                        onClick={() =>
+                          updateRows(rows.filter((_, i) => i !== index))
+                        }
                       >
                         <Trash2 className='size-3.5' />
                       </Button>
@@ -253,16 +249,7 @@ export function ImportReview() {
               <Button
                 variant='outline'
                 size='sm'
-                onClick={() => {
-                  const next = structuredClone(content)
-
-                  const target = next[activeSection] as unknown as {
-                    items: unknown[]
-                  }
-
-                  target.items.push(blankRow(active))
-                  patch({ content: next })
-                }}
+                onClick={() => updateRows([...rows, blankRow(active)])}
               >
                 <Plus className='size-3.5' />
                 添加一条

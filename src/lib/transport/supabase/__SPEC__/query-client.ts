@@ -67,7 +67,6 @@ vi.mock('@/modules/workspace/adapters/changes', () => ({
 vi.mock('@/modules/resume/application/read-events', () => ({
   subscribeResumeReadChanges: vi.fn(() => () => {}),
   notifyResumeReadChanged: changed,
-  onResumeReadFailure: vi.fn(() => () => {}),
 }))
 
 projectWorkspaceChanges()

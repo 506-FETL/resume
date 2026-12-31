@@ -87,7 +87,7 @@ export async function readExperienceSource(
 
     if (error) throw error
 
-    blocks = data ?? []
+    blocks = data
 
     if (
       input.blockIds?.some(

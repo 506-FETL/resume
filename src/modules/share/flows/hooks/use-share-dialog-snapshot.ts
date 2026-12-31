@@ -1,10 +1,14 @@
-import { useLayoutEffect, useState } from 'react'
+import { createContext, use, useLayoutEffect, useState } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
-import { useCurrentShare } from '@/modules/share/store'
+
+export const ShareDialogRowsContext = createContext<
+  readonly ResumeShareRecord[]
+>([])
 
 // 在一次确认期间固定所见内容和修订。退出动效仍展示原记录，重开才取最新值。
 export function useShareDialogSnapshot(open: boolean, id: string | null) {
-  const current = useCurrentShare(open ? id : null)
+  const current =
+    use(ShareDialogRowsContext).find((share) => share.id === id) ?? null
 
   const [snapshot, setSnapshot] = useState<{
     active: boolean
@@ -27,7 +31,7 @@ export function useShareDialogSnapshot(open: boolean, id: string | null) {
       setSnapshot({ active: true, share: current })
   }, [open, current, retained, snapshot])
 
-  if (!open) return retained?.share ?? current
+  if (!open) return retained?.share ?? null
 
   return retained?.active ? retained.share : current
 }

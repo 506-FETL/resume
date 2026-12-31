@@ -1,34 +1,21 @@
 import type { StoreApi } from 'zustand'
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   PersistableResumeState,
   PersistedResumeSnapshot,
 } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeState } from '../form'
 import type { WorkingDocument as AutomergeResumeDocument } from '@/modules/resume/adapters/open-document'
-import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
-import {
-  isOfflineResumeId,
-  isResumeNotFoundError,
-} from '@/modules/resume/contracts/identity'
+import { hasPersistedAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import type { CloudAppearance } from '@/modules/resume/application/open-document'
+import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import { readCloudResumeAppearance } from '@/modules/resume/adapters/supabase/cloud-reads'
 import {
   getFormPayload,
-  hasPersistedAppearance,
   mapSourceToPersistedSnapshot,
-  mergeSnapshotAppearance,
 } from '@/modules/resume/domain/snapshot'
 import useResumeConfigStore from '../config'
 import { SYNC_DELAY } from '@/modules/resume/store/persistence-settings'
-import useCurrentResumeStore from '../current'
-
-export type EditorMode = 'online' | 'offline' | null
-
-export interface ResumeLoadResult {
-  snapshot: PersistedResumeSnapshot
-  hasPersistedAppearance: boolean
-  cloudAppearanceStatus: 'present' | 'missing' | 'error' | 'not_applicable'
-  mode: Exclude<EditorMode, null>
-}
 
 let syncTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -44,9 +31,7 @@ export function schedulePersist(get: StoreApi<ResumeState>['getState']) {
   syncTimer = setTimeout(() => {
     syncTimer = null
 
-    get()
-      .flushPendingChanges('auto')
-      .catch(() => console.warn('简历自动保存失败'))
+    get().flushPendingChanges('auto').catch(backgroundFailure.save)
   }, SYNC_DELAY)
 }
 
@@ -69,62 +54,30 @@ export function isLocalResumeWrite(manager: ResumeState['docManager']) {
 export function applyResumeChange(
   set: StoreApi<ResumeState>['setState'],
   get: StoreApi<ResumeState>['getState'],
-  stateUpdate:
-    | ((prev: ResumeState) => Partial<ResumeState>)
-    | Partial<ResumeState>,
-  docUpdate?: (doc: AutomergeResumeDocument) => void,
+  stateUpdate: Partial<ResumeState>,
+  docUpdate: (doc: AutomergeResumeDocument) => void,
   onDocumentError?: (error: unknown) => never,
 ) {
-  // 1. 应用本地状态更新 (Optimistic UI)
-  set((prev: ResumeState) => {
+  set((prev) => ({
+    ...stateUpdate,
+    pendingChanges: true,
+    syncError: prev.documentWriteFailed ? prev.syncError : null,
+    documentChangeRevision: prev.documentChangeRevision + 1,
+  }))
+
+  const { docManager } = get()
+
+  if (docManager) {
     try {
-      const updates =
-        typeof stateUpdate === 'function' ? stateUpdate(prev) : stateUpdate
-
-      return {
-        ...updates,
-        pendingChanges: true,
-        syncError: prev.documentWriteFailed ? prev.syncError : null,
-        documentChangeRevision: prev.documentChangeRevision + 1,
-      }
+      localWriter = docManager
+      docManager.change(docUpdate)
     } catch (error) {
-      console.error('State update failed:', error)
-
-      return { syncError: '状态更新失败' }
-    }
-  })
-
-  // set() 之后重新读取最新状态，避免使用过期快照
-  const freshState = get()
-
-  const resumeId =
-    freshState.currentResumeId ?? useCurrentResumeStore.getState().resumeId
-
-  // 2. 离线模式：触发延时保存
-  if (
-    !resumeId ||
-    freshState.mode === 'offline' ||
-    isOfflineResumeId(resumeId)
-  ) {
-    schedulePersist(get)
-
-    return
-  }
-
-  // 3. 在线模式：更新 Automerge 文档
-  if (docUpdate) {
-    try {
-      localWriter = freshState.docManager
-      localWriter?.change(docUpdate)
-    } catch (error) {
-      console.error('文档同步失败')
+      onDocumentError?.(error)
 
       set({
         syncError: '文档同步失败，请先复制未保存的内容再重新打开',
-        documentWriteFailed: !onDocumentError || freshState.documentWriteFailed,
+        documentWriteFailed: true,
       })
-
-      onDocumentError?.(error)
 
       return
     } finally {
@@ -132,38 +85,31 @@ export function applyResumeChange(
     }
   }
 
-  // 4. 在线模式：调度延时自动保存
   schedulePersist(get)
 }
 
-export async function getCloudAppearanceSource(resumeId: string): Promise<{
-  status: 'present' | 'missing' | 'error'
-  appearance: ResumeAppearancePatch | null
-  resumeExists: boolean | null
-  displayName: string | null
-  parentResumeId: string | null
-  updatedAt: string | null
-}> {
+export async function getCloudAppearanceSource(
+  resumeId: string,
+): Promise<CloudAppearance> {
   try {
     const { display_name, updated_at, parent_resume_id, ...appearance } =
       await readCloudResumeAppearance(resumeId)
 
     return {
-      status: hasPersistedAppearance(appearance) ? 'present' : 'missing',
-      appearance,
+      appearance: hasPersistedAppearance(appearance) ? appearance : null,
       resumeExists: true,
       displayName: display_name,
       parentResumeId: parent_resume_id,
       updatedAt: updated_at,
     }
   } catch (error) {
-    if (!isResumeNotFoundError(error))
-      console.warn('Failed to read cloud appearance snapshot:', error)
+    const missing = isResumeNotFoundError(error)
+
+    if (!missing) backgroundFailure.request(error)
 
     return {
-      status: 'error',
       appearance: null,
-      resumeExists: isResumeNotFoundError(error) ? false : null,
+      resumeExists: missing ? false : null,
       displayName: null,
       parentResumeId: null,
       updatedAt: null,
@@ -184,53 +130,24 @@ export function getPersistedSnapshot(
   }
 }
 
-export function shouldPersistAppearance(
-  state: Pick<
-    ResumeState,
-    'docHasPersistedAppearance' | 'appearanceDirty' | 'cloudAppearanceStatus'
-  >,
-  source: Partial<AutomergeResumeDocument> | null | undefined,
-) {
-  return (
-    hasPersistedAppearance(source) ||
-    state.docHasPersistedAppearance ||
-    state.appearanceDirty ||
-    state.cloudAppearanceStatus === 'present' ||
-    state.cloudAppearanceStatus === 'missing'
-  )
-}
-
 export function buildResumeConfigPayload(
-  state: PersistableResumeState &
-    Pick<
-      ResumeState,
-      'docHasPersistedAppearance' | 'appearanceDirty' | 'cloudAppearanceStatus'
-    >,
-  source?: Partial<AutomergeResumeDocument> | null,
+  source: AutomergeResumeDocument,
+  hasCloudAppearance: boolean,
 ) {
-  const baseSnapshot = source
-    ? mapSourceToPersistedSnapshot(source)
-    : getPersistedSnapshot(state)
+  const snapshot = mapSourceToPersistedSnapshot(source)
 
-  const withAppearance = shouldPersistAppearance(state, source)
+  // 外观读取失败且文档也没有样式时，只保存正文，避免把默认值写到云端。
+  const { templateBinding, spacing, font, theme, ...fields } = snapshot
+  const payload = { ...fields, template_binding: templateBinding }
 
-  const snapshot = withAppearance
-    ? mergeSnapshotAppearance(baseSnapshot, useResumeConfigStore.getState())
-    : baseSnapshot
+  if (!hasCloudAppearance && !hasPersistedAppearance(source)) return payload
 
-  const { templateBinding, ...payload } = snapshot
-
-  if (withAppearance) {
-    return {
-      ...payload,
-      template_binding: templateBinding,
-    }
-  }
-
-  const { spacing, font, theme, ...payloadWithoutAppearance } = payload
+  const config = useResumeConfigStore.getState()
 
   return {
-    ...payloadWithoutAppearance,
-    template_binding: templateBinding,
+    ...payload,
+    spacing: config.spacing,
+    font: config.font,
+    theme: config.theme,
   }
 }

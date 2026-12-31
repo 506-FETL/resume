@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { toast } from 'sonner'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { removeExperience } from '@/modules/experience/store'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import type {
   ExperienceFilter,
@@ -139,9 +139,7 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
       async function processTargets() {
         for (const target of queue) {
           try {
-            await useExperienceSourcesStore
-              .getState()
-              .remove(target.id, target.currentVersionId)
+            await removeExperience(target.id, target.currentVersionId)
           } catch (error) {
             failures.set(
               target.id,

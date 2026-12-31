@@ -56,6 +56,7 @@ declare
   repeated jsonb;
   target bigint;
   manual uuid := gen_random_uuid();
+  keyword text;
   previous_restore_rows bigint;
 begin
   insert into auth.users(id) values (own),(other);
@@ -126,8 +127,21 @@ begin
   assert to_regclass('public.resume_yjs_states') is null;
   assert to_regclass('private.resume_yjs_resets') is null;
   assert to_regprocedure('public.load_resume_yjs_state(uuid)') is null;
-  update public.resume_config_versions set version_name='更名后仍可恢复' where id=target;
+  update public.resume_config_versions set version_name='更名后仍可恢复',
+    description='Designer', milestone_name='春招', tags='["作品集","UI"]' where id=target;
+  update public.resume_config_versions set milestone_name=' ' where id=active;
   set local role authenticated;
+  foreach keyword in array array['更名','designER','春招','作品','ui',''] loop
+    result := public.list_history_version_page(resume,keyword,'manual',true,false,0);
+    assert result->>'total'='1' and (result#>>'{items,0,id}')::bigint=target,
+      '版本筛选漏掉名称、描述、里程碑或标签';
+  end loop;
+  assert public.list_history_version_page(resume,'','all',true,false,0)->>'total'='1',
+    '空白名称不能算作里程碑';
+  assert public.list_history_version_page(resume,'春招','ai_optimize',true,false,0)->>'total'='0',
+    '版本来源、关键词和里程碑须同时匹配';
+  assert public.list_history_version_page(resume,'','all',false,true,0)#>>'{items,0,version_no}'='1',
+    '从旧到新按版本号排序';
   begin
     perform public.restore_resume_version(resume,restored,target,revision - interval '1 hour',
       true,document,null,projection);

@@ -108,7 +108,7 @@ function DialogContent({
 
           if (event.defaultPrevented) return
 
-          // 组合框焦点仍在输入框，Escape 先关闭它的候选列表。
+          // 组合框先关闭浮层。命令搜索的结果在面板内，输入框一直处于展开状态。
           if (
             event
               .composedPath()
@@ -117,7 +117,7 @@ function DialogContent({
                   node instanceof Element &&
                   contentElement?.contains(node) &&
                   node.matches(
-                    '[role="combobox"][aria-expanded="true"], [data-slot="combobox-content"][data-state="open"]',
+                    '[role="combobox"][aria-expanded="true"]:not([data-slot="command-input"]), [data-slot="combobox-content"][data-state="open"]',
                   ),
               )
           )

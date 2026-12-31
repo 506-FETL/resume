@@ -144,52 +144,41 @@ export function useEditorWorkspace(loading: boolean) {
     [updateActiveTabId, scrollToSection],
   )
 
-  const handleCommentSourceChange = useCallback(
-    async (key: Parameters<typeof commentReview.selectSource>[0]) => {
-      const enteringReview = commentReview.isWorking && key !== 'working'
-      const leavingReview = !commentReview.isWorking && key === 'working'
+  useEffect(() => {
+    if (!commentReview.isWorking) {
+      setPanelOpen(false)
+      setOpen(false)
+    }
+  }, [commentReview.isWorking, setPanelOpen])
 
-      if (enteringReview) {
-        reviewUiRef.current = {
-          activeTabId,
-          panelOpen,
-          scrollTop: previewScrollRef.current?.scrollTop ?? 0,
-        }
+  const handleCommentSourceChange = (
+    key: Parameters<typeof commentReview.selectSource>[0],
+  ) => {
+    if (commentReview.isWorking && key !== 'working') {
+      reviewUiRef.current = {
+        activeTabId,
+        panelOpen,
+        scrollTop: previewScrollRef.current?.scrollTop ?? 0,
       }
+    }
 
-      const changed = await commentReview.selectSource(key)
+    commentReview.selectSource(key)
 
-      if (!changed) return
-      if (key !== 'working') {
-        setPanelOpen(false)
-        setOpen(false)
+    if (key === 'working' && reviewUiRef.current) {
+      const saved = reviewUiRef.current
 
-        return
-      }
-      if (leavingReview && reviewUiRef.current) {
-        const saved = reviewUiRef.current
+      updateActiveTabId(saved.activeTabId)
+      setPanelOpen(saved.panelOpen)
 
-        updateActiveTabId(saved.activeTabId)
-        setPanelOpen(saved.panelOpen)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          previewScrollRef.current?.scrollTo({ top: saved.scrollTop })
+        }),
+      )
 
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            previewScrollRef.current?.scrollTo({ top: saved.scrollTop })
-          }),
-        )
-
-        reviewUiRef.current = null
-      }
-    },
-    [
-      activeTabId,
-      commentReview,
-      panelOpen,
-      previewScrollRef,
-      setPanelOpen,
-      updateActiveTabId,
-    ],
-  )
+      reviewUiRef.current = null
+    }
+  }
 
   const editRequest = usePreparationUiStore((state) => state.editRequest)
   const checkRequest = useResumeCheckStore((state) => state.requestVersion)

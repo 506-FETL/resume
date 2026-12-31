@@ -211,6 +211,22 @@ test('频道拒绝授权时解除等待，断开后不能发送或处理迟到�
   expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
 })
 
+test('光标或界面广播失败后仍能发送正文', async () => {
+  const { adapter, stream, callbacks } = await connect()
+
+  stream.send
+    .mockResolvedValueOnce('error')
+    .mockRejectedValueOnce(new Error('timeout'))
+
+  adapter.room.send({ event: 'cursor', payload: {} })
+  adapter.room.send({ event: 'ui-action', payload: {} })
+  await vi.advanceTimersByTimeAsync(0)
+  adapter.send(message)
+  expect(stream.send).toHaveBeenCalledTimes(3)
+  expect(callbacks.onDisconnect).not.toHaveBeenCalled()
+  expect(adapter.isReady()).toBe(true)
+})
+
 test('发送正文失败时断开，不能把失败当作同步成功', async () => {
   const { adapter, stream, callbacks } = await connect()
 

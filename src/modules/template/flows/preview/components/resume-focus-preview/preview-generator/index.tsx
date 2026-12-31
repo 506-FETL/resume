@@ -31,11 +31,7 @@ export default function PreviewGenerator({
     [snapshot],
   )
 
-  const {
-    resource,
-    retry: retryTemplate,
-    assetUrls,
-  } = useResolvedResumeTemplate({
+  const { resource, retry: retryTemplate } = useResolvedResumeTemplate({
     binding: snapshot.templateBinding,
   })
 
@@ -102,9 +98,8 @@ export default function PreviewGenerator({
         definition,
         appearance,
         projectionReferenceDate,
-        assetUrls,
       },
-    [data, definition, appearance, projectionReferenceDate, assetUrls],
+    [data, definition, appearance, projectionReferenceDate],
   )
 
   if (!content) return null

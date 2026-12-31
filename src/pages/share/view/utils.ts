@@ -37,6 +37,7 @@ export function applyShareResult(
         ? 'current'
         : 'history',
     contentRevision: result.contentRevision,
+    readAccessToken: result.readAccessToken,
     displayName:
       result.notModified && sameContent
         ? previous.displayName

@@ -2,7 +2,15 @@
 import { onlineManager } from '@tanstack/react-query'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { ReactNode } from 'react'
-import { act, renderHook } from '@testing-library/react'
+import CommentsPanelContent from '@/modules/review/flows/threads/components/panel/comments-panel-content'
+import { resolveCommentPermissions } from '@/modules/review/domain/permissions'
+import {
+  act,
+  renderHook,
+  render,
+  screen,
+  fireEvent,
+} from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import user, { type SupabaseUser } from '@/modules/identity/store'
 import type { CommentAccessContext } from '../../../contracts/protocol'
@@ -113,6 +121,42 @@ async function start(
   }
 }
 
+test('评论初次加载显示占位，读取失败可重试，成功后才显示空列表', async () => {
+  const { fetch } = network()
+
+  fetch
+    .mockResolvedValueOnce(failure('unexpected', '暂时不可用'))
+    .mockResolvedValueOnce(failure('unexpected', '暂时不可用'))
+    .mockResolvedValueOnce(
+      response({ ...raw, threads: [], threadReadStates: [] }),
+    )
+
+  const panel = render(
+    <ResumeCommentProvider access={owner}>
+      <CommentsPanelContent
+        sourceLabel='简历'
+        permissions={resolveCommentPermissions(owner, 'me', true)}
+        creationSnapshot={null}
+        onCancelCreating={vi.fn()}
+        onFinishCreating={vi.fn()}
+        onBeginRelink={vi.fn()}
+        keyboardAwareReply={false}
+      />
+    </ResumeCommentProvider>,
+  )
+
+  expect(screen.getByRole('status')).toHaveTextContent('正在加载评论')
+  expect(screen.queryByText('暂无未解决评论')).toBeNull()
+  await flush(1100)
+  expect(screen.getByRole('alert')).toHaveTextContent('暂时不可用')
+  expect(screen.queryByText('暂无未解决评论')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '重试' }))
+  await flush()
+  expect(screen.getByText('暂无未解决评论')).toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  panel.unmount()
+})
+
 test.each([
   { loggedIn: true, anonymous: false },
   { loggedIn: true, anonymous: true },
@@ -140,7 +184,7 @@ test.each([
         }
       : comment
 
-    const { fetch, state, actions, unmount } = await start(
+    const { fetch, body, state, actions, unmount } = await start(
       share,
       undefined,
       response(
@@ -153,11 +197,19 @@ test.each([
       ),
     )
 
-    fetch.mockResolvedValueOnce(
-      response({
-        thread: null,
-      }),
-    )
+    expect(body()).not.toHaveProperty('versionId')
+    expect(body()).not.toHaveProperty('releaseId')
+
+    if (loggedIn) expect(body()).not.toHaveProperty('anonymous')
+    else expect(body().anonymous.id).toBe(id)
+
+    if (loggedIn && anonymous) {
+      unmount()
+
+      return
+    }
+
+    fetch.mockResolvedValueOnce(response({ thread: null }))
 
     expect(
       await act(() =>
@@ -175,6 +227,38 @@ test.each([
     unmount()
   },
 )
+
+test('同步正文和删除讨论后不重复读取自己的实时通知', async () => {
+  const { fetch, body, state, actions, unmount } = await start(owner)
+  const target = state().threads()[0]!
+  const updates = channel()
+
+  act(() =>
+    state().applyDocumentSync({
+      versionId: 3,
+      documentRevision: 3,
+      documentHash: 'next',
+      nodeOrder: ['projects', 'work'],
+      eventSeq: 9,
+      changes: [],
+    }),
+  )
+
+  updates.broadcast(9, 'document_synced')
+  await flush()
+  expect(state().scope?.nodeOrder).toEqual(['projects', 'work'])
+  expect(fetch).toHaveBeenCalledOnce()
+
+  fetch.mockResolvedValueOnce(response({ thread: null }, 10))
+  await act(() => actions.deleteThread(target))
+  expect(body(1)).not.toHaveProperty('requestId')
+  updates.broadcast(10, 'delete_thread')
+  await flush()
+  expect(state().lastEventSeq).toBe(10)
+  expect(state().threads()).toEqual([])
+  expect(fetch).toHaveBeenCalledTimes(2)
+  unmount()
+})
 
 test('版本更新终止旧连接并保留草稿，后续上线事件不会复活旧分享', async () => {
   const { fetch, invalid, state } = await start(share, async () => ({
@@ -204,7 +288,6 @@ test.each(['comments_disabled', 'share_unavailable'])(
     channel().broadcast(9)
     await flush(5000)
     expect(fetch).toHaveBeenCalledTimes(2)
-    expect(state().lastError).toBe(code)
 
     if (code === 'comments_disabled') {
       expect(state().accessState).toBe('read_only')
@@ -233,14 +316,15 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
 
   channel().broadcast(9)
   await flush(3000)
-  expect(state().lastError).toBe('unauthorized')
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(sdk.removeChannel).toHaveBeenCalledOnce()
 
   const onAuth = sdk.auth.onAuthStateChange
 
   onAuth.mock.calls[0][0]('TOKEN_REFRESHED', { access_token: 'new' })
   await flush()
-  expect(state().connection).toBe('connecting')
-  expect(state().lastError).toBeNull()
+  expect(state().lastEventSeq).toBe(9)
+  expect(sdk.channel).toHaveBeenCalledTimes(2)
   unmount()
 
   expect(
@@ -257,7 +341,6 @@ test('快速保存后按简历重读活动版本，草稿留在原讨论，新�
     ...raw,
     scope: { ...raw.scope, id: 'next', version_id: 4, next_event_seq: 0 },
     scopeRealtime: { ...raw.scopeRealtime, topic: 'next-topic' },
-    version: { ...raw.version, id: 4, version_no: 2 },
     threads: [],
     threadReadStates: [],
   }
@@ -316,7 +399,6 @@ test('通知与断线重连重读当前可见范围，不回放旧事件，不�
   expect(state().threads()).toEqual([])
   expect(state().draftsByThreadKey['new-thread']).toBe('未发送')
   updates.status('CHANNEL_ERROR')
-  expect(state().connection).toBe('offline')
   fetch.mockResolvedValueOnce(response(raw, 520))
   updates.status('SUBSCRIBED')
   await flush()
@@ -341,7 +423,6 @@ test('离线进入不读旧正文，重新联网后加载，长期在线不轮�
 
   expect(fetch).not.toHaveBeenCalled()
   expect(state().scope).toBeNull()
-  expect(state().connection).toBe('offline')
   onlineManager.setOnline(true)
   await flush()
   expect(state().scope?.id).toBe('scope')

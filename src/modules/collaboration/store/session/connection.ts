@@ -58,7 +58,7 @@ export function createSessionActions(
     let registered = false
 
     try {
-      let expiresAt: string
+      let remaining = 0
       let docManager = runtime.readDocument().docManager
 
       if (typeof mode === 'function') {
@@ -76,10 +76,7 @@ export function createSessionActions(
 
         assertCurrent()
         set({ commentAccess })
-        expiresAt = commentAccess.expiresAt
-
-        if (commentAccess.role === 'viewer')
-          throw new Error('当前邀请仅允许查看，请使用只读分享链接')
+        remaining = commentAccess.expiresInMs
 
         await mode(bootstrap)
         assertCurrent()
@@ -127,10 +124,8 @@ export function createSessionActions(
 
         registered = true
         assertCurrent()
-        expiresAt = registration.expiresAt
+        remaining = registration.expiresInMs
       }
-
-      const remaining = Date.parse(expiresAt!) - Date.now()
 
       if (!(remaining > 0)) throw new Error('协作邀请已过期')
 
@@ -181,7 +176,7 @@ export function createSessionActions(
         error: getErrorMessage(error, '建立协作会话失败'),
       })
 
-      if (role === 'host')
+      if (mode === 'resume')
         toast.error(getErrorMessage(error, '建立协作会话失败'))
 
       throw error

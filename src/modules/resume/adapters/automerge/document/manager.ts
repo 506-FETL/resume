@@ -1,4 +1,5 @@
 import type { DocHandle, Repo } from '@automerge/automerge-repo'
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CollaborationCallbacks,
   DocumentInitializationSource,
@@ -257,7 +258,7 @@ export class DocumentManager {
       try {
         listener(result)
       } catch (error) {
-        console.warn('[DocumentManager] save listener threw:', error)
+        backgroundFailure.projection(error)
       }
     })
   }
@@ -267,7 +268,7 @@ export class DocumentManager {
       try {
         listener()
       } catch (error) {
-        console.warn('[DocumentManager] save start listener threw:', error)
+        backgroundFailure.projection(error)
       }
     })
   }

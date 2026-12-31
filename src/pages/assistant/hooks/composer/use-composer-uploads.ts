@@ -2,7 +2,7 @@ import { upsertConversation } from '@/modules/assistant/application/conversation
 import { useEffect, useRef, useState } from 'react'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { createConversation } from '@/modules/assistant/application/conversations-service'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { invalidateExperience } from '@/modules/experience/store'
 import { DEFAULT_CONVERSATION_TITLE } from '../../const'
 import useAssistantStore from '@/modules/assistant/store'
 import { writeLastConversationId } from '../../utils'
@@ -119,7 +119,7 @@ export function useComposerUploads() {
       })
 
       signal.throwIfAborted()
-      useExperienceSourcesStore.getState().invalidate(result.source.id)
+      invalidateExperience(result.source.id)
 
       useAssistantStore.getState().addComposerReferences([
         {

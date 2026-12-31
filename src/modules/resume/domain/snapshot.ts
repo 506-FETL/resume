@@ -33,19 +33,6 @@ export function mapSnapshotToState(
   }
 }
 
-export function hasPersistedAppearance(
-  source: unknown,
-): source is ResumeAppearancePatch {
-  const record = source as Record<string, unknown> | null | undefined
-
-  return (
-    record != null &&
-    (record.spacing !== undefined ||
-      record.font !== undefined ||
-      record.theme !== undefined)
-  )
-}
-
 export function mergeSnapshotAppearance(
   snapshot: PersistedResumeSnapshot,
   source: ResumeAppearancePatch | null | undefined,

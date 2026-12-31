@@ -2,13 +2,10 @@ import type {
   OpenedDocument,
   DocumentSource,
 } from '@/modules/resume/adapters/open-document'
-import type {
-  EditorMode,
-  ResumeLoadResult,
-} from '@/modules/resume/store/helpers/sync-service'
+import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 
 export interface DocumentSlice {
-  mode: EditorMode
+  mode: 'online' | 'offline' | null
   currentResumeId: string | null
   documentDisplayName: string | null
   documentUpdatedAt: string | null
@@ -17,20 +14,16 @@ export interface DocumentSlice {
   docHandle: OpenedDocument['handle'] | null
   cleanupFns: Array<() => void>
   isInitialized: boolean
-  cloudAppearanceStatus: ResumeLoadResult['cloudAppearanceStatus']
-  docHasPersistedAppearance: boolean
-  appearanceDirty: boolean
+  hasCloudAppearance: boolean
   documentChangeRevision: number
   documentWriteFailed: boolean
   documentSessionId: number
-  saveOffline:
-    | ((snapshot: ResumeLoadResult['snapshot']) => Promise<void>)
-    | null
+  saveOffline: ((snapshot: PersistedResumeSnapshot) => Promise<void>) | null
 
   loadResumeData: (
     resumeId: string,
     options?: ResumeLoadOptions,
-  ) => Promise<ResumeLoadResult>
+  ) => Promise<void>
   cleanup: () => void
 }
 

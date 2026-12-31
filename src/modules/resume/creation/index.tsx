@@ -14,7 +14,7 @@ import { Plus, X } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import useMeasure from 'react-use-measure'
-import { useCreationDraftStore } from './draft-store'
+import { flushDraft, useCreationDraftStore } from './draft-store'
 import type { CreationEntry, OnResumeCreated } from './types'
 
 const CreationContent = createDeferredComponent(
@@ -46,18 +46,33 @@ interface CreationProps {
 export default function CreateResumeCard(props: CreationProps) {
   const [mounted, setMounted] = useState(false)
 
-  useEffect(() => {
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      const state = useCreationDraftStore.getState()
+  const unsaved = useCreationDraftStore(
+    (state) => state.saving || !!state.saveError,
+  )
 
-      if (state.draft.sourceText && (state.saving || state.saveError))
+  useEffect(() => {
+    if (!unsaved) return
+
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      flushDraft()
+
+      if (useCreationDraftStore.getState().draft.sourceText)
         event.preventDefault()
     }
 
+    const saveOnHide = () => {
+      if (document.hidden) flushDraft()
+    }
+
+    document.addEventListener('visibilitychange', saveOnHide)
     window.addEventListener('beforeunload', beforeUnload)
 
-    return () => window.removeEventListener('beforeunload', beforeUnload)
-  }, [])
+    return () => {
+      document.removeEventListener('visibilitychange', saveOnHide)
+      window.removeEventListener('beforeunload', beforeUnload)
+      flushDraft()
+    }
+  }, [unsaved])
 
   // 外部入口关闭时仍需等待 Radix 完成退出和回焦，随后连同测量节点一起释放。
   if (props.hideTrigger && !props.open && !mounted) return null
@@ -85,7 +100,6 @@ function CreationDialog({
   const setIsOpen = onOpenChange ?? setLocalOpen
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelHostRef = useRef<HTMLDivElement | null>(null)
-  const cancelReadRef = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
     onMountedChange(true)
@@ -105,7 +119,6 @@ function CreationDialog({
 
   function close(next: boolean) {
     if (creating) return
-    if (!next) cancelReadRef.current?.()
 
     setIsOpen(next)
   }
@@ -171,7 +184,6 @@ function CreationDialog({
             creating={creating}
             setCreating={setCreating}
             panelHostRef={panelHostRef}
-            cancelReadRef={cancelReadRef}
             measureRef={measureRef}
             refreshBounds={refreshBounds}
           />

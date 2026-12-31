@@ -71,7 +71,7 @@ export function RouteSkeleton({
         className='relative flex h-full min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-8'
       >
         {getEditorOpening() ?? (
-          <PaperSkeleton className='mx-auto max-w-[794px] self-start shadow-sm' />
+          <PaperSkeleton className='mx-auto max-w-198.5 self-start shadow-sm' />
         )}
       </LoadingRegion>
     )

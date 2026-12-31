@@ -24,7 +24,7 @@ export interface JobContextRepository {
 interface JobContextPorts {
   currentOwner(): string | null
   jobs: JobContextRepository
-  jobsChanged(owner: string): void
+  jobsChanged(owner: string, jobId: string): void
 }
 
 function assertJobId(jobId: string) {
@@ -83,7 +83,7 @@ export function createJobContext({
         jobId,
       )
 
-    jobsChanged(userId)
+    jobsChanged(userId, jobId)
 
     return saved
   }

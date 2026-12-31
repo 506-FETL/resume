@@ -18,14 +18,14 @@ export interface CollaborationSelf extends CollaborationIdentity {
 }
 
 export interface CollaborationCommentAccess {
-  expiresAt: string
+  expiresInMs: number
   memberLeaseId: string
   scopeId: string
   sessionId: string
   resumeId: string
   versionId: number
   userId: string
-  role: 'editor' | 'viewer'
+  role: 'editor'
 }
 
 export interface CollaborationDocumentBootstrap {

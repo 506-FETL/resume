@@ -82,7 +82,7 @@ export async function registerCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
 }) {
-  return callCollaborationCommentOperation<{ expiresAt: string }>(
+  return callCollaborationCommentOperation<{ expiresInMs: number }>(
     'register_collaboration_session',
     input,
   )

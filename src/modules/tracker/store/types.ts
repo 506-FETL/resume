@@ -32,9 +32,7 @@ export interface TrackerStore
   } | null
   requestSubmission: (jobId: string) => Promise<void>
   finishSubmission: () => void
-  correctJobStatus: TrackerPersistence['changeJobStatus']
   // 数据
-  jobs: JobApplication[]
   viewMode: ViewMode
   // 看板 UI
   rejectedCollapsed: boolean
@@ -50,9 +48,9 @@ export interface TrackerStore
   metricFilter: TrackerMetricKey | null
   searchKeyword: string
   showArchived: boolean
-  filterCompanyId: string | null
+  filterCompany: { id: string; name: string } | null
   focusedOnly: boolean
-  toggleJobFocus: (id: string, focused: boolean) => Promise<void>
+  toggleJobFocus: (job: JobApplication) => Promise<void>
   setFocusedOnly: (value: boolean) => void
   groupByCompany: boolean
 
@@ -74,7 +72,7 @@ export interface TrackerStore
   setSearchKeyword: (keyword: string) => void
   toggleRejectedCollapsed: () => void
   setShowArchived: (value: boolean) => void
-  setFilterCompanyId: (id: string | null) => void
+  setFilterCompany: (id: string | null, name: string) => void
   setGroupByCompany: (value: boolean) => void
   setSort: (sortBy: TrackerSortBy) => void
   enterSelectMode: () => void

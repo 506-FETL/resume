@@ -1,5 +1,5 @@
 import { modelProfile } from '../shared/model-profile.ts'
-import { UPSTREAM_TIMEOUT_MS } from '../shared/model-timeout.ts'
+import { UPSTREAM_TIMEOUT_MS } from '../shared/model-contract.ts'
 import { FileInputError, MAX_IMAGE_DATA_BYTES } from './files/file-request.ts'
 import { prepareFileMessages } from './files/file-input.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'

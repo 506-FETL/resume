@@ -53,11 +53,13 @@ export async function readCompanyPositionHints(
 export async function updateTrackerCompanyPolicy(
   id: string,
   policy: CompanyProcessPolicy,
+  expected: CompanyProcessPolicy,
 ): Promise<Pick<TrackerCompany, 'process_policy'>> {
   const { data, error, status } = await supabase
     .rpc('update_tracker_company_policy', {
       p_company_id: id,
       p_policy: policy,
+      p_expected: expected,
     })
     .select('process_policy')
     .single<Pick<TrackerCompany, 'process_policy'>>()

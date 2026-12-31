@@ -1,3 +1,4 @@
+import type { PostgrestResponse } from '@supabase/supabase-js'
 import {
   TrackerProcessError,
   WorkflowRevisionConflict,
@@ -6,6 +7,14 @@ import {
 
 export function trackerLoginRequired(message = '用户未登录') {
   return new TrackerProcessError(message, null, 'authentication')
+}
+
+export function trackerRows<T>({ data, error, status }: PostgrestResponse<T>) {
+  if (error) throw trackerProcessError(error, status)
+  if (!Array.isArray(data))
+    throw trackerProcessError('暂时无法读取岗位，请重试')
+
+  return data
 }
 
 function failureReason(
@@ -71,6 +80,8 @@ export function trackerProcessError(
       '这个岗位有关联的转岗流程，请先调整这些流程的公司关联。',
     invalid_referral: '转岗来源必须是同一家公司下的其他岗位。',
     company_not_found: '公司不存在或无权访问，请重新选择。',
+    company_policy_conflict: '公司规则已变化，请刷新后重试。',
+    job_creation_conflict: '该岗位已保存，内容与当前表单不同，请刷新后核对。',
     invalid_job_fields: '职位信息不完整，请刷新后核对。',
     resume_not_found: '简历不存在或无权访问。',
     job_not_found: '岗位不存在或无权访问。',

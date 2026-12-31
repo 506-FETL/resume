@@ -68,7 +68,6 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
                 projectionReferenceDate: reference,
                 nodeOrder: document.nodes.map((node) => node.nodeKey),
               },
-              version: { versionId: 12, versionNo: 1, status: 'active' },
               threads: [
                 {
                   id: threadId,
@@ -119,7 +118,6 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
           ok: true,
 
           eventSeq: 0,
-          meta: { authMode: 'local_jwks', repair: false, coldStart: false },
           data,
         },
       })

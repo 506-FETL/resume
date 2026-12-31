@@ -206,6 +206,15 @@ it('联合保存期间换报告，原报告记录进度但不覆盖新简历', a
   expect(ports.saveFindings).not.toHaveBeenCalled()
 })
 
+it('报告不属于当前简历时不提交正文或进度', async () => {
+  const { report, adopt, ports } = example()
+
+  report.resume_id = 'other'
+  await expect(adopt()).rejects.toThrow('报告和当前简历不匹配')
+  expect(ports.saveFields).not.toHaveBeenCalled()
+  expect(ports.saveFindings).not.toHaveBeenCalled()
+})
+
 it('报告切换后不能用另一份报告的选择提交正文', async () => {
   const { session, report, adopt, ports, confirm } = example()
 

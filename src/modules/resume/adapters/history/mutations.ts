@@ -10,6 +10,7 @@ import type {
   UpdateResumeHistoryVersionInput,
 } from '@/modules/resume/contracts/history'
 import { VERSION_LIST_SELECTOR } from './queries/selectors'
+import { mayHaveCommitted } from '../supabase/write-result'
 
 export async function createNextResumeVersion(
   resumeId: string,
@@ -52,7 +53,7 @@ export async function createResumeHistoryVersion(
     assertCurrent,
   )
 
-  return { ...version, snapshot: input.snapshot, replayed }
+  return { ...version, replayed }
 }
 
 export async function updateResumeHistoryVersion(
@@ -146,22 +147,45 @@ export async function readHistoryDeletionSummary(versionId: number) {
 
 export async function deleteResumeHistoryVersion({
   ownerId,
+  resumeId,
   versionId: id,
 }: {
   ownerId: string
+  resumeId: string
   versionId: number
 }) {
   const userId = accountIdentity.getState().userId
 
   if (userId !== ownerId) throw new Error('账号已切换，请重新核对待删除的版本')
 
-  const { data, error } = await supabase.rpc('delete_history_version', {
+  const { data, error, status } = await supabase.rpc('delete_history_version', {
     p_version_id: id,
   })
 
-  if (error)
+  if (error && mayHaveCommitted(status)) {
+    // 仅凭版本查询为空，无法区分删除成功和失去访问权限。
+    const check = await supabase
+      .from('resume_config')
+      .select(
+        'user_id,resume_id,versions:resume_config_versions!resume_config_versions_resume_id_fkey(id)',
+      )
+      .eq('user_id', ownerId)
+      .eq('resume_id', resumeId)
+      .eq('versions.id', id)
+      .single()
+
+    if (
+      check.error ||
+      accountIdentity.getState().userId !== ownerId ||
+      check.data?.user_id !== ownerId ||
+      check.data.resume_id !== resumeId ||
+      !Array.isArray(check.data.versions) ||
+      check.data.versions.length
+    )
+      throw new Error('未能确认版本已删除，请刷新后核对')
+  } else if (error)
     throw deletionFailure(error.code, '未能确认版本已删除，请刷新后核对')
-  if (data !== id) throw new Error('未能确认版本已删除，请回到原账号核对')
+  else if (data !== id) throw new Error('未能确认版本已删除，请回到原账号核对')
 
   resumeChanges.publish(userId, 'version')
 }

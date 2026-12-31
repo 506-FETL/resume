@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { onlineManager } from '@tanstack/react-query'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import { useJobContextStore as jobs } from '@/modules/tracker/store/job-context'
+import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import user, { type SupabaseUser } from '@/modules/identity/store'
 import { useJobPreparation } from '../use-job-preparation'
 import { useDeriveJd } from '../use-derive-jd'
@@ -67,7 +68,7 @@ const context = {
   position: '开发',
   jdText: '要求',
   resumeId: 'r',
-  resumeType: null,
+
   resumeName: '开发简历',
 }
 
@@ -227,7 +228,7 @@ test('本地只读岗位描述，切换云端时不带出旧正文，失败可�
   api.local.mockResolvedValue({ linked_jd_text: '本地描述' })
 
   api.cloud
-    .mockResolvedValueOnce(null)
+    .mockRejectedValueOnce(new ResumeNotFoundError())
     .mockResolvedValueOnce({ linked_jd_text: '云端描述' })
 
   const { result, rerender } = renderHook(
@@ -239,7 +240,7 @@ test('本地只读岗位描述，切换云端时不带出旧正文，失败可�
   expect(api.local).toHaveBeenCalledWith('local-a')
   rerender('r')
   expect(result.current.text).toBe('')
-  await waitFor(() => expect(result.current.error).toContain('未找到'))
+  await waitFor(() => expect(result.current.error).toContain('简历不存在'))
   act(() => result.current.retry())
   await waitFor(() => expect(result.current.text).toBe('云端描述'))
   expect(api.cloud).toHaveBeenCalledWith('r')

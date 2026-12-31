@@ -21,7 +21,7 @@ export function adaptProfile(
 
   // 远端快照与直接预览也经过同一格式检查，不能以任意 URL 冒充照片。
   const photo = data.basics.photo
-    ? resumePhotoSchema.parse(data.basics.photo)
+    ? (resumePhotoSchema.safeParse(data.basics.photo).data ?? null)
     : null
 
   const customFields = fields(

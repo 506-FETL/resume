@@ -242,29 +242,6 @@ export function createShareCommentView(
           ]),
         )
     if (isRecord(value.scope)) result.scope = scope(value.scope)
-    if (isRecord(value.version)) {
-      const version = value.version
-
-      result.version = {
-        ...pick(version, [
-          'id',
-          'version_no',
-          'status',
-          'content_hash',
-          'document_revision',
-          'projection_reference_date',
-          'shared_link_count',
-        ]),
-        version_name:
-          typeof version.version_name === 'string'
-            ? clean(version.version_name)
-            : null,
-        milestone_name:
-          typeof version.milestone_name === 'string'
-            ? clean(version.milestone_name)
-            : null,
-      }
-    }
 
     return result
   }

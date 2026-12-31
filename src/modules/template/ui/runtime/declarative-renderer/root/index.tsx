@@ -1,35 +1,23 @@
 import type { TemplateResumeData } from '../../context/resume-data-context'
 import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
-import { createTemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
+import { useResumeContext } from '../../context/resume-context'
 import type { DeclarativeRendererProps } from '../types'
 import { use } from 'react'
-import { getTemplateProjection } from '../../template-projection'
 import { TemplateRegionContext } from '../../template-region-context'
 import { createTemplateRenderer } from '../renderer'
 import { TemplateResolutionError } from '@/modules/template/domain/errors'
 import { routeTemplateSections } from '@/modules/template/domain/declarative/page'
 
-export interface RuntimeProps extends Pick<
-  DeclarativeRendererProps,
-  'definition' | 'assetUrls'
-> {
+export interface RuntimeProps {
+  definition: DeclarativeRendererProps['definition']
   data: TemplateResumeData
   appearance: ResumeAppearanceConfig
   projectionReferenceDate: string
 }
 
-function renderRegions({
-  definition,
-  content,
-  environment,
-  assetUrls,
-}: DeclarativeRendererProps) {
-  const renderNodes = createTemplateRenderer({
-    definition,
-    content,
-    environment,
-    assetUrls,
-  })
+function renderRegions(props: DeclarativeRendererProps) {
+  const { definition, content } = props
+  const renderNodes = createTemplateRenderer(props)
 
   return definition.page.regions.map((region) => (
     <div
@@ -49,38 +37,28 @@ function renderRegions({
 // 同一正文投影只展开一次，跨区域累计预算与主评论投影，测量和每页复用对应区域。
 const rendered = new WeakMap<
   DeclarativeRendererProps['content'],
-  Pick<RuntimeProps, 'definition' | 'appearance' | 'assetUrls'> & {
+  Pick<RuntimeProps, 'definition' | 'appearance'> & {
     regions: ReturnType<typeof renderRegions>
   }
 >()
 
-export function DeclarativeRenderer({
-  data,
-  projectionReferenceDate,
-  definition,
-  appearance,
-  assetUrls,
-}: RuntimeProps) {
+export function DeclarativeRenderer({ definition, appearance }: RuntimeProps) {
   const regionId = use(TemplateRegionContext)
-  const { content } = getTemplateProjection(data, projectionReferenceDate)
+  const { environment, content } = useResumeContext()
   let cached = rendered.get(content)
 
   if (
     !cached ||
     cached.definition !== definition ||
-    cached.appearance !== appearance ||
-    cached.assetUrls !== assetUrls
+    cached.appearance !== appearance
   ) {
-    const environment = createTemplateStyleEnvironment(definition, appearance)
-
     const regions = renderRegions({
       definition,
       content,
       environment,
-      assetUrls,
     })
 
-    cached = { definition, appearance, assetUrls, regions }
+    cached = { definition, appearance, regions }
     rendered.set(content, cached)
   }
 

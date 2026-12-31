@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const app = vi.hoisted(() => ({
-  callback: false,
   auth: vi.fn(),
   start: vi.fn(),
   shell: vi.fn(),
@@ -43,12 +42,6 @@ vi.mock('@/routes/visit', () => ({
   preloadPage: app.page,
 }))
 
-vi.mock('@/modules/identity/adapters/callback', () => ({
-  get hasAuthCallback() {
-    return app.callback
-  },
-}))
-
 vi.mock('@/workspace-app', () => ({ default: () => null }))
 vi.mock('@/home', () => ({ default: () => null }))
 
@@ -59,7 +52,6 @@ beforeEach(() => {
   app.shell.mockResolvedValue(true)
   app.page.mockResolvedValue(true)
 
-  app.callback = false
   document.body.innerHTML = '<main id="root">首屏正文</main>'
   history.replaceState(null, '', '/workspace')
 })
@@ -82,7 +74,7 @@ test('公共首页有预渲染正文时复用节点并跳过工作台认证', as
 test('旧邮件根路径移交到工作台，保留回调参数和锚点，移除公开首页元数据', async () => {
   document.head.innerHTML =
     '<link rel="canonical"><meta name="description"><meta property="og:title">'
-  app.callback = true
+
   history.replaceState({ key: 'existing' }, '', '/?code=test#recovery')
   await import('@/main')
   await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())

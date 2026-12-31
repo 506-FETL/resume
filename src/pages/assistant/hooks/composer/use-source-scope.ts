@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import useAssistantStore from '@/modules/assistant/store'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { sourceScopeQuery } from '../../store/source-scope'
 
 export function useSubmissionSources(
@@ -12,7 +12,7 @@ export function useSubmissionSources(
     (ref) => ref.type === 'reference' && ref.kind === 'experience',
   )
 
-  const ownerId = useExperienceSourcesStore((state) => state.ownerId)
+  const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
 
   const conversationId = useAssistantStore(
     (state) => state.activeConversationId,

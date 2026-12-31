@@ -1,27 +1,28 @@
 import type { WorkflowSaveState } from '../workflow/types'
-import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { isUnconfirmedTrackerWrite } from '../../contracts/errors'
+import {
+  workspaceQueryClient as client,
+  WORKSPACE_STALE_TIME,
+} from '@/lib/data/query-client'
 import { queryOptions } from '@tanstack/react-query'
 import {
   workflowRevision,
   type JobDeletionTarget,
 } from '../../contracts/commands'
-import type { PersistenceRuntime } from '../workflow/runtime'
+import { isNewerJob, type PersistenceRuntime } from '../workflow/runtime'
 import type { JobApplication } from '../../contracts/jobs'
 import { normalizeJobWorkflow } from '../../domain/process/workflow'
 
 export function createJobLifecycle(core: PersistenceRuntime) {
   const { deleteCompany, readJobWorkflow } = core.ports
 
-  const { get, set, runtimes, runtimeFor, clearTimer } = core
+  const { get, runtimes, runtimeFor, clearTimer, detailKey, remember } = core
 
   function jobDetailQuery(id: string) {
     return queryOptions({
-      queryKey: [
-        'tracker-detail',
-        core.ports.owner(),
-        id,
-        core.find(id)?.updated_at,
-      ],
+      queryKey: detailKey(id),
+      staleTime:
+        core.find(id)?.workflowLoaded === false ? 0 : WORKSPACE_STALE_TIME,
       retryOnMount: false,
       queryFn: async () => {
         const job = await readJobWorkflow(id)
@@ -37,14 +38,29 @@ export function createJobLifecycle(core: PersistenceRuntime) {
 
   function acceptJobDetail(job: JobApplication) {
     const current = core.find(job.id)
+    const runtime = runtimes.get(job.id)
 
-    if (current?.workflowLoaded === false)
-      core.merge(job.id, { ...job, workflowLoaded: true }, true)
-    if (!current) set((state) => ({ jobs: [job, ...state.jobs] }))
+    if (runtime?.editing || runtime?.deleting) return
+    if (current && isNewerJob(current, job)) return
+
+    remember({ ...job, workflowLoaded: true })
   }
 
   return {
     findJob: core.find,
+    jobForDrawer: (card: JobApplication) => {
+      const current = core.find(card.id)
+
+      // 关注不改变岗位修订，刚点击的卡片可能比缓存的详情更新。
+      if (
+        !current ||
+        card.workflowLoaded !== false ||
+        card.focused_at === current.focused_at
+      )
+        return current
+
+      return remember({ ...current, focused_at: card.focused_at })
+    },
     jobDetailQuery,
     acceptJobDetail,
     saveStates: {} as Record<string, WorkflowSaveState>,
@@ -64,7 +80,7 @@ export function createJobLifecycle(core: PersistenceRuntime) {
       const pending = ids.map(runtimeFor)
 
       if (pending.some((job) => job.deleting)) throw new Error('该职位正在删除')
-      if (pending.some((job) => job.draft || job.saving))
+      if (pending.some((job) => job.editing))
         throw new Error('职位还有未保存的修改，请保存后再确认删除。')
 
       for (const job of pending) job.deleting = true
@@ -76,6 +92,13 @@ export function createJobLifecycle(core: PersistenceRuntime) {
           core.ports.companyJobsChanged(job.tracker_company_id, job.status)
 
         get().removeJobs(ids)
+      } catch (error) {
+        if (isUnconfirmedTrackerWrite(error)) {
+          get().refreshJobPages()
+          get().refreshJobCounts()
+        }
+
+        throw error
       } finally {
         for (const job of pending) job.deleting = false
       }
@@ -88,15 +111,13 @@ export function createJobLifecycle(core: PersistenceRuntime) {
 
         runtimes.delete(id)
 
-        client.removeQueries({
-          queryKey: ['tracker-detail', core.ports.owner(), id],
-        })
+        client.removeQueries({ queryKey: detailKey(id) })
       }
     },
     acceptNewJob: (job: JobApplication) => {
       runtimes.delete(job.id)
 
-      return normalizeJobWorkflow(job)
+      return remember(normalizeJobWorkflow(job))
     },
   }
 }

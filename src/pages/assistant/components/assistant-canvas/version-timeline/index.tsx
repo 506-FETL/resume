@@ -1,8 +1,5 @@
-import { Spinner } from '@/components/ui/spinner'
 import { History } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -12,7 +9,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { readCloudResumeType } from '@/modules/resume/adapters/supabase/cloud-reads'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useAssistantStore from '@/modules/assistant/store'
 
@@ -20,47 +16,13 @@ export default function VersionTimeline() {
   const previewResumeId = useAssistantStore((s) => s.previewResumeId)
   const setCurrentResume = useCurrentResumeStore((s) => s.setCurrentResume)
   const navigate = useNavigate()
-  const [opening, setOpening] = useState(false)
-  const requestIdRef = useRef(0)
 
-  useEffect(() => {
-    setOpening(false)
+  const isOfflineResume = isOfflineResumeId(previewResumeId ?? undefined)
 
-    return () => {
-      requestIdRef.current += 1
-    }
-  }, [previewResumeId])
+  const openHistory = () => {
+    if (previewResumeId) setCurrentResume(previewResumeId)
 
-  const isOfflineResume = Boolean(
-    previewResumeId && isOfflineResumeId(previewResumeId),
-  )
-
-  const openHistory = async () => {
-    if (opening || isOfflineResume) return
-    if (!previewResumeId) {
-      navigate('/history')
-
-      return
-    }
-
-    const requestId = ++requestIdRef.current
-
-    setOpening(true)
-
-    try {
-      const resume = await readCloudResumeType(previewResumeId)
-
-      if (requestId !== requestIdRef.current) return
-
-      setCurrentResume(previewResumeId, resume.type)
-      navigate('/history')
-    } catch (error) {
-      if (requestId !== requestIdRef.current) return
-
-      toast.error(error instanceof Error ? error.message : '打开历史版本失败')
-    } finally {
-      if (requestId === requestIdRef.current) setOpening(false)
-    }
+    navigate('/history')
   }
 
   return (
@@ -77,13 +39,9 @@ export default function VersionTimeline() {
           )}
         </EmptyHeader>
         <EmptyContent>
-          <Button onClick={openHistory} disabled={isOfflineResume || opening}>
-            {opening ? (
-              <Spinner data-icon='inline-start' />
-            ) : (
-              <History data-icon='inline-start' />
-            )}
-            {opening ? '正在打开…' : '打开历史版本'}
+          <Button onClick={openHistory} disabled={isOfflineResume}>
+            <History data-icon='inline-start' />
+            打开历史版本
           </Button>
         </EmptyContent>
       </Empty>

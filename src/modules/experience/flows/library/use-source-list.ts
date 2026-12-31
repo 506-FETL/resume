@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { sourcePageQuery } from '@/modules/experience/store/reads'
 import { experienceError } from './utils'
 
@@ -9,7 +9,7 @@ export function useSourceList(
   enabled = true,
   kind?: 'files' | 'paste',
 ) {
-  const owner = useExperienceSourcesStore((state) => state.ownerId)
+  const owner = useUserStore((state) => state.currentUser?.id ?? null)
 
   const result = useQuery({
     ...sourcePageQuery(owner, query, offset, kind),

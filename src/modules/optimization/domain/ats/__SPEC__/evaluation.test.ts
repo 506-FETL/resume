@@ -30,6 +30,15 @@ const scores = {
   format_readability: { score: 9, max: 15, rationale: '排版清楚' },
 }
 
+test('报考信息仅用于展示，不进入岗位评估或缺项统计', () => {
+  const resume = createBlankResume()
+  const input = buildAtsAssessmentInput(resume)
+
+  resume.application_info.applicationSchool = '青山大学'
+  expect(buildAtsAssessmentInput(resume)).toEqual(input)
+  expect(input.scope.ignoredEmptySections).not.toContain('报考信息')
+})
+
 test('评分遵循量表上限、下限和四舍五入，按实际栏目报告依据', () => {
   const input = assessment()
 

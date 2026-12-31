@@ -97,8 +97,6 @@ Deno.test(
 Deno.test(
   '创建或恢复协作不预查会话，房主只凭登录身份关闭对应会话',
   async () => {
-    const requested: number[] = []
-
     const admin = {
       from(table: string) {
         assert.ok(['resume_config', 'resume_comment_scopes'].includes(table))
@@ -137,13 +135,12 @@ Deno.test(
         assert.equal(name, 'claim_resume_comment_collaboration_session_v2')
         assert.equal(args.p_scope_id, scopeId)
         assert.ok(!('p_allow_new_legacy_session' in args))
-        requested.push(Number(args.p_protocol_version))
+        assert.ok(!('p_protocol_version' in args))
 
         return {
           data: {
             sessionId,
             resumeId,
-            protocolVersion: args.p_protocol_version,
             expiresAt: args.p_expires_at,
           },
           error: null,
@@ -162,7 +159,9 @@ Deno.test(
         },
       })
 
-    await register()
+    const created = await register()
+
+    assert.ok(created.expiresInMs && created.expiresInMs > 0)
 
     assert.deepEqual(
       await handleCollaborationSessionOperation({
@@ -173,8 +172,6 @@ Deno.test(
       }),
       { sessionId, revoked: true },
     )
-
-    assert.deepEqual(requested, [2])
   },
 )
 
@@ -182,13 +179,14 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
   const ownerUserId = crypto.randomUUID()
   const expiresAt = new Date(Date.now() + 120_000).toISOString()
   const calls: string[] = []
+  let role = 'viewer'
 
   const admin = {
     rpc(name: string, args: Record<string, unknown>) {
       calls.push(name)
       assert.equal(args.p_user_id, userId)
       assert.equal(args.p_member_lease_id, memberLeaseId)
-      assert.equal(args.p_protocol_version, 2)
+      assert.ok(!('p_protocol_version' in args))
 
       return {
         error: null,
@@ -201,8 +199,7 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
               scopeId,
               memberLeaseId,
               versionId: 4,
-              role: 'editor',
-              protocolVersion: 2,
+              role,
               expiresAt,
             },
       }
@@ -239,10 +236,23 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
       admin,
       userId,
       op,
-      body: { sessionId, resumeId, memberLeaseId, protocolVersion: 2 },
+      body: { sessionId, resumeId, memberLeaseId },
     })
 
+  await assert.rejects(run('join_collaboration_session'), {
+    code: 'unauthorized',
+  })
+
+  assert.deepEqual(calls, ['claim_resume_comment_collaboration_member_v2'])
+  role = 'editor'
+
   const joined = await run('join_collaboration_session')
+
+  assert.ok(
+    joined.expiresInMs &&
+      joined.expiresInMs > 0 &&
+      joined.expiresInMs <= 120000,
+  )
 
   assert.ok(joined.bootstrap)
   assert.equal(joined.bootstrap.documentData, 'cv')
@@ -257,6 +267,7 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
   })
 
   assert.deepEqual(calls, [
+    'claim_resume_comment_collaboration_member_v2',
     'claim_resume_comment_collaboration_member_v2',
     'automerge_documents',
     'release_resume_comment_collaboration_member_v2',
@@ -317,6 +328,44 @@ Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建
     'check_resume_comment_rate_limit',
     'create_resume_comment_anonymous_identity_v2',
   ])
+})
+
+Deno.test('普通评论操作无需创建编号，创建回复仍需编号', async () => {
+  const threadId = crypto.randomUUID()
+
+  const admin = {
+    rpc(name: string, args: Record<string, unknown>) {
+      assert.equal(name, 'execute_resume_comment_mutation_v1')
+      assert.equal(args.p_request_id, null)
+      assert.equal(args.p_network_key, '')
+
+      return {
+        data: { status: 'ok', replayed: true, data: { eventSeq: 4 } },
+        error: null,
+      }
+    },
+  } as unknown as AdminClient
+
+  const run = (op: 'resolve_thread' | 'create_reply') =>
+    executeCommentMutation({
+      req: new Request('https://example.invalid/'),
+      admin,
+      op,
+      body: { threadId, body: '回复', parentCommentId: crypto.randomUUID() },
+      access: {
+        kind: 'owner',
+        actorId: userId,
+        actorKind: 'user',
+        actorKey: 'user:' + userId,
+        canWrite: true,
+        scope: { id: scopeId },
+      } as ResolvedAccess,
+      anonymousPepper: '',
+      success: (row) => Response.json(row),
+    })
+
+  assert.deepEqual(await (await run('resolve_thread')).json(), { eventSeq: 4 })
+  await assert.rejects(run('create_reply'))
 })
 
 Deno.test('评论已读一次提交游标，无需请求回执', async () => {

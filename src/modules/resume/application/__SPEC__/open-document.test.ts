@@ -18,7 +18,6 @@ const snapshot = {
 }
 
 const appearance: CloudAppearance = {
-  status: 'missing',
   appearance: null,
   resumeExists: true,
   updatedAt: 'v1',
@@ -29,7 +28,6 @@ const appearance: CloudAppearance = {
 function fixture() {
   return {
     source: 'owner' as const,
-    assertCurrent: vi.fn(),
     loadEditor: vi.fn(async () => 'editor'),
     readAppearance: vi.fn(async () => appearance),
     readPersisted: vi.fn(async () => 'saved'),

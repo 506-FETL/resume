@@ -2,7 +2,7 @@ import {
   getAccessibleResumeMetadata,
   updateAccessibleResumeMeta,
 } from '@/modules/resume/flows/access'
-import { openDocument } from '../../document-actions'
+import { useCurrentResumeStore } from '@/modules/resume/store'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import { captureResumeBinding } from './resume-context'
@@ -111,9 +111,6 @@ registerTool({
       }
     }
 
-    if (current.resume_id !== resumeId)
-      return { error: '无法核对简历编号，请重新读取后确认。' }
-
     const displayName = String(current.display_name || '未命名简历')
 
     const { prepareLibraryDeletion, deleteLibraryResumes } =
@@ -186,7 +183,7 @@ registerTool({
 
       context?.signal?.throwIfAborted()
 
-      if (opened) openDocument(resumeId, type)
+      if (opened) useCurrentResumeStore.getState().setCurrentResume(resumeId)
 
       return { ok: true, opened, resumeId, type, storage: resume.storage }
     } catch (error) {

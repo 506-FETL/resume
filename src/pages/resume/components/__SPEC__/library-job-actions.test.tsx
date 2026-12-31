@@ -89,7 +89,6 @@ const job = {
   jdText: '负责前端架构设计、移动端页面性能优化、业务组件开发与工程化建设。',
   resumeId: 'cloud',
   resumeName: '云端原稿',
-  resumeType: 'default',
 }
 
 function login(id: string | null) {
@@ -206,7 +205,7 @@ test.each(['', 'customize', 'share'])(
       ),
     )
 
-    expect(library.getState().derivePendingFor).toBe('cloud')
+    expect(library.getState().deriveTarget?.parentResumeId).toBe('cloud')
     expect(screen.getByRole('textbox')).toHaveValue(job.jdText)
   },
 )
@@ -230,7 +229,7 @@ test.each(['customize', 'share'])(
       hidden: true,
     })
 
-    expect(library.getState().derivePendingFor).toBeNull()
+    expect(library.getState().deriveTarget).toBeNull()
     expect(getQuickResumeId()).toBeNull()
     fireEvent.click(link)
     await closeAction(action)
@@ -323,12 +322,10 @@ test('创建选稿只交接给本次导航，原岗位随后变化就关闭定�
   expect(screen.getByRole('textbox')).toHaveValue(job.jdText)
 
   await act(async () => {
-    useJobContextStore
-      .getState()
-      .setContext({ ...job, resumeType: 'default', jdText: '岗位内容变更' })
+    useJobContextStore.getState().setContext({ ...job, jdText: '岗位内容变更' })
   })
 
-  expect(library.getState().derivePendingFor).toBeNull()
+  expect(library.getState().deriveTarget).toBeNull()
 })
 
 test('从创建入口再次选中同一原稿时，正在生成的任务继续运行', async () => {

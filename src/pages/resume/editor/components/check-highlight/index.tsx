@@ -1,4 +1,5 @@
 import { backgroundFailure } from '@/lib/diagnostics'
+import { shallow } from 'zustand/shallow'
 import { useShallow } from 'zustand/react/shallow'
 import type { RefObject } from 'react'
 import type { CheckGeometry } from '../../utils/check-geometry'
@@ -56,14 +57,13 @@ export default function CheckHighlight({
         (state.filter === 'all' || state.filter === issue.severity))
 
   const target = visible ? issue?.targets[state.selectedTargetIndex] : undefined
-  const targetKey = JSON.stringify(target)
-  const locationKey = `${state.sessionId}:${state.locationVersion}:${issue?.severity}:${targetKey}`
+  const locationKey = `${state.sessionId}:${state.locationVersion}:${issue?.id}:${state.selectedTargetIndex}:${issue?.signature}`
 
   useEffect(() => {
     const root = rootRef.current
     const scroller = scrollRef.current
 
-    if (!root || !scroller || !target?.quote || review) {
+    if (!root || !scroller || !target?.quote) {
       setMeasurement(null)
       scrolledRef.current = ''
 
@@ -71,11 +71,8 @@ export default function CheckHighlight({
     }
 
     let frame = 0
-    let cancelled = false
 
     const measure = () => {
-      if (cancelled) return
-
       const next = locateCheckGeometry(root, scroller, target)
 
       setMeasurement((previous) =>
@@ -116,20 +113,23 @@ export default function CheckHighlight({
       childList: true,
       subtree: true,
       characterData: true,
-      attributes: true,
+      attributeFilter: [
+        'style',
+        'class',
+        'data-comment-node-key',
+        'data-resume-hidden-page',
+        'data-resume-page-index',
+      ],
     })
 
     schedule()
 
     return () => {
-      cancelled = true
       cancelAnimationFrame(frame)
       resize.disconnect()
       mutation.disconnect()
     }
-    // 以稳定的目标内容和定位请求驱动，排版变化由观察器更新。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetKey, locationKey, review, reduced, rootRef, scrollRef])
+  }, [target, locationKey, reduced, rootRef, scrollRef])
 
   useEffect(() => {
     if (enabled) loadOutline().catch(backgroundFailure.script)
@@ -153,7 +153,8 @@ export default function CheckHighlight({
 
 function sameGeometry(previous: CheckGeometry, next: CheckGeometry) {
   return (
-    JSON.stringify(previous.rects) === JSON.stringify(next.rects) &&
+    previous.rects.length === next.rects.length &&
+    previous.rects.every((rect, index) => shallow(rect, next.rects[index])) &&
     previous.text.length === next.text.length &&
     previous.text.every(({ range, color }, index) => {
       const other = next.text[index]

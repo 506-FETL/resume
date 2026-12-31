@@ -1,5 +1,4 @@
 import type { ResumeAppearancePatch } from '../../contracts/schema/config/appearance'
-import type { ResumeType } from '../../contracts/schema/resume-type'
 import { checkedResumeSection, type ResumeSection } from '../../domain/section'
 import {
   isCloudResumeId,
@@ -16,17 +15,13 @@ export async function readProjection<T = Record<string, unknown>>(
 
   const { userId } = accountIdentity.getState()
 
-  if (!userId) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
   return (await readOwnedResumeRow(id, userId, selector)) as T
 }
 
 export function readCloudResume(id: string) {
   return readProjection(id, '*')
-}
-
-export function readCloudResumeType(id: string) {
-  return readProjection<{ type: ResumeType }>(id, 'type')
 }
 
 export function readCloudResumeRevision(id: string) {

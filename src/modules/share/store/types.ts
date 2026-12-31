@@ -14,12 +14,9 @@ import type {
 export interface ShareDataSlice {
   pageNumber: number
   pageKeyword: string
-  managementOpen: boolean
   pendingShareIds: string[]
 
-  bootstrapPage: () => void
-  leaveManagement: () => void
-  invalidateManagement: (refresh?: { cards?: boolean; stats?: boolean }) => void
+  invalidateManagement: (refresh?: { cards?: boolean }) => void
   setPageNumber: (page: number) => void
   setPageKeyword: (keyword: string) => void
   loadDialogShares: (resumeId: string) => Promise<void>

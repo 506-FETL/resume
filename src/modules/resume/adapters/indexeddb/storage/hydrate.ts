@@ -4,9 +4,8 @@ import {
 } from '@/modules/resume/contracts/schema/template-binding'
 import type { IDBPDatabase } from 'idb'
 import type { OfflineResumeRecord, ResumeDB } from './database'
-import { hasPersistedAppearance, hydrateOfflineResumeData } from '../appearance'
-
-export * from '../appearance'
+import { hasPersistedAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import { hydrateOfflineResumeData } from '../appearance'
 
 function templateReference(data?: OfflineResumeRecord['data']) {
   return (

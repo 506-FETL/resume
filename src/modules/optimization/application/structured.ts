@@ -4,6 +4,7 @@ import type { EditableResumeView } from '@/modules/optimization/domain/variant/t
 import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-value'
 import type {
   StreamStructuredJson,
+  StructuredStreamOptions,
   StreamUpdate,
   StructuredModelRequest,
 } from '@/modules/model/contracts/stream'
@@ -15,6 +16,7 @@ import {
 } from './prompts/jd-variant'
 import { createJobDescriptionAnalysisPrompt } from './prompts/job-description'
 import { buildOptimizePrompt } from './prompts/optimize'
+import { ATS_SYSTEM_MARKER } from '../../../../supabase/functions/shared/model-contract'
 
 export function createStructuredRequests(
   streamStructuredJson: StreamStructuredJson,
@@ -23,7 +25,7 @@ export function createStructuredRequests(
   async function runAtsStructured(
     assessmentInput: AtsAssessmentInput,
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number },
+    options?: StructuredStreamOptions,
   ) {
     const promptText = buildOptimizePrompt(assessmentInput, now())
 
@@ -31,8 +33,7 @@ export function createStructuredRequests(
       messages: [
         {
           role: 'system',
-          content:
-            '你是 ATS 简历评估引擎。请先综合判断本次真实内容的适用性与证据强度，再只输出符合约定的评估 JSON；未提供的可选模板模块不得扣分。',
+          content: `你是 ${ATS_SYSTEM_MARKER}。请先综合判断本次真实内容的适用性与证据强度，再只输出符合约定的评估 JSON；未提供的可选模板模块不得扣分。`,
         },
         { role: 'user', content: promptText },
       ],
@@ -42,10 +43,7 @@ export function createStructuredRequests(
       reasoning: 'low',
     }
 
-    return await streamStructuredJson(req, onUpdate, {
-      ...options,
-      requireComplete: true,
-    })
+    return streamStructuredJson(req, onUpdate, options)
   }
 
   async function runJobDescriptionStructured(
@@ -54,7 +52,7 @@ export function createStructuredRequests(
     >,
     jobDescription: string,
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number },
+    options?: StructuredStreamOptions,
   ) {
     const promptText = createJobDescriptionAnalysisPrompt(
       serializeAiToolValue(resumeConfig),
@@ -72,16 +70,13 @@ export function createStructuredRequests(
       ],
     }
 
-    return streamStructuredJson(req, onUpdate, {
-      ...options,
-      requireComplete: true,
-    })
+    return streamStructuredJson(req, onUpdate, options)
   }
 
   async function runJdVariantParse(
     jdText: string,
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number; signal?: AbortSignal },
+    options?: StructuredStreamOptions,
   ) {
     const { system, user } = buildJdParsePrompt(jdText)
 
@@ -93,10 +88,7 @@ export function createStructuredRequests(
       temperature: JD_VARIANT_PARSE_TEMPERATURE,
     }
 
-    return await streamStructuredJson(req, onUpdate, {
-      ...options,
-      requireComplete: true,
-    })
+    return streamStructuredJson(req, onUpdate, options)
   }
 
   async function runJdVariantRewrite(
@@ -106,7 +98,7 @@ export function createStructuredRequests(
       keywords: readonly string[]
     },
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number; signal?: AbortSignal },
+    options?: StructuredStreamOptions,
   ) {
     const { system, user } = buildJdRewritePrompt(args)
 
@@ -118,10 +110,7 @@ export function createStructuredRequests(
       temperature: JD_VARIANT_REWRITE_TEMPERATURE,
     }
 
-    return await streamStructuredJson(req, onUpdate, {
-      ...options,
-      requireComplete: true,
-    })
+    return streamStructuredJson(req, onUpdate, options)
   }
 
   return {

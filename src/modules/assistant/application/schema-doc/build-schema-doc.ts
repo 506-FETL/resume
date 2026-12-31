@@ -1,20 +1,6 @@
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
 import { z } from 'zod'
 import { resumeSchema } from '@/modules/resume/contracts/schema/form/index.ts'
-
-const SECTION_LABELS: Record<string, string> = {
-  basics: '基本信息',
-  job_intent: '求职意向',
-  application_info: '应聘信息',
-  edu_background: '教育背景',
-  work_experience: '工作经历',
-  internship_experience: '实习经历',
-  campus_experience: '校园经历',
-  project_experience: '项目经历',
-  skill_specialty: '技能特长',
-  honors_certificates: '荣誉证书',
-  self_evaluation: '自我评价',
-  hobbies: '兴趣爱好',
-}
 
 type AnyZod = z.core.$ZodType
 
@@ -109,14 +95,14 @@ function describeField(schema: AnyZod): string {
 
 /**
  * 将 ZodObject 的 shape 展开为 "key: type" 序列。
- * 过滤 entryId（系统生成）和 hidden（内部 UI 状态）。
+ * 照片和条目显隐由编辑器管理。
  */
 
 function describeObjectShape(objSchema: z.ZodObject): string {
   const shape = objSchema.shape as Record<string, AnyZod>
 
   return Object.entries(shape)
-    .filter(([key]) => key !== 'entryId' && key !== 'hidden' && key !== 'photo')
+    .filter(([key]) => key !== 'hidden' && key !== 'photo')
     .map(([key, field]) => `${key}: ${describeField(field)}`)
     .join('; ')
 }
@@ -134,12 +120,12 @@ export function buildResumeSchemaDoc(): string {
     '重要约束：',
     '- 列表型字段（skills / certificates / hobbies / 各经历的 items / customFields）是【对象数组】，不是字符串数组，每个元素是带指定字段的对象。',
     '- 各时间字段（workDuration / internshipDuration / duration / projectDuration）是【长度固定为 2 的字符串数组】：[开始时间, 结束时间]。',
-    '- enum 字段只能取列出的值之一。entryId 由系统自动生成，无需提供。',
+    '- enum 字段只能取列出的值之一。修改或重排列表时，先用 get_resume_detail 读取简历并保留已有条目的 entryId。新增条目省略 entryId。显隐状态由编辑器管理。',
     '',
   ]
 
   for (const [key, sectionSchema] of Object.entries(shape)) {
-    const label = SECTION_LABELS[key] ?? key
+    const label = getSectionLabel(key)
 
     lines.push(
       `- ${key}（${label}）：${describeField(sectionSchema as AnyZod)}`,

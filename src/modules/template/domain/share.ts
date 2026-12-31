@@ -1,10 +1,10 @@
 import type { TemplateDefinition } from './definition-schema'
 import { z } from 'zod'
+import isEqual from 'es-toolkit/compat/isEqual'
 import {
   readPublishedDefinition,
   TemplateResolutionError,
 } from './definition-schema'
-
 import type { PublishedTemplateManifest } from '../contracts/manifest'
 
 export type { PublishedTemplateManifest } from '../contracts/manifest'
@@ -32,9 +32,7 @@ export function parseSharedTemplateDefinition(
     parsed.data,
   )
 
-  if (
-    JSON.stringify(parsed.data.assets) !== JSON.stringify(definition.assets)
-  ) {
+  if (!isEqual(parsed.data.assets, definition.assets)) {
     throw new TemplateResolutionError(
       'REFERENCE_MISMATCH',
       '分享模板快照版本或素材清单不一致',
@@ -47,11 +45,13 @@ export function parseSharedTemplateDefinition(
 export function serializeTemplateForShare(
   definition: TemplateDefinition,
 ): PublishedTemplateManifest {
+  const snapshot = structuredClone(definition)
+
   return {
     schemaVersion: 3,
     templateId: definition.templateId,
     templateVersion: definition.version,
-    definition: structuredClone(definition),
-    assets: structuredClone(definition.assets),
+    definition: snapshot,
+    assets: snapshot.assets,
   }
 }

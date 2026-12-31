@@ -1,4 +1,4 @@
-import type { VariantTreeNode } from '@/modules/optimization/contracts/variant-lineage'
+import type { ResumeLineageEntry } from '@/modules/resume/contracts/lineage'
 import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +14,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 
 interface VariantLineageTreeProps {
-  node: VariantTreeNode
+  node: ResumeLineageEntry
   currentResumeId: string
   onOpen: (resumeId: string) => void
   depth?: number
@@ -107,10 +107,10 @@ export function VariantLineageTree({
 }
 
 function findPath(
-  node: VariantTreeNode,
+  node: ResumeLineageEntry,
   targetId: string,
-  acc: VariantTreeNode[] = [],
-): VariantTreeNode[] | null {
+  acc: ResumeLineageEntry[] = [],
+): ResumeLineageEntry[] | null {
   const next = [...acc, node]
 
   if (node.resumeId === targetId) return next
@@ -125,7 +125,7 @@ function findPath(
 }
 
 interface VariantLineagePathProps {
-  tree: VariantTreeNode | null
+  tree: ResumeLineageEntry | null
   currentResumeId: string
 }
 

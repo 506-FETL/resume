@@ -3,10 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { CollaborationRoom } from '../../contracts/ui'
 import { afterEach, expect, it, vi } from 'vitest'
 import { useRealtimeCursors } from '../cursor/hook'
-import {
-  upsertRealtimeCursor,
-  upsertRealtimeCursorBatch,
-} from '../cursor/state'
+import { upsertRealtimeCursorBatch } from '../cursor/state'
 import { mergeRemoteUIState, removeRemoteUIUser } from '../../domain/ui-state'
 import { getParticipantColor } from '../../domain/participant-color'
 import { openCollaborationChannel } from '../realtime-channel'
@@ -90,7 +87,7 @@ it('按帧合并指针位置，重发最新位置给新成员，离开时清除�
   expect(room.cursor).toBeUndefined()
   expect(send).toHaveBeenCalledTimes(2)
 
-  const cursors = upsertRealtimeCursor({}, sent.payload)
+  const cursors = upsertRealtimeCursorBatch({}, [sent.payload])
 
   expect(upsertRealtimeCursorBatch(cursors, [])).toBe(cursors)
   expect(cursors[self]).toEqual(sent.payload)

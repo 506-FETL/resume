@@ -1,7 +1,9 @@
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import quick, { getQuickResumeId } from '../quick-dialog'
-import { cardsKey, getCurrentPage } from '../data/management'
-import { dialogKey, getDialogRows } from '../data/readers'
+import type { ShareManagementPage } from '../../contracts/management'
+import type { ResumeShareRecord } from '../../contracts/share.types'
+import { cardsKey } from '../data/management'
+import { dialogKey } from '../data/readers'
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
@@ -53,8 +55,13 @@ const state = () => {
 
   return {
     ...ui,
-    shares: getDialogRows(owner, getQuickResumeId()),
-    pageShares: getCurrentPage(owner, ui)?.shares ?? [],
+    shares:
+      client.getQueryData<ResumeShareRecord[]>(
+        dialogKey(owner, getQuickResumeId()),
+      ) ?? [],
+    pageShares:
+      client.getQueryData<ShareManagementPage>(cardsKey(owner, ui))?.shares ??
+      [],
     dialogError: dialog?.error?.message ?? null,
     dialogLoading: dialog?.fetchStatus === 'fetching',
   }
@@ -87,7 +94,6 @@ beforeEach(async () => {
   api.invalidateVersionPages.mockClear()
 
   store.setState({
-    managementOpen: true,
     invalidateManagement: invalidate,
   })
 })
@@ -220,7 +226,8 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
   })
 
   expect(api.invalidateVersionPages).toHaveBeenCalledWith(resumeId)
-  expect(state().pageShares.map((row) => row.id)).toEqual(['new', id])
+  expect(invalidate).toHaveBeenCalledOnce()
+  expect(state().shares.map((row) => row.id)).toEqual(['new', id])
 
   api.publishResumeShareRelease.mockResolvedValue({
     ...share,
@@ -235,7 +242,7 @@ test('投递新版本使历史缓存失效，后续发布采用实际返回记�
   )
 
   expect(state().shares[1].currentReleaseId).toBe('replacement')
-  expect(state().pageShares[1]).toEqual(state().shares[1])
+  expect(state().pageShares[0]).toEqual(state().shares[1])
 })
 
 test.each([
@@ -332,7 +339,6 @@ test('归档停用链接，删除同步移除并关闭关联弹窗', async () =>
   )
 
   expect(state()).toMatchObject({
-    pageShares: [],
     shares: [],
     settingsDialogOpen: false,
     deleteDialogOpen: false,

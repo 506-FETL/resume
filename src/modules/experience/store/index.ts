@@ -1,51 +1,30 @@
 import { accountIdentity } from '@/modules/identity/store/account'
-import { create } from 'zustand'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import type { ExperienceStore } from './types'
-import { createReadsSlice, sourcePageQuery, sourceReadQuery } from './reads'
-import { createMutationsSlice } from './mutations'
-import { type SourceKind } from './pages'
+import { sourcePageQuery, sourceReadQuery } from './reads'
+import type { SourceKind } from './pages'
 
-export type { SourceMetadataState } from './types'
+export { readExperience, downloadExperienceOriginal } from './reads'
 
-export function createSourcesStore(ownerId?: string) {
-  const useExperienceSourcesStore = create<ExperienceStore>((...args) => ({
-    get ownerId() {
-      return ownerId ?? accountIdentity.getState().userId
-    },
-    ...createReadsSlice(...args),
-    ...createMutationsSlice(...args),
-  }))
+export {
+  invalidateExperience,
+  renameExperience,
+  removeExperience,
+} from './mutations'
 
-  function preloadExperienceList(query = '', offset = 0, kind?: SourceKind) {
-    const { ownerId } = useExperienceSourcesStore.getState()
+export function preloadExperienceList(
+  query = '',
+  offset = 0,
+  kind?: SourceKind,
+) {
+  const { userId } = accountIdentity.getState()
 
-    if (ownerId)
-      return client.prefetchQuery(sourcePageQuery(ownerId, query, offset, kind))
-  }
-
-  function preloadExperienceRead(
-    sourceId: string,
-    versionId?: string,
-    offset = 0,
-  ) {
-    const { ownerId } = useExperienceSourcesStore.getState()
-
-    if (ownerId)
-      return client.prefetchQuery(
-        sourceReadQuery(ownerId, sourceId, versionId, offset),
-      )
-  }
-
-  return {
-    useExperienceSourcesStore,
-    preloadExperienceList,
-    preloadExperienceRead,
-  }
+  if (userId)
+    return client.prefetchQuery(sourcePageQuery(userId, query, offset, kind))
 }
 
-export const {
-  useExperienceSourcesStore,
-  preloadExperienceList,
-  preloadExperienceRead,
-} = createSourcesStore()
+export function preloadExperienceRead(sourceId: string, versionId?: string) {
+  const { userId } = accountIdentity.getState()
+
+  if (userId)
+    return client.prefetchQuery(sourceReadQuery(userId, sourceId, versionId))
+}

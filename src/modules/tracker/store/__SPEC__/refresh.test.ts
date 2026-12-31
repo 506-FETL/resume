@@ -14,7 +14,11 @@ import {
 } from '../company-reads'
 
 vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
-  workflowReads: { getTrackerJobCounts: vi.fn(), getTrackerJobPage: vi.fn() },
+  workflowReads: {
+    readJobWorkflow: vi.fn(),
+    getTrackerJobCounts: vi.fn(),
+    getTrackerJobPage: vi.fn(),
+  },
   workflowCommands: { deleteCompany: vi.fn() },
 }))
 
@@ -48,10 +52,9 @@ afterEach(() => {
 test('刷新保留当前输入，未修改的职位按服务端新版重新加载详情', async () => {
   const a = job('a', { workflowLoaded: true, status: 'applied' })
 
-  store.setState({
-    jobs: [a, job('b', { workflowLoaded: true, jd_text: '旧岗位说明' })],
-    selectedJob: a,
-  })
+  state().acceptJobDetail(a)
+  state().acceptJobDetail(job('b', { jd_text: '旧岗位说明' }))
+  state().openJobDrawer(a)
 
   state().editStageContent('a', 'applied', { notes: '本地草稿' })
 
@@ -67,14 +70,20 @@ test('刷新保留当前输入，未修改的职位按服务端新版重新加�
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
   expect(state().findJob('c')?.id).toBe('c')
-  expect(state().jobs).toHaveLength(2)
 
-  expect(state().jobs[0].stage_details).toContainEqual(
+  expect(state().selectedJob?.stage_details).toContainEqual(
     expect.objectContaining({ notes: '本地草稿' }),
   )
 
   expect(state().findJob('b')?.jd_text).toBeUndefined()
   expect(state().findJob('b')?.workflowLoaded).toBe(false)
+
+  vi.mocked(workflowReads.readJobWorkflow).mockResolvedValueOnce(
+    job('b', { jd_text: '新岗位说明', updated_at: 'v2' }),
+  )
+
+  await state().ensureJobLoaded('b')
+  expect(state().findJob('b')?.jd_text).toBe('新岗位说明')
 })
 
 test('删除没有打开详情的职位也会刷新同公司岗位、流程数和分组', async () => {
@@ -89,7 +98,10 @@ test('删除没有打开详情的职位也会刷新同公司岗位、流程数�
   )
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true))
-  expect(state().jobs).toHaveLength(0)
+
+  expect(
+    client.getQueryData(state().jobDetailQuery('a').queryKey),
+  ).toBeUndefined()
 
   const keys = [
     companyMembersQuery('account', 'company').queryKey,

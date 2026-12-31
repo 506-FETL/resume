@@ -67,6 +67,8 @@ export async function installSubmissionWorkflow(client: Client) {
     '20261231012000_tracker_fields',
     '20261231021000_tracker_follow_up',
     '20261231022000_tracker_history',
+    '20270101090000_tracker_write_contracts',
+    '20270101100000_tracker_paging',
   ]) {
     const file = new URL(
       `../../supabase/migrations/${name}.sql`,
@@ -108,6 +110,9 @@ export async function installSubmissionWorkflow(client: Client) {
       assert to_regclass('public.job_submission_correction_receipts') is null;
       assert to_regclass('private.retired_submission_corrections') is null;
       assert to_regprocedure('public.resolve_job_submission(uuid,uuid,uuid)') is null;
+      assert to_regprocedure('public.update_tracker_company_policy(uuid,text)') is null;
+      assert not has_function_privilege('anon','public.update_tracker_company_policy(uuid,text,text)','execute');
+      assert not has_function_privilege('authenticated','public.update_job_submission_details(uuid,uuid,jsonb,text)','execute');
       assert (select count(*)=1 and bool_and(id=old.submission_id) from public.job_submissions where job_id=old.job_id);
       assert (select count(*)=1 and bool_and(s.note='最新版') from public.job_submissions s join public.company j on j.id=s.job_id where j.position='旧岗位');
       assert (select count(*)=2 from public.job_submission_revisions r join public.job_submissions s on s.id=r.submission_id where s.note='最新版');
@@ -122,6 +127,11 @@ export async function installSubmissionWorkflow(client: Client) {
       assert public.get_workspace_job_summary(old.owner_id,current_date,now(),current_date)->>'applied'='2';
       assert public.get_tracker_job_counts(current_date,now())->>'historicalApplied'='2';
       assert (select count(*)=2 from public.get_tracker_job_page(false,false,32,null,null,null,'{}'));
+      assert (select count(*)=1 and bool_and(status='rejected')
+        from public.get_tracker_job_page(false,true,12,null,null,null,'{"status":"rejected"}'));
+      assert (select count(*)=1 and bool_and(id=old.job_id)
+        from public.get_tracker_job_page(false,false,32,null,null,null,
+          jsonb_build_object('metric','pending','today',current_date,'staleBefore',now()+interval '1 day')));
       reset role;
       set local role service_role;
       repeated := public.save_job_submission_material(
@@ -181,6 +191,55 @@ export async function checkSubmissionSource(
       [job, secondJob, account, company],
     )
 
+    await client.query('savepoint board')
+
+    await client.query(
+      `insert into public.company(user_id, tracker_company_id, company, position, location, status, created_at, focused_at)
+       select $1, $2, '青山', '校招' || n, '杭州', 'saved',
+         '2026-12-24'::timestamptz + (n / 2) * interval '1 minute',
+         case when n <= 14 then now() end
+       from generate_series(1,15) n`,
+      [account, company],
+    )
+
+    await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      account,
+    ])
+
+    const boardPage = async (cursor?: { id: string; created_at: Date }) => {
+      await client.query('set local role authenticated')
+
+      const { rows } = await client.query(
+        `select id, created_at from public.get_tracker_job_page(
+          false, true, 12, 'saved', $1, $2, '{"keyword":"校招","focused":true}'
+        )`,
+        [cursor?.created_at, cursor?.id],
+      )
+
+      await client.query('reset role')
+
+      return rows
+    }
+
+    const firstPage = await boardPage()
+
+    assert.equal(firstPage.length, 12)
+
+    const cursor = firstPage[11]
+
+    await client.query('delete from public.company where id=$1', [cursor.id])
+
+    const nextPage = await boardPage(cursor)
+
+    assert.equal(nextPage.length, 2)
+
+    assert.equal(
+      new Set([...firstPage, ...nextPage].map((row) => row.id)).size,
+      14,
+    )
+
+    await client.query('rollback to savepoint board')
+
     await client.query('savepoint binding')
 
     const foreignResume = randomUUID()
@@ -195,6 +254,84 @@ export async function checkSubmissionSource(
     ])
 
     await client.query('set local role authenticated')
+
+    const draft = {
+      id: randomUUID(),
+      company: '未关联',
+      position: '研发',
+      resume_id: resume,
+      location: '',
+      source: null,
+    }
+
+    const create = (payload = draft) =>
+      client.query('select id,company from public.create_tracker_process($1)', [
+        payload,
+      ])
+
+    assert.equal((await create()).rows[0].id, draft.id)
+    assert.equal((await create()).rows[0].id, draft.id)
+
+    assert.equal(
+      (
+        await client.query(
+          "select id from public.tracker_companies where name='未关联'",
+        )
+      ).rowCount,
+      1,
+    )
+
+    const linked = {
+      ...draft,
+      id: randomUUID(),
+      company: '旧公司名',
+      tracker_company_id: company,
+      company_logo: null,
+      stage_details: [],
+      interview_sub_stages: [],
+      activities: [],
+      contacts: [],
+      archived: false,
+      jd_text: null,
+      salary: null,
+      next_action: null,
+      next_action_date: null,
+    }
+
+    const created = (await create(linked)).rows
+
+    assert.deepEqual(created, [{ id: linked.id, company: '青山' }])
+    assert.deepEqual((await create(linked)).rows, created)
+    await client.query('savepoint created')
+
+    await assert.rejects(create({ ...draft, position: '运营' }), {
+      message: 'job_creation_conflict',
+    })
+
+    await client.query('rollback to savepoint created')
+
+    await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+      other,
+    ])
+
+    await assert.rejects(create(), { message: 'resume_not_found' })
+    await client.query('rollback to savepoint created')
+
+    const setPolicy = (value: string) =>
+      client.query(
+        "select public.update_tracker_company_policy($1,$2,'unknown')",
+        [company, value],
+      )
+
+    await setPolicy('multiple_active')
+    await setPolicy('multiple_active')
+    await client.query('savepoint policy')
+
+    await assert.rejects(setPolicy('single_active'), {
+      message: 'company_policy_conflict',
+    })
+
+    await client.query('rollback to savepoint policy')
 
     const bind = (target: string) =>
       client.query(
@@ -295,7 +432,6 @@ export async function checkSubmissionSource(
     const receipt = await submit()
 
     assert.equal(receipt.id, submission)
-    assert.equal(receipt.job_id, job)
     assert.equal(receipt.job_id, job)
     assert.equal(receipt.material_kind, 'platform')
     assert.equal('snapshot' in receipt, false)
@@ -572,15 +708,27 @@ export async function checkSubmissionSource(
       [{ reason: null }],
     )
 
-    const details = (patch: Record<string, unknown>) =>
+    const details = (patch: Record<string, unknown>, reason = '') =>
       client.query(
-        "SELECT public.update_job_submission_details($1,$2,$3,'') AS saved",
-        [account, submission, patch],
+        'SELECT public.update_job_submission_details($1,$2,$3,$4) AS saved',
+        [account, submission, patch, reason],
       )
 
-    await details({ channel: '面试官' })
+    const channel = { channel: '面试官', expected: { channel: '官网' } }
 
-    const updated = (await details({ note: '已确认' })).rows[0].saved
+    await details(channel, '已核对')
+    await details(channel, '已核对')
+    await client.query('savepoint correction')
+
+    await assert.rejects(details({ ...channel, channel: '其他' }, '旧页面'), {
+      message: 'submission_details_conflict',
+    })
+
+    await client.query('rollback to savepoint correction')
+
+    const updated = (
+      await details({ note: '已确认', expected: { note: null } })
+    ).rows[0].saved
 
     assert.equal(updated.channel, '面试官')
     assert.equal(updated.note, '已确认')
@@ -592,7 +740,9 @@ export async function checkSubmissionSource(
       [job],
     )
 
-    await details({ submittedOn: '2026-12-24' })
+    const expected = { submittedOn: input.submittedOn }
+
+    await details({ submittedOn: '2026-12-24', expected })
 
     const readDate = async () =>
       (
@@ -606,11 +756,16 @@ export async function checkSubmissionSource(
     assert.deepEqual(await readDate(), [{ date: '2026-12-24' }])
     await client.query('rollback to savepoint old_stages')
 
-    const dated = await details({ submittedOn: '2026-12-23' })
+    const dated = await details({ submittedOn: '2026-12-23', expected })
 
     assert.equal(dated.rows[0].saved.submitted_on, '2026-12-23')
     assert.deepEqual(await readDate(), [{ date: '2026-12-23' }])
-    assert.equal((await details({ note: null })).rows[0].saved.note, null)
+
+    assert.equal(
+      (await details({ note: null, expected: { note: '已确认' } })).rows[0]
+        .saved.note,
+      null,
+    )
 
     assert.equal(
       (
@@ -619,7 +774,8 @@ export async function checkSubmissionSource(
           [account],
         )
       ).rows[0].n,
-      1,
+      2,
+      '原件更正与信息更正各有一条历史，重试不重复追加',
     )
 
     const uploaded = randomUUID()

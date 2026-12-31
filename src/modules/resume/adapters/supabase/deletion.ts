@@ -45,7 +45,7 @@ export async function deleteOwnedResumes(ids: string[]): Promise<string[]> {
   })
 
   if (error) throw error
-  if (!Array.isArray(data))
+  if (!Array.isArray(data) || data.some((id) => !ids.includes(id)))
     throw new Error('无法确认简历删除结果，请刷新后核对')
   if (data.length) resumeChanges.publish(owner, 'deleted')
 

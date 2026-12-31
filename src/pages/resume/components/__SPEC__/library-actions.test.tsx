@@ -66,7 +66,7 @@ const job = {
   position: '岗位',
   resumeId: 'r',
   resumeName: '原稿',
-  resumeType: null,
+
   jdText: '原文',
 }
 
@@ -107,7 +107,7 @@ test.each(['换岗', '退场', '离页'])(
       else unmount()
     })
 
-    expect(library.getState().derivePendingFor).toBeNull()
+    expect(library.getState().deriveTarget).toBeNull()
     expect(getQuickResumeId()).toBeNull()
     expect(share.getState().settingsDialogOpen).toBe(false)
   },
@@ -119,7 +119,7 @@ test('创建入口带来的定制意图可在首次挂载时接续，旧页不�
   const { unmount } = render(view())
 
   await act(async () => {})
-  expect(library.getState().derivePendingFor).toBe('r')
+  expect(library.getState().deriveTarget?.parentResumeId).toBe('r')
   act(() => quick.getState().openDialog('r', null))
 
   await act(async () => {
@@ -161,5 +161,5 @@ test('旧页卸载后原稿立即重开，旧清理不能关闭同一份稿的�
     library.getState().openDeriveFor('r')
   })
 
-  expect(library.getState().derivePendingFor).toBe('r')
+  expect(library.getState().deriveTarget?.parentResumeId).toBe('r')
 })

@@ -93,7 +93,7 @@ export function CustomFields({
                     <FormItem className='min-w-0'>
                       <FormLabel>标签</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder='标签' />
+                        <Input {...field} />
                       </FormControl>
                     </FormItem>
                   )}
@@ -105,7 +105,7 @@ export function CustomFields({
                     <FormItem className='min-w-0'>
                       <FormLabel>值</FormLabel>
                       <FormControl>
-                        <Input {...field} placeholder='值' />
+                        <Input {...field} />
                       </FormControl>
                     </FormItem>
                   )}

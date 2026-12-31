@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { removeExperience } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 
 export function DeleteSourceDialog({
@@ -72,9 +72,7 @@ export function DeleteSourceDialog({
             disabled={busy}
             onClick={() => {
               perform(async () => {
-                await useExperienceSourcesStore
-                  .getState()
-                  .remove(sourceId, versionId)
+                await removeExperience(sourceId, versionId)
 
                 deletedRef.current = true
                 onOpenChange(false)

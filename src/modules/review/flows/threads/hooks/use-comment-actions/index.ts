@@ -21,7 +21,7 @@ export function useSessionActions() {
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const { markThreadRead, markAllRead } = useCommentReadActions(
+  const { selectThread, markAllRead } = useCommentReadActions(
     setPendingAction,
     setErrorMessage,
   )
@@ -89,7 +89,7 @@ export function useSessionActions() {
     )
 
     if (missing || (response && !response.data.thread))
-      store.getState().removeComment(thread.id, commentId)
+      store.getState().removeComment(thread.id, commentId, response?.eventSeq)
 
     return response ?? (missing ? true : null)
   }
@@ -98,7 +98,7 @@ export function useSessionActions() {
     pendingAction,
     errorMessage,
     clearError: () => setErrorMessage(null),
-    markThreadRead,
+    selectThread,
     markAllRead,
     refreshThreads,
     createThread,

@@ -169,14 +169,19 @@ test('没有根评论时拒绝回复，分享版本失效回滚修改并通知�
   expect(state().pendingEntities).toEqual({})
 })
 
-test('文档同步更新版本、正文标识和锚点，完整快照按序号更新', () => {
+test('文档同步更新锚点和讨论顺序，完整快照按序号更新', () => {
   const state = createResumeCommentStore().getState
+  const initial = bootstrap()
+  const target = initial.threads[0]!
 
-  state().replaceScope(bootstrap())
+  initial.threads.push({
+    ...target,
+    id: 'project',
+    anchor: { ...target.anchor, nodeKey: 'projects' },
+  })
 
-  const target = state()
-    .threads()
-    .find((t) => t.id === 'thread')!
+  state().replaceScope(initial)
+  expect(state().threads()[0]?.id).toBe('thread')
 
   const changed = { ...target, anchorStatus: 'detached' as const }
 
@@ -185,14 +190,17 @@ test('文档同步更新版本、正文标识和锚点，完整快照按序号�
     changes: [changed],
     documentRevision: 3,
     documentHash: 'changed',
+    nodeOrder: ['projects', 'work'],
     eventSeq: 9,
   })
 
-  for (const value of [state().scope, state().version])
-    expect(value).toMatchObject({
-      documentHash: 'changed',
-      documentRevision: 3,
-    })
+  expect(state().lastEventSeq).toBe(9)
+  expect(state().threads()[0]?.id).toBe('project')
+
+  expect(state().scope).toMatchObject({
+    documentHash: 'changed',
+    documentRevision: 3,
+  })
 
   expect(
     state()

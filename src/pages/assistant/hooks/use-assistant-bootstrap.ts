@@ -51,24 +51,19 @@ export async function loadAssistantHistory() {
 
       if (!ownsView()) return
       if (page) {
-        if (page.conversation && list) {
-          const current = page.conversation
-
-          list.then(
-            () => {
-              if (
-                useAssistantStore.getState().activeConversationId ===
-                  current.id &&
-                !getConversations().some((item) => item.id === current.id)
-              )
-                upsertConversation(current)
-            },
-            () => {},
-          )
-        }
-
         initial.setConversationView(target)
         writeLastConversationId(target)
+
+        // 正文先展示。侧栏首屏迟到时，补回不在第一页的当前会话。
+        if (page.conversation && list) {
+          await list
+
+          if (
+            useAssistantStore.getState().activeConversationId === target &&
+            !getConversations().some((item) => item.id === target)
+          )
+            upsertConversation(page.conversation)
+        }
 
         return
       }

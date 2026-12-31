@@ -77,7 +77,6 @@ for (const width of [390, 1240]) {
 
       const row = {
         ...p_job,
-        id: crypto.randomUUID(),
         user_id: ownerId,
         workflow_revision: 0,
         tracker_company_id: crypto.randomUUID(),
@@ -141,6 +140,7 @@ for (const width of [390, 1240]) {
 
     expect(writes).toEqual([
       expect.objectContaining({
+        id: expect.any(String),
         company: '青山科技',
         tracker_company_id: null,
         position: '项目经理',

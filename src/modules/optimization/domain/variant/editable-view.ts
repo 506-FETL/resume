@@ -131,9 +131,3 @@ export function computeMatchRate(
 
   return hit / keywords.length
 }
-
-export function formatJdSnippet(jdText: string, max = 30): string {
-  const cleaned = jdText.replace(/\s+/g, ' ').trim()
-
-  return cleaned.length > max ? `${cleaned.slice(0, max)}…` : cleaned
-}

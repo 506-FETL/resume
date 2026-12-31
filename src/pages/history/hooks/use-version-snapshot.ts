@@ -1,8 +1,8 @@
+import { snapshotQuery } from '@/modules/template/application/history-snapshot'
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { getErrorMessage } from '@/utils/error'
 import useHistory from '../store'
-import { snapshotQuery } from '../store/queries'
 
 export function useVersionSnapshot(id: number | null, enabled = true) {
   const { resumeId, owner } = useHistory()

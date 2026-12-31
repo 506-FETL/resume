@@ -1,13 +1,11 @@
-import { test, expect, vi } from 'vitest'
+import { test, expect } from 'vitest'
 import { analysisSteps } from '../analysis'
 import {
   detectValueType,
   renderPreview,
   renderValue,
   isEmptyValue,
-  calculateReadabilityRating,
   getFieldLabel,
-  callAll,
 } from '../values'
 
 test('本机与云端检测使用不同起点，失败停在实际步骤', () => {
@@ -87,19 +85,4 @@ test('零和否不是空值，普通字段保留标签与列表内容', () => {
 
   expect(getFieldLabel('name')).toBe('姓名')
   expect(getFieldLabel('topic')).toBe('topic')
-
-  expect([2, 3, 5, 7, 9].map(calculateReadabilityRating)).toEqual([
-    'text-red-600',
-    'text-orange-600',
-    'text-yellow-600',
-    'text-emerald-600',
-    'text-green-600',
-  ])
-
-  const receive = vi.fn()
-  const notify = vi.fn()
-
-  callAll([receive, notify])('revision')
-  expect(receive).toHaveBeenCalledBefore(notify)
-  expect(notify).toHaveBeenCalledWith('revision')
 })

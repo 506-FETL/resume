@@ -2,33 +2,27 @@ import { useNavigate } from 'react-router-dom'
 import { JdVariantDialog } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { useLibraryParent } from '@/modules/resume/library/store/library/parents'
+import type { DeriveTarget } from '@/modules/resume/library/store/selection/resume-ui'
 import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import type { JobContext } from '@/modules/tracker/store/job-context'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { useDeriveJd } from '../../../hooks/use-derive-jd'
 
-export interface VariantTask {
-  jobId?: string
-  jdText?: string
-}
-
 export default function VariantDialog({
   open,
   onClose,
   returnFocusTo,
-  parentResumeId,
+  target: { parentResumeId, task },
   resumes,
   jobContext,
-  task,
 }: {
   open: boolean
   onClose: () => void
   returnFocusTo: HTMLElement | null
-  parentResumeId: string
+  target: DeriveTarget
   resumes: ResumeItem[]
   jobContext: JobContext | null
-  task: VariantTask | null
 }) {
   const navigate = useNavigate()
 
@@ -72,11 +66,7 @@ export default function VariantDialog({
       jobId={bindingJob?.id}
       taskJobId={task?.jobId ?? job?.id}
       onOpenResume={(draftId) => {
-        const target = resumes.find((r) => r.resume_id === draftId)
-
-        useCurrentResumeStore
-          .getState()
-          .setCurrentResume(draftId, target?.type ?? 'default')
+        useCurrentResumeStore.getState().setCurrentResume(draftId)
 
         navigate(
           bindingJob

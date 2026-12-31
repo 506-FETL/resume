@@ -27,7 +27,7 @@ import { getToolCategoryIcon } from '@/modules/assistant/flows/components/ai/too
 import useAssistantStore from '@/modules/assistant/store'
 import { TOOL_CANVAS_META } from '../../utils'
 import { fieldDiffStat } from '../diff/compute-field-diff'
-import { DiffStat } from '@/components/diff/diff-view'
+import { DiffStat } from '../diff'
 
 type ToolCallPart = Extract<AiMessagePart, { type: 'tool-call' }>
 

@@ -5,7 +5,9 @@ import type { RecentJd, StepInputProps } from '../steps/step-input'
 import { AlertCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useEffect, useState, useLayoutEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { toast } from 'sonner'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -61,94 +63,49 @@ export function JdVariantDialog({
   onRetryInitialJd,
 }: JdVariantDialogProps) {
   const [jd, setJd] = useState(initialJd)
-  const [opening, setOpening] = useState(false)
 
-  const {
-    state: currentState,
-    busy,
-    generate,
-    abort,
-    reset,
-  } = useJdVariantGenerator(parentResumeId, taskJobId, initialJd)
-
-  const [closingState, setClosingState] = useState<typeof currentState | null>(
-    null,
+  const { state, busy, generate, abort, reset } = useJdVariantGenerator(
+    parentResumeId,
+    taskJobId,
+    initialJd,
   )
 
-  const visitRef = useRef<object | null>(null)
-
-  useLayoutEffect(() => {
-    if (!open) return
-
-    visitRef.current = {}
-    setOpening(false)
-
-    return () => {
-      visitRef.current = null
-    }
-  }, [open, parentResumeId, jobId, taskJobId, initialJd])
-
-  const state = open ? currentState : (closingState ?? currentState)
+  const binding = useMutation(
+    {
+      mutationKey: ['bind-variant', open, jobId, state.draftResumeId],
+      networkMode: 'always',
+      mutationFn: (args: Parameters<typeof bindJobResume>) =>
+        bindJobResume(...args),
+    },
+    workspaceQueryClient,
+  )
 
   const shouldReduceMotion = useReducedMotion()
 
   const generationJd = state.submittedJd ?? jd
 
-  function startGenerate() {
-    generate({ parentResumeId, jdText: generationJd })
-  }
-
-  // 同一次打开遇到后台任务后，保留输入，等待用户明确提交。
-  const autoStartConsumedRef = useRef(false)
-
-  useEffect(() => {
-    if (!open) {
-      autoStartConsumedRef.current = false
-
-      return
-    }
-    if (!skipInputStep || autoStartConsumedRef.current) return
-    if (busy || currentState.phase !== 'idle') {
-      autoStartConsumedRef.current = true
-
-      return
-    }
-
+  // 只在打开且描述就绪时尝试生成，其他后台任务结束后等用户主动提交。
+  const generateOnOpen = useEffectEvent(() => {
     if (
-      !initialJdLoading &&
-      !initialJdError &&
+      skipInputStep &&
+      !busy &&
+      state.phase === 'idle' &&
       initialJd.trim().length >= MIN_JD_CHARS
-    ) {
-      autoStartConsumedRef.current = true
-      generate({ parentResumeId, jdText: initialJd })
-    }
-  }, [
-    open,
-    skipInputStep,
-    busy,
-    initialJdLoading,
-    initialJdError,
-    currentState.phase,
-    initialJd,
-    generate,
-    parentResumeId,
-  ])
+    )
+      generate(initialJd)
+  })
 
   useEffect(() => {
-    if (open && currentState.phase === 'idle') {
-      setJd(initialJd)
-    }
-  }, [initialJd, open, currentState.phase])
+    if (open && !initialJdLoading && !initialJdError) generateOnOpen()
+  }, [open, initialJdLoading, initialJdError])
+
+  useEffect(() => {
+    if (open) setJd(initialJd)
+  }, [initialJd, open])
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setClosingState(state)
-
-    if (!next && (state.phase === 'parsing' || state.phase === 'rewriting')) {
+    if (!next && (state.phase === 'parsing' || state.phase === 'rewriting'))
       toast.info('正在后台生成，可在“派生任务”查看进度')
-    }
-    if (!next && state.phase === 'idle') {
-      reset()
-    }
 
     onOpenChange(next)
   }
@@ -172,49 +129,45 @@ export function JdVariantDialog({
       (!initialJdLoading && !initialJdError)) &&
     generationJd.trim().length >= MIN_JD_CHARS
 
-  function currentVisit(visit: object) {
-    return visitRef.current === visit
-  }
+  const handleOpenResult = (bindingJobId?: string) => {
+    const draftId = state.draftResumeId
 
-  const handleOpenResult = async (bindingJobId?: string) => {
-    const current = visitRef.current
+    if (!draftId) return
 
-    if (!state.draftResumeId || opening || !current) return
-
-    setOpening(true)
-
-    try {
-      if (bindingJobId) {
-        const original = useJobContextStore.getState().context
-
-        if (original?.id !== bindingJobId)
-          throw new Error('岗位已切换，请返回原岗位确认。')
-
-        const isCurrent = () =>
-          currentVisit(current) &&
-          useJobContextStore.getState().context === original
-
-        const context = await bindJobResume(
-          bindingJobId,
-          state.draftResumeId,
-          original.resumeId,
-        )
-
-        if (!isCurrent()) return
-
-        useJobContextStore.getState().setContext(context)
-        toast.success('已设为这个岗位准备中的简历')
-      }
-
-      onOpenResume(state.draftResumeId)
+    const openDraft = () => {
+      onOpenResume(draftId)
       handleOpenChange(false)
       reset()
-    } catch (error) {
-      if (currentVisit(current))
-        toast.error(error instanceof Error ? error.message : '关联失败，请重试')
-    } finally {
-      if (currentVisit(current)) setOpening(false)
     }
+
+    if (!bindingJobId) return openDraft()
+
+    const { context } = useJobContextStore.getState()
+
+    if (context?.id !== bindingJobId) {
+      toast.error('岗位已切换，请返回原岗位确认。')
+
+      return
+    }
+
+    binding.mutate([bindingJobId, draftId, context.resumeId], {
+      onSuccess(saved) {
+        const current = useJobContextStore.getState()
+
+        if (
+          current.context?.id !== bindingJobId ||
+          current.context.resumeId !== context.resumeId
+        )
+          return
+
+        current.setContext(saved)
+        toast.success('已设为这个岗位准备中的简历')
+        openDraft()
+      },
+      onError(error) {
+        toast.error(error instanceof Error ? error.message : '关联失败，请重试')
+      },
+    })
   }
 
   return (
@@ -340,10 +293,10 @@ export function JdVariantDialog({
         <GeneratorFooter
           state={state}
           canStart={canStart}
-          startGenerate={startGenerate}
+          startGenerate={() => generate(generationJd)}
           abort={abort}
           handleOpenChange={handleOpenChange}
-          opening={opening}
+          opening={binding.isPending}
           handleOpenResult={handleOpenResult}
           jobId={jobId}
           taskJobId={taskJobId}

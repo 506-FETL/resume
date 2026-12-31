@@ -42,7 +42,7 @@ export function createTrackerView(
         filterStatus: null,
         metricFilter: null,
         boardTarget: null,
-        filterCompanyId: null,
+        filterCompany: null,
         focusedOnly: false,
         selectedIds: new Set(),
       }),

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { loadImportDraft, saveImportDraft } from '../adapters/drafts'
 import {
   creationName,
   importedVisibility,
@@ -12,6 +13,10 @@ import {
 } from '@/modules/import/domain/parse'
 import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
 
+const db = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }))
+
+vi.mock('idb', () => ({ openDB: async () => db }))
+
 const empty: ImportDraft = {
   displayName: '',
   description: '',
@@ -23,6 +28,20 @@ const empty: ImportDraft = {
   profile: 'graduate',
   updatedAt: '2026-01-01',
 }
+
+test('首页和创建弹窗复用本机草稿，保存和清除只更新当前账户的缓存', async () => {
+  const draft = { ...empty, sourceText: '导入内容' }
+
+  db.get.mockResolvedValueOnce(null).mockResolvedValueOnce(draft)
+  expect(await loadImportDraft('account:a')).toBeNull()
+  await saveImportDraft('account:a', draft)
+  expect(await loadImportDraft('account:a')).toEqual(draft)
+  expect(await loadImportDraft('account:b')).toMatchObject(draft)
+  await saveImportDraft('account:a', null)
+  expect(await loadImportDraft('account:a')).toBeNull()
+  expect(await loadImportDraft('account:b')).toMatchObject(draft)
+  expect(db.get).toHaveBeenCalledTimes(2)
+})
 
 test('恢复创建向导时按已保存内容回到对应步骤，不跳过导入核对或重复创建', () => {
   const text = {

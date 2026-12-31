@@ -89,6 +89,8 @@ it('首次打开获取模板和正文，保存基准只在确认后前移，监�
   expect(manager.getDocumentUrl()).toBe(handle.url)
   expect(end).toHaveBeenCalledWith({ success: true })
 
+  expect(console.warn).not.toHaveBeenCalled()
+
   const initial = db.rpc.mock.calls[1][1]
 
   expect(initial.p_expected_heads).toBeNull()

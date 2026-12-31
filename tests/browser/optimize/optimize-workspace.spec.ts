@@ -28,6 +28,15 @@ test('原文和问题双向定位，保存失败整笔回滚，重试后正文�
   await expect(city).toHaveAttribute('aria-pressed', 'true')
   await panel.getByRole('button', { name: /核对意向岗位/ }).click()
   await expect(job).toHaveAttribute('aria-pressed', 'true')
+
+  await panel
+    .locator('[data-slot="collapsible-content"][data-state="open"]')
+    .evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      )
+    })
+
   await panel.getByRole('button', { name: '编辑', exact: true }).click()
 
   const input = panel.getByRole('textbox', { name: '修改意向岗位' })

@@ -568,7 +568,7 @@ it('失败后继续编辑再同步使用新编号，成功后才移除本地副�
   expect(Object.keys(migrated.resolutions).sort()).toEqual(['guest', 'u'])
 })
 
-it('上传期间本地内容改变或返回错误编号均保留原稿', async () => {
+it('上传期间本地内容改变时保留原稿', async () => {
   seed(id, { data: snapshot })
 
   const run = () =>
@@ -587,13 +587,6 @@ it('上传期间本地内容改变或返回错误编号均保留原稿', async (
   expect((await run())[0]).toMatchObject({
     status: 'cleanup-pending',
     message: expect.stringContaining('新修改'),
-  })
-
-  upload.mockResolvedValueOnce({ resume_id: 'bad' })
-
-  expect((await run())[0]).toMatchObject({
-    status: 'failed',
-    message: expect.stringContaining('目标不一致'),
   })
 
   expect((await getOfflineResumeById(id))?.display_name).toBe('新名称')
@@ -724,20 +717,24 @@ it('本地和云端读写分流，游客列表跳过云端，按字段读取不�
 
   expect(await access.getAccessibleResumeDerivedMetadata(id)).toBeNull()
 
-  await access.updateAccessibleResumeMeta(
-    id,
-    {
-      display_name: '新名称',
-      description: '描述',
-    },
-    { display_name: id, description: '' },
-  )
+  const change = { display_name: '新名称', description: '描述' }
+  const original = { display_name: id, description: '' }
+
+  await access.updateAccessibleResumeMeta(id, change, original)
+
+  await expect(
+    access.updateAccessibleResumeMeta(id, { display_name: '覆盖' }, original),
+  ).rejects.toThrow('简历信息已变化')
 
   expect(await access.getAccessibleResumeMetadata(id)).toMatchObject({
     display_name: '新名称',
   })
 
   await removeLocal(id)
+
+  await expect(
+    access.updateAccessibleResumeMeta(id, change, original),
+  ).rejects.toMatchObject({ code: 'RESUME_NOT_FOUND' })
 
   await expect(access.getAccessibleResumeById(id)).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
@@ -761,18 +758,12 @@ it('本地和云端读写分流，游客列表跳过云端，按字段读取不�
     matchRate: 88,
   })
 
-  await access.updateAccessibleResumeMeta(
-    'cloud',
-    { display_name: '更新' },
-    { display_name: '旧名称' },
-  )
+  await access.updateAccessibleResumeMeta('cloud', change, original)
 
-  expect(cloud.updateResumeLibraryMeta).toHaveBeenCalledWith(
+  expect(cloud.updateResumeLibraryMeta).toHaveBeenCalledExactlyOnceWith(
     'cloud',
-    {
-      display_name: '更新',
-    },
-    { display_name: '旧名称' },
+    change,
+    original,
   )
 })
 

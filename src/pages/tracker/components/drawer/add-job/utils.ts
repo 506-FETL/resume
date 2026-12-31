@@ -2,6 +2,7 @@ import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import type { AddJobFormData } from './types'
 import { toast } from 'sonner'
 import { startJobWorkflow } from '@/modules/tracker/domain/process/workflow'
+import { formatSalaryRange } from '../salary'
 
 /**
  * Validate the required fields. Shows a toast for the first missing field.
@@ -49,12 +50,7 @@ export function buildJobPayload(
     company_logo: formData.company_logo.trim() || null,
     position: formData.position,
     location: formData.location,
-    salary:
-      formData.salaryMin && formData.salaryMax
-        ? `${formData.salaryMin}K-${formData.salaryMax}K`
-        : formData.salaryMin
-          ? `${formData.salaryMin}K`
-          : null,
+    salary: formatSalaryRange(formData),
     job_url: formData.job_url || null,
     jd_text: formData.jd_text.trim() || null,
     source: formData.source.trim() || null,

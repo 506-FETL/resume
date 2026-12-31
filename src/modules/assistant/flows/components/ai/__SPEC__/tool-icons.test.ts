@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { it, expect } from 'vitest'
-import { getToolCategoryIcon, formatToolName } from '../tool-icons'
+import { getToolCategoryIcon } from '../tool-icons'
 
 it('工具分类别名映射到内置图标，自定义入口按传入尺寸展示，无图标返回空', () => {
   const markup = (name: string) =>
@@ -21,5 +21,4 @@ it('工具分类别名映射到内置图标，自定义入口按传入尺寸展�
 
   expect(custom).toContain('width="24"')
   expect(custom).not.toContain('<div')
-  expect(formatToolName('read_PROFILE')).toBe('Read Profile')
 })

@@ -87,7 +87,7 @@ GResume 是在线简历协作平台，不要按银行系统的标准设计日常
 - 批量测试可用 Playwright 配合隔离的 Chromium CDP 会话，保留 WebKit 等跨浏览器回归。只访问任务相关页面，不复制登录凭证或对外开放调试端口。
 - 人工验收按改动查阅[编辑器性能](docs/product-development-guardrails.md#编辑器性能)、[导出分页](docs/product-development-guardrails.md#导出分页)和[构建与首屏](docs/product-development-guardrails.md#构建与首屏)。静态检查不能代替行为验收。
 - 实现与验证完成后交用户审查，分别记录实现、验证和审查状态。说明已落地、未验证和待发布的内容，前后端发布状态分开写。
-- [进行中的工作](docs/superpowers/README.md)只保留当前规格、计划和未结事项。交付后按原文件日期将规格、计划及配套材料移入[季度归档](docs/archive/superpowers/README.md)，保留实际验证与审查状态，同步更新引用。
+- [进行中的工作](docs/README.md)只保留当前规格、计划和未结事项。交付后按原文件日期将规格、计划及配套材料移入[季度归档](docs/archive/README.md)，保留实际验证与审查状态，同步更新引用。
 
 ## 提交与发布
 

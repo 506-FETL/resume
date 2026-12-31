@@ -143,16 +143,20 @@ async function installCollaboration(admin) {
     '20261231030000_comment_actions',
     '20261231031000_collab_room',
     '20261231031500_comment_projection',
+    '20270101110000_comment_access',
+    '20270101120000_comment_sequence',
   ])
 
   const replay = await admin.query(`
     select public.execute_resume_comment_mutation_v1('create_thread',id,'user',owner_user_id,
-      'user:'||owner_user_id,owner_user_id,'{}','local')->>'replayed' as replayed
+      'user:'||owner_user_id,owner_user_id,'{}','local') as result
       from public.resume_comment_scopes where kind='version'
       and owner_user_id='00000000-0000-4000-8000-000000000898'
   `)
 
-  assert.deepEqual(replay.rows, [{ replayed: 'true' }])
+  assert.equal(replay.rows.length, 1)
+  assert.equal(replay.rows[0].result.replayed, true)
+  assert.equal(replay.rows[0].result.data.eventSeq, 1)
 
   const legacy = await admin.query(`
     select revoked_at is not null as ended from public.resume_comment_collaboration_sessions

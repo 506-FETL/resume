@@ -13,7 +13,7 @@ import { FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { OriginalPreviewPlaceholder } from './placeholder'
 import type { ExperienceSourceVersion } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { experienceError } from '../library/utils'
 import { experiencePreviewKind } from '../../../../../supabase/functions/shared/experience-file-formats'
 
@@ -24,7 +24,7 @@ export default function ExperienceOriginalPreview({
   sourceId: string
   version: ExperienceSourceVersion
 }) {
-  const owner = useExperienceSourcesStore((state) => state.ownerId)
+  const owner = useUserStore((state) => state.currentUser?.id ?? null)
   const kind = experiencePreviewKind(version.fileName ?? '')
 
   const {

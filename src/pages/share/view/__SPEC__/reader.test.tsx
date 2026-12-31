@@ -15,6 +15,7 @@ import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snaps
 import type { useCommentRealtime } from '@/modules/review/flows/threads/hooks/use-comment-realtime'
 import { ResumeCommentRealtimeSubscription } from '@/modules/review/adapters/api/realtime'
 import {
+  failure,
   network,
   raw,
   response,
@@ -116,6 +117,7 @@ async function click(name: string, role = 'button') {
 beforeEach(() => {
   vi.clearAllMocks()
   fetchShare.mockReset().mockResolvedValue(view)
+  realtime.mockReturnValue({ refreshThreads: vi.fn(), loadError: undefined })
   Object.assign(Element.prototype, { getAnimations: () => [] })
 })
 
@@ -139,7 +141,7 @@ test('区分网络失败、空白密码、错误密码和限流，只读展示�
       wrongPassword: true,
       rateLimited: true,
     })
-    .mockResolvedValueOnce(view)
+    .mockResolvedValueOnce({ ...view, readAccessToken: 'reader-only' })
 
   renderReader()
   await click('重新加载')
@@ -163,15 +165,34 @@ test('区分网络失败、空白密码、错误密码和限流，只读展示�
   fireEvent(window, new Event('online'))
   expect(fetchShare).toHaveBeenCalledTimes(6)
   expect(screen.queryByRole('button', { name: '展开评论' })).toBeNull()
+  fetchShare.mockResolvedValueOnce({ needPassword: true })
+  fireEvent(document, new Event('visibilitychange'))
+  await screen.findByLabelText('访问密码')
+
+  expect(fetchShare).toHaveBeenLastCalledWith(
+    'local',
+    undefined,
+    expect.objectContaining({
+      refresh: true,
+      accessToken: 'reader-only',
+      knownContentRevision: 'one',
+    }),
+  )
+
+  expect(screen.queryByText('候选人')).toBeNull()
 })
 
-test('历史版本不会在切回时反复读取', async () => {
+test('历史版本切回时复查权限，连续切换不重复请求', async () => {
   fetchShare.mockResolvedValueOnce({ ...view, sourceKind: 'history' })
   renderReader()
   await screen.findByText('候选人')
   fireEvent(window, new Event('focus'))
+  fetchShare.mockResolvedValueOnce({ unavailable: true })
   fireEvent(document, new Event('visibilitychange'))
-  expect(fetchShare).toHaveBeenCalledOnce()
+  fireEvent(document, new Event('visibilitychange'))
+  await screen.findByText('链接不可用')
+  expect(fetchShare).toHaveBeenCalledTimes(2)
+  expect(screen.queryByText('候选人')).toBeNull()
 })
 
 test('等当前文档排版就绪才可导出，缩放可切回适宽，访问失效后撤下简历和工具栏', async () => {
@@ -284,7 +305,7 @@ test('令牌轮换保留分享评论草稿，换账号和退出清除草稿与�
   }
 })
 
-test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权限撤销后要求重新验证', async () => {
+async function connectComments() {
   const hooks = await vi.importActual<
     typeof import('@/modules/review/flows/threads/hooks/use-comment-realtime')
   >('@/modules/review/flows/threads/hooks/use-comment-realtime')
@@ -296,7 +317,39 @@ test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权�
     'connect',
   ).mockImplementation(() => {})
 
-  const { fetch, body } = network()
+  return network()
+}
+
+test('收紧联系方式权限后，即使评论刷新失败也不展示旧讨论', async () => {
+  const { fetch } = await connectComments()
+
+  fetch
+    .mockResolvedValueOnce(response(raw))
+    .mockResolvedValueOnce(failure('rate_limited', '评论暂不可用'))
+
+  fetchShare
+    .mockResolvedValueOnce({ ...view, ...access, commentPrivacy: 'true:true' })
+    .mockResolvedValueOnce({
+      ...view,
+      ...access,
+      commentPrivacy: 'false:true',
+      contentRevision: 'masked',
+    })
+
+  renderReader()
+  await click('展开评论')
+  await screen.findByText('请补充背景')
+
+  await act(async () => {
+    await realtime.mock.lastCall![0].refreshAccess!()
+  })
+
+  await screen.findByText('评论暂不可用')
+  expect(screen.queryByText('请补充背景')).toBeNull()
+})
+
+test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权限撤销后要求重新验证', async () => {
+  const { fetch, body } = await connectComments()
 
   fetch
     .mockResolvedValueOnce(

@@ -29,6 +29,7 @@ const member = {
 const share = {
   kind: 'share',
   shareId: 'share',
+  privacyKey: 'share:true:true',
   releaseId: 'release',
   versionId: 5,
   accessToken: 'token',
@@ -65,7 +66,7 @@ test('编辑者只能处理自己的内容，降为只读后也不能再改自�
   expect(viewer.canCreate).toBe(false)
 })
 
-test('分享访客登录后仍可管理自己的匿名评论，关闭评论后两种身份都不能写', () => {
+test('分享访客登录后只能管理账号评论，关闭评论后两种身份都不能写', () => {
   const writer = resolveCommentPermissions(
     { ...share, commentsEnabled: true },
     'member',
@@ -79,7 +80,16 @@ test('分享访客登录后仍可管理自己的匿名评论，关闭评论后�
   )
 
   expect(canManageComment(author, writer)).toBe(true)
-  expect(canManageComment(anonymous, writer)).toBe(true)
+  expect(canManageComment(anonymous, writer)).toBe(false)
+
+  const guest = resolveCommentPermissions(
+    { ...share, commentsEnabled: true },
+    null,
+    true,
+  )
+
+  expect(canManageComment(anonymous, guest)).toBe(true)
+  expect(canManageComment(author, guest)).toBe(false)
 
   expect(canManageComment({ ...anonymous, anonymousId: 'other' }, writer)).toBe(
     false,

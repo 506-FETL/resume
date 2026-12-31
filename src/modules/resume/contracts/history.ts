@@ -126,7 +126,7 @@ export interface ResumeHistoryResumeRecord {
 
 export type ResumeHistoryOptionRecord = Pick<
   ResumeHistoryResumeRecord,
-  'resume_id' | 'updated_at' | 'display_name' | 'description' | 'type'
+  'resume_id' | 'updated_at' | 'display_name' | 'description'
 >
 
 export interface ResumeHistoryVersionSummaryRecord {

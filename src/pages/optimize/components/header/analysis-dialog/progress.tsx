@@ -45,10 +45,10 @@ function ReportSummary({ report }: { report: AtsEvaluationResult }) {
 interface Props {
   progress: AtsProgress
   report: AtsEvaluationResult | null
-  error: string | null
 }
 
-export default function AnalysisProgress({ progress, report, error }: Props) {
+export default function AnalysisProgress({ progress, report }: Props) {
+  const { error } = progress
   const steps = analysisSteps(progress)
   const current = steps.find((step) => step.state === 'active')
 

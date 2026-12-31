@@ -41,8 +41,6 @@ export type CreateJobInput = Omit<
   | 'user_id'
   | 'tracker_company_id'
   | 'focused_at'
-  | 'primary_submission_id'
-  | 'material_updated_at'
 > & { tracker_company_id: string | null }
 
 export type TimelineNoteCommand =
@@ -79,8 +77,4 @@ export function storedWorkflowRevision(revision?: number) {
     throw new WorkflowRevisionConflict()
 
   return revision
-}
-
-export function assertWorkflowRevision(job: JobApplication, expected: number) {
-  if (workflowRevision(job) !== expected) throw new WorkflowRevisionConflict()
 }

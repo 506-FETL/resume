@@ -93,18 +93,18 @@ function App() {
     contextualElement
   )
 
-  const guardedPage = hasAuthCallback ? (
-    <RecoveryGate>{page}</RecoveryGate>
-  ) : (
-    page
-  )
-
   const skeleton = (
     <RouteSkeleton
       pathname={location.pathname}
       location={location}
       guest={authStatus === 'anonymous'}
     />
+  )
+
+  const guardedPage = hasAuthCallback ? (
+    <RecoveryGate fallback={skeleton}>{page}</RecoveryGate>
+  ) : (
+    page
   )
 
   return (

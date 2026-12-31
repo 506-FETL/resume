@@ -123,9 +123,7 @@ function ResumeCard({
 
   function openEditor(jobId?: string) {
     try {
-      useCurrentResumeStore
-        .getState()
-        .setCurrentResume(resume.resume_id, resume.type)
+      useCurrentResumeStore.getState().setCurrentResume(resume.resume_id)
 
       prepareEditor(request)
 

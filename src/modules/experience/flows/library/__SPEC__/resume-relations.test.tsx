@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import QueryProvider from '@/lib/data/query-provider'
 import { ExperienceResumeRelations } from '../../relations'
+import { useResumeOptions } from '../../relations/use-resume-options'
 import { ExperienceSourcePicker } from '../source-picker'
 
 const { query, getRelations, setRelations, list } = vi.hoisted(() => ({
@@ -43,9 +51,7 @@ vi.mock('@/modules/experience/flows/upload/persist', () => ({
   persistExperienceUpload: vi.fn(),
 }))
 
-vi.mock('@/modules/identity/store/account', () => ({
-  accountIdentity: { getState: () => ({ userId: 'me' }), subscribe: vi.fn() },
-}))
+vi.mock('@/modules/identity/store', () => ({ default: () => 'me' }))
 
 const source = {
   id: 'file',
@@ -72,6 +78,11 @@ afterEach(() => {
 
 async function click(name: RegExp | string) {
   fireEvent.click(await screen.findByRole('button', { name }))
+}
+
+async function selectResume(name: string) {
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+  fireEvent.click(await screen.findByRole('option', { name }))
 }
 
 test('候选列表失败时重试加载，选择第二页简历后只增删目标资料，不丢其他关联', async () => {
@@ -106,22 +117,16 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
   )
 
   expect(query.range).toHaveBeenLastCalledWith(2, 3)
-  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
-  fireEvent.click(await screen.findByRole('option', { name: '第三份' }))
+  await selectResume('第三份')
   await click('重试读取')
   await screen.findByText('这份资料尚未关联到所选简历。')
   await click('关联这份资料')
   await screen.findByText('这份资料已关联到所选简历。')
 
-  const { signal } = getRelations.mock.calls[1][0]
-
-  expect(signal.aborted).toBe(false)
-
   expect(setRelations).toHaveBeenCalledExactlyOnceWith({
     target: 'resume',
     targetId: 'r3',
     changes: [{ sourceId: 'file', versionId: 'v2' }],
-    signal,
   })
 
   await click('取消关联')
@@ -133,11 +138,78 @@ test('候选列表失败时重试加载，选择第二页简历后只增删目�
     target: 'resume',
     targetId: 'r3',
     changes: [{ sourceId: 'file', versionId: null }],
-    signal,
   })
 
   await click('完成')
   expect(close).toHaveBeenCalledWith(false)
+})
+
+test('切换简历取消旧读取，关联断线后重试只核实当前简历的结果', async () => {
+  query.retry.mockResolvedValueOnce(first)
+
+  getRelations
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([ref])
+
+  setRelations.mockRejectedValueOnce(new Error('断网'))
+
+  render(
+    <ExperienceResumeRelations open reference={ref} onOpenChange={vi.fn()} />,
+  )
+
+  await screen.findByText('加载更多简历')
+  await selectResume('第一份')
+
+  const { signal } = getRelations.mock.calls[0][0]
+
+  expect(signal.aborted).toBe(false)
+  await selectResume('未命名简历')
+  await screen.findByText('这份资料尚未关联到所选简历。')
+  expect(signal.aborted).toBe(true)
+
+  await click('关联这份资料')
+  expect(await screen.findByRole('alert')).toHaveTextContent('断网')
+  expect(screen.getByRole('button', { name: '关联这份资料' })).toBeDisabled()
+  await click('重试读取')
+  await screen.findByText('这份资料已关联到所选简历。')
+
+  expect(getRelations.mock.calls.map(([input]) => input.targetId)).toEqual([
+    'r1',
+    'r2',
+    'r2',
+  ])
+
+  expect(setRelations).toHaveBeenCalledTimes(1)
+})
+
+test('候选按账户隔离，翻页断网时仍可使用已加载的简历', async () => {
+  query.retry
+    .mockResolvedValueOnce(first)
+    .mockResolvedValueOnce({
+      count: 1,
+      data: [{ resume_id: 'b', display_name: '乙' }],
+    })
+    .mockRejectedValueOnce(new Error('断网'))
+
+  const { result, rerender } = renderHook(
+    (owner: string) => useResumeOptions(true, owner),
+    { initialProps: 'a', wrapper: QueryProvider },
+  )
+
+  await waitFor(() => expect(result.current.options).toEqual(first.data))
+  rerender('b')
+  expect(result.current.options).toEqual([])
+  await waitFor(() => expect(result.current.options[0]?.resume_id).toBe('b'))
+  rerender('a')
+
+  await act(async () => {
+    await result.current.loadMore()
+  })
+
+  await waitFor(() => expect(result.current.error).toContain('失败'))
+  expect(result.current.options).toEqual(first.data)
+  expect(query.retry).toHaveBeenCalledTimes(3)
 })
 
 test('末页删除导致越界时回到首页，收到简历变更后重新读取', async () => {

@@ -121,7 +121,7 @@ it('恢复主持不覆盖远端内容，确认撤销后直接清理', async () =
   )
 
   invoke.mockResolvedValueOnce(
-    ok({ sessionId: invite.sessionId, protocolVersion: 2, revoked: false }),
+    ok({ sessionId: invite.sessionId, revoked: false }),
   )
 
   await expect(get().stopSharing()).rejects.toThrow('未确认')
@@ -152,9 +152,7 @@ it('连接超时清理失败后重新开启新会话', async () => {
   adapter.whenReady.mockReturnValueOnce(new Promise(() => {}))
 
   invoke
-    .mockResolvedValueOnce(
-      ok({ expiresAt: new Date(Date.now() + 3600000).toISOString() }),
-    )
+    .mockResolvedValueOnce(ok({ expiresInMs: 3600000 }))
     .mockRejectedValueOnce(new Error('offline'))
 
   const task = get().startSharing(params)
@@ -215,7 +213,6 @@ it.each([false, true])(
             resolve(
               ok({
                 ...body,
-                protocolVersion: 2,
                 bootstrap: { documentData: 'cv' },
               }),
             )

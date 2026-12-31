@@ -15,14 +15,12 @@ export type CommentSourceOption =
       key: 'working'
       kind: 'working'
       label: string
-      versionId?: number
     }
   | {
       key: `history:${number}`
       kind: 'history'
       historyVersionId: number
       label: string
-      versionNo: number
       projectionReferenceDate: string
     }
 

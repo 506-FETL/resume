@@ -38,6 +38,11 @@ export function bindOwnerDocumentSync(
   }
 }
 
+export interface EditorDocumentSyncResult extends CommentDocumentSyncResult {
+  eventSeq: number
+  nodeOrder: string[]
+}
+
 interface EditorSyncPorts {
   resumeId: string
   client: DocumentWriter &
@@ -46,9 +51,7 @@ interface EditorSyncPorts {
   now(): Date
   currentScope(): CommentScopeSummary | null
   replaceScope(input: CommentScopeSnapshot & { eventSeq: number }): void
-  applyDocumentSync(
-    input: CommentDocumentSyncResult & { eventSeq: number },
-  ): void
+  applyDocumentSync(input: EditorDocumentSyncResult): void
 }
 
 export function bindEditorDocumentSync(ports: EditorSyncPorts) {
@@ -86,7 +89,7 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
     const projectionReferenceDate =
       scope.projectionReferenceDate ?? resumeReferenceDate(ports.now())
 
-    const { documentHash } = buildCommentAnchorDocument(
+    const { document, documentHash } = buildCommentAnchorDocument(
       snapshot,
       projectionReferenceDate,
     )
@@ -118,7 +121,11 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
         )
       }
 
-      ports.applyDocumentSync({ ...response.data, eventSeq: response.eventSeq })
+      ports.applyDocumentSync({
+        ...response.data,
+        eventSeq: response.eventSeq,
+        nodeOrder: document.nodes.map((node) => node.nodeKey),
+      })
     } catch (error) {
       if (current()) throw error
     }

@@ -16,6 +16,7 @@ test.beforeEach(async ({ page, baseURL }) => {
       return route.fulfill({
         json: {
           plan: 'free',
+          unlimited: false,
           remaining: 30,
           used_today: 0,
           daily_limit: 30,

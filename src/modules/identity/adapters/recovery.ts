@@ -22,18 +22,22 @@ export async function authorizeRecovery() {
     return !verified.error && !!verified.data.session
   }
 
-  // 旧邮件由 SDK 在页面加载前完成交换，普通登录也可能带回调参数。
+  // 旧邮件由 SDK 交换会话，认证方式可能只标记为 otp。普通邮件登录也有 otp。
   const { data } = await supabase.auth.getClaims()
 
   return (
     data?.claims.amr?.some(
-      (method) => typeof method !== 'string' && method.method === 'recovery',
+      (entry) =>
+        typeof entry !== 'string' &&
+        (entry.method === 'recovery' ||
+          (recoveryCallback.implicitRecovery && entry.method === 'otp')),
     ) ?? false
   )
 }
 
 export async function updateRecoveryPassword(password: string) {
-  const { error } = await supabase.auth.updateUser({ password })
+  const { data, error } = await supabase.auth.updateUser({ password })
 
   if (error) throw error
+  if (!data.user?.id) throw new Error('密码重置未确认')
 }

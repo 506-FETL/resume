@@ -39,6 +39,19 @@ test('到岗时间从不填变为随时到岗记作新增，反向是清空，�
   expect(diffSnapshots(empty, snapshot({ job_intent: {} }))).toEqual([])
 })
 
+test('历史对比里的报考栏目和院校名称与编辑表单一致', () => {
+  const current = snapshot({
+    application_info: { applicationSchool: '青山大学' },
+  })
+
+  expect(diffSnapshots(snapshot({}), current)).toMatchObject([
+    {
+      sectionLabel: '报考信息',
+      fields: [{ label: '报考院校', after: '青山大学' }],
+    },
+  ])
+})
+
 test('经历根据条目身份对应，插入新经历不会把原经历标成重写，内部字段与隐藏默认值不计入', () => {
   const job = {
     entryId: 'job-old',

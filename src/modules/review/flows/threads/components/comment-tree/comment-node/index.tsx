@@ -5,7 +5,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 import { MessageCircle, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const'
 import { commentEditConflict } from '@/modules/review/domain/comment-edit'
 import { useResumeCommentStore } from '@/modules/review/flows/threads/context'
@@ -40,7 +40,6 @@ export function CommentNode({
   isLast?: boolean
 }) {
   const reduceMotion = useReducedMotion()
-  const feedbackRef = useRef<HTMLDivElement>(null)
 
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -220,11 +219,7 @@ export function CommentNode({
             </div>
           )}
           {!editing ? (
-            <div
-              ref={feedbackRef}
-              tabIndex={-1}
-              className='mt-1 min-h-7 outline-none'
-            >
+            <div tabIndex={-1} className='mt-1 min-h-7 outline-none'>
               <div className='flex min-h-7 items-center gap-1 opacity-100 transition-opacity motion-reduce:transition-none md:opacity-0 md:group-hover/comment:opacity-100 md:group-focus-within/comment:opacity-100'>
                 {permissions.canCreate && !thread.resolvedAt ? (
                   <Button

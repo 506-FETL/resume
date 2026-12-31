@@ -114,7 +114,8 @@ it.each(['manual', 'ai_optimize'] as const)(
     const saved = await save('初稿', operation_id)
 
     expect(saved.replayed).toBe(true)
-    expect(saved.snapshot).toBe(version.snapshot)
+    expect(saved).not.toHaveProperty('snapshot')
+    expect(db.rpc.mock.calls[2][1].p_command.snapshot).toBe(version.snapshot)
     expect(db.rpc.mock.calls[0]).toEqual(db.rpc.mock.calls[2])
     expect(db.insert).not.toHaveBeenCalled()
     respond(false)
@@ -131,7 +132,12 @@ it('版本时间线请求失败不能显示为空列表，重新读取不发已�
   const read = () =>
     listHistoryVersionPage(
       id,
-      { keyword: '', sort: 'newest', milestoneOnly: false, source: 'all' },
+      {
+        keyword: ' designER ',
+        sort: 'oldest',
+        milestoneOnly: true,
+        source: 'manual',
+      },
       0,
     )
 
@@ -144,6 +150,13 @@ it('版本时间线请求失败不能显示为空列表，重新读取不发已�
     'list_history_version_page',
     'list_history_version_page',
   ])
+
+  expect(db.rpc.mock.lastCall![1]).toMatchObject({
+    p_keyword: 'designER',
+    p_milestone_only: true,
+    p_source: 'manual',
+    p_oldest_first: true,
+  })
 })
 
 it('元数据只更新变化字段，按版本编号删除并刷新历史查询', async () => {
@@ -213,6 +226,37 @@ it('删除前已换号不提交，回执错位不广播成功', async () => {
   expect(notify).not.toHaveBeenCalled()
 })
 
+it('删除版本断线时只核对原简历下的目标编号，不重复删除', async () => {
+  const remove = (data: unknown) => {
+    resolveRequest.mockReturnValueOnce({
+      error: { message: '断线' },
+      status: 0,
+    })
+
+    result(data)
+
+    return mutations.deleteResumeHistoryVersion(deletion)
+  }
+
+  const resume = { user_id: 'owner', resume_id: id, versions: [] }
+
+  await expect(remove(null)).rejects.toThrow('未能确认')
+
+  await expect(remove({ ...resume, user_id: 'other' })).rejects.toThrow(
+    '未能确认',
+  )
+
+  await expect(remove({ ...resume, versions: [{ id: 7 }] })).rejects.toThrow(
+    '未能确认',
+  )
+
+  expect(notify).not.toHaveBeenCalled()
+  await expect(remove(resume)).resolves.toBeUndefined()
+  expect(db.rpc).toHaveBeenCalledTimes(4)
+  expect(db.eq).toHaveBeenCalledWith('versions.id', 7)
+  expect(notify).toHaveBeenCalledOnce()
+})
+
 it('历史列表和版本摘要不取快照，恢复和快照读取同时约束简历与冻结状态', async () => {
   for (const load of [
     versions.listResumeVersions,
@@ -221,6 +265,8 @@ it('历史列表和版本摘要不取快照，恢复和快照读取同时约束�
     result([version])
     expect(await load(id)).toEqual([version])
     expect(db.select.mock.calls.at(-1)![0]).not.toContain('snapshot')
+    result(null)
+    await expect(load(id)).rejects.toThrow('返回格式异常')
   }
 
   result(version)

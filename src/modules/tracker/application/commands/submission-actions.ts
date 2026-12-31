@@ -18,23 +18,23 @@ export function createSubmissionActions(
     recordJobSubmission,
   } = core.ports
 
-  const { find, isLive, merge, enqueue } = core
+  const { requireJob, merge, enqueue } = core
   const { persistDirty } = drafts
   const { accept } = writes
 
   const refreshSubmissionJob = async (id: string, runtime: Runtime) => {
     const saved = await getCompanyProgressById(id)
 
-    if (!saved || !isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+    if (!saved) throw new Error('该职位已删除或不可用')
 
-    const job = find(id)!
+    const job = requireJob(id, runtime)
 
     if (saved.status !== job.status)
       companyJobsChanged(job.tracker_company_id, job.status, saved.status)
 
     if (runtime.draft) return
 
-    merge(id, normalizeJobWorkflow(saved))
+    merge(job, normalizeJobWorkflow(saved))
   }
 
   return {
@@ -44,14 +44,9 @@ export function createSubmissionActions(
       enqueue(input.jobId, async (runtime) => {
         await persistDirty(input.jobId, runtime)
 
-        const current = find(input.jobId)!
-
         const result = await reopenTrackerProcess(input)
 
-        if (!isLive(input.jobId, runtime))
-          throw new Error('该职位已删除或不可用')
-
-        return accept(input.jobId, current, result)
+        return accept(requireJob(input.jobId, runtime), result)
       }),
     recordSubmission: (input: SubmissionInput) =>
       enqueue(input.jobId, async (runtime) => {

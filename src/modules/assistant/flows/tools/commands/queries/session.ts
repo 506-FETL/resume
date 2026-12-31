@@ -12,17 +12,15 @@ export const currentTime: AgentTool = {
 
 export const userProfile: AgentTool = {
   name: 'get_user_profile',
-  description: '获取当前登录用户的资料（昵称、邮箱等）。',
+  description: '获取当前用户的昵称、头像和资料更新时间。',
   parameters: { type: 'object', properties: {}, additionalProperties: false },
   mode: 'read',
   policy: { scope: 'account', confirmation: 'none' },
   execute: async () => {
     try {
-      return (await getUserProfile()) ?? { message: '无用户资料' }
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : '读取用户资料失败',
-      }
+      return await getUserProfile()
+    } catch {
+      return { error: '读取用户资料失败' }
     }
   },
 }

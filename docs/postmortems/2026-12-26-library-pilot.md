@@ -1,6 +1,6 @@
 # 92. 简历库维护成本试点（2026-12-26）
 
-基线为 `57a4be85`，复测对象为 `.worktrees/library-pilot` 的本地实现。对照[原规格](../archive/superpowers/2026-Q4/specs/2026-12-26-library-pilot-design.md)和[实施计划](../archive/superpowers/2026-Q4/plans/2026-12-26-library-pilot.md)，本次只处理简历库。实施已完成，结果待用户审查。未提交、推送或发布。
+基线为 `57a4be85`，复测对象为 `.worktrees/library-pilot` 的本地实现。对照[原规格](../archive/2026-Q4/specs/2026-12-26-library-pilot-design.md)和[实施计划](../archive/2026-Q4/plans/2026-12-26-library-pilot.md)，本次只处理简历库。实施已完成，结果待用户审查。未提交、推送或发布。
 
 ## 复审后的交付范围
 
@@ -14,7 +14,7 @@
 | 还原写入后读回失败提示 |            8 |        4 |      5 |             1 → 1 |             0 → 0 |                               1 → 1 |
 | 合计                   |           23 |       18 | **18** |         **3 → 3** |         **1 → 0** |                           **4 → 4** |
 
-固定路径减少 5 次，约 21.7%，达到预设的 19 次上限要求。编辑和空库各少一次，还原少三次。编辑从弹窗直接更新列表，文件名仍经过本地文档入口，还原新增一次共享分包加载。四题的纯接线改动均为 0 文件、0 处，架构规则改动均为 0。装配入口 35 → 34，多域运行时宿主 85 → 85。创建流程和卡片共同使用已有的 [local-documents.ts](../../src/composition/library/local-documents.ts)，因此创建流程仍直接关联导入和简历库。三个对照题重新按原命令核对，命中集合与文件内容都没变化。
+固定路径减少 5 次，约 21.7%，达到预设的 19 次上限要求。编辑和空库各少一次，还原少三次。编辑从弹窗直接更新列表，文件名仍经过本地文档入口，还原新增一次共享分包加载。四题的纯接线改动均为 0 文件、0 处，架构规则改动均为 0。装配入口 35 → 34，多域运行时宿主 85 → 85。创建流程和卡片共同使用已有的 [local-documents.ts](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/composition/library/local-documents.ts)，因此创建流程仍直接关联导入和简历库。三个对照题重新按原命令核对，命中集合与文件内容都没变化。
 
 下载和还原需要共用分包的重试结果。生产包测试让下载分包第一次请求失败，直接重新导入同一地址时，点第二次没有收到下载事件。给下载和还原分别加重试后，下载成功，但导入刚下载的文件仍命中原失败地址。现在两者共享一次具名加载和重试结果。卡片仍只给 ID，读到旧稿后按原逻辑补全。还原仍直接按新 ID 读回，无需再注入旧稿读取函数。保留新增的一次定位，避免用户为同一次故障重试两回。
 
@@ -22,11 +22,11 @@
 
 每轮分给两位没有共享答案的阅读者，一位读基线，另一位读同轮候选。给出相同问题和停止位置，不给预期结果或文件清单。每题只计读到正文的生产文件，仅读文件名不计。跨题重读计入总数。不同轮次更换阅读者，不能把结果相加。走查后又统一了弹窗分包入口并补充搜索中的失败提示，复核四题从成功回执、空库判断、下载和还原出发的路径未变。这里保留当时实际读到的文件，不把后续复核当作新样本。
 
-| 条件                                                              | 编辑回执 |  空库 | 文件名 |   还原 |        合计 |
-| ----------------------------------------------------------------- | -------: | ----: | -----: | -----: | ----------: |
-| 复审中间版，成功结果仍经列表转发                                  |   8 → 10 | 6 → 3 |  5 → 5 |  7 → 5 |     26 → 23 |
-| 最终版，只查源码                                                  |    8 → 7 | 5 → 9 |  5 → 5 | 10 → 7 | **28 → 28** |
-| 最终版，先读各自版本的[按业务定位](../architecture.md#按业务定位) |    9 → 6 | 5 → 3 |  6 → 5 | 11 → 5 | **31 → 19** |
+| 条件                                                                                                                                                 | 编辑回执 |  空库 | 文件名 |   还原 |        合计 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------: | ----: | -----: | -----: | ----------: |
+| 复审中间版，成功结果仍经列表转发                                                                                                                     |   8 → 10 | 6 → 3 |  5 → 5 |  7 → 5 |     26 → 23 |
+| 最终版，只查源码                                                                                                                                     |    8 → 7 | 5 → 9 |  5 → 5 | 10 → 7 | **28 → 28** |
+| 最终版，先读各自版本的[按业务定位](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/docs/architecture.md#按业务定位) |    9 → 6 | 5 → 3 |  6 → 5 | 11 → 5 | **31 → 19** |
 
 **结论。** 只查源码时，编辑和还原各有减少。空库一题多读了四份，合计持平，未达到“其他题不增加”的要求。额外阅读集中在引导、列表和表头。已在现有业务索引补充一段，说明谁判断空库、处理保存回执和还原结果，未新增规则。两边都从各自的索引开始时，实读减少 12 次，约 38.7%。其中一部分来自少读展示文件，不能全部算作架构收益。样本不足以证明不借助文档就能稳定少读文件，也不能外推到其他模块。保留有行为验证或能消除重复声明的改动，停止在简历库。
 
@@ -48,10 +48,10 @@
 
 下列假设均限定在单一行为，不把推演内容写进产品。行号按本轮结束时的文件记录。测试列按保持相同行为验证能力核算，基线需新增断言和已有断言需联改分开说明。
 
-1. 把 `sync.test.ts` 原 118–124 行的更新对象内联到 `updateResume`。原版需要在 `store/resume-library/types.ts` 第 21 行同步可选时间戳，否则出现 TS2353。现版只保留[内联测试](../../src/store/resume-library/__SPEC__/sync.test.ts)，同时核对两份列表和失效参数。两版均涉及一个测试文件。
-2. 若刷新时不再沿用已确认的零计数，两版都只需调整 [empty.ts](../../src/store/resume-library/selection/empty.ts) 第 23 行，保留非刷新分支。[判空测试](../../src/pages/resume/__SPEC__/library-state.test.ts) 第 22、40 行对应改用例名与布尔期望，保留加载、错误和搜索反例。
-3. 若 UTC 日期改成连续八位，两版都改 [backup.ts](../../src/modules/resume/public/backup.ts) 的 `link.download`，原第 14 行，现第 17 行。原版没有文件名断言，需要在 [drafts.spec.ts](../../tests/browser/library/drafts.spec.ts) 取下载对象时增加格式断言。现版只需在[下载集成用例](../../tests/integration/library/backup.test.ts) 第 113 行改固定时钟下的文件名期望。既有断言强制联动从零增加到一处。
-4. 若将已写入但读回为空的提示改成“已创建本地副本，请返回列表查看”，原版改 `public/backup.ts` 第 29 行和存储测试中原有的 `无法读回` 断言。现版改 [flow.ts](../../src/flows/resume/creation/hooks/use-creation-flow/flow.ts) 第 193–194 行和 [resume-creation.spec.ts](../../tests/browser/library/resume-creation.spec.ts) 中三处提示匹配，搜索中仍要保留清空搜索的指引。读回为空和异常均保留已保存的事实，底层异常继续向调用方传播。测试文件数持平，验证范围增加到了交互和副本数。
+1. 把 `sync.test.ts` 原 118–124 行的更新对象内联到 `updateResume`。原版需要在 `store/resume-library/types.ts` 第 21 行同步可选时间戳，否则出现 TS2353。现版只保留[内联测试](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/__SPEC__/sync.test.ts)，同时核对两份列表和失效参数。两版均涉及一个测试文件。
+2. 若刷新时不再沿用已确认的零计数，两版都只需调整 [empty.ts](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/selection/empty.ts) 第 23 行，保留非刷新分支。[判空测试](https://github.com/506-FETL/resume/blob/acb708e22d701cfee0e89cb57339b04273fe9f13/src/pages/resume/__SPEC__/library-state.test.ts) 第 22、40 行对应改用例名与布尔期望，保留加载、错误和搜索反例。
+3. 若 UTC 日期改成连续八位，两版都改 [backup.ts](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/modules/resume/public/backup.ts) 的 `link.download`，原第 14 行，现第 17 行。原版没有文件名断言，需要在 [drafts.spec.ts](../../tests/browser/library/drafts.spec.ts) 取下载对象时增加格式断言。现版只需在[下载集成用例](../../tests/integration/library/backup.test.ts) 第 113 行改固定时钟下的文件名期望。既有断言强制联动从零增加到一处。
+4. 若将已写入但读回为空的提示改成“已创建本地副本，请返回列表查看”，原版改 `public/backup.ts` 第 29 行和存储测试中原有的 `无法读回` 断言。现版改 [flow.ts](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/creation/hooks/use-creation-flow/flow.ts) 第 193–194 行和 [resume-creation.spec.ts](../../tests/browser/library/resume-creation.spec.ts) 中三处提示匹配，搜索中仍要保留清空搜索的指引。读回为空和异常均保留已保存的事实，底层异常继续向调用方传播。测试文件数持平，验证范围增加到了交互和副本数。
 
 ### 修复前后的可观察结果
 
@@ -71,7 +71,7 @@
 
 ### 最终生产包对照
 
-[逐轮表](../archive/superpowers/2026-Q4/assets/2026-12-26-library-pilot-final.csv)按两版同宽、同轮配对。保留[原始记录](../archive/superpowers/2026-Q4/assets/2026-12-26-library-pilot-final.jsonl.gz)和[重放方法](../../tests/smoke/library/README.md)。本机 Chromium 147.0.7727.15，关闭网络缓存和 Service Worker，各轮使用独立上下文，交替先测两版。两份构建清单的摘要在计时前后保持不变。仅统计最终版本。两次中间包的 7 对桌面样本均出现首次下载中位数增加约 7 毫秒，因此在原 53 对基础上，再加 12 对从候选开始的 1440 像素测试。
+[逐轮表](../archive/2026-Q4/assets/2026-12-26-library-pilot-final.csv)按两版同宽、同轮配对。保留[原始记录](../archive/2026-Q4/assets/2026-12-26-library-pilot-final.jsonl.gz)和[重放方法](../../tests/smoke/library/README.md)。本机 Chromium 147.0.7727.15，关闭网络缓存和 Service Worker，各轮使用独立上下文，交替先测两版。两份构建清单的摘要在计时前后保持不变。仅统计最终版本。两次中间包的 7 对桌面样本均出现首次下载中位数增加约 7 毫秒，因此在原 53 对基础上，再加 12 对从候选开始的 1440 像素测试。
 
 下表为毫秒中位数。卡片可用指目标卡片已有高度且按钮可操作。最大内容绘制的元素是页面标题。首次和再次下载均从点击按钮或选中菜单项算到收到下载事件，不含菜单展开和写文件。还原从选择文件算到开始跳转编辑器，不含编辑器就绪。
 
@@ -127,9 +127,9 @@
 
 第一题实际将测试中的对象直接写入调用，在原版得到 TS2353。按规格，原版需要同步一个生产文件的一处类型声明，单独数纯接线则两边均为零。改造后不必改生产代码。其余三题按下面列出的单处改动推演，只定位和核对行为，保留原判定、文件名和提示。假设改动的测试调整没有算成实施成本。
 
-- **状态**　[列表切片](../../src/store/resume-library/listing/resume-list.ts)定义保存结果，编辑弹窗复用它。[总类型](../../src/store/resume-library/types.ts)直接组合五个切片，去掉 24 项重复声明。内联时间戳已能通过编译。两份列表照常先合并，随后按 ID 和时间戳合并同版本失效通知，仍允许不传时间。这个改动消除的是类型偏差，未发现此前运行时丢失更新时间。
-- **空库**　只需改[共同判断](../../src/store/resume-library/selection/empty.ts)。首开仍检查匿名身份和计数错误，正式页仍检查当前账户。删除页面转导只解释了少读的三个文件中的一个，另两个与搜索路线有关。
-- **下载**　改日期仍只需改[公开文件操作](../../src/modules/resume/public/backup.ts)里的 `link.download`。原来单独绑定读取函数，现在[本地文档操作](../../src/composition/library/local-documents.ts)按需加载文件操作、按 ID 读取并传值。保留下载侧的旧稿补全。文件名定位没有变快的证据。
+- **状态**　[列表切片](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/listing/resume-list.ts)定义保存结果，编辑弹窗复用它。[总类型](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/types.ts)直接组合五个切片，去掉 24 项重复声明。内联时间戳已能通过编译。两份列表照常先合并，随后按 ID 和时间戳合并同版本失效通知，仍允许不传时间。这个改动消除的是类型偏差，未发现此前运行时丢失更新时间。
+- **空库**　只需改[共同判断](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/selection/empty.ts)。首开仍检查匿名身份和计数错误，正式页仍检查当前账户。删除页面转导只解释了少读的三个文件中的一个，另两个与搜索路线有关。
+- **下载**　改日期仍只需改[公开文件操作](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/modules/resume/public/backup.ts)里的 `link.download`。原来单独绑定读取函数，现在[本地文档操作](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/composition/library/local-documents.ts)按需加载文件操作、按 ID 读取并传值。保留下载侧的旧稿补全。文件名定位没有变快的证据。
 - **还原**　改读回失败提示仍只需改公开文件操作。直接搜原提示，两边都只会命中一个生产文件。真正缩短的是查明写入结果的路径。新稿在写入前已校验模板并规范化外观，可以用[普通单条读取](../../src/modules/resume/adapters/indexeddb/read-model.ts)核实实际记录。无需再追查模板装配和旧稿补全。写入成功后读不到时保留检查简历库的提示，异常仍向上传递。再次手动导入会生成另一份副本。
 
 ## 首次试点的两次走查
@@ -208,7 +208,7 @@
 - 完整稿下载每次只查目标 ID 一次。旧稿首次查两次、写回一次，第二次只查一次。两版列表展示完整稿时模板目录和模板版本各有 1 个 GET、1 个 OPTIONS。旧稿多一次目录 GET 及对应的 OPTIONS。点击备份没有新增模板请求。
 - 从空库打开创建弹窗，取消选文件不写入。重新选择合法的 `resume.JSON`，两版各 9 次，都只新增一次，按同一新 ID 读回一次。原版在选文件后请求备份和补全两个脚本，改造后只请求备份。1440 像素各 7 次，从文件 change 事件到开始切换路由的中位数为 **16.9 → 14.0 毫秒**，范围分别为 15.5–18.8 和 10.3–15.2 毫秒。767、768 像素各另验 1 对。该指标不包含编辑器就绪时间。
 
-[逐轮测量表](../archive/superpowers/2026-Q4/assets/2026-12-26-library-pilot.csv)按场景和轮次配对，空单元格表示该场景不测此项。表中没有备份正文、凭证或个人信息。
+[逐轮测量表](../archive/2026-Q4/assets/2026-12-26-library-pilot.csv)按场景和轮次配对，空单元格表示该场景不测此项。表中没有备份正文、凭证或个人信息。
 
 ## 首次试点的回归记录
 

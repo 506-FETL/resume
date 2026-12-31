@@ -16,7 +16,6 @@ import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { cloneResumeWithFreshEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
-import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 
 export async function prepareTemplateResume(
   input: CreateTemplateResumeInput,
@@ -34,10 +33,8 @@ export async function prepareTemplateResume(
   const [definition, example] = preview
     ? [preview.definition, preview.example]
     : await Promise.all([
-        resolveTemplate(source, binding),
-        input.content
-          ? Promise.resolve(null)
-          : source.getExample(input.example),
+        source.getTemplateVersion(input.template),
+        input.content ? null : source.getExample(input.example),
       ])
 
   if (
@@ -64,9 +61,7 @@ export async function prepareTemplateResume(
     description: input.description.trim(),
     snapshot: {
       ...cloneResumeWithFreshEntryIds(
-        preview && !input.content
-          ? preview.example.content
-          : resumeSchema.parse(input.content ?? example?.content),
+        input.content ? resumeSchema.parse(input.content) : example!.content,
         () => `${identity.operationId}:${entryIndex++}`,
       ),
       order: structuredClone(

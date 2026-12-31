@@ -7,7 +7,8 @@ import type { ProfileField } from '../types'
 export function useProfileField(field: ProfileField, value: string) {
   const isEmail = field === 'email'
   const label = isEmail ? '邮箱地址' : '用户名'
-  const [editing, setEditing] = useState(false)
+  const [original, setOriginal] = useState<string | null>(null)
+  const editing = original !== null
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -30,7 +31,7 @@ export function useProfileField(field: ProfileField, value: string) {
       setError('')
     }
 
-    setEditing(open)
+    setOriginal(open ? value : null)
   }
 
   const save = async () => {
@@ -46,7 +47,13 @@ export function useProfileField(field: ProfileField, value: string) {
     }
 
     if (next === value) {
-      setEditing(false)
+      setOriginal(null)
+
+      return
+    }
+
+    if (original !== value) {
+      setError(label + '已变化，请重新打开后编辑')
 
       return
     }
@@ -55,13 +62,15 @@ export function useProfileField(field: ProfileField, value: string) {
     setError('')
 
     try {
-      await updateProfile(isEmail ? 'email' : 'full_name', next)
+      const result = await updateProfile(isEmail ? 'email' : 'full_name', next)
 
       toast.success(
-        isEmail ? '请查收验证邮件，按邮件提示完成更换' : '用户名已更新',
+        result === 'pending'
+          ? '请查收验证邮件，按邮件提示完成更换'
+          : label + '已更新',
       )
 
-      setEditing(false)
+      setOriginal(null)
     } catch (reason) {
       setError(
         authErrorMessage(

@@ -36,12 +36,6 @@ vi.mock('../../source-detail', () => ({
   default: ({ sourceId }: { sourceId: string }) => <div>正文 {sourceId}</div>,
 }))
 
-vi.mock('@/modules/experience/store', async () => ({
-  useExperienceSourcesStore: (await import('zustand')).create(() => ({
-    ownerId: 'owner',
-  })),
-}))
-
 const item = (id: string) => ({
   id,
   name: id,

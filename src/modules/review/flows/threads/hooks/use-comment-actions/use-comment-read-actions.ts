@@ -9,16 +9,18 @@ export function useCommentReadActions(
 ) {
   const { client, store } = useResumeCommentContext()
 
-  const markThreadRead = useCallback(
+  const selectThread = useCallback(
     async (threadId: string) => {
       const state = store.getState()
       const read = state.threadReadStateById[threadId]
+
+      state.setActiveThread(threadId)
 
       if (!read || !isCommentThreadUnread(read, state.lastReadEventSeq)) return
 
       const eventSeq = read.latestCommentEventSeq
 
-      state.markThreadReadLocally(threadId, eventSeq)
+      setErrorMessage(null)
 
       if (
         !hasServerReadPrincipal(
@@ -26,17 +28,18 @@ export function useCommentReadActions(
           client.getAuthenticatedUserId(),
         )
       )
-        return
+        return state.markThreadReadLocally(threadId, eventSeq)
 
       try {
         const response = await client.markThreadRead(threadId, eventSeq)
+
+        if (state.scopeEpoch !== store.getState().scopeEpoch) return
+
+        state.markThreadReadLocally(threadId, response.eventSeq)
+
         const value = Number(response.data.scopeLastReadEventSeq)
 
-        if (
-          state.scopeEpoch === store.getState().scopeEpoch &&
-          Number.isSafeInteger(value)
-        )
-          state.markReadLocally(value)
+        if (Number.isSafeInteger(value)) state.markReadLocally(value)
       } catch (error) {
         if (state.scopeEpoch === store.getState().scopeEpoch)
           setErrorMessage(
@@ -50,7 +53,7 @@ export function useCommentReadActions(
   async function markAllRead() {
     const state = store.getState()
 
-    state.markReadLocally(state.lastEventSeq)
+    setErrorMessage(null)
 
     if (
       !hasServerReadPrincipal(
@@ -58,13 +61,15 @@ export function useCommentReadActions(
         client.getAuthenticatedUserId(),
       )
     )
-      return
+      return state.markReadLocally(state.lastEventSeq)
 
     setPendingAction('comments:mark-all-read')
-    setErrorMessage(null)
 
     try {
-      await client.markRead(state.lastEventSeq)
+      const response = await client.markRead(state.lastEventSeq)
+
+      if (state.scopeEpoch === store.getState().scopeEpoch)
+        state.markReadLocally(response.eventSeq)
     } catch (error) {
       if (state.scopeEpoch === store.getState().scopeEpoch)
         setErrorMessage(
@@ -75,5 +80,5 @@ export function useCommentReadActions(
     }
   }
 
-  return { markThreadRead, markAllRead }
+  return { selectThread, markAllRead }
 }

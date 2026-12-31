@@ -342,11 +342,3 @@ export function getToolCategoryIcon(
     iconElement
   )
 }
-
-// Format tool names from snake_case to Title Case
-export function formatToolName(name: string): string {
-  return name
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join(' ')
-}

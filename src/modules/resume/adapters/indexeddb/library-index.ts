@@ -62,10 +62,6 @@ export async function getOfflineResumeLibraryGroups() {
   return groups
 }
 
-export type OfflineResumeLibraryGroups = Awaited<
-  ReturnType<typeof getOfflineResumeLibraryGroups>
->
-
 async function readGroups(store: ResumeStore) {
   const status = store.index('derived_status')
 

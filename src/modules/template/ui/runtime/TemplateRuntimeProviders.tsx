@@ -1,78 +1,44 @@
 import type { PropsWithChildren } from 'react'
-import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
-import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
+import type { RuntimeProps } from './declarative-renderer'
 import { use, useMemo } from 'react'
 import { ResumeThumbnailContext } from './thumbnail-context'
-import { ResumeContext } from '@/modules/template/ui/runtime/context/resume-context'
-import { TemplateResumeDataProvider } from '@/modules/template/ui/runtime/context/resume-data-context'
+import { ResumeContext } from './context/resume-context'
+import { TemplateResumeDataProvider } from './context/resume-data-context'
 import { getTemplateProjection } from './template-projection'
-import { resolveResumeAppearanceStyles } from '@/modules/template/application/runtime/resolve-appearance'
+import { createTemplateStyleEnvironment } from '@/modules/template/domain/declarative/styles/styles'
 
 export function TemplateRuntimeProviders({
   children,
   data,
   appearance,
   projectionReferenceDate,
-  tokens,
-}: PropsWithChildren<{
-  data: TemplateResumeData
-  appearance: ResumeAppearanceConfig
-  projectionReferenceDate: string
-  tokens?: TemplateDefinition['tokens']
-}>) {
+  definition,
+}: PropsWithChildren<RuntimeProps>) {
   const thumbnail = use(ResumeThumbnailContext)
 
-  const { font, spacing, theme } = useMemo(() => {
-    const styles = resolveResumeAppearanceStyles(appearance)
-
-    if (!tokens) return styles
-
-    const primaryColor =
-      appearance.theme.theme === 'default'
-        ? tokens.primary
-        : styles.theme.primaryColor
-
-    return {
-      ...styles,
-      theme: {
-        ...styles.theme,
-        primaryColor,
-        progressBarFill: primaryColor,
-        accentColor: tokens.accent,
-      },
-    }
-  }, [appearance, tokens])
-
-  const commentNodesByKey = useMemo(
-    () => getTemplateProjection(data, projectionReferenceDate).nodes,
-    [data, projectionReferenceDate],
-  )
-
-  const resumeContext = useMemo(
+  const context = useMemo(
     () => ({
-      theme,
-      spacing,
-      font,
-      projectionReferenceDate,
-      commentNodesByKey,
+      environment: createTemplateStyleEnvironment(definition, appearance),
+      ...getTemplateProjection(data, projectionReferenceDate),
     }),
-    [commentNodesByKey, font, projectionReferenceDate, spacing, theme],
+    [data, projectionReferenceDate, appearance, definition],
   )
+
+  const { fontFamily, numbers, colors } = context.environment
 
   return (
     <TemplateResumeDataProvider value={data}>
-      <ResumeContext value={resumeContext}>
+      <ResumeContext value={context}>
         <div
           data-resume-runtime-root
           data-resume-runtime-ready='true'
           style={{
-            fontFamily: thumbnail ? 'system-ui' : font.fontFamily,
+            fontFamily: thumbnail ? 'system-ui' : fontFamily,
             fontSynthesis: 'none',
-            fontSize: font.contentSize,
-            fontWeight: font.normalWeight,
-            lineHeight: spacing.lineHeight,
-            color: theme.textPrimary,
+            fontSize: numbers.contentSize,
+            fontWeight: numbers.normalWeight,
+            lineHeight: numbers.lineHeight,
+            color: colors.text,
             overflowWrap: 'anywhere',
             boxSizing: 'border-box',
             printColorAdjust: 'exact',

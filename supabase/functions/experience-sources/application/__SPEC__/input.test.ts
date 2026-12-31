@@ -56,3 +56,29 @@ Deno.test(
     )
   },
 )
+
+Deno.test('换版使用资料编号和原修订，新建必须有操作号', () => {
+  const sourceId = crypto.randomUUID()
+  const expectedVersionId = crypto.randomUUID()
+  const data = { name: '更新资料', extracted: upload('paste', '项目复盘') }
+
+  const command = {
+    ...data,
+    action: 'replace-archive',
+    sourceId,
+    expectedVersionId,
+  }
+
+  const input = parseExperienceInput(command)
+
+  assert.equal(input.action, 'save')
+  assert.equal(input.sourceId, sourceId)
+  assert.equal(input.expectedVersionId, expectedVersionId)
+  assert.equal('operationId' in input, false)
+
+  assert.throws(() =>
+    parseExperienceInput({ ...command, expectedVersionId: undefined }),
+  )
+
+  assert.throws(() => parseExperienceInput({ ...data, action: 'save-archive' }))
+})

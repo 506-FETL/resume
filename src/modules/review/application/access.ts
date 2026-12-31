@@ -17,7 +17,8 @@ export function bindCommentAccess(
   guest: GuestIdentityPort,
 ) {
   function restoreIdentity(access: CommentAccessContext) {
-    if (access.kind === 'share') guest.restore(access.versionId)
+    if (access.kind === 'share' && !client.getAuthenticatedUserId())
+      guest.restore(access.versionId)
   }
 
   restoreIdentity(client.getAccessContext())

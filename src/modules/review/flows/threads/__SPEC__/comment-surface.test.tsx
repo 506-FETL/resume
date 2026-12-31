@@ -109,9 +109,11 @@ async function click(name: string | RegExp) {
 test('划词命中已有讨论时直接进入详情，支持回复指定作者、编辑、解决和重开', async () => {
   const { state, fetch, body } = setup()
 
+  fetch.mockResolvedValueOnce(response({ scopeLastReadEventSeq: 6 }, 6))
   act(() => state().setSelection(selection))
   fireEvent.click(screen.getByRole('button', { name: '评论' }))
   await click('回复 测试用户')
+  expect(body()).toMatchObject({ op: 'mark_thread_read', threadId: 'thread' })
   expect(screen.getByPlaceholderText('回复 测试用户…')).toBeVisible()
   await click('取消')
   await click('编辑')
@@ -128,7 +130,7 @@ test('划词命中已有讨论时直接进入详情，支持回复指定作者�
   fetch.mockResolvedValueOnce(response({ thread: revised }))
   await click('保存')
   await waitFor(() => expect(screen.getByText('已更新')).toBeVisible())
-  expect(body()).toMatchObject({ op: 'edit_comment', body: '已更新' })
+  expect(body(1)).toMatchObject({ op: 'edit_comment', body: '已更新' })
 
   fetch.mockResolvedValueOnce(
     response({ thread: { ...revised, resolved_at: date } }),
@@ -150,6 +152,12 @@ test('划词命中已有讨论时直接进入详情，支持回复指定作者�
 
 function addOverlappingThread(data: ReturnType<typeof bootstrap>) {
   const first = data.threads[0]
+
+  data.threadReadStates.push({
+    threadId: 'other',
+    latestCommentEventSeq: 7,
+    lastReadEventSeq: 0,
+  })
 
   data.threads.push({
     ...first,
@@ -177,16 +185,25 @@ test('重叠高亮只绘制一次，点击后选择目标线程，关闭与删�
   const picker = screen.getByRole('dialog', { name: '选择评论线程' })
 
   expect(within(picker).getAllByRole('button')).toHaveLength(3)
+  fetch.mockResolvedValueOnce(response({ scopeLastReadEventSeq: 1 }, 7))
   fireEvent.click(within(picker).getByRole('button', { name: /另一条意见/ }))
   await click('删除评论线程')
   await click('取消')
   expect(state().activeThreadId).toBe('other')
-  expect(fetch).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledOnce()
+
+  expect(body()).toMatchObject({
+    op: 'mark_thread_read',
+    threadId: 'other',
+    eventSeq: 7,
+  })
+
+  expect(state().threadReadStateById.other.lastReadEventSeq).toBe(7)
   await click('删除评论线程')
   fetch.mockResolvedValueOnce(failure('not_found'))
   await click('确认删除')
   await waitFor(() => expect(state().activeThreadId).toBeNull())
-  expect(body().threadId).toBe('other')
+  expect(body(1)).toMatchObject({ op: 'delete_thread', threadId: 'other' })
 })
 
 test('新评论键盘提交检查字数，失败保留草稿并沿用请求号重试', async () => {

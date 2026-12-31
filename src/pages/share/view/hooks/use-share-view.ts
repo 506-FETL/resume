@@ -17,7 +17,6 @@ export function useShareView(
 
   const pendingRef = useRef<Promise<ShareViewResult | undefined> | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
-  const protectedRef = useRef(false)
 
   const load = useCallback(
     (
@@ -50,11 +49,11 @@ export function useShareView(
         signal: controller.signal,
         prepareDocument,
         knownContentRevision: ready?.contentRevision,
-        accessToken: ready?.commentAccess?.context.accessToken,
+        accessToken:
+          ready?.readAccessToken ?? ready?.commentAccess?.accessToken,
       })
         .then((result) => {
           if (controller.signal.aborted) return undefined
-          if (password) protectedRef.current = true
 
           store.getState().setState(applyShareResult(previous, result))
 
@@ -88,8 +87,6 @@ export function useShareView(
     let disposed = false
     let lastRefresh = 0
 
-    protectedRef.current = false
-
     queueMicrotask(() => {
       if (!disposed) load().catch(backgroundFailure.request)
     })
@@ -100,8 +97,6 @@ export function useShareView(
       if (
         document.hidden ||
         current.phase !== 'ready' ||
-        (!current.commentAccess &&
-          (protectedRef.current || current.sourceKind !== 'current')) ||
         Date.now() - lastRefresh < 30_000
       )
         return
@@ -130,7 +125,7 @@ export function useShareView(
         '分享访问状态已变化，请重新验证',
       )
 
-    return current.commentAccess.context
+    return current.commentAccess
   }, [load, store])
 
   return { state, load, refreshCommentAccess }

@@ -16,10 +16,7 @@ import {
   projectOpenedDocument,
   type CloudAppearance,
 } from '@/modules/resume/application/open-document'
-import {
-  mapSourceToPersistedSnapshot,
-  hasPersistedAppearance,
-} from '@/modules/resume/domain/snapshot'
+import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 
 export type WorkingDocument = AutomergeResumeDocument
 
@@ -36,16 +33,13 @@ export async function readOfflineDocument(
 ) {
   const record = await getOfflineResumeById(resolveBinding, id)
 
-  if (!record) return
-
-  const data = record.data ?? {}
+  if (!record) throw new Error('离线简历不存在')
 
   return {
-    snapshot: mapSourceToPersistedSnapshot(data),
+    snapshot: mapSourceToPersistedSnapshot(record.data),
     displayName: record.display_name,
     parentResumeId: record.parent_resume_id ?? null,
     updatedAt: record.updated_at,
-    hasPersistedAppearance: hasPersistedAppearance(data),
   }
 }
 
@@ -76,11 +70,8 @@ export async function openCloudDocument({
   ) => void
   save: () => Promise<void>
 }) {
-  assertCurrent()
-
   const prepared = await prepareCloudDocument({
     source: source.kind,
-    assertCurrent,
     readAppearance: () => readAppearance(id),
     readPersisted: () => readAutomergeSnapshot(id, owner),
     loadEditor: loadDocumentManager,
@@ -108,19 +99,11 @@ export async function openCloudDocument({
         manager.change((doc) => applyResumeEntryIdPatches(doc, patches)),
     )
 
-    assertCurrent()
     attach({ manager, handle }, view)
 
     if (view.requiresSave) {
       await save()
       assertCurrent()
-    }
-
-    return {
-      snapshot: view.snapshot,
-      hasPersistedAppearance: view.hasPersistedAppearance,
-      cloudAppearanceStatus: view.cloudAppearanceStatus,
-      mode: 'online' as const,
     }
   } catch (error) {
     manager.destroy()

@@ -7,7 +7,6 @@ import useShareStore, {
 } from '@/modules/share/store'
 import useUserStore from '@/modules/identity/store'
 import { getShareStart } from '../start'
-import { useSharePageBootstrap } from './use-share-page-bootstrap'
 
 export function useManagementQueries() {
   const owner = useUserStore((state) => state.currentUser?.id)
@@ -15,8 +14,8 @@ export function useManagementQueries() {
   const filters = useManagementFilters()
   const searchKeyword = useShareStore((state) => state.searchKeyword)
   const { cards, stats } = managementQueries(filters)
-  const page = useQuery({ ...cards, enabled: !!owner })
-  const counts = useQuery({ ...stats, enabled: !!owner })
+  const page = useQuery(cards)
+  const counts = useQuery(stats)
   const pageStats = counts.data ?? null
   const pageShares = page.data?.shares ?? []
   const pageLoaded = !!page.data
@@ -25,7 +24,10 @@ export function useManagementQueries() {
   const total = page.data?.total ?? pageStats?.counts[filters.statusFilter]
   const { pageNumber } = filters
 
-  useSharePageBootstrap(pageStats?.nextExpiry)
+  useEffect(
+    () => () => useShareStore.getState().setCreateDialogOpen(false),
+    [owner],
+  )
 
   useEffect(() => {
     if (

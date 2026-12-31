@@ -236,6 +236,7 @@ export async function readPublicShare({
     return unavailable()
 
   // 仅切换排版和模板也会更新配置，但未必改变评论正文修订。
+  // 实时正文补齐评论投影后，document_revision 会随之推进。
   const revision = () =>
     [
       version.id,
@@ -318,6 +319,13 @@ export async function readPublicShare({
       version.projection_reference_date,
     comment_scope_id: commentScope?.id,
     comment_privacy: commentPrivacy,
+    read_access_token:
+      data.password_hash && !commentScope
+        ? await signCommentToken(
+            { ...credential, kind: 'read' },
+            commentTokenSecret,
+          )
+        : undefined,
     comment_access_token: commentAccessToken,
     comment_access_expires_at: new Date(expiresAtSeconds * 1_000).toISOString(),
   } satisfies GetResult)

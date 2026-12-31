@@ -264,7 +264,7 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
   )
 
   expect(created).toHaveBeenCalledWith(id, 'online')
-  expect(setCurrentResume).toHaveBeenCalledWith(id, 'default')
+  expect(setCurrentResume).toHaveBeenCalledWith(id)
   expect(drafts.getState().draft.content).toBeNull()
 })
 
@@ -320,11 +320,17 @@ test('粘贴后本地保存失败会拦截离开，重试成功后解除拦截�
     target: { value: '本地文本' },
   })
 
-  await screen.findByText(/草稿尚未保存到本地/)
-
   const leave = () =>
     window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
+  expect(leave()).toBe(false)
+
+  expect(save).toHaveBeenLastCalledWith(
+    'account:user',
+    expect.objectContaining({ sourceText: '本地文本' }),
+  )
+
+  await screen.findByText(/草稿尚未保存到本地/)
   expect(leave()).toBe(false)
   await click('重试保存草稿')
   await waitFor(() => expect(drafts.getState().saveError).toBeNull())

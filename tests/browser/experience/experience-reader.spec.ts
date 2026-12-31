@@ -315,12 +315,12 @@ test('下载原件、上传新版本与再次打开', async ({ page, baseURL }) 
       action: 'replace-archive',
       sourceId,
       expectedVersionId: versionId,
-      operationId: expect.any(String),
       name,
       extracted: expect.objectContaining({ sourceName: '修订稿.txt' }),
     }),
   ])
 
+  expect(writes[0]).not.toHaveProperty('operationId')
   expect(writes[0]).not.toHaveProperty('expectedName')
   await expect(page.getByText('修订', { exact: true })).toBeVisible()
   await update()

@@ -107,6 +107,17 @@ test('按展示顺序生成评论目标，隐藏栏目、隐藏条目和空经�
       (node) => node.text,
     ),
   ).toContain('26岁')
+
+  for (const birthMonth of ['invalid', null]) {
+    const projection = buildCommentAnchorDocument(
+      { basics: { birthMonth } },
+      date,
+    )
+
+    expect(
+      projection.document.nodes.map((node) => node.text).join(''),
+    ).not.toContain('岁')
+  }
 })
 
 test('重复身份和缺失身份能稳定补齐，属性插入顺序不影响旧条目的评论或内容哈希', () => {

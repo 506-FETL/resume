@@ -93,5 +93,8 @@ export async function listJobSubmissionRevisions(
     '无法读取更正历史，请重试',
   )
 
-  return data ?? []
+  if (!Array.isArray(data))
+    throw trackerProcessError('无法读取更正历史，请重试')
+
+  return data
 }

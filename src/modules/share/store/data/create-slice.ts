@@ -14,7 +14,6 @@ export const createShareDataSlice =
   (set, get, api) => ({
     pageNumber: 1,
     pageKeyword: '',
-    managementOpen: false,
     pendingShareIds: [],
     loadDialogShares: (resumeId) =>
       client.prefetchQuery({ ...dialogQuery(resumeId), staleTime: 0 }),

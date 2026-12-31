@@ -7,13 +7,7 @@ const success = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({ toast: { success } }))
 
-vi.mock('@/modules/experience/store', async () => {
-  const { createStore } = await import('zustand/vanilla')
-
-  return {
-    useExperienceSourcesStore: createStore(() => ({ remove })),
-  }
-})
+vi.mock('@/modules/experience/store', () => ({ removeExperience: remove }))
 
 const read = page.getState
 const a = { id: 'a', currentVersionId: '2026-12-20T00:00:00Z', name: '笔记' }

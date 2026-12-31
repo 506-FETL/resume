@@ -26,7 +26,7 @@ interface PreparedTurn {
     signal: AbortSignal,
   ): Promise<Response>
   onUsage(usage: StepUsage): void
-  onFinish(steps: number, reason: string): void
+  onFinish(steps: number, reason: string, text: string): void
 }
 
 export type AgentTransport = (run: {

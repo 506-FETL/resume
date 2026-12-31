@@ -47,7 +47,11 @@ it('预加载与列表复用请求，失败保留首屏和游标，重试后可�
 
   await preload
   await waitFor(() => expect(result.current.jobs).toHaveLength(32))
-  expect(state().jobs).toHaveLength(0)
+
+  expect(client.getQueriesData({ queryKey: ['tracker-detail'] })).toHaveLength(
+    0,
+  )
+
   expect(state().findJob('0')?.id).toBe('0')
 
   await act(async () => {

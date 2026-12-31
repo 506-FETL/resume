@@ -101,7 +101,7 @@ test('同一批最多两份并发，不重复提交，返回选择顺序，重�
   await expect(queue.save('files')).resolves.toBeUndefined()
 })
 
-test('粘贴结果未知时保留名称、正文、操作号，核对确认后才清理', async () => {
+test('粘贴换版结果未知时保留名称、正文、修订，确认后才清理', async () => {
   const { queue, state, persist } = setup({
     sourceId: 'archive',
     sourceName: '原名',
@@ -120,14 +120,14 @@ test('粘贴结果未知时保留名称、正文、操作号，核对确认后�
     references: [],
   })
 
-  const { operationId } = persist.mock.calls[0][0]
+  const { id } = state().jobs[0]
 
   queue.reopen()
 
   expect(state()).toMatchObject({
     title: '  项目  ',
     text: '经历',
-    jobs: [{ operationId, status: 'error' }],
+    jobs: [{ id, status: 'error' }],
   })
 
   persist.mockResolvedValueOnce(saved('项目'))
@@ -136,7 +136,6 @@ test('粘贴结果未知时保留名称、正文、操作号，核对确认后�
   expect(persist.mock.calls[1][0]).toMatchObject({
     name: '项目',
     sourceId: 'archive',
-    operationId,
     target: 'replace',
     expectedVersionId: '初始修订',
     rename: true,
@@ -160,9 +159,8 @@ test('已接受写入后不能中途取消，旧回执不清除新草稿', async
   })
 
   const request = queue.save('paste')
-  const { operationId } = persist.mock.calls[0][0]
 
-  queue.remove(operationId)
+  queue.remove(state().jobs[0].id)
   expect(state().jobs[0].status).toBe('uploading')
   queue.setText('另一个草稿')
   savedDraft.resolve(saved('档案'))
@@ -224,7 +222,7 @@ test('结果未知仍可重试或移除文件，重试复用原编号', async ()
 
   await queue.save('files')
   expect(persist.mock.calls[1][0].operationId).toBe(operationId)
-  queue.remove(operationId)
+  queue.remove(state().jobs[0].id)
   expect(state().jobs).toEqual([])
 })
 
@@ -261,7 +259,8 @@ test('换版遇到修订冲突后保留文件与原修订，读取并确认新�
     file: original.file,
   })
 
-  expect(persist.mock.calls[1][0].operationId).not.toBe(original.operationId)
+  for (const [command] of persist.mock.calls)
+    expect(command).not.toHaveProperty('operationId')
 })
 
 test('保存失败后编辑粘贴内容发起新操作，不带回旧提取结果', async () => {
@@ -282,4 +281,29 @@ test('保存失败后编辑粘贴内容发起新操作，不带回旧提取结�
   )
 
   expect(persist.mock.calls[1][0].text).toBe('新内容')
+})
+
+test('换版冲突后再改文字，确认新版时一并提交新内容和新修订', async () => {
+  const { queue, persist } = setup({
+    sourceId: 'archive',
+    sourceName: '作品集',
+  })
+
+  persist
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('已修改', 'source_version_conflict'),
+    )
+    .mockResolvedValueOnce(saved('作品集'))
+
+  queue.setText('初稿')
+  await queue.save('paste')
+  queue.setText('已补充')
+  await queue.save('paste', '新版修订')
+
+  expect(persist.mock.calls[1][0]).toMatchObject({
+    text: '已补充',
+    expectedVersionId: '新版修订',
+  })
+
+  expect(persist.mock.calls[1][0]).not.toHaveProperty('operationId')
 })

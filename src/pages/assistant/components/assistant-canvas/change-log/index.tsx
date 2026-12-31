@@ -22,8 +22,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { DURATION, EASE, staggerDelay } from '@/lib/motion'
 import useAssistantStore from '@/modules/assistant/store'
-import { DiffStat } from '@/components/diff/diff-view'
-import { FieldDiffView } from '../../diff/field-diff-view'
+import { DiffStat, FieldDiffView } from '../../diff'
 
 function StateBadge({ state }: { state: CanvasChange['state'] }) {
   if (state === 'cancelled') return <Badge variant='outline'>已取消</Badge>

@@ -12,7 +12,8 @@ import type {
 } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { updateCurrentPage } from './management'
+import { cardsKey } from './management'
+import type { ShareManagementPage } from '@/modules/share/contracts/management'
 import { dialogKey } from './readers'
 import type { SharePorts } from '../ports'
 
@@ -75,17 +76,23 @@ export const createShareMutations =
 
         const state = get()
 
-        updateCurrentPage(
-          ownerId,
-          state,
-          saved ?? previous,
-          saved ? 'update' : 'delete',
-        )
+        // 普通更新不改变顺序，筛选命中与分页则交给服务端计算。
+        const reload =
+          !saved || !!state.pageKeyword || state.statusFilter !== 'all'
 
-        // 以写入结果立即更新可操作的链接。删行或有筛选时，重新取数补齐分页。
-        state.invalidateManagement({
-          cards: !saved || !!state.pageKeyword || state.statusFilter !== 'all',
-        })
+        if (!reload)
+          client.setQueryData<ShareManagementPage>(
+            cardsKey(ownerId, state),
+            (page) =>
+              page && {
+                ...page,
+                shares: page.shares.map((row) =>
+                  row.id === shareId ? saved : row,
+                ),
+              },
+          )
+
+        state.invalidateManagement({ cards: reload })
 
         if (saved) {
           if (command.kind === 'archive' && state.archiveShareId === shareId)
@@ -149,8 +156,6 @@ export const createShareMutations =
             },
           )
 
-          const state = get()
-
           client.cancelQueries({ queryKey: dialogKey(ownerId, resumeId) })
 
           if (getQuickResumeId() === resumeId)
@@ -161,8 +166,6 @@ export const createShareMutations =
                 ...(rows ?? []).filter((row) => row.id !== record.id),
               ],
             )
-          if (state.managementOpen)
-            updateCurrentPage(ownerId, state, record, 'create')
 
           get().invalidateManagement()
 

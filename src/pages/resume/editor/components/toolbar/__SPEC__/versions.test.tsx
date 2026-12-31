@@ -45,15 +45,6 @@ vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createNextResumeVersion: io.create,
 }))
 
-vi.mock('@/modules/resume/library/store/library/queries', () => ({
-  cachedResume: (_owner: string, id: string) =>
-    id === 'parent' ? { type: 'modern' } : undefined,
-}))
-
-vi.mock('@/modules/identity/store/account', () => ({
-  accountIdentity: { getState: () => ({ userId: 'user' }) },
-}))
-
 vi.mock(
   '@/modules/optimization/flows/components/jd-variant/hooks/use-lineage',
   () => ({
@@ -227,7 +218,7 @@ test('快速保存对话框随当前目标变化关闭', async () => {
   expect(io.create).not.toHaveBeenCalled()
 })
 
-test('派生简历可以从完整关系中切换到原简历并沿用模板类型', async () => {
+test('派生简历可以从完整关系中切换到原简历', async () => {
   const user = userEvent.setup()
 
   form.documentParentResumeId = 'parent'
@@ -236,7 +227,7 @@ test('派生简历可以从完整关系中切换到原简历并沿用模板类�
   await user.click(await screen.findByText('查看派生关系'))
   await user.click(await screen.findByText('查看完整派生关系'))
   await user.click(await screen.findByText('打开源简历'))
-  expect(current.setCurrentResume).toHaveBeenCalledWith('parent', 'modern')
+  expect(current.setCurrentResume).toHaveBeenCalledWith('parent')
   expect(io.navigate).toHaveBeenCalledWith('/resume/editor')
 })
 

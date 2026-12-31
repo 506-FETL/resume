@@ -1,5 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import { UPSTREAM_TIMEOUT_MS } from '../../shared/model-timeout.ts'
+import { UPSTREAM_TIMEOUT_MS } from '../../shared/model-contract.ts'
 import { FileInputError, type ExperienceFiles } from './file-request.ts'
 import { loadFileScope, type OriginalFile } from './file-scope.ts'
 import { filePurpose, uploadOriginal } from './file-upload.ts'

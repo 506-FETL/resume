@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect, vi, afterEach } from 'vitest'
 import { onlineManager } from '@tanstack/react-query'
+import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import useUserStore from '@/modules/identity/store'
 import useAtsStore, { useAtsReport } from '../store'
 import { useReviewSource } from '../hooks/use-review-source'
@@ -13,6 +14,7 @@ import {
 } from '../store/resume-options'
 import { useResumeManager } from '../components/header/use-resume-manager'
 import { resume, report } from './fixture'
+import { buildAtsAssessmentInput } from '@/modules/optimization/domain/ats'
 
 const api = vi.hoisted(() => ({
   latest: vi.fn(),
@@ -22,6 +24,8 @@ const api = vi.hoisted(() => ({
   scores: vi.fn(),
   label: vi.fn(),
   analyze: vi.fn(),
+  savedReport: vi.fn(),
+  saveReport: vi.fn(),
   check: vi.fn(),
   error: vi.fn(),
   success: vi.fn(),
@@ -35,6 +39,8 @@ vi.mock('@/modules/identity/store', async () => ({
 }))
 
 vi.mock('@/modules/optimization/adapters/reports-service', () => ({
+  findSavedAtsReport: api.savedReport,
+  createAtsConfig: api.saveReport,
   readLatestAtsSelection: api.latest,
   getAtsReport: api.get,
   setChecklistProgress: api.check,
@@ -308,6 +314,29 @@ it('检测中重复点击只提交一次，收起后成功仍有反馈', async (
   expect(api.success).toHaveBeenCalledWith('检测报告已保存')
 })
 
+it('上传失败后只对同账号同一版原稿重用目标编号', async () => {
+  state().setSelectedResume('local-a', 'offline')
+
+  const targets: string[] = []
+  let revision = 'a'
+
+  api.analyze.mockImplementation(({ uploadId }) => {
+    targets.push(uploadId(revision))
+
+    throw new Error('断网')
+  })
+
+  await state().startAnalysis()
+  await state().startAnalysis()
+  revision = 'b'
+  await state().startAnalysis()
+  account('other')
+  await state().startAnalysis()
+  expect(targets).toHaveLength(4)
+  expect(targets[1]).toBe(targets[0])
+  expect(new Set(targets).size).toBe(3)
+})
+
 it('切换简历后原检测完成不会覆盖当前报告', async () => {
   select()
 
@@ -320,6 +349,21 @@ it('切换简历后原检测完成不会覆盖当前报告', async () => {
   await state().startAnalysis()
   expect(state().selection()?.report).toBeUndefined()
   expect(api.success).toHaveBeenCalledWith('另一份简历的检测报告已保存')
+})
+
+it('检测只展示已知的额度提示，不按关键字透传异常内容', async () => {
+  select()
+
+  const quota = new QuotaExceededError()
+
+  api.analyze
+    .mockRejectedValueOnce(quota)
+    .mockRejectedValueOnce(new Error('网络异常，原文片段：求职意向'))
+
+  await state().startAnalysis()
+  expect(state().analysisState.error).toBe(quota.message)
+  await state().startAnalysis()
+  expect(state().analysisState.error).toContain('无法读取简历')
 })
 
 it('报告写入失败不暴露底层异常，清单提交失败保留原值并解除忙碌', async () => {
@@ -338,7 +382,7 @@ it('报告写入失败不暴露底层异常，清单提交失败保留原值并�
     failedStep: 'saving',
   })
 
-  expect(state().analysisError).toBe('报告未能保存，请稍后重试。')
+  expect(state().analysisState.error).toContain('报告保存结果未确认')
   state().acceptReport(report())
   api.check.mockRejectedValueOnce(new Error('离线'))
 
@@ -350,6 +394,71 @@ it('报告写入失败不暴露底层异常，清单提交失败保留原值并�
   expect(state().pendingChecklist.size).toBe(0)
   expect(state().selection()?.report?.fixChecklist[0].isDone).toBe(false)
   expect(api.error).toHaveBeenCalledWith('离线')
+})
+
+it('只重试保存时不允许切号、换稿或缺少待保存报告后重新调用模型', async () => {
+  select()
+  await state().startAnalysis('save')
+  expect(api.analyze).not.toHaveBeenCalled()
+
+  api.analyze.mockImplementationOnce(async ({ progress }) => {
+    progress('saving', { owner: 'reader', payload: { resume_id: 'resume' } })
+
+    throw new Error('离线')
+  })
+
+  await state().startAnalysis()
+  state().setSelectedResume('second', 'online')
+  state().setSelectedResume('resume', 'online')
+  expect(state().analysisState.error).toContain('不再扣费')
+  account('other')
+  await state().startAnalysis('save')
+  account('reader')
+  useAtsStore.setState({ selectedResumeId: 'other' })
+  await state().startAnalysis('save')
+  expect(api.analyze).toHaveBeenCalledOnce()
+})
+
+it('重试保存前核实报告和原稿，已经保存或正文已变时不再写入', async () => {
+  const { analyzeResume } = await vi.importActual<
+    typeof import('../store/analyze-resume')
+  >('../store/analyze-resume')
+
+  const original = report()
+
+  const payload = {
+    ...original,
+    meta: { ...original.meta, requestId: 'request' },
+  }
+
+  const pending = {
+    owner: 'reader',
+    assessment: buildAtsAssessmentInput(resume),
+    payload,
+  }
+
+  select()
+  api.analyze.mockImplementation(analyzeResume)
+  api.savedReport.mockResolvedValueOnce(original)
+  useAtsStore.setState({ analysisState: { status: 'idle', pending } })
+  await state().startAnalysis('save')
+  expect(api.savedReport).toHaveBeenCalledWith('resume', 'request')
+  expect(api.load).not.toHaveBeenCalled()
+  expect(state().analysisState.reportId).toBe(original.id)
+  expect(state().analysisState.pending).toBeUndefined()
+
+  api.savedReport.mockResolvedValueOnce(null)
+
+  api.load.mockResolvedValueOnce({
+    ...resume,
+    basics: { ...resume.basics, name: '新名字' },
+  })
+
+  useAtsStore.setState({ analysisState: { status: 'idle', pending } })
+  await state().startAnalysis('save')
+  expect(state().analysisState.error).toContain('简历内容已变化')
+  expect(state().analysisState.pending).toBeUndefined()
+  expect(api.saveReport).not.toHaveBeenCalled()
 })
 
 it('清单重复点击只发一次，原报告的迟到回执不覆盖新报告', async () => {

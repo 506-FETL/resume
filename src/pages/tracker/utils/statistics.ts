@@ -40,9 +40,3 @@ export function getPendingJob(now: FollowUpTime, jobs: JobApplication[]) {
 
   return pendingJob
 }
-
-export {
-  getTrackerOverviewStats,
-  getFurthestStageIndex,
-  type TrackerOverviewStats,
-} from '@/modules/tracker/domain/process/statistics'

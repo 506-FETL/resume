@@ -13,8 +13,8 @@ export async function extractJobProfile(
     signal,
   })
 
-  if (error) {
-    const detail = await error.context?.json?.().catch(() => null)
+  if (error || !data?.profile) {
+    const detail = await error?.context?.json?.().catch(() => null)
 
     throw new Error(
       detail?.error ?? '暂时无法识别，JD 已保留，可重试或手动填写',

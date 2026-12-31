@@ -3,6 +3,11 @@ import type { StoreApi } from 'zustand'
 import type { ResumeListState } from '../types'
 import type { ResumeLibraryFilter } from '@/modules/resume/contracts/catalog'
 
+export interface DeriveTarget {
+  parentResumeId: string
+  task?: { jobId?: string; jdText: string }
+}
+
 export interface ResumeUiSlice {
   showSyncDialog: boolean
   setShowSyncDialog: (show: boolean) => void
@@ -13,9 +18,8 @@ export interface ResumeUiSlice {
   setLibraryFilter: (mode: ResumeLibraryFilter) => void
   setLibraryQuery: (value: string) => void
   setLibrarySearchInput: (value: string) => void
-  derivePendingFor: string | null
-  deriveRequestId: number
-  openDeriveFor: (id: string | null) => void
+  deriveTarget: DeriveTarget | null
+  openDeriveFor: (id: string | null, task?: DeriveTarget['task']) => void
   derivedJobsOpen: boolean
   setDerivedJobsOpen: (open: boolean) => void
 }
@@ -40,13 +44,9 @@ export function createResumeUiSlice(set: Set): ResumeUiSlice {
           ? state
           : { libraryQuery, libraryPage: 1 }
       }),
-    derivePendingFor: null,
-    deriveRequestId: 0,
-    openDeriveFor: (id) =>
-      set((state) => ({
-        derivePendingFor: id,
-        deriveRequestId: state.deriveRequestId + Number(id !== null),
-      })),
+    deriveTarget: null,
+    openDeriveFor: (id, task) =>
+      set({ deriveTarget: id ? { parentResumeId: id, task } : null }),
     derivedJobsOpen: false,
     setDerivedJobsOpen: (open) => set({ derivedJobsOpen: open }),
   }

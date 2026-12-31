@@ -65,7 +65,7 @@ export async function runProofreading() {
 
     const issues = await proofreadResume(snapshot, controller)
 
-    if (request !== controller || !isCurrent(state.sessionId)) return
+    if (controller.signal.aborted || !isCurrent(state.sessionId)) return
 
     useResumeCheckStore.setState(
       useResumeStore.getState().documentChangeRevision === revision
@@ -77,12 +77,7 @@ export async function runProofreading() {
         : { proofreadStatus: 'stale' },
     )
   } catch (error) {
-    if (
-      request !== controller ||
-      controller.signal.aborted ||
-      !isCurrent(state.sessionId)
-    )
-      return
+    if (controller.signal.aborted || !isCurrent(state.sessionId)) return
 
     useResumeCheckStore.setState({
       proofreadStatus: 'error',

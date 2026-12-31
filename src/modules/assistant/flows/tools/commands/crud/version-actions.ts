@@ -197,9 +197,6 @@ registerTool({
 
     const target = await readHistoryDeletionSummary(versionId)
 
-    if (context?.target && context.target.ownerId !== target.ownerId)
-      return { error: '该版本不属于当前账号。' }
-
     const label = target.name?.trim() ? `「${target.name.trim()}」` : ''
 
     return requestConfirm(

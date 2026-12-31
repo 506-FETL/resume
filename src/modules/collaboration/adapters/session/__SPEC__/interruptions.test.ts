@@ -12,6 +12,7 @@ import {
   params,
   rich,
 } from './session-fixture'
+import { toast } from 'sonner'
 import { useCollaborationStore as useStore } from '@/modules/collaboration/store/session'
 import { connectDocumentSession } from '@/modules/collaboration/adapters/connections'
 import { cleanupSession } from '@/modules/collaboration/store/session/lifecycle/lifecycle'
@@ -106,9 +107,7 @@ it('主持鉴权结果迟到，不会重新连接已取消的会话', async () =
   await started.promise
   await get().stopSharing({ bestEffort: true })
 
-  response.resolve(
-    ok({ expiresAt: new Date(Date.now() + 3600000).toISOString() }),
-  )
+  response.resolve(ok({ expiresInMs: 3600000 }))
 
   await expect(start).rejects.toMatchObject({ code: 'session_changed' })
   expect(doc.enableCollaboration).not.toHaveBeenCalled()
@@ -151,10 +150,7 @@ it('已有访客身份时恢复主持会释放该租约，撤销失败仍清理�
   await vi.advanceTimersByTimeAsync(0)
   expect(get().phase).toBe('idle')
 
-  expect(console.warn).toHaveBeenCalledWith(
-    expect.stringContaining('best-effort'),
-    expect.any(Error),
-  )
+  expect(console.warn).not.toHaveBeenCalled()
 })
 
 it('远端已结束的会话只清理本地状态', async () => {
@@ -169,10 +165,7 @@ it('远端已结束的会话只清理本地状态', async () => {
   expect(leave()).toEqual([])
   expect(get().phase).toBe('idle')
 
-  expect(console.warn).toHaveBeenCalledWith(
-    expect.stringContaining('cleanup failed'),
-    expect.any(Error),
-  )
+  expect(console.warn).not.toHaveBeenCalled()
 })
 
 it('访客离开网络失败时仍停止富文本并释放本地状态', async () => {
@@ -187,10 +180,7 @@ it('访客离开网络失败时仍停止富文本并释放本地状态', async (
   expect(rich.stop).toHaveBeenCalled()
   expect(get().sessionId).toBeNull()
 
-  expect(console.warn).toHaveBeenCalledWith(
-    expect.stringContaining('release guest membership'),
-    expect.any(Error),
-  )
+  expect(console.warn).not.toHaveBeenCalled()
 })
 
 it('尚无成员凭证时不发送撤销请求', async () => {
@@ -203,6 +193,7 @@ it('尚无成员凭证时不发送撤销请求', async () => {
 it('恢复房主失败时不关闭其他人仍在使用的协作', async () => {
   rich.start.mockRejectedValueOnce(new Error('启动失败'))
   await expect(get().resumeHosting(invite)).rejects.toThrow('启动失败')
+  expect(toast.error).toHaveBeenCalledOnce()
   expect(leave()).toEqual([])
 })
 
@@ -272,6 +263,7 @@ it('共享前同步时同编号文档实例被替换，不能用旧会话继续�
 it('房主富文本启动失败时释放本次激活并撤销租约', async () => {
   rich.start.mockRejectedValueOnce(new Error('启动失败'))
   await expect(get().startSharing(params)).rejects.toThrow('启动失败')
+  expect(toast.error).not.toHaveBeenCalled()
 
   expect(doc.disableCollaboration).toHaveBeenCalledWith(
     doc.enableCollaboration.mock.calls[0][1],

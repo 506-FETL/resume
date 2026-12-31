@@ -63,16 +63,32 @@ it('额度计量条区分加载、失败、剩余、耗尽和无限', () => {
   const { container, rerender } = render(<QuotaMeter />)
 
   expect(container).not.toBeEmptyDOMElement()
-  api.read.mockReturnValue({ error: '失败' })
+  api.read.mockReturnValue({ error: '失败', refetch: api.refetch })
   rerender(<QuotaMeter />)
-  expect(container).toBeEmptyDOMElement()
-  api.read.mockReturnValue({ quota })
+  fireEvent.click(button('额度加载失败，点击重试'))
+  expect(api.refetch).toHaveBeenCalledOnce()
+  api.read.mockReturnValue({ quota, error: '刷新失败', refetch: api.refetch })
   rerender(<QuotaMeter />)
+  fireEvent.click(button('额度刷新失败，点击重试'))
+  expect(api.refetch).toHaveBeenCalledTimes(2)
   expect(screen.getByText('今日剩余 2/10')).toBeInTheDocument()
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '80')
-  api.read.mockReturnValue({ quota: { ...quota, remaining: 0 } })
+
+  const resetAt = new Date()
+
+  resetAt.setDate(resetAt.getDate() + 1)
+  resetAt.setHours(8, 0)
+
+  api.read.mockReturnValue({
+    quota: { ...quota, remaining: 0, resetAt: resetAt.toISOString() },
+  })
+
   rerender(<QuotaMeter />)
-  expect(screen.getByText(/今日额度已用完/)).toBeInTheDocument()
+
+  expect(
+    screen.getByText(/今日额度已用完，明日 08:00 恢复/),
+  ).toBeInTheDocument()
+
   expect(screen.queryByRole('progressbar')).toBeNull()
   api.read.mockReturnValue({ quota: { ...quota, unlimited: true } })
   rerender(<QuotaMeter />)

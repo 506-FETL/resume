@@ -95,29 +95,7 @@ export function filePurpose(file: OriginalFile) {
   )
 }
 
-function uploadError(status: number, file: OriginalFile, detail?: unknown) {
-  if (
-    (status === 400 || status === 422) &&
-    isRecord(detail) &&
-    isRecord(detail.error)
-  ) {
-    const reason =
-      String(detail.error.code ?? '') + ' ' + String(detail.error.message ?? '')
-
-    if (
-      !/\bor\b|或/i.test(reason) &&
-      /password|encrypt|密码|加密/i.test(reason)
-    )
-      return new FileInputError(
-        'file_protected',
-        `「${file.file_name}」受密码保护，请解除密码后再读取。`,
-      )
-    if (!/\bor\b|或/i.test(reason) && /corrupt|damaged|损坏/i.test(reason))
-      return new FileInputError(
-        'file_damaged',
-        `「${file.file_name}」的内容已损坏，请检查原件。`,
-      )
-  }
+function uploadError(status: number, file: OriginalFile) {
   if (status === 400 || status === 415 || status === 422)
     return new FileInputError(
       'file_unreadable',
@@ -185,11 +163,7 @@ export async function uploadOriginal(
     signal,
   })
 
-  if (!response.ok) {
-    const detail: unknown = await response.json().catch(() => null)
-
-    throw uploadError(response.status, file, detail)
-  }
+  if (!response.ok) throw uploadError(response.status, file)
 
   const result: unknown = await response.json()
 

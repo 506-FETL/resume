@@ -29,6 +29,7 @@ const claims = {
 }
 
 const ready = { data: { session }, error: null }
+const updated = { data: { user: session.user }, error: null }
 
 beforeEach(() => {
   vi.resetModules()
@@ -36,7 +37,7 @@ beforeEach(() => {
   api.initialize.mockResolvedValue({ error: null })
   api.getClaims.mockResolvedValue({ data: { claims } })
   api.verifyOtp.mockResolvedValue(ready)
-  api.updateUser.mockResolvedValue({ error: null })
+  api.updateUser.mockResolvedValue(updated)
 })
 
 afterEach(() => {
@@ -159,12 +160,39 @@ test('普通访问不启动恢复，普通登录会话不能借重置页改密�
   expect(api.updateUser).not.toHaveBeenCalled()
 })
 
+test.each([
+  ['/#type=recovery&access_token=verified', 'ready'],
+  ['/reset-password#type=magiclink&access_token=verified', 'invalid'],
+  ['/reset-password?type=recovery', 'invalid'],
+  ['/reset-password#type=recovery&access_token=', 'invalid'],
+])('邮件验证会话只有从恢复回调进入才能重置密码 %s', async (url, status) => {
+  api.getClaims.mockResolvedValue({
+    data: { claims: { amr: [{ method: 'otp' }] } },
+  })
+
+  const read = await open(url)
+
+  expect(read().status).toBe(status)
+  expect(api.verifyOtp).not.toHaveBeenCalled()
+})
+
+test('旧链接的会话交换失败时不能用已有登录状态重置密码', async () => {
+  api.initialize.mockResolvedValueOnce({ error: new Error('无效回调') })
+
+  const read = await open('/#type=recovery&access_token=invalid')
+
+  expect(read().status).toBe('invalid')
+  expect(api.getClaims).not.toHaveBeenCalled()
+  expect(await read().submit('sample123', 'sample123')).toBe(false)
+  expect(api.updateUser).not.toHaveBeenCalled()
+})
+
 test('SDK 已消费的旧恢复链接只核对一次会话，重复提交只写一次', async () => {
   const read = await open(
     '/reset-password#type=recovery&access_token=recovered',
   )
 
-  const pending = deferred<{ error: null }>()
+  const pending = deferred<typeof updated>()
 
   api.updateUser.mockReturnValueOnce(pending.promise)
 
@@ -172,10 +200,18 @@ test('SDK 已消费的旧恢复链接只核对一次会话，重复提交只写�
   const saving = submit()
 
   expect(await submit()).toBe(false)
-  pending.resolve({ error: null })
+  pending.resolve(updated)
   expect(await saving).toBe(true)
   expect(api.updateUser).toHaveBeenCalledOnce()
   expect(api.getClaims).toHaveBeenCalledOnce()
+})
+
+test('重置密码未收到有效账号时保留表单', async () => {
+  const read = await open()
+
+  api.updateUser.mockResolvedValueOnce({ data: { user: {} }, error: null })
+  expect(await read().submit('newpass', 'newpass')).toBe(false)
+  expect(read().status).toBe('ready')
 })
 
 test('写入失败后允许重试，重试成功清除提示', async () => {

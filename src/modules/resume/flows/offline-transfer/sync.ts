@@ -60,8 +60,7 @@ export async function syncResumes(selectedIds: string[]) {
       (id, targetId) => {
         const selected = useCurrentResumeStore.getState()
 
-        if (selected.resumeId === id)
-          selected.setCurrentResume(targetId, selected.resumeType ?? 'default')
+        if (selected.resumeId === id) selected.setCurrentResume(targetId)
 
         state().removeSyncedResumes([id])
       },

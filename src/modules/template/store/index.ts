@@ -24,11 +24,7 @@ export function definitionQuery(ref?: TemplateRef | null) {
   return queryOptions({
     queryKey: ['template-definition', ref && templateKey(ref)],
     queryFn: ref
-      ? () =>
-          resumeTemplateSource.getTemplateVersion({
-            templateId: ref.templateId,
-            templateVersion: ref.templateVersion,
-          })
+      ? () => resumeTemplateSource.getTemplateVersion(ref)
       : skipToken,
     staleTime: Infinity,
     networkMode: 'always',

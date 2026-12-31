@@ -68,9 +68,7 @@ export default function RecentResumeCard({
   }
 
   function openResume(check = false) {
-    useCurrentResumeStore
-      .getState()
-      .setCurrentResume(resume.resume_id, resume.type)
+    useCurrentResumeStore.getState().setCurrentResume(resume.resume_id)
 
     if (!mobile && editor.ready) editor.ready(request)
     else loadEditor(resume.resume_id)

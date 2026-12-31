@@ -23,7 +23,8 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { invalidateExperience } from '@/modules/experience/store'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { experienceError } from '../utils'
 
 interface EditorArchiveProps {
@@ -35,7 +36,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
   const [open, setOpen] = useState(false)
 
   const [draft, setDraft] = useState<{
-    operationId: string
+    operationId?: string
     name: string
     text: string
     fieldLabel: string
@@ -54,7 +55,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
   function changeOpen(next: boolean) {
     if (saving) return
     if (next) {
-      if (!useExperienceSourcesStore.getState().ownerId) {
+      if (!accountIdentity.getState().userId) {
         toast.error('请先登录后使用职业档案。')
 
         return
@@ -69,7 +70,6 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
       }
       if (draft?.text !== text || draft.fieldLabel !== fieldLabel) {
         setDraft({
-          operationId: crypto.randomUUID(),
           fieldLabel,
           name: fieldLabel.slice(0, 160),
           text,
@@ -88,9 +88,11 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
     setSaving(true)
     setError(null)
 
+    const operationId = draft.operationId ?? crypto.randomUUID()
+
     try {
       const result = await persistExperienceUpload({
-        operationId: draft.operationId,
+        operationId,
         target: 'create',
         name: draft.name.trim(),
         text: draft.text,
@@ -98,7 +100,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
 
       setOpen(false)
       setDraft(null)
-      useExperienceSourcesStore.getState().invalidate(result.source.id)
+      invalidateExperience(result.source.id)
 
       toast.success('已存入职业档案', {
         action: {
@@ -110,10 +112,12 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
         },
       })
     } catch (cause) {
-      const title =
+      const unconfirmed =
         cause instanceof ExperienceSourceError && cause.outcome === 'unknown'
-          ? '保存结果尚未确认'
-          : '未能存入职业档案'
+
+      if (unconfirmed) setDraft({ ...draft, operationId })
+
+      const title = unconfirmed ? '保存结果尚未确认' : '未能存入职业档案'
 
       setError({ title, message: experienceError(cause) })
     } finally {
@@ -167,12 +171,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
                 value={draft?.name ?? ''}
                 disabled={saving}
                 onChange={(event) => {
-                  if (draft)
-                    setDraft({
-                      ...draft,
-                      name: event.target.value,
-                      operationId: crypto.randomUUID(),
-                    })
+                  if (draft) setDraft({ ...draft, name: event.target.value })
 
                   setError(null)
                 }}

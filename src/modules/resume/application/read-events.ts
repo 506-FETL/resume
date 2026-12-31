@@ -11,5 +11,3 @@ const events =
 export const notifyResumeReadChanged = events.publish
 
 export const subscribeResumeReadChanges = events.subscribe
-
-export const onResumeReadFailure = events.onFailure

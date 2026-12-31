@@ -1,7 +1,5 @@
 # GResume 面试讲述稿重写实现计划
 
-> **面向 AI 代理的工作者：** 必需子技能：使用 superpowers:subagent-driven-development（推荐）或 superpowers:executing-plans 逐任务实现此计划。步骤使用复选框（`- [ ]`）语法来跟踪进度。
-
 **目标：** 创建《项目解读》的飞书副本，将其改写为以业务能力为单位、端到端讲解、带高质量图示和面试追问防守的 GResume 项目面试讲述稿。
 
 **架构：** 原文保持只读，副本按现有顶层章节逐段替换，避免全文 overwrite。每章先从当前代码、迁移和验证脚本建立证据清单，再生成自然语言讲述稿与画板，写入后通过最新 revision、章节回读和画板预览完成验证。
@@ -26,7 +24,7 @@
 
 **本地文件：**
 
-- 读取：`docs/superpowers/specs/2026-08-24-gresume-interview-document-rewrite-design.md` — 已批准设计。
+- 读取：`docs/specs/2026-08-24-gresume-interview-document-rewrite-design.md` — 已批准设计。
 - 创建：`.superpowers/gresume-interview-rewrite/manifest.json` — 副本 URL、token、当前 revision 与章节状态。
 - 创建：`.superpowers/gresume-interview-rewrite/source-outline.xml` — 原文最新目录与 block ID。
 - 创建：`.superpowers/gresume-interview-rewrite/migration-map.md` — 原文细节到新章节的迁移映射。

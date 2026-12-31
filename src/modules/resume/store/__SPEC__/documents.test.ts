@@ -1,12 +1,11 @@
 import { next as Automerge } from '@automerge/automerge'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
+import { registerRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import useResumeConfigStore from '../config'
 import useResumeStore from '../form'
 import { applyResumeFieldToDocument } from '../apply-field'
 import {
-  applyResumeChange,
-  buildResumeConfigPayload,
   clearSyncTimers,
   getCloudAppearanceSource,
 } from '../helpers/sync-service'
@@ -162,6 +161,7 @@ it('自动保存中继续输入仍按防抖等待，手动和离开同时提交�
   state().updateForm('basics', { name: '第一稿' })
   await vi.advanceTimersByTimeAsync(3000)
   expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+  expect(state().lastSyncTime).toBe(Date.now())
   expect(state().pendingChanges).toBe(true)
   await Promise.all([state().manualSync(), state().flushPendingChanges()])
   await vi.runAllTimersAsync()
@@ -327,29 +327,40 @@ it.each(['local-3', 'cloud'])(
   },
 )
 
-it('文档提交异常时回滚模板并保留同步失败提示', async () => {
-  await state().loadResumeData('cloud')
+it.each([false, true])(
+  '模板提交失败时回滚模板和保存状态，保留原有待保存内容 %s',
+  async (dirty) => {
+    await state().loadResumeData('cloud')
 
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    if (dirty) state().updateForm('basics', { name: '修改后的名字' })
 
-  manager.change.mockImplementationOnce(() => {
-    throw new Error('只读')
-  })
+    const before = state()
 
-  expect(() =>
-    state().setTemplateBinding({ ...templateBinding, templateVersion: 3 }),
-  ).toThrow('只读')
+    manager.change.mockImplementationOnce(() => {
+      throw new Error('只读')
+    })
 
-  expect(state().templateBinding).toEqual(templateBinding)
-  expect(state().syncError).toContain('文档同步失败')
+    expect(() =>
+      state().setTemplateBinding({ ...templateBinding, templateVersion: 3 }),
+    ).toThrow('只读')
 
-  applyResumeChange(useResumeStore.setState, state, () => {
-    throw new Error('格式有误')
-  })
+    expect(state().templateBinding).toEqual(templateBinding)
 
-  expect(state().syncError).toBe('状态更新失败')
-  expect(log).toHaveBeenCalledTimes(2)
-})
+    expect(state()).toMatchObject({
+      pendingChanges: dirty,
+      documentChangeRevision: before.documentChangeRevision,
+      syncError: before.syncError,
+    })
+
+    await state().manualSync()
+    expect(manager.saveToSupabase).toHaveBeenCalledTimes(dirty ? 1 : 0)
+
+    if (dirty)
+      expect(manager.saveToSupabase.mock.calls[0][1].config.basics.name).toBe(
+        '修改后的名字',
+      )
+  },
+)
 
 it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变更', async () => {
   manager.canPersist.mockReturnValue(false)
@@ -367,7 +378,8 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
     expect(state().documentChangeRevision).toBe(revision + 1)
     expect(state().basics.name).toBe('来自协作')
     expect(state().pendingChanges).toBe(false)
-    expect(buildResumeConfigPayload(state())).not.toHaveProperty('font')
+    await state().syncToSupabase()
+    expect(manager.saveToSupabase).not.toHaveBeenCalled()
 
     await expect(
       applyResumeFieldToDocument('cloud', 'basics', {
@@ -391,19 +403,95 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
   }
 })
 
-it('旧经历补齐条目身份后保存一次', async () => {
+it('旧经历补齐条目身份时只保存一次，使用当前文档的云端外观', async () => {
+  config().replaceConfig({ font: { fontSize: 19 } })
   doc.work_experience = { items: [{ workInfo: '开发维护后台' }] }
   await state().loadResumeData('cloud')
   expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+  expect(manager.saveToSupabase.mock.calls[0][1].config.font.fontSize).toBe(15)
 
   expect(doc.work_experience).toMatchObject({
     items: [{ entryId: expect.any(String) }],
   })
 })
 
-it('初始化中途离开时销毁未绑定的文档管理器', async () => {
+it('助手直接切到另一份简历改正文时，不把上一份的字体写入新稿', async () => {
+  await state().loadResumeData('local-prev')
+  config().replaceConfig({ font: { fontSize: 20 } })
+  doc.basics = { name: '原名' }
+
+  await applyResumeFieldToDocument('cloud', 'basics', {
+    expected: { name: '原名' },
+    next: { name: '新名字' },
+  })
+
+  expect(manager.saveToSupabase.mock.calls[0][1].config).toMatchObject({
+    font: { fontSize: 15 },
+    basics: { name: '新名字' },
+  })
+})
+
+it('协作者沿用授权快照，云稿缺少样式时不把默认值写回，手调后再保存', async () => {
+  doc.font = { fontSize: 18 }
+  await state().loadResumeData('cloud', collaboration)
+  expect(config().font.fontSize).toBe(18)
+
+  delete doc.font
+  io.cloud.mockResolvedValueOnce({ display_name: '旧稿' })
+  await state().loadResumeData('other')
+  expect(state().pendingChanges).toBe(false)
+  state().updateForm('basics', { name: '新名字' })
+  await state().manualSync()
+
+  expect(manager.saveToSupabase.mock.calls[0][1].config).not.toHaveProperty(
+    'font',
+  )
+
+  config().updateFont({ fontSize: 16 })
+  await state().manualSync()
+  expect(manager.saveToSupabase.mock.calls[1][1].config.font.fontSize).toBe(16)
+})
+
+it('助手首次加载失败后可以直接重试原稿', async () => {
+  const edit = () =>
+    applyResumeFieldToDocument('cloud', 'basics', {
+      expected: { name: '原名' },
+      next: { name: '新名字' },
+    })
+
+  doc.basics = { name: '原名' }
+  io.snapshot.mockRejectedValueOnce(new Error('暂时离线'))
+  await expect(edit()).rejects.toThrow('暂时离线')
+  await expect(edit()).resolves.toEqual({ written: true })
+  expect(manager.saveToSupabase).toHaveBeenCalledOnce()
+})
+
+it('切换文档前保存尚未到防抖时间的协作富文本', async () => {
+  await state().loadResumeData('cloud')
+
+  const release = registerRichTextSession({
+    resumeId: 'cloud',
+    flush: () =>
+      state().updateForm('self_evaluation', { content: '同伴最新编辑' }),
+    disconnect: vi.fn(),
+    end: vi.fn(),
+  })
+
+  try {
+    await state().loadResumeData('local-next')
+
+    expect(
+      manager.saveToSupabase.mock.calls[0]?.[1].config.self_evaluation.content,
+    ).toBe('同伴最新编辑')
+  } finally {
+    release()
+  }
+})
+
+it('初始化中途离开时销毁未绑定的文档管理器，迟到结果不覆盖当前样式', async () => {
   manager.initialize.mockImplementationOnce(async () => {
     state().cleanup()
+    config().replaceConfig({ font: { fontSize: 20 } })
 
     return handle
   })
@@ -414,6 +502,7 @@ it('初始化中途离开时销毁未绑定的文档管理器', async () => {
 
   expect(manager.destroy).toHaveBeenCalledOnce()
   expect(state().docHandle).toBeNull()
+  expect(config().font.fontSize).toBe(20)
 })
 
 it('未登录、离线协作和云端资源失效均中断加载', async () => {
@@ -423,6 +512,18 @@ it('未登录、离线协作和云端资源失效均中断加载', async () => {
 
   io.user.mockReturnValueOnce({ userId: null })
   await expect(state().loadResumeData('cloud')).rejects.toThrow('用户未登录')
+  expect(state()).toMatchObject({ isSyncing: false, syncError: '用户未登录' })
+  io.readLocal.mockResolvedValueOnce(undefined)
+
+  await expect(state().loadResumeData('local-missing')).rejects.toThrow(
+    '离线简历不存在',
+  )
+
+  expect(state()).toMatchObject({
+    isSyncing: false,
+    syncError: '离线简历不存在',
+  })
+
   io.cloud.mockRejectedValueOnce(new ResumeNotFoundError())
   await expect(state().loadResumeData('cloud')).rejects.toThrow('简历不存在')
   io.snapshot.mockRejectedValueOnce(new Error('快照不可用'))
@@ -445,7 +546,7 @@ it('云端请求暂时失败时区分未知归属，后台保存失败时保留�
   io.cloud.mockRejectedValueOnce(new Error('暂时离线'))
 
   expect(await getCloudAppearanceSource('cloud')).toMatchObject({
-    status: 'error',
+    appearance: null,
     resumeExists: null,
   })
 
@@ -454,7 +555,7 @@ it('云端请求暂时失败时区分未知归属，后台保存失败时保留�
   state().updateForm('basics', { name: '新简历' })
   await vi.runAllTimersAsync()
   expect(state()).toMatchObject({ pendingChanges: true, syncError: '写入失败' })
-  expect(log).toHaveBeenCalledTimes(2)
+  expect(log).not.toHaveBeenCalled()
 })
 
 it('保存期间继续输入时等待新一轮落盘，离开前最后的失败会提示', async () => {
@@ -502,6 +603,21 @@ it('条目写入失败不得用旧文档伪造保存成功，重开后解除阻�
   state().cleanup()
   await state().loadResumeData('other')
   expect(state().documentWriteFailed).toBe(false)
+})
+
+it('协作者调整栏目顺序时保留已载入的云端样式', async () => {
+  await state().loadResumeData('cloud')
+
+  const change = handle.on.mock.calls[0][1]
+
+  change({
+    doc: { ...doc, order: ['hobbies'] },
+    patches: [{ path: ['order'] }],
+  })
+
+  expect(config().font.fontSize).toBe(15)
+  await state().manualSync()
+  expect(manager.saveToSupabase.mock.calls[0][1].config.font.fontSize).toBe(15)
 })
 
 it('本地输入只更新一次，外部字段变更保留无关栏目和外观', async () => {

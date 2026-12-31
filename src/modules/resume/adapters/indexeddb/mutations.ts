@@ -1,12 +1,15 @@
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
-import { offlineResumeId } from '@/modules/resume/contracts/identity'
+import {
+  offlineResumeId,
+  ResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
-import { hydrateOfflineResumeData } from './storage/hydrate'
+import { hydrateOfflineResumeData } from './appearance'
 import { applyOfflineChanges } from './storage/legacy-fields'
 
 export function nextRevision(previous: string) {
@@ -34,21 +37,33 @@ export async function createOfflineResumeFromSnapshot(
   const db = await getDB()
   const now = dayjs().toISOString()
 
-  const record: OfflineResumeRecord = {
+  let record: OfflineResumeRecord = {
     resume_id: prepared.resumeId,
     display_name: prepared.displayName,
     description: prepared.description,
     type: 'default',
     created_at: now,
     updated_at: now,
-    data: structuredClone(prepared.snapshot),
+    data: prepared.snapshot,
     parent_resume_id: null,
     linked_jd_text: null,
     derived_metadata: null,
     derived_status: null,
   }
 
-  await db.add('resumes', record)
+  try {
+    await db.add('resumes', record)
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'ConstraintError'))
+      throw error
+
+    const existing = await db.get('resumes', prepared.resumeId)
+
+    if (!existing) throw new Error('无法确认创建结果，请重试。')
+
+    record = existing
+  }
+
   notifyResumeReadChanged(record.resume_id)
 
   return record
@@ -110,7 +125,7 @@ export async function updateOfflineResumeMeta(
   const tx = db.transaction('resumes', 'readwrite')
   const resume = await tx.store.get(resumeId)
 
-  if (!resume) throw new Error('简历不存在')
+  if (!resume) throw new ResumeNotFoundError()
 
   let changed = false
 

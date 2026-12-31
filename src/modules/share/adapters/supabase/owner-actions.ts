@@ -11,6 +11,7 @@ import {
 import type { ResumeShareRecord } from '../../contracts/share.types'
 import type { ShareSettingsWrite } from '../../contracts/management'
 import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
+import { hasShareSettings } from './records'
 
 async function changeState(
   id: string,
@@ -103,14 +104,19 @@ export async function updateResumeShareSettings(
 
   const result = await response.json().catch(() => null)
   const saved = result?.settings
+  const { password, showPhone, showEmail, allowComments } = command.changes
 
   if (
-    !result?.ok ||
+    result?.ok !== true ||
     !Number.isSafeInteger(saved?.settings_revision) ||
-    (typeof command.changes.password === 'string' && !saved.has_password)
+    !hasShareSettings(saved) ||
+    (password !== undefined && saved.has_password !== (password !== null)) ||
+    (showPhone !== undefined && saved.show_phone !== showPhone) ||
+    (showEmail !== undefined && saved.show_email !== showEmail) ||
+    (allowComments !== undefined && saved.allow_comments !== allowComments)
   )
     throw new ShareChangeUnconfirmed()
-  if (command.changes.password === null || saved.has_password)
+  if (password === null || saved.has_password)
     clearLegacyPasswordIntent(shareId)
 
   const { show_email, show_phone, allow_comments, ...patch } = saved

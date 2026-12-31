@@ -1,8 +1,4 @@
-import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
-import type {
-  ResumeHistoryVersionListItem,
-  ResumeSnapshot,
-} from '@/modules/resume/contracts/history'
+import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 
 export type { RestoreStrategy } from '@/modules/resume/contracts/history'
 
@@ -20,7 +16,6 @@ export interface HistoryCurrentResume {
   displayName: string
   description: string
   updatedAt: string | null
-  type: ResumeType
   snapshot: ResumeSnapshot
   contentHash: string
 }
@@ -32,9 +27,4 @@ export interface VersionMetadataDraft {
   tags: string[]
   companyId: string | null
   submittedAt: string | null
-}
-
-export interface HistoryVersionGroup {
-  label: string
-  items: ResumeHistoryVersionListItem[]
 }

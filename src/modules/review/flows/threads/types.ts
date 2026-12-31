@@ -4,6 +4,7 @@ import type { createResumeCommentStore } from '@/modules/review/ui/store/create-
 
 export interface ResumeCommentContextValue {
   client: CommentClient
+  loadError?: string
   refreshThreads: () => Promise<void>
   prepareActor: () => Promise<void>
   store: ReturnType<typeof createResumeCommentStore>

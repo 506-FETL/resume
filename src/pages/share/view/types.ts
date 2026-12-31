@@ -9,6 +9,7 @@ export type ViewState =
   | {
       sourceKind: 'current' | 'history'
       contentRevision?: string
+      readAccessToken?: string
       phase: 'ready'
       snapshot: PersistedResumeSnapshot
       templateDefinition: TemplateDefinition

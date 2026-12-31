@@ -95,7 +95,7 @@ it('没有目标暂不展示工具，打开后与岗位描述并行准备简历�
     company: '甲',
     position: '研发',
     resumeId: 'resume',
-    resumeType: null,
+
     resumeName: null,
   }
 

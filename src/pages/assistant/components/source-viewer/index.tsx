@@ -22,7 +22,7 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { downloadExperienceOriginal } from '@/modules/experience/store'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
@@ -93,9 +93,10 @@ export default function SourceViewer() {
     setDownloading(true)
 
     try {
-      const blob = await useExperienceSourcesStore
-        .getState()
-        .original(source!.sourceId, version.id)
+      const blob = await downloadExperienceOriginal(
+        source!.sourceId,
+        version.id,
+      )
 
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')

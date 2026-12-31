@@ -14,27 +14,3 @@ export function deriveShareStatus(
 
   return share.is_active ? 'active' : 'inactive'
 }
-
-export function matchesManagementPage(
-  filter: {
-    resumeFilters: readonly string[]
-    statusFilter: ShareManagementStatus
-    pageKeyword: string
-  },
-  record: ResumeShareRecord,
-  now: number,
-  status = filter.statusFilter,
-) {
-  if (
-    filter.resumeFilters.length &&
-    !filter.resumeFilters.includes(record.resume_id)
-  )
-    return false
-  if (status !== 'all' && deriveShareStatus(record, now) !== status)
-    return false
-  if (!filter.pageKeyword) return true
-
-  return [record.label, record.display_name, record.token].some((field) =>
-    field?.toLocaleLowerCase().includes(filter.pageKeyword),
-  )
-}

@@ -10,10 +10,7 @@ const { account, persist } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: Object.assign(
-    (select: (state: typeof account) => unknown) => select(account),
-    { getState: () => account },
-  ),
+  invalidateExperience: account.invalidate,
 }))
 
 vi.mock('../persist', () => ({ persistExperienceUpload: persist }))
@@ -58,7 +55,6 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
 
   expect(persist.mock.calls[1][0]).toMatchObject({
     sourceId: 'archive',
-    operationId: persist.mock.calls[0][0].operationId,
     target: 'replace',
     expectedVersionId: '初始修订',
   })
@@ -117,7 +113,47 @@ test('换版冲突后在原弹窗移除失败项，重选文件按新修订提�
     '新修订',
   ])
 
-  expect(persist.mock.calls[1][0].operationId).not.toBe(
-    persist.mock.calls[0][0].operationId,
+  for (const [command] of persist.mock.calls)
+    expect(command).not.toHaveProperty('operationId')
+})
+
+test('换版冲突后移除粘贴失败项，保留正文，重新保存使用已刷新的版本', async () => {
+  const dialog = (revision: string) => (
+    <ExperienceUploadDialog
+      open
+      initialTab='paste'
+      onOpenChange={vi.fn()}
+      sourceId='archive'
+      sourceName='作品集'
+      currentVersionId={revision}
+    />
   )
+
+  const { rerender } = render(dialog('旧修订'))
+
+  persist
+    .mockClear()
+    .mockRejectedValueOnce(
+      new ExperienceSourceError('已修改', 'source_version_conflict'),
+    )
+    .mockResolvedValueOnce({
+      source: { id: 'archive', name: '作品集' },
+      versionId: 'v3',
+    })
+
+  fireEvent.change(await screen.findByLabelText('资料内容'), {
+    target: { value: '保留正文' },
+  })
+
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  await screen.findByRole('button', { name: '确认基于新版保存' })
+  rerender(dialog('新修订'))
+  fireEvent.click(screen.getByRole('button', { name: '移除作品集' }))
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
+  await screen.findByText('已保存')
+
+  expect(persist.mock.calls[1][0]).toMatchObject({
+    text: '保留正文',
+    expectedVersionId: '新修订',
+  })
 })

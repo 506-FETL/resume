@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { registerRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { usePreparationUiStore as prep } from '../../../preparation-store'
@@ -8,6 +9,7 @@ import { useResumeCheckStore as checks } from '../../../store/checks'
 import { useResumeReviewStore as review } from '../../../review-store'
 import { useEditorWorkspace } from '../use-editor-workspace'
 import { useWorkspaceDocument } from '../use-workspace-document'
+import { usePrepareWorkingCommentWrite } from '../../../hooks/use-comment-review-mode/prepare-write'
 
 const ui = vi.hoisted(() => ({
   mobile: false,
@@ -171,7 +173,7 @@ test('加载完再处理编辑入口，保留无关查询参数，折叠面板�
   expect(ui.scroll).toHaveBeenLastCalledWith('hobbies')
 })
 
-test('回看分享版本后返回工作稿，恢复章节、面板和滚动位置', async () => {
+test('回看分享版本后返回工作稿，恢复章节、面板和滚动位置', () => {
   vi.useFakeTimers()
 
   const { result, rerender } = mount()
@@ -181,15 +183,16 @@ test('回看分享版本后返回工作稿，恢复章节、面板和滚动位�
   scroller.scrollTo = vi.fn()
   result.current.previewScrollRef.current = scroller
   act(() => result.current.setPanelOpen(true))
-  ui.select.mockResolvedValueOnce(false).mockResolvedValue(true)
-  await act(async () => result.current.handleCommentSourceChange('history:2'))
+  act(() => result.current.handleCommentSourceChange('history:2'))
+  expect(ui.select).toHaveBeenCalledWith('history:2')
   expect(result.current.panelOpen).toBe(true)
-  await act(async () => result.current.handleCommentSourceChange('history:2'))
-  expect(result.current.panelOpen).toBe(false)
   ui.working = false
   rerender(false)
+  expect(result.current.panelOpen).toBe(false)
   expect(review.getState().active).toBe(true)
-  await act(async () => result.current.handleCommentSourceChange('working'))
+  act(() => result.current.handleCommentSourceChange('working'))
+  ui.working = true
+  rerender(false)
   expect(form.updateActiveTabId).toHaveBeenCalledWith('basics')
   expect(result.current.panelOpen).toBe(true)
   vi.advanceTimersByTime(50)
@@ -243,13 +246,35 @@ test('只定位当前文档的指定经历，切离编辑页签取消待处理�
   })
 })
 
-test('共享前先同步，按持久化后的内容生成快照，卸载时解除打印绑定', async () => {
+function pendingMirror() {
+  return registerRichTextSession({
+    resumeId: 'r',
+    flush: () => {
+      form.pendingChanges = true
+    },
+    end: vi.fn(),
+    disconnect: vi.fn(),
+  })
+}
+
+test('协作正文未保存时不在旧内容上提交评论', async ({ onTestFinished }) => {
+  onTestFinished(pendingMirror())
+
+  const { result } = renderHook(() => usePrepareWorkingCommentWrite('r'))
+
+  await expect(result.current()).rejects.toThrow('尚未保存')
+  expect(form.manualSync).toHaveBeenCalledOnce()
+})
+
+test('共享前先提交协作富文本，按持久化后的内容生成快照，卸载时解除打印绑定', async ({
+  onTestFinished,
+}) => {
   const { result, unmount } = mount()
 
   expect(ui.setPrint).toHaveBeenCalledWith(ui.print)
   expect(ui.setSourceRef).toHaveBeenCalledWith(result.current.sourceRef)
   expect(ui.setDocumentState).toHaveBeenCalledWith(result.current.documentState)
-  form.pendingChanges = true
+  onTestFinished(pendingMirror())
 
   form.manualSync.mockImplementation(async () => {
     form.pendingChanges = false

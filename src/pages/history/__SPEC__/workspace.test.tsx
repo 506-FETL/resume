@@ -434,7 +434,11 @@ test('从版本菜单删除需要确认，成功后选中当前内容，返回�
   await click('确认删除')
 
   await waitFor(() =>
-    expect(db.remove).toHaveBeenCalledWith({ ownerId: 'owner', versionId: 2 }),
+    expect(db.remove).toHaveBeenCalledWith({
+      ownerId: 'owner',
+      resumeId: id,
+      versionId: 2,
+    }),
   )
 
   await screen.findByText('当前姓名')

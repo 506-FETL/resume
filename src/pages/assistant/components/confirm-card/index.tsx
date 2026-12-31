@@ -20,7 +20,7 @@ import { DURATION, EASE } from '@/lib/motion'
 import type { ConfirmDecision } from '@/modules/assistant/contracts/confirmation'
 import useAssistantStore from '@/modules/assistant/store'
 import { JobChangeSummary } from './job-change-summary'
-import { ResumeFieldDiff } from './resume-field-diff'
+import { FieldDiffView } from '../diff'
 
 type PendingConfirm = NonNullable<
   ReturnType<typeof useAssistantStore.getState>['pendingConfirm']
@@ -107,7 +107,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
           </ItemDescription>
           <div className='mt-2'>
             {preview.kind === 'resume-field' ? (
-              <ResumeFieldDiff
+              <FieldDiffView
                 sectionKey={preview.sectionKey ?? ''}
                 before={preview.before}
                 after={preview.after}

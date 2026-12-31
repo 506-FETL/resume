@@ -65,6 +65,15 @@ export function toReleaseSummary(value: unknown): ResumeShareReleaseSummary {
   }
 }
 
+export function hasShareSettings(row: Record<string, unknown>) {
+  return (
+    typeof row.show_phone === 'boolean' &&
+    typeof row.show_email === 'boolean' &&
+    typeof row.allow_comments === 'boolean' &&
+    typeof row.has_password === 'boolean'
+  )
+}
+
 export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   const {
     current_release_id,
@@ -86,6 +95,8 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   )
     throw new Error('无法核实分享设置的修订，请刷新后重试')
 
+  if (!hasShareSettings(row)) throw new Error('分享设置返回不完整')
+
   const currentRelease = toReleaseSummary(current_release)
 
   const currentVersion = (
@@ -98,7 +109,8 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   if (
     !currentVersion ||
     !Number.isSafeInteger(version_id) ||
-    currentVersion.id !== version_id
+    currentVersion.id !== version_id ||
+    !Number.isSafeInteger(currentVersion.document_revision)
   ) {
     throw new Error('分享链接缺少有效版本')
   }
@@ -109,11 +121,11 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
     currentReleaseId: current_release_id,
     currentRelease,
     versionId: version_id,
-    documentRevision: Number(currentVersion.document_revision ?? 1),
+    documentRevision: currentVersion.document_revision,
     allowComments: allow_comments,
     purpose: purpose ?? null,
-    showPhone: show_phone !== false,
-    showEmail: show_email !== false,
+    showPhone: show_phone,
+    showEmail: show_email,
     archivedAt: archived_at ?? null,
     source: currentRelease.source,
   } as ResumeShareRecord
@@ -132,5 +144,7 @@ export async function listResumeShares(
 
   if (error) throw error
 
-  return (data ?? []).map(toRecord)
+  if (!Array.isArray(data)) throw new Error('分享列表返回格式异常')
+
+  return data.map(toRecord)
 }

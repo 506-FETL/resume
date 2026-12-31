@@ -11,13 +11,14 @@ import {
   oldSnapshot,
   switchAccount,
 } from './records'
+import { snapshotQuery } from '@/modules/template/application/history-snapshot'
 import { useHistoryData } from '../store'
 import { DEFAULT_VERSION_FILTER as all } from '../filter'
 import { createMetadataDraft } from '../utils/metadata'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
 import { jobSummaryQuery } from '../store/options'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { snapshotQuery, timelineQuery, preloadHistory } from '../store/queries'
+import { timelineQuery, preloadHistory } from '../store/queries'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { resumeChanges } from '@/modules/resume/application/changes'
 
@@ -104,7 +105,11 @@ test('同一关键词合并请求，版本正文按账号和版本隔离，读�
 test('未确认版本保存后重试，沿用同一操作号且不重复创建', async () => {
   const result = await open()
 
-  db.create.mockRejectedValueOnce(Error('断网'))
+  db.create.mockRejectedValueOnce(Error('断网')).mockResolvedValueOnce({
+    ...version(4),
+    snapshot: result.current.currentResume?.snapshot,
+    replayed: true,
+  })
 
   await act(async () => {
     await result.current.saveCurrentVersion(draft())
@@ -117,6 +122,8 @@ test('未确认版本保存后重试，沿用同一操作号且不重复创建',
   const ids = db.create.mock.calls.map(([input]) => input.operation_id)
 
   expect(ids).toEqual([expect.any(String), ids[0]])
+  expect(client.getQueryData(snapshot(4).queryKey)).toBeUndefined()
+  expect(await client.fetchQuery(snapshot(4))).toEqual(oldSnapshot)
 })
 
 test('同一份正文不重复保存，切号后不再提交旧简历', async () => {

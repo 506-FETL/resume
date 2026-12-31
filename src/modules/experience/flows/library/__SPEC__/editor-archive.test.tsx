@@ -16,10 +16,11 @@ const { state, save, toast } = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast }))
 
 vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: Object.assign(
-    (select: (s: object) => unknown) => select(state),
-    { getState: () => state },
-  ),
+  invalidateExperience: state.invalidate,
+}))
+
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: state.ownerId }) },
 }))
 
 vi.mock('@/modules/experience/flows/upload/persist', () => ({
@@ -96,7 +97,9 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求，�
   await click('保存')
   await screen.findByText('保存结果尚未确认')
   expect(name).toBeEnabled()
-  await click('重试保存')
+  fireEvent.change(name, { target: { value: '项目复盘修改' } })
+  fireEvent.change(name, { target: { value: '项目复盘' } })
+  await click('保存')
   await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
 
   expect(save.mock.calls[1][0]).toMatchObject({
@@ -155,6 +158,11 @@ test('粘贴资料保存结果不明时按原操作重试，成功后清空已�
   })
 
   await click('保存')
+
+  fireEvent.change(screen.getByLabelText('资料名称（选填）'), {
+    target: { value: '项目复盘' },
+  })
+
   await click('重试保存')
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
 
@@ -165,6 +173,7 @@ test('粘贴资料保存结果不明时按原操作重试，成功后清空已�
   expect(save.mock.calls[1][0]).toMatchObject({
     operationId: save.mock.calls[0][0].operationId,
     target: 'create',
+    name: '项目复盘',
     text: '资料内容一',
   })
 

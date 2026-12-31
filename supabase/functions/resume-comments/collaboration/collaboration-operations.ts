@@ -48,7 +48,6 @@ export async function handleCollaborationSessionOperation({
       {
         ...sessionArgs,
         p_scope_id: scopeId,
-        p_protocol_version: 2,
         p_owner_user_id: userId,
         p_default_role: 'editor',
         p_expires_at: requestedExpiresAt,
@@ -57,7 +56,11 @@ export async function handleCollaborationSessionOperation({
 
     if (error) return throwCollaborationRpcError(error)
 
-    return { sessionId, resumeId, expiresAt: data.expiresAt }
+    return {
+      sessionId,
+      resumeId,
+      expiresInMs: Date.parse(data.expiresAt) - Date.now(),
+    }
   }
 
   if (op === 'leave_collaboration_session' && !body.memberLeaseId) {
@@ -85,7 +88,6 @@ export async function handleCollaborationSessionOperation({
   const { data, error } = await admin.rpc(rpc, {
     ...sessionArgs,
     p_user_id: userId,
-    p_protocol_version: 2,
     p_member_lease_id: memberLeaseId,
   })
 
@@ -117,7 +119,7 @@ export async function handleCollaborationSessionOperation({
     role,
     versionId,
     resumeId,
-    expiresAt,
+    expiresInMs: Date.parse(expiresAt) - Date.now(),
     bootstrap,
   }
 }

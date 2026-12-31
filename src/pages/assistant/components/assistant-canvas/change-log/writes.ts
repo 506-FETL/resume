@@ -3,7 +3,7 @@ import {
   replayRecordedEdits,
   type RecordedEdit,
 } from '@/modules/assistant/application/run/change-history'
-import { writeField } from '@/modules/assistant/flows/tools/document-actions'
+import { applyResumeFieldToDocument } from '@/modules/resume/store'
 import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
 import useUserStore from '@/modules/identity/store'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
@@ -37,7 +37,7 @@ export function replayChanges(
           message.conversationId === conversationId,
       )
     },
-    apply: writeField,
+    apply: applyResumeFieldToDocument,
     recordEvidence: (id, key, next, expected) =>
       recordAppliedAiEvidence(id, ownerId, key, next, expected),
     async save(message) {

@@ -1,4 +1,6 @@
 import { it, expect } from 'vitest'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { jobDetailKey } from '../../application/queries/job-query'
 import {
   db,
   notify,
@@ -58,6 +60,11 @@ it('描述延后读取，失败后可重试，必须核对绑定简历', async (
 })
 
 it('用一条岗位更新完成绑定并读回简历名称，不依赖已下线的字段 RPC', async () => {
+  const key = jobDetailKey('owner', id)
+  const other = jobDetailKey('owner', 'other')
+
+  client.setQueryData(key, { resume_id: null })
+  client.setQueryData(other, { resume_id: 'other-resume' })
   result(job)
 
   expect(await bindJobResume(id, id, null)).toMatchObject({
@@ -73,6 +80,9 @@ it('用一条岗位更新完成绑定并读回简历名称，不依赖已下线�
   expect(db.is).toHaveBeenCalledWith('resume_id', null)
   expect(db.rpc).not.toHaveBeenCalled()
   expect(notify).toHaveBeenCalledWith('owner')
+  expect(client.getQueryData(key)).toBeUndefined()
+  expect(client.getQueryData(other)).toEqual({ resume_id: 'other-resume' })
+  client.clear()
 })
 
 it('原绑定已变化时拒绝覆盖，不发第二次查询或变更通知', async () => {

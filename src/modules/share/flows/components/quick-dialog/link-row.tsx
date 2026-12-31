@@ -1,5 +1,5 @@
 import { hasShareExpired } from '@/modules/share/domain/status'
-import { toggleError } from '@/modules/share/contracts/publication'
+import { toggleShareLink } from '@/modules/share/flows/toggle-link'
 import type { Ref } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import {
@@ -40,7 +40,6 @@ interface LinkRowProps {
 
 export function LinkRow({ ref, share, busy }: LinkRowProps) {
   const {
-    setActive,
     openVersionDialog,
     openSettingsDialog,
     openArchiveDialog,
@@ -68,15 +67,6 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
       resetTimerRef.current = setTimeout(() => setCopied(false), 1500)
     } catch {
       toast.error('复制失败，请手动复制链接')
-    }
-  }
-
-  const handleToggleActive = async (isActive: boolean) => {
-    try {
-      await setActive(share, isActive)
-      toast.success(isActive ? '链接已启用' : '链接已关闭')
-    } catch (error) {
-      toast.error(toggleError(error))
     }
   }
 
@@ -122,7 +112,7 @@ export function LinkRow({ ref, share, busy }: LinkRowProps) {
             checked={share.is_active}
             disabled={busy || Boolean(share.archivedAt)}
             aria-busy={busy}
-            onCheckedChange={handleToggleActive}
+            onCheckedChange={() => toggleShareLink(share)}
             aria-label={`启用或关闭${share.label || '分享链接'}`}
           />
         </div>

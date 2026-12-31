@@ -14,34 +14,30 @@ import { getErrorMessage } from '@/utils/error'
 export function useResumeLoaderCleanup() {
   // 先发起服务端 leave/revoke，再销毁本地文档，避免卸载时留下幽灵成员。
   useEffect(() => {
-    const flushEdits = () => {
+    const flushEdits = (event?: BeforeUnloadEvent) => {
       flushRichTextMirror()
 
       const state = useResumeStore.getState()
 
-      if (state.pendingChanges) state.manualSync()
+      if (!state.pendingChanges) return
+      if (event) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+
+      state.manualSync()
     }
 
     const saveOnHide = () => {
       if (document.visibilityState === 'hidden') flushEdits()
     }
 
-    const protectEdits = (event: BeforeUnloadEvent) => {
-      flushRichTextMirror()
-
-      if (!useResumeStore.getState().pendingChanges) return
-
-      event.preventDefault()
-      event.returnValue = ''
-      flushEdits()
-    }
-
     document.addEventListener('visibilitychange', saveOnHide)
-    window.addEventListener('beforeunload', protectEdits)
+    window.addEventListener('beforeunload', flushEdits)
 
     return () => {
       document.removeEventListener('visibilitychange', saveOnHide)
-      window.removeEventListener('beforeunload', protectEdits)
+      window.removeEventListener('beforeunload', flushEdits)
       useResumeConfigStore.getState().discardSpacingPreview()
 
       useCollaborationStore

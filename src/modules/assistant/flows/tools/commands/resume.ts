@@ -1,7 +1,7 @@
 import isEqual from 'es-toolkit/compat/isEqual'
 import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
 import { accountIdentity } from '@/modules/identity/store/account'
-import { writeField } from '../document-actions'
+import { applyResumeFieldToDocument } from '@/modules/resume/store'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import {
   getAccessibleResumeById,
@@ -9,10 +9,13 @@ import {
   listAccessibleResumes,
 } from '@/modules/resume/flows/access'
 import { parseAssistantSection } from '@/modules/resume/contracts/schema/assistant-section'
-import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
+import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
+import {
+  FORM_DATA_KEYS,
+  SECTION_LABELS,
+} from '@/modules/resume/contracts/fields'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
-import { SECTION_LABELS } from './section-labels'
 
 registerTool({
   name: 'list_resumes',
@@ -61,7 +64,13 @@ registerTool({
   policy: { scope: 'account', confirmation: 'none' },
   execute: async (args) => {
     try {
-      return await getAccessibleResumeById(String(args.resumeId))
+      const resume = await getAccessibleResumeById(String(args.resumeId))
+
+      // 旧简历可能没有条目编号。与写入时使用同一套编号和顺序。
+      for (const key of FORM_DATA_KEYS)
+        if (resume[key]) resume[key] = normalizeResumeSection(key, resume[key])
+
+      return resume
     } catch (error) {
       return {
         error: error instanceof Error ? error.message : '读取简历内容失败',
@@ -120,13 +129,15 @@ registerTool({
       }
     }
 
-    const before = current[sectionKey]
-
-    const parsed = parseAssistantSection(sectionKey, args.value, before)
+    const parsed = parseAssistantSection(
+      sectionKey,
+      args.value,
+      current[sectionKey],
+    )
 
     if ('error' in parsed) return parsed
 
-    const after = parsed.data
+    const { before, data: after } = parsed
 
     if (isEqual(before, after))
       return { ok: true, resumeId: currentId, message: '内容未变化' }
@@ -137,13 +148,13 @@ registerTool({
         toolName: 'update_current_resume_field',
         preview: {
           kind: 'resume-field',
-          title: `修改【${SECTION_LABELS[sectionKey] ?? sectionKey}】`,
+          title: `修改【${SECTION_LABELS[sectionKey]}】`,
           sectionKey,
           before,
           after,
         },
         apply: async () => {
-          await writeField(currentId, sectionKey, {
+          await applyResumeFieldToDocument(currentId, sectionKey, {
             expected: before,
             next: after,
           })

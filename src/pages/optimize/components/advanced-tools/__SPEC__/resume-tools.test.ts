@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { createElement } from 'react'
 import { expect, test } from 'vitest'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import { normalizeJobDescriptionComparisonResult } from '../job-description/utils'
 import { buildAtsPreview } from '../ats-preview/utils'
-import { getResumeSections } from '../analysis-rules/resume'
-import { findEvidence } from '../analysis-rules/matches'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { HighlightedLine } from '../job-description/comparison/local-comparison'
 import {
   comparisonSections,
   jobTerms,
@@ -52,22 +53,23 @@ test('纯文本还原段落，保留邮件大小写，排除隐藏的经历和�
 })
 
 test('按原文核对词边界，忽略大小写，支持带符号的技能', () => {
-  const sections = getResumeSections(resume)
-
   expect(jobTerms('熟悉 React、react 和 C++，有性能优化经验')).toEqual([
     'React',
     'C++',
     '性能优化',
   ])
 
-  expect(findEvidence(sections, 'Java')).toHaveLength(0)
-  expect(findEvidence(sections, 'C')).toHaveLength(0)
-  expect(findEvidence(sections, 'C++')).toHaveLength(1)
+  const text = comparisonSections(resume).work_experience.join('\n')
 
-  expect(findEvidence(sections, 'REACT')[0]).toMatchObject({
-    label: '工作经历',
-    text: '完成 React & C++ 对接。',
-  })
+  const highlight = (term: string) =>
+    renderToStaticMarkup(
+      createElement(HighlightedLine, { text, terms: [term] }),
+    )
+
+  expect(highlight('Java')).not.toContain('<mark')
+  expect(highlight('C')).not.toContain('<mark')
+  expect(highlight('C++')).toContain('>C++</mark>')
+  expect(highlight('REACT')).toContain('>React</mark>')
 })
 
 test('意向优先于经历，内容变化使上次比对过期', () => {

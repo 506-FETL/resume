@@ -22,7 +22,6 @@ const api = vi.hoisted(() => ({
   save: vi.fn(),
   evidence: vi.fn(),
   open: vi.fn(),
-  invalidate: vi.fn(),
 }))
 
 vi.mock('@/modules/template/adapters/source', () => ({
@@ -60,10 +59,6 @@ vi.mock('@/modules/resume/creation/template/prepare', () => ({
 vi.mock('@/modules/optimization/adapters/evidence-service', () => ({
   collectSectionEvidence: () => [],
   recordPreparationEvidence: api.evidence,
-}))
-
-vi.mock('@/modules/resume/library/store', () => ({
-  default: { getState: () => ({ invalidateLibrary: api.invalidate }) },
 }))
 
 vi.mock('../../example-preview', () => ({ default: () => null }))
@@ -227,6 +222,7 @@ test('名称和描述只在当前表单编辑，失败可重试，成功后打�
   await screen.findByText('网络中断')
   expect(name).toHaveValue('开发简历')
   expect(api.open).not.toHaveBeenCalled()
+  expect(screen.getByTestId('route').textContent).toBe('/')
   fireEvent.click(button('创建简历'))
   await waitFor(() => expect(api.open).toHaveBeenCalledOnce())
 
@@ -239,6 +235,11 @@ test('名称和描述只在当前表单编辑，失败可重试，成功后打�
   })
 
   expect(api.save.mock.calls[1][0].operationId).toBe(first.operationId)
-  expect(api.invalidate).toHaveBeenCalledExactlyOnceWith('on-next-visit')
+  expect(api.open).toHaveBeenCalledWith(first.operationId)
+
+  expect(screen.getByTestId('route').textContent).toBe(
+    '/resume/editor?prepare=1',
+  )
+
   expect(api.evidence).toHaveBeenCalledOnce()
 })

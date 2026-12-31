@@ -106,6 +106,14 @@ test('单项读取失败不伪造空结果，不影响其他区域', async () =>
   await expect(readResumeOverview('owner')).rejects.toThrow(/数量/)
   api.cloud.mockResolvedValue({ error: Error('offline') })
   await expect(readResumeOverview('owner')).rejects.toThrow('offline')
+
+  api.cloud.mockResolvedValue({ count: 1, data: null })
+  api.rpc.mockResolvedValue({ data: null })
+
+  expect((await buildUserContext()).data).toMatchObject({
+    jobs: { unavailable: true },
+    resumes: { unavailable: true },
+  })
 })
 
 test('未登录只统计本地简历', async () => {

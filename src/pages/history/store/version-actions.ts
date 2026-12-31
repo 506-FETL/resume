@@ -1,6 +1,10 @@
+import { snapshotQuery } from '@/modules/template/application/history-snapshot'
 import { useRef, useState } from 'react'
 import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
-import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
+import type {
+  ResumeHistoryVersionListItem,
+  ResumeSnapshot,
+} from '@/modules/resume/contracts/history'
 import type {
   RestoreSelection,
   RestoreStrategy,
@@ -14,7 +18,6 @@ import {
   updateResumeHistoryVersion,
 } from '@/modules/resume/adapters/history/commands'
 import { restoreResumeHistoryVersion } from '@/modules/template/application/resume-history'
-import type { ResumeHistoryVersionRecord } from '@/modules/resume/contracts/history'
 import { toast } from 'sonner'
 import {
   normalizeHistoryVersion,
@@ -24,7 +27,7 @@ import {
 } from '../utils'
 import { buildHistoryResumeOption } from '../utils/versions'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { currentQuery, snapshotQuery } from './queries'
+import { currentQuery } from './queries'
 
 export function useVersionActions(
   owner: string,
@@ -49,7 +52,9 @@ export function useVersionActions(
       throw new Error('登录账号已变化，请重新选择简历')
   }
 
-  function cacheVersion(created: ResumeHistoryVersionRecord) {
+  function cacheVersion(
+    created: ResumeHistoryVersionListItem & { snapshot: ResumeSnapshot },
+  ) {
     const { snapshot, ...row } = created
 
     client.setQueryData(
@@ -143,9 +148,16 @@ export function useVersionActions(
         if (replayed) {
           toast.info('此前已保存该版本，正在刷新历史记录')
           await client.invalidateQueries(current)
-        } else toast.success('当前版本已保存')
 
-        return cacheVersion(normalizeHistoryVersion(saved))
+          return normalizeHistoryVersionListItem(saved)
+        }
+
+        toast.success('当前版本已保存')
+
+        return cacheVersion({
+          ...normalizeHistoryVersionListItem(saved),
+          snapshot: resume.snapshot,
+        })
       }),
     updateVersionMetadata: (
       original: ResumeHistoryVersionListItem,
@@ -230,6 +242,7 @@ export function useVersionActions(
       submit(target.id, async () => {
         await deleteResumeHistoryVersion({
           ownerId: owner,
+          resumeId,
           versionId: target.id,
         })
 

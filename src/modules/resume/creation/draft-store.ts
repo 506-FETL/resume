@@ -1,3 +1,4 @@
+import { debounce } from 'es-toolkit/function'
 import { backgroundFailure } from '@/lib/diagnostics'
 import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
 import type { CreationStep } from './types'
@@ -19,6 +20,21 @@ interface CreationDraftState {
   discard: () => Promise<void>
 }
 
+const saveSoon = debounce(() => {
+  useCreationDraftStore.getState().persist().catch(backgroundFailure.save)
+}, 250)
+
+export const flushDraft = saveSoon.flush
+
+function editDraft(before: ImportDraft, patch: Partial<ImportDraft>) {
+  return {
+    ...before,
+    operationId: undefined,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
 export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
   step: 'choose',
   setStep: (step) => set({ step }),
@@ -30,6 +46,8 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
   saving: false,
   async load(scope) {
     if (get().scope === scope && get().ready) return
+
+    flushDraft()
 
     set({
       scope,
@@ -50,21 +68,21 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
     }
   },
   patch(patch) {
-    get().persist(patch).catch(backgroundFailure.save)
+    const { ready, draft } = get()
+
+    if (!ready) return
+
+    set({ draft: editDraft(draft, patch), saving: true })
+    saveSoon()
   },
   async persist(patch) {
     const { scope, ready, draft: before } = get()
 
     if (!scope || !ready) throw new Error('草稿尚未读取成功')
 
-    const draft = patch
-      ? {
-          ...before,
-          operationId: undefined,
-          ...patch,
-          updatedAt: new Date().toISOString(),
-        }
-      : before
+    saveSoon.cancel()
+
+    const draft = patch ? editDraft(before, patch) : before
 
     set({ draft, saving: true })
 
@@ -86,6 +104,8 @@ export const useCreationDraftStore = create<CreationDraftState>((set, get) => ({
     const { scope, ready } = get()
 
     if (!scope || !ready) throw new Error('草稿尚未读取成功')
+
+    saveSoon.cancel()
 
     try {
       await saveImportDraft(scope, null)

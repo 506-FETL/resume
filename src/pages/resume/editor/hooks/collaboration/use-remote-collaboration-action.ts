@@ -4,7 +4,6 @@ import type { UIActionBroadcastPayload } from '@/modules/collaboration/contracts
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useCallback, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
-import useResumeConfigStore from '@/modules/resume/store/config'
 import useResumeStore from '@/modules/resume/store/form'
 
 interface UseRemoteCollaborationActionOptions {
@@ -12,7 +11,6 @@ interface UseRemoteCollaborationActionOptions {
   isApplyingRemote: RefObject<boolean>
   setDrawerOpen: (open: boolean) => void
   updateActiveTabId: (id: ORDERType) => void
-  suppressScrollSync: (durationMs?: number) => void
   animateRemoteScrollTo: (target: ScrollTarget, position: number) => void
 }
 
@@ -21,10 +19,8 @@ export function useRemoteCollaborationAction({
   isApplyingRemote,
   setDrawerOpen,
   updateActiveTabId,
-  suppressScrollSync,
   animateRemoteScrollTo,
 }: UseRemoteCollaborationActionOptions) {
-  const replaceConfig = useResumeConfigStore((state) => state.replaceConfig)
   const releaseApplyingFrameRef = useRef<number | null>(null)
 
   const handleRemoteAction = useCallback(
@@ -60,26 +56,7 @@ export function useRemoteCollaborationAction({
 
           break
 
-        case 'config-spacing':
-          replaceConfig({ spacing: payload.action.data })
-          break
-
-        case 'config-font':
-          replaceConfig({ font: payload.action.data })
-          break
-
-        case 'config-theme':
-          replaceConfig({ theme: payload.action.data })
-
-          toast.info(`${payload.userName} 更改了主题`, {
-            duration: 1500,
-            position: 'bottom-left',
-          })
-
-          break
-
         case 'scroll':
-          suppressScrollSync()
           animateRemoteScrollTo(payload.action.target, payload.action.position)
           break
       }
@@ -97,9 +74,7 @@ export function useRemoteCollaborationAction({
       animateRemoteScrollTo,
       followMode,
       isApplyingRemote,
-      replaceConfig,
       setDrawerOpen,
-      suppressScrollSync,
       updateActiveTabId,
     ],
   )

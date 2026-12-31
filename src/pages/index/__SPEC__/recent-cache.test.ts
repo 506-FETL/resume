@@ -196,6 +196,10 @@ test.each(['denied', 'unavailable'])(
     expect(result.current.cloudState.items).toEqual([card])
     await waitFor(() => expect(result.current.cloudState.error).toBeTruthy())
 
+    expect(
+      client.getQueryState(['dashboard-resumes', 'cloud', owner])?.status,
+    ).toBe('error')
+
     expect(result.current.cloudState.items).toEqual(
       reason === 'denied' ? [] : [card],
     )
@@ -207,6 +211,33 @@ test.each(['denied', 'unavailable'])(
     expect(result.current.cloudState.items).toEqual([card])
   },
 )
+
+test('已加载后失去权限，离线重试也不显示旧摘要或旧总数', async () => {
+  setUser(user())
+
+  const { result } = renderHook(useDashboard)
+
+  await waitFor(() => expect(result.current.cloudState.total).toBe(1))
+
+  api
+    .mockRejectedValueOnce(new WorkspaceReadError('denied', null))
+    .mockRejectedValueOnce(Error('离线'))
+
+  for (let i = 0; i < 2; i++) {
+    await act(async () => {
+      await result.current.retrySource('cloud')
+    })
+
+    await waitFor(() =>
+      expect(result.current.cloudState).toMatchObject({
+        items: [],
+        total: 0,
+        hasLoaded: false,
+        error: '云端简历加载失败',
+      }),
+    )
+  }
+})
 
 test('保存后正在展示的工作台刷新标题，临时存储不可用也不阻塞列表', async () => {
   setUser(user())

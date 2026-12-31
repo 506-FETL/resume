@@ -1,5 +1,5 @@
-import './draft-storage'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { save } from './draft-storage'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { hasResumeContent } from '@/modules/import/application/mapping-service'
 import { useCreationDraftStore } from '../draft-store'
 import {
@@ -14,6 +14,32 @@ describe('创建简历的入口和草稿', () => {
   beforeEach(async () => {
     await state().load('guest')
     await state().discard()
+  })
+
+  it('连续输入立即回显，只写最后一笔，放弃后不会重新写回草稿', async () => {
+    vi.useFakeTimers()
+
+    try {
+      save.mockClear()
+      state().patch({ sourceText: '张' })
+      state().patch({ sourceText: '张三' })
+      expect(state().draft.sourceText).toBe('张三')
+      expect(save).not.toHaveBeenCalled()
+      await vi.runAllTimersAsync()
+
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        'guest',
+        expect.objectContaining({ sourceText: '张三' }),
+      )
+
+      state().patch({ sourceText: '待放弃' })
+      await state().discard()
+      await vi.runAllTimersAsync()
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(save).toHaveBeenLastCalledWith('guest', null)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('空白简历无示例内容，继续创建仍进入模板选择', () => {

@@ -43,7 +43,6 @@ export interface AgentDependencies {
 
 export interface AgentPorts {
   createId(): string
-  now(): number
   transport: import('./transport').AgentTransport
   skillLoaders: Parameters<typeof createSkillRuntime>[0]['loaders']
   fileTurn: (conversationId: string) => ExperienceFileTurn

@@ -1,61 +1,54 @@
-import { useEffect, useRef, useState } from 'react'
-import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { listRelationOptions } from '@/modules/resume/adapters/supabase/catalog/relations'
-
-type ResumeOption = { resume_id: string; display_name: string | null }
+import { resumeOptionPages } from '@/modules/resume/flows/options/pages'
 
 export function useResumeOptions(open: boolean, ownerId: string | null) {
-  const [request, setRequest] = useState({ offset: 0 })
-  const loadedRequestRef = useRef<typeof request | null>(null)
-  const [options, setOptions] = useState<ResumeOption[]>([])
-  const [hasMore, setHasMore] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const queryKey = ['resume-options', resumeOptionPages, 'relations', ownerId]
 
-  useEffect(
-    () =>
-      subscribeResumeReadChanges(() => {
-        setRequest({ offset: 0 })
-      }),
-    [],
+  const query = useInfiniteQuery(
+    {
+      queryKey,
+      enabled: open && !!ownerId,
+      initialPageParam: 0,
+      queryFn: async ({ pageParam, signal }) => {
+        const { data, count, error } = await listRelationOptions(
+          ownerId!,
+          pageParam,
+          signal,
+        )
+
+        if (error) throw error
+        if (
+          !Array.isArray(data) ||
+          count === null ||
+          (!data.length && pageParam < count)
+        )
+          throw new Error('简历列表读取失败。')
+
+        const next = pageParam + data.length
+
+        return { data, next: next < count ? next : undefined }
+      },
+      getNextPageParam: (page) => page.next,
+    },
+    client,
   )
 
-  useEffect(() => {
-    if (!open || !ownerId || loadedRequestRef.current === request) return
+  async function loadMore() {
+    const { error } = await query.fetchNextPage()
 
-    const controller = new AbortController()
-    const { offset } = request
-
-    setError(null)
-
-    listRelationOptions(ownerId, offset, controller.signal).then(
-      ({ data, count, error: cause }) => {
-        if (controller.signal.aborted) return
-        if (offset > 0 && cause?.code === 'PGRST103') {
-          setRequest({ offset: 0 })
-
-          return
-        }
-        if (cause || count === null) {
-          setError('简历列表读取失败。')
-
-          return
-        }
-
-        loadedRequestRef.current = request
-        setOptions((previous) => (offset ? previous.concat(data) : data))
-        setHasMore(offset + data.length < count)
-      },
-    )
-
-    return () => controller.abort()
-  }, [open, ownerId, request])
+    // 末页被删空时，重新从首页读取可选简历。
+    if (error && 'code' in error && error.code === 'PGRST103')
+      await client.resetQueries({ queryKey })
+  }
 
   return {
-    options,
-    hasMore,
-    error,
-    loading: open && loadedRequestRef.current !== request && !error,
-    loadMore: () => setRequest({ offset: options.length }),
-    retry: () => setRequest({ ...request }),
+    options: query.data?.pages.flatMap((page) => page.data) ?? [],
+    hasMore: query.hasNextPage,
+    error: query.error ? '简历列表读取失败。' : null,
+    loading: query.isFetching,
+    loadMore,
+    retry: query.isFetchNextPageError ? loadMore : () => query.refetch(),
   }
 }

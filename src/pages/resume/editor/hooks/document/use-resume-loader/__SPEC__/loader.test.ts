@@ -19,11 +19,14 @@ const io = vi.hoisted(() => ({
   },
   config: {
     discardSpacingPreview: vi.fn(),
-    hydrateFromSnapshot: vi.fn(),
-    readLegacyLocalConfig: vi.fn(),
-    replaceConfig: vi.fn(),
   },
   session: {
+    resumeId: null as string | null,
+    sessionId: null as string | null,
+    role: null as 'host' | 'guest' | null,
+    isSharing: false,
+    self: { userId: 'owner' },
+    stopSharing: vi.fn(),
     joinSession: vi.fn(),
     abortPreparedGuestSession: vi.fn(),
     connectPreparedGuestSession: vi.fn(),
@@ -36,10 +39,11 @@ const io = vi.hoisted(() => ({
   },
   form: {
     currentResumeId: 'r',
+    pendingChanges: false,
     isInitialized: true,
-    docManager: { canPersist: () => true },
+    mode: 'online',
+    docManager: null as { canPersist: () => boolean } | null,
     loadResumeData: vi.fn(),
-    updateAppearanceConfig: vi.fn(),
   },
 }))
 
@@ -126,10 +130,15 @@ beforeEach(() => {
   io.auth.currentUser = { id: 'owner' }
   io.params = new URLSearchParams('resumeId=r')
 
-  io.form.loadResumeData.mockResolvedValue({
-    mode: 'online',
-    snapshot: { content: 'snapshot' },
-  })
+  io.form.currentResumeId = 'r'
+  io.form.pendingChanges = false
+  io.session.resumeId = null
+  io.session.sessionId = null
+  io.session.role = null
+  io.session.isSharing = false
+  io.form.mode = 'online'
+  io.form.docManager = { canPersist: () => true }
+  io.form.loadResumeData.mockResolvedValue(undefined)
 
   io.session.joinSession.mockImplementation(async (_params, hydrate) => {
     try {
@@ -143,26 +152,136 @@ beforeEach(() => {
   })
 })
 
-test('本人文档缺失云端样式时恢复旧配置，更新 URL 参数不重复读同一份文档', async () => {
-  const legacy = { font: { fontSize: 16 } }
+test.each(['online', 'offline'])(
+  '%s 本人文档更新 URL 参数时不重读或丢弃预览',
+  async (mode) => {
+    if (mode === 'offline') {
+      io.form.mode = mode
+      io.form.docManager = null
+      io.current.resumeId = 'local-r'
+      io.form.currentResumeId = 'local-r'
+      io.params.set('resumeId', 'local-r')
+    }
 
-  io.config.readLegacyLocalConfig.mockReturnValue(legacy)
+    const { rerender } = await ready()
 
+    expect(io.form.loadResumeData).toHaveBeenCalledWith(io.current.resumeId, {
+      preloadTemplate,
+      source: { kind: 'owner' },
+    })
+
+    io.params.set('tab', 'layout')
+    rerender()
+    expect(io.config.discardSpacingPreview).toHaveBeenCalledOnce()
+    expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+  },
+)
+
+test('主持开关复用当前文档，打开同一简历的新邀请仍需授权', async () => {
   const { rerender } = await ready()
 
-  expect(io.form.loadResumeData).toHaveBeenCalledWith('r', {
-    preloadTemplate,
-    source: { kind: 'owner' },
+  Object.assign(io.session, {
+    role: 'host',
+    isSharing: true,
+    sessionId: 'collab',
+    resumeId: 'r',
   })
 
-  expect(io.config.replaceConfig).toHaveBeenCalledWith(legacy)
-  expect(io.form.updateAppearanceConfig).toHaveBeenCalledWith(legacy)
-  io.params.set('tab', 'layout')
+  io.route = { kind: 'host-recovery', sessionId: 'collab', resumeId: 'r' }
   rerender()
+  io.session.isSharing = false
+  io.route = { kind: 'none' }
+  rerender()
+  expect(io.session.joinSession).not.toHaveBeenCalled()
   expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+  expect(io.config.discardSpacingPreview).toHaveBeenCalledOnce()
+
+  io.route = { ...invite, sessionId: 'other' }
+
+  io.session.joinSession.mockRejectedValueOnce(
+    new CollaborationOperationError('邀请已过期', { code: 'unauthorized' }),
+  )
+
+  rerender()
+
+  await waitFor(() =>
+    expect(io.navigate).toHaveBeenCalledWith('/resume', { replace: true }),
+  )
+
+  expect(io.session.joinSession).toHaveBeenCalledOnce()
+  expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+  expect(io.session.resumeHosting).not.toHaveBeenCalled()
 })
 
-test('访客用授权返回的正文恢复样式，准备完成后再连接，忽略个人配置', async () => {
+test.each(['host', 'guest'] as const)(
+  '%s 在同一编辑页切到另一份本人简历，打开成功后退出原协作',
+  async (role) => {
+    if (role === 'guest') io.route = invite
+
+    const { result, rerender } = await ready()
+
+    Object.assign(io.session, {
+      role,
+      sessionId: 's',
+      resumeId: 'r',
+      isSharing: true,
+    })
+
+    io.route = { kind: 'none' }
+    io.params = new URLSearchParams('resumeId=next')
+
+    io.form.loadResumeData.mockImplementationOnce(async () => {
+      expect(io.session.stopSharing).not.toHaveBeenCalled()
+      io.form.currentResumeId = 'next'
+    })
+
+    rerender()
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(io.form.currentResumeId).toBe('next')
+    expect(io.navigate).not.toHaveBeenCalled()
+
+    expect(io.session.stopSharing).toHaveBeenCalledExactlyOnceWith({
+      silent: true,
+      bestEffort: true,
+    })
+  },
+)
+
+test.each([true, false])(
+  '切稿失败不主动退出旧协作，原稿仍有待保存内容时留在原稿 %s',
+  async (pending) => {
+    const { result, rerender } = await ready()
+
+    Object.assign(io.session, {
+      role: 'host',
+      sessionId: 's',
+      resumeId: 'r',
+      isSharing: true,
+    })
+
+    io.route = { kind: 'host-recovery', resumeId: 'r', sessionId: 's' }
+    io.params.set('collabSession', 's')
+    rerender()
+    await act(async () => {})
+    expect(io.session.joinSession).not.toHaveBeenCalled()
+    expect(io.form.loadResumeData).toHaveBeenCalledOnce()
+    io.route = { kind: 'none' }
+    io.params = new URLSearchParams('resumeId=next')
+    io.form.pendingChanges = pending
+    io.form.loadResumeData.mockRejectedValueOnce(new Error('网络异常'))
+    rerender()
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(io.session.stopSharing).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledOnce()
+
+    expect(io.navigate).toHaveBeenCalledWith(
+      pending ? '?resumeId=r&collabSession=s' : '/resume',
+      { replace: true },
+    )
+  },
+)
+
+test('访客用授权返回的正文准备文档，准备完成后再连接', async () => {
   io.route = invite
   await ready()
 
@@ -186,11 +305,6 @@ test('访客用授权返回的正文恢复样式，准备完成后再连接，�
     },
   })
 
-  expect(io.config.hydrateFromSnapshot).toHaveBeenCalledWith({
-    content: 'snapshot',
-  })
-
-  expect(io.config.readLegacyLocalConfig).not.toHaveBeenCalled()
   expect(io.session.connectPreparedGuestSession).toHaveBeenCalledWith(prepared)
   expect(toast.info).toHaveBeenCalledOnce()
 })
@@ -334,16 +448,15 @@ test('无效链接回到列表，空目标不发请求', async () => {
   expect(io.form.loadResumeData).not.toHaveBeenCalled()
 })
 
-test('协作正文读取期间切换本人文档，迟到的结果仅释放原会话，不应用旧样式或重新连接', async () => {
+test('协作正文读取期间切换本人文档，迟到的结果仅释放原会话，不重新连接', async () => {
   io.route = invite
 
   let finish!: () => void
 
   io.form.loadResumeData.mockImplementationOnce(
     () =>
-      new Promise((resolve) => {
-        finish = () =>
-          resolve({ mode: 'online', snapshot: { content: '旧正文' } })
+      new Promise<void>((resolve) => {
+        finish = resolve
       }),
   )
 
@@ -355,7 +468,7 @@ test('协作正文读取期间切换本人文档，迟到的结果仅释放原�
   rerender()
 
   await waitFor(() => expect(result.current.loading).toBe(false))
-  expect(io.current.setCurrentResume).toHaveBeenCalledWith('next', 'default')
+  expect(io.current.setCurrentResume).toHaveBeenCalledWith('next')
 
   expect(io.form.loadResumeData).toHaveBeenLastCalledWith('next', {
     preloadTemplate,
@@ -366,10 +479,6 @@ test('协作正文读取期间切换本人文档，迟到的结果仅释放原�
 
   expect(io.session.abortPreparedGuestSession).toHaveBeenCalledWith(prepared)
   expect(io.session.connectPreparedGuestSession).not.toHaveBeenCalled()
-
-  expect(io.config.hydrateFromSnapshot).not.toHaveBeenCalledWith({
-    content: '旧正文',
-  })
 
   expect(io.navigate).not.toHaveBeenCalled()
   expect(toast.error).not.toHaveBeenCalled()

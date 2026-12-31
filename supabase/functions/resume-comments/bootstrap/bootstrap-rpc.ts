@@ -69,24 +69,22 @@ export async function resolveCommentAccessRpc(
 }
 
 export async function assertResolvedSharePasswordGeneration({
-  input,
+  passwordGeneration,
   sharePasswordHash,
   tokenSecret,
 }: {
-  input: BootstrapRpcInput
+  passwordGeneration: string | null
   sharePasswordHash: string | null
-  tokenSecret: string | null
+  tokenSecret: string
 }) {
-  if (input.p_access_kind !== 'share') return
-  if (!tokenSecret || input.p_password_generation === null)
-    return bootstrapProtocolError('invalid_share_password_context')
+  if (passwordGeneration === null) return
 
   const currentGeneration = await derivePasswordGeneration(
     sharePasswordHash,
     tokenSecret,
   )
 
-  if (!timingSafeStringEqual(currentGeneration, input.p_password_generation)) {
+  if (!timingSafeStringEqual(currentGeneration, passwordGeneration)) {
     throw new CommentApiError(
       'share_unavailable',
       '分享访问状态已变化，请重新验证',

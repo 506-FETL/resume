@@ -79,7 +79,7 @@ beforeEach(() => {
   invoke.mockImplementation(async (_name, { body }) =>
     ok({
       ...body,
-      expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
+      expiresInMs: 8 * 3600_000,
       revoked: true,
       role: 'editor',
       accessToken: 'lease',

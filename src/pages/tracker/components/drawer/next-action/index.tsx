@@ -37,10 +37,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const [saving, setSaving] = useState(false)
   const [dateOpen, setDateOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const dateTriggerRef = useRef<HTMLButtonElement>(null)
-  const dateContentRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const inputId = useId()
   const reduce = useReducedMotion()
@@ -58,28 +54,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const badgeLabel = saving ? '保存中' : isDirty ? '未保存' : badge?.label
 
   const handleOpenChange = (value: boolean) => {
-    if (
-      !value &&
-      (contentRef.current?.contains(document.activeElement) ||
-        dateContentRef.current?.contains(document.activeElement))
-    )
-      triggerRef.current?.focus({ preventScroll: true })
-
     setOpen(value)
 
     if (!value) setDateOpen(false)
   }
 
-  const handleDateOpenChange = (value: boolean) => {
-    if (!value && dateContentRef.current?.contains(document.activeElement))
-      dateTriggerRef.current?.focus({ preventScroll: true })
-
-    setDateOpen(value)
-  }
-
   const chooseDate = (value: string | null) => {
     setDraft({ action, date: value })
-    handleDateOpenChange(false)
+    setDateOpen(false)
   }
 
   const handleSave = async () => {
@@ -131,7 +113,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
-            ref={triggerRef}
             variant='outline'
             size='sm'
             aria-label='编辑跟进安排'
@@ -168,7 +149,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          ref={contentRef}
           align='start'
           sideOffset={8}
           collisionPadding={16}
@@ -220,10 +200,9 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               }}
             />
           </div>
-          <Popover open={dateOpen} onOpenChange={handleDateOpenChange}>
+          <Popover open={dateOpen} onOpenChange={setDateOpen}>
             <PopoverTrigger asChild>
               <Button
-                ref={dateTriggerRef}
                 variant='outline'
                 className='w-full justify-start font-normal shadow-none'
                 aria-label={`跟进日期：${date || '未设置'}`}
@@ -236,7 +215,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              ref={dateContentRef}
               align='start'
               collisionPadding={16}
               aria-label='选择跟进日期'

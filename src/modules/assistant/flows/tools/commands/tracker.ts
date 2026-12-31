@@ -123,13 +123,6 @@ registerTool({
   execute: async (args, context) => {
     const jobId = String(args.jobId)
 
-    if (
-      !args.patch ||
-      typeof args.patch !== 'object' ||
-      Array.isArray(args.patch)
-    )
-      return { error: '请提供要更新的职位字段' }
-
     const parsed = jobUpdate.safeParse(args.patch)
 
     if (!parsed.success || !Object.keys(parsed.data).length)
@@ -285,9 +278,11 @@ registerTool({
       contacts: [],
     }
 
+    const id = crypto.randomUUID()
+
     return requestConfirm(
       {
-        id: crypto.randomUUID(),
+        id,
         toolName: 'create_job',
         preview: {
           kind: 'job-create',
@@ -297,7 +292,7 @@ registerTool({
             : title,
         },
         apply: async () => {
-          const created = await jobsPort.create(input)
+          const created = await jobsPort.create(input, id)
 
           // 新增：before 为空，after 为新职位内容，统一走红绿 diff（整体新增为绿色）
           const after = Object.entries(created)

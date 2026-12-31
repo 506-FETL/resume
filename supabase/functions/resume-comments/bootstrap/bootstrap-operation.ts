@@ -28,7 +28,7 @@ export async function handleBootstrapScope({
   anonymousPepper: string
   json: (body: unknown, status?: number) => Response
 }): Promise<Response> {
-  const { rpcInput, shareTokenSecret } = await buildBootstrapInput({
+  const { rpcInput, passwordGeneration } = await buildBootstrapInput({
     userId,
     body,
     tokenSecret,
@@ -39,9 +39,9 @@ export async function handleBootstrapScope({
     const result = await bootstrapResumeComments(admin, input)
 
     await assertResolvedSharePasswordGeneration({
-      input,
+      passwordGeneration,
       sharePasswordHash: result.access.sharePasswordHash,
-      tokenSecret: shareTokenSecret,
+      tokenSecret,
     })
 
     return result

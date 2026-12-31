@@ -30,7 +30,7 @@ import useTrackerStore from '../../../store'
 import WorkflowDateField from '../workflow-date-field'
 
 export function SubmissionForm(props: SubmissionFormProps) {
-  const { opener, fallbackFocus, ...form } = props
+  const { opener, fallbackFocus, onClose, ...form } = props
   const { correctingRecord } = form
 
   const {
@@ -74,6 +74,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
         style={{ animationDuration: `${reduce ? 0 : DURATION.base}s` }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          onClose()
 
           const target = opener?.isConnected
             ? opener

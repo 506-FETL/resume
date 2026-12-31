@@ -26,7 +26,7 @@ import type {
   ExperienceSourceReference,
   ExperienceSource,
 } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { downloadExperienceOriginal } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 import { RenameSourceDialog } from '../rename-dialog'
 import { DeleteSourceDialog } from '../delete-dialog'
@@ -85,9 +85,7 @@ export function SourceActions({
   }
 
   async function download() {
-    const blob = await useExperienceSourcesStore
-      .getState()
-      .original(sourceId, detail.version.id)
+    const blob = await downloadExperienceOriginal(sourceId, detail.version.id)
 
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')

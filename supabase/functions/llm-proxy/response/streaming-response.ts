@@ -1,7 +1,7 @@
 import type { DeliveryContext, StreamUsage } from '../protocol/types.ts'
 import { streamFailureDeliveryState } from '../core.ts'
 import { OPERATION } from '../protocol/constants.ts'
-import { nextEventBoundary, inspectSseEvent } from './events.ts'
+import { deliveryState, nextEventBoundary, inspectSseEvent } from './events.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
 
 export function createStreamingResponse({
@@ -16,10 +16,11 @@ export function createStreamingResponse({
 }): Response {
   const { release, settle } = ledger
   const reader = body.getReader()
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
   const encoder = new TextEncoder()
   let buffer = ''
   let deliveryStarted = false
+  let hasAnswer = false
   let ledgerFinalized = false
   let upstreamRequestId: string | null = null
   let finishReason: string | null = null
@@ -138,7 +139,7 @@ export function createStreamingResponse({
             }
 
             if (inspected.done) {
-              if (!deliveryStarted || !finishReason) {
+              if (!hasAnswer || !finishReason) {
                 await failStream(
                   deliveryStarted
                     ? 'upstream_stream_failed'
@@ -152,7 +153,7 @@ export function createStreamingResponse({
               controller.close()
 
               scheduleBackground(
-                finishLedger('completed'),
+                finishLedger(deliveryState(finishReason)),
                 'quota_finalization_failed',
               )
 
@@ -162,7 +163,8 @@ export function createStreamingResponse({
             }
 
             controller.enqueue(encoder.encode(rawEvent))
-            deliveryStarted ||= inspected.meaningful
+            hasAnswer ||= inspected.hasAnswer
+            deliveryStarted ||= hasAnswer || inspected.hasReasoning
             boundary = nextEventBoundary(buffer)
           }
         }

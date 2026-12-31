@@ -9,7 +9,6 @@ const job: JobContext = {
   position: '前端',
   resumeId: 'resume',
   resumeName: '原稿',
-  resumeType: null,
 }
 
 function setup() {
@@ -42,7 +41,7 @@ it('未登录不发起请求，登录后一次绑定并发布本账号的变更'
     null,
   )
 
-  expect(jobsChanged).toHaveBeenCalledExactlyOnceWith('owner')
+  expect(jobsChanged).toHaveBeenCalledExactlyOnceWith('owner', job.id)
 })
 
 it('岗位已带描述就直接显示，否则只读取对应岗位和简历', async () => {

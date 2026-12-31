@@ -182,5 +182,7 @@ export async function searchConversations({
 
   if (error) throw error
 
-  return (data || []).map(mapConversationSearchResult)
+  if (!Array.isArray(data)) throw new Error('未能读取会话搜索结果')
+
+  return data.map(mapConversationSearchResult)
 }

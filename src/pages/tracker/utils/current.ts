@@ -1,8 +1,5 @@
 import { useMemo } from 'react'
-import {
-  filterJobs,
-  sortJobs,
-} from '@/modules/tracker/domain/process/filtering'
+import { sortJobs } from '@/modules/tracker/domain/process/filtering'
 import {
   canFollowUp,
   getDaysInStage,
@@ -19,7 +16,6 @@ export function useTrackerRules() {
     () =>
       period && {
         today: period.today,
-        filterJobs: filterJobs.bind(null, period),
         sortJobs: sortJobs.bind(null, period),
         canFollowUp,
         getDaysInStage: getDaysInStage.bind(null, period),

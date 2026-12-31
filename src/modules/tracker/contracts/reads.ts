@@ -66,8 +66,6 @@ export type JobApplicationProgress = Pick<
   | 'activities'
   | 'updated_at'
   | 'has_submission'
-  | 'primary_submission_id'
-  | 'material_updated_at'
 >
 
 export type CompanyMember = Pick<

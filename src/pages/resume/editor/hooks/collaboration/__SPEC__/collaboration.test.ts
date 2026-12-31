@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import type { CollaborationRoom } from '@/modules/collaboration/contracts/ui'
 import {
@@ -12,7 +11,6 @@ import {
   createUIActionPayload,
   createUIStatePayload,
 } from '@/modules/collaboration/adapters/ui-channel/channel'
-import { useConfigBroadcast } from '../use-config-broadcast'
 import { useSectionToggleBroadcast } from '../use-section-toggle-broadcast'
 import { useTabDrawerBroadcast } from '../use-tab-drawer-broadcast'
 import { useScrollSync } from '../use-scroll-sync'
@@ -23,7 +21,6 @@ const refs = vi.hoisted(() => ({
   reduced: false,
   openSections: [] as string[],
   setSectionOpen: vi.fn(),
-  replaceConfig: vi.fn(),
   channel: vi.fn(),
 }))
 
@@ -40,10 +37,6 @@ vi.mock('@/modules/resume/store/form', () => ({
     (selector: (s: typeof refs) => unknown) => selector(refs),
     { getState: () => refs },
   ),
-}))
-
-vi.mock('@/modules/resume/store/config', () => ({
-  default: (selector: (s: typeof refs) => unknown) => selector(refs),
 }))
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
@@ -73,6 +66,10 @@ function scroll() {
     clientHeight: { value: 500 },
   })
 
+  preview.scrollTo = vi.fn((options: ScrollToOptions) => {
+    if (options.behavior === 'instant') preview.scrollTop = options.top!
+  }) as typeof preview.scrollTo
+
   const scrollContainerRef = { current: preview }
 
   const hook = renderHook(
@@ -84,8 +81,8 @@ function scroll() {
   return { ...hook, preview }
 }
 
-test('本地滚动按实际容器节流，远端操作、临时抑制与卸载均不产生回声', () => {
-  const { preview, result, unmount } = scroll()
+test('本地滚动按实际容器节流，远端操作与卸载不产生回声', () => {
+  const { preview, unmount } = scroll()
   const tick = () => vi.advanceTimersByTime(85)
 
   preview.scrollTop = 150
@@ -106,10 +103,6 @@ test('本地滚动按实际容器节流，远端操作、临时抑制与卸载�
     target: 'preview',
   })
 
-  expect(result.current.getScrollPosition()).toBe(230)
-  result.current.suppressScrollSync(100)
-  move()
-  tick()
   remote.current = true
   move()
   tick()
@@ -132,49 +125,88 @@ test('本地滚动按实际容器节流，远端操作、临时抑制与卸载�
   expect(send).toHaveBeenCalledTimes(2)
 })
 
-test('跟随滚动平滑移动、更新目的地并限制在纸张边界，关闭后停止', () => {
-  const { preview, result, rerender } = scroll()
+test('跟随使用原生平滑滚动，更新目标、限制纸张边界，滚动结束恢复广播', () => {
+  const { preview, result } = scroll()
 
-  result.current.animateRemoteScrollTo('preview', 600)
-  vi.advanceTimersToNextFrame()
-  expect(preview.scrollTop).toBeGreaterThan(0)
-  expect(preview.scrollTop).toBeLessThan(600)
-  result.current.animateRemoteScrollTo('preview', 2000)
-  vi.advanceTimersByTime(1600)
-  expect(preview.scrollTop).toBe(1000)
-  expect(result.current.isAnimatingRemoteScrollRef.current).toBe(false)
-  result.current.animateRemoteScrollTo('preview', 0)
-  rerender(false)
-  vi.advanceTimersByTime(500)
-  expect(preview.scrollTop).toBe(1000)
+  result.current('preview', 600)
+
+  expect(preview.scrollTo).toHaveBeenCalledWith({
+    top: 600,
+    behavior: 'smooth',
+  })
+
+  result.current('preview', 2000)
+
+  expect(preview.scrollTo).toHaveBeenLastCalledWith({
+    top: 1000,
+    behavior: 'smooth',
+  })
+
+  preview.scrollTop = 1000
+  preview.dispatchEvent(new Event('scroll'))
+  preview.dispatchEvent(new Event('scrollend'))
+  vi.advanceTimersByTime(100)
+  expect(send).not.toHaveBeenCalled()
+  preview.scrollTop = 900
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(100)
+
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'scroll',
+    target: 'preview',
+    position: 900,
+  })
 })
 
-test('动画中启用减少动效立即到达目标，窗口滚动保留横向位置', () => {
+test('用户滚动和关闭跟随立即停止远端滚动', () => {
   const { preview, result, rerender } = scroll()
 
-  result.current.animateRemoteScrollTo('preview', 400)
+  result.current('preview', 600)
+  preview.scrollTop = 160
+  window.dispatchEvent(new Event('wheel'))
+
+  expect(preview.scrollTo).toHaveBeenLastCalledWith({
+    top: 160,
+    behavior: 'instant',
+  })
+
+  preview.scrollTop = 120
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(100)
+
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'scroll',
+    target: 'preview',
+    position: 120,
+  })
+
+  result.current('preview', 400)
+  rerender(false)
+
+  expect(preview.scrollTo).toHaveBeenLastCalledWith({
+    top: 120,
+    behavior: 'instant',
+  })
+})
+
+test('动画中启用减少动效立即到达目标，窗口滚动不修改横向位置', () => {
+  const { preview, result, rerender } = scroll()
+
+  result.current('preview', 400)
   refs.reduced = true
   rerender(true)
   expect(preview.scrollTop).toBe(400)
 
   const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 
-  result.current.animateRemoteScrollTo('window', -100)
-
-  expect(spy).toHaveBeenCalledWith({
-    top: 0,
-    left: window.scrollX,
-    behavior: 'auto',
-  })
-
-  expect(result.current.isAnimatingRemoteScrollRef.current).toBe(false)
+  result.current('window', -100)
+  expect(spy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
 })
 
-test('广播本地变更的配置、标签与展开项，忽略远程应用', () => {
+test('广播本地变更的标签与展开项，忽略远程应用', () => {
   const activeTabId: ORDERType = 'basics'
 
   const initial = {
-    ...DEFAULT_RESUME_APPEARANCE,
     drawerOpen: false,
     activeTabId: activeTabId as ORDERType,
     ...sync,
@@ -182,7 +214,6 @@ test('广播本地变更的配置、标签与展开项，忽略远程应用', ()
 
   const { rerender } = renderHook(
     (props: typeof initial) => {
-      useConfigBroadcast(props)
       useSectionToggleBroadcast(props)
       useTabDrawerBroadcast(props)
     },
@@ -194,17 +225,11 @@ test('广播本地变更的配置、标签与展开项，忽略远程应用', ()
 
   rerender({
     ...initial,
-    spacing: { ...initial.spacing, pageMargin: 21 },
-    theme: { theme: 'blue' },
-    font: { ...initial.font, fontSize: 18 },
     drawerOpen: true,
     activeTabId: 'hobbies',
   })
 
   expect(send.mock.calls.map(([a]) => a.kind)).toEqual([
-    'config-spacing',
-    'config-font',
-    'config-theme',
     'section-toggle',
     'drawer-toggle',
     'tab-switch',
@@ -213,7 +238,7 @@ test('广播本地变更的配置、标签与展开项，忽略远程应用', ()
   refs.openSections = []
   remote.current = true
   rerender(initial)
-  expect(send).toHaveBeenCalledTimes(6)
+  expect(send).toHaveBeenCalledTimes(3)
   remote.current = false
   refs.openSections = ['hobbies']
   rerender(initial)
@@ -231,7 +256,6 @@ test('跟随模式按动作路由到对应状态并在下一帧解除写入保�
   const handlers = {
     setDrawerOpen: vi.fn(),
     updateActiveTabId: vi.fn(),
-    suppressScrollSync: vi.fn(),
     animateRemoteScrollTo: vi.fn(),
   }
 
@@ -254,25 +278,15 @@ test('跟随模式按动作路由到对应状态并在下一帧解除写入保�
   apply({ kind: 'drawer-toggle', open: true })
   apply({ kind: 'tab-switch', tabId: 'basics' })
   apply({ kind: 'section-toggle', tabId: 'hobbies', open: true })
-  apply({ kind: 'config-spacing', data: { pageMargin: 20 } })
-  apply({ kind: 'config-theme', data: { theme: 'blue' } })
-  apply({ kind: 'config-font', data: { fontSize: 16 } })
   expect(remote.current).toBe(true)
   expect(handlers.setDrawerOpen).toHaveBeenCalledWith(true)
   expect(handlers.updateActiveTabId).toHaveBeenCalledWith('basics')
   expect(refs.setSectionOpen).toHaveBeenCalledWith('hobbies', true)
 
-  expect(refs.replaceConfig.mock.calls).toEqual([
-    [{ spacing: { pageMargin: 20 } }],
-    [{ theme: { theme: 'blue' } }],
-    [{ font: { fontSize: 16 } }],
-  ])
-
   vi.advanceTimersToNextFrame()
   expect(remote.current).toBe(false)
   apply({ kind: 'scroll', target: 'preview', position: 30 })
   expect(handlers.animateRemoteScrollTo).toHaveBeenCalledWith('preview', 30)
-  expect(handlers.suppressScrollSync).toHaveBeenCalledOnce()
   unmount()
   expect(remote.current).toBe(false)
 })

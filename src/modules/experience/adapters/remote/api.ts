@@ -47,16 +47,25 @@ export function readExperienceSourceText(
   return request({ action: 'text', ...input }, { signal })
 }
 
-export function renameExperienceSource(
+export async function renameExperienceSource(
   sourceId: string,
   name: string,
   expectedName: string,
   signal?: AbortSignal,
 ): Promise<ExperienceSource> {
-  return request(
+  const source = await request<ExperienceSource>(
     { action: 'rename', sourceId, newName: name, expectedName },
     { signal },
   )
+
+  if (source?.id !== sourceId || !source.name)
+    throw new ExperienceSourceError(
+      '未能确认资料名称，请刷新后核对。',
+      'rename_unknown',
+      'unknown',
+    )
+
+  return source
 }
 
 export async function deleteExperienceSource(

@@ -147,7 +147,9 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
         get_share_management_cards: [{ resume_id, settings_revision: 0 }],
         list_history_version_page: { items: [{ version_no: 1 }] },
         ai_messages: [{ revision: 0 }],
-        company: [{ board_rank: '1' }],
+        get_tracker_job_page: [
+          { id: resume_id, created_at: '2026-12-31T00:00:00Z' },
+        ],
         ats: [{ resume_id }],
       }[name],
     )
@@ -578,16 +580,16 @@ test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级'
   assert.throws(() => upgradeBase('not-a-ref', files))
 })
 
-test('维护授权包含协作同伴优先级和后续精简迁移', () => {
+test('维护授权覆盖协作、精简迁移以及岗位和投递写入升级', () => {
   const files = migrationFiles().filter(
     (file) => file.slice(0, 14) > '20261224091900',
   )
 
   const plan = inspectPending(files)
 
-  assert.equal(files.length, 63)
+  assert.equal(files.length, 68)
   assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
-  assert.equal(files.at(-1), '20261231062000_rate_limits.sql')
+  assert.equal(files.at(-1), '20270101130000_retire_unused_rpcs.sql')
 
   assert.deepEqual(
     plan.maintenance,

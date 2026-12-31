@@ -12,13 +12,11 @@ export interface DeclarativeRendererProps {
   definition: TemplateDefinition
   content: AdaptedResumeContent
   environment: TemplateStyleEnvironment
-  assetUrls?: ReadonlyMap<string, string>
 }
 
 export interface TemplateRenderContext {
   definition: TemplateDefinition
   environment: TemplateStyleEnvironment
-  assetUrls?: ReadonlyMap<string, string>
   additionalProfileFields: ReturnType<typeof completeProfileFields>
   claimProjection: (key: string, projection?: string) => void
 }

@@ -41,7 +41,6 @@ export interface ShareManagementCounts {
   hasResumes: boolean
   overview: { total: number; active: number; views: number }
   counts: Record<ShareManagementStatus, number>
-  nextExpiry: string | null
 }
 
 export interface ShareGroup {

@@ -151,3 +151,22 @@ test('等待展开期间条目被删除时中止定位，不误选接替旧下�
   vi.advanceTimersToNextFrame()
   expect(host.contains(document.activeElement)).toBe(false)
 })
+
+test('无关界面更新不延长定位等待，超时后不再抢焦点', async () => {
+  stop = focusCheckField(target, true)
+  vi.advanceTimersByTime(2000)
+
+  const toast = document.createElement('div')
+
+  document.body.append(toast)
+  await Promise.resolve()
+  vi.advanceTimersByTime(600)
+  toast.remove()
+
+  host.innerHTML =
+    '<section data-editor-section="work_experience"><div data-form-field="items.1.workDuration"><input><input></div></section>'
+
+  await Promise.resolve()
+  vi.advanceTimersToNextFrame()
+  expect(host.contains(document.activeElement)).toBe(false)
+})

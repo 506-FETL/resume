@@ -279,6 +279,7 @@ test('编辑确认前显示原文，失败保留草稿，再次提交用回执�
   await act(() => actions().editComment(target, id, '本地文字'))
   expect(body(1)).toMatchObject({ expectedUpdatedAt: comment.updated_at })
   expect(body(1)).not.toHaveProperty('expectedRevision')
+  expect(body(1)).not.toHaveProperty('requestId')
   expect(current()).toBe('保存结果')
   expect(state().draftsByThreadKey).toEqual({})
   expect(state().mutationErrors).toEqual({})
@@ -371,11 +372,11 @@ test('已读回执推进当前范围，旧快照不能倒退，全部已读仅�
   expect(unread()).toEqual(['thread'])
 
   fetch
-    .mockResolvedValueOnce(response({ scopeLastReadEventSeq: 5 }))
-    .mockResolvedValueOnce(response({}))
+    .mockResolvedValueOnce(response({ scopeLastReadEventSeq: 5 }, 6))
+    .mockResolvedValueOnce(response({ scopeLastReadEventSeq: 8 }, 8))
 
-  await act(() => actions().markThreadRead('thread'))
-  await act(() => actions().markThreadRead('thread'))
+  await act(() => actions().selectThread('thread'))
+  await act(() => actions().selectThread('thread'))
 
   expect(body()).toMatchObject({
     op: 'mark_thread_read',
@@ -392,6 +393,38 @@ test('已读回执推进当前范围，旧快照不能倒退，全部已读仅�
   expect(state().lastReadEventSeq).toBe(8)
 })
 
+test.each(['单条', '全部'])(
+  '%s已读提交失败保留未读状态，再点成功才确认',
+  async (kind) => {
+    const { state, actions, fetch } = setup()
+    const single = kind === '单条'
+
+    const read = () =>
+      single ? actions().selectThread('thread') : actions().markAllRead()
+
+    const unread = () =>
+      getUnreadCommentThreadIds(
+        state().threadReadStateById,
+        state().lastReadEventSeq,
+      )
+
+    fetch
+      .mockRejectedValueOnce(new Error('断网'))
+      .mockResolvedValueOnce(
+        response({ scopeLastReadEventSeq: single ? 5 : 8 }, single ? 6 : 8),
+      )
+
+    await act(read)
+    expect(actions().errorMessage).toBe('无法连接评论服务')
+    expect(unread()).toEqual(['thread'])
+
+    await act(read)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(actions().errorMessage).toBeNull()
+    expect(unread()).toEqual([])
+  },
+)
+
 test('同版本切走再返回时，旧编辑和已读请求不能更新新会话', async () => {
   const { state, actions, fetch, target } = setup()
 
@@ -406,7 +439,7 @@ test('同版本切走再返回时，旧编辑和已读请求不能更新新会�
   await act(async () => {
     const operations = [
       actions().editComment(target, id, '不应写入'),
-      actions().markThreadRead('thread'),
+      actions().selectThread('thread'),
     ]
 
     expect(fetch).toHaveBeenCalledOnce()

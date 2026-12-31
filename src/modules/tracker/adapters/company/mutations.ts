@@ -19,16 +19,17 @@ import {
 // 创建新公司/职位
 export async function createCompany(
   jobData: CreateJobInput,
+  id: string,
 ): Promise<JobApplication> {
   const owner = trackerOwner()
 
   const { data, error, status } = await supabase.rpc('create_tracker_process', {
-    p_job: normalizeJobWorkflow(jobData),
+    p_job: { ...normalizeJobWorkflow(jobData), id },
   })
 
-  if (error) {
-    throw trackerProcessError(error, status)
-  }
+  if (error) throw trackerProcessError(error, status)
+  if (data?.id !== id || data.user_id !== owner)
+    throw new TrackerProcessError('未能确认新增岗位，请刷新后核对。')
 
   jobChanges.publish(owner)
 
@@ -39,7 +40,7 @@ export async function updateCompany(
   id: string,
   updates: JobFieldsPatch,
   current: JobApplication,
-): Promise<JobApplication> {
+): Promise<JobFieldsPatch> {
   const owner = trackerOwner()
 
   if (owner !== current.user_id || current.id !== id)
@@ -47,16 +48,15 @@ export async function updateCompany(
 
   const workflow = isWorkflowWrite(updates)
   const keys = Object.keys(updates) as (keyof JobFieldsPatch)[]
+  const focusOnly = keys.length === 1 && 'focused_at' in updates
 
   const fields = [
     ...new Set([
       ...keys,
-      'updated_at',
+      ...(focusOnly ? [] : ['updated_at']),
       ...(workflow ? ['workflow_revision'] : []),
       ...('tracker_company_id' in updates ? ['company', 'company_logo'] : []),
       ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
-      ...('stage_details' in updates ? ['status', 'activities'] : []),
-      ...('interview_sub_stages' in updates ? ['status'] : []),
     ]),
   ].join(',')
 
@@ -68,22 +68,31 @@ export async function updateCompany(
       })
     : supabase.from('company').update(updates).eq('id', id).eq('user_id', owner)
 
+  if (!workflow) {
+    // 单独关注不会改变岗位的更新时间。
+    if (focusOnly) {
+      if (current.focused_at) query.eq('focused_at', current.focused_at)
+      else query.is('focused_at', null)
+    } else query.eq('updated_at', current.updated_at)
+  }
+
   const { data, error, status } = await query
     .select(fields)
-    .single<JobApplication>()
+    .single<JobFieldsPatch>()
 
+  if (error?.code === 'PGRST116')
+    throw new TrackerProcessError('岗位信息已变化或已删除，请刷新后重试。')
   if (error) throw trackerProcessError(error, status)
+  if (!data || (focusOnly ? !('focused_at' in data) : !data.updated_at))
+    throw new TrackerProcessError('未能确认岗位修改，请刷新后核对。')
 
   jobChanges.publish(owner)
 
-  return normalizeJobWorkflow({ ...current, ...data })
+  return data
 }
 
 export async function deleteCompany(ids: string[]) {
-  const result = await invokeSubmission({ action: 'delete-jobs', ids })
-
-  if (result?.deleted !== ids.length)
-    throw new TrackerProcessError('无法确认删除结果，请刷新后核对。')
+  await invokeSubmission({ action: 'delete-jobs', ids })
 }
 
 export async function reopenTrackerProcess(input: ReopenProcessInput) {

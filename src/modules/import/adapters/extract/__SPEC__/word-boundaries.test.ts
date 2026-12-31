@@ -61,6 +61,25 @@ it.each([
   },
 )
 
+it('跨分片读取大段 DOCX 正文时保留连续文本，并可在片间取消', async () => {
+  const data = zipSync(
+    {
+      'word/document.xml': strToU8('<p><t>' + '简'.repeat(30000) + '</t></p>'),
+    },
+    { level: 0 },
+  ).slice().buffer
+
+  expect((await extractDocx(data)).text).toBe('简'.repeat(30000))
+
+  const controller = new AbortController()
+
+  setTimeout(() => controller.abort(), 0)
+
+  await expect(extractDocx(data, controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+})
+
 it('按实际解压体积限制内容，不依赖目录声明大小或条目数', async () => {
   const data = archive()
   const view = new DataView(data)

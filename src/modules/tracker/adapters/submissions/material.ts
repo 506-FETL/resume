@@ -17,6 +17,9 @@ export function createSubmissionMaterialReader(decode: MaterialDecoders) {
   ): Promise<JobSubmissionMaterial> {
     const data = await invokeSubmission({ id, revisionId, action: 'material' })
 
+    if (!data || !['pending', 'platform', 'file'].includes(data.kind))
+      throw new Error('无法读取投递材料，请重试')
+
     const common = {
       jdText: data.jdText,
       jdUpdatedAt: data.jdUpdatedAt,
@@ -42,6 +45,9 @@ export function createSubmissionMaterialReader(decode: MaterialDecoders) {
         revisionId,
         action: 'download',
       })
+
+      if (!(file instanceof Blob) || file.size !== data.fileSize)
+        throw new Error('无法读取完整投递原件，请重试')
 
       return {
         ...common,

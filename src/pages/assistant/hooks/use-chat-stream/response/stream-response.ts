@@ -5,7 +5,7 @@ import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run
 import { runAssistantReply } from '@/modules/assistant/flows/reply'
 import { QuotaExceededError } from '@/modules/model/contracts/quota'
 import { refetchAiQuota } from '@/modules/model/store/ai-quota'
-import { openUpgradeDialog } from '@/modules/model/store/upgrade-dialog'
+import useUpgradeDialogStore from '@/modules/model/store/upgrade-dialog'
 import { getErrorMessage } from '@/utils/error'
 import useAssistantStore from '@/modules/assistant/store'
 
@@ -90,10 +90,7 @@ export async function streamAssistantResponse(
   const { error } = result
 
   if (error instanceof QuotaExceededError) {
-    openUpgradeDialog({
-      reason: 'quota_exceeded',
-      resetAt: error.resetAt ?? null,
-    })
+    useUpgradeDialogStore.getState().openDialog('quota_exceeded')
   } else if (unsaved) toast.error('回复未确认保存，请先复制需要保留的内容。')
   else if (!controller.signal.aborted)
     toast.error('回复失败', { description: getErrorMessage(error) })

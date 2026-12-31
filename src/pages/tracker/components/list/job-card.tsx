@@ -94,8 +94,6 @@ function JobCardComponent({ job }: JobCardProps) {
       await deleteJobs([pendingDelete])
       toast.success('已删除')
     } catch (error) {
-      console.error('Failed to delete job:', error)
-
       toast.error(
         getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
       )

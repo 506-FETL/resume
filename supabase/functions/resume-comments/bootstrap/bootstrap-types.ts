@@ -13,7 +13,6 @@ export interface BootstrapRpcInput {
   p_version_id: number | null
   p_share_id: string | null
   p_release_id: string | null
-  p_password_generation: string | null
   p_session_id: string | null
   p_collaborator_role: 'editor' | 'viewer' | null
   p_member_lease_id: string | null
@@ -23,7 +22,7 @@ export interface BootstrapRpcInput {
 
 export interface BootstrapInputContext {
   rpcInput: BootstrapRpcInput
-  shareTokenSecret: string | null
+  passwordGeneration: string | null
 }
 
 export interface BootstrapAccessEnvelope {
@@ -60,21 +59,8 @@ export interface BootstrapScope {
   archived_at: null
 }
 
-interface BootstrapVersion {
-  id: number
-  version_no: number
-  version_name: string | null
-  milestone_name: string | null
-  status: 'active' | 'frozen'
-  content_hash: string | null
-  document_revision: number
-  projection_reference_date: string
-  shared_link_count: number
-}
-
 export interface BootstrapPayload {
   scope: BootstrapScope
-  version: BootstrapVersion
   threads: unknown[]
   profiles: unknown[]
   lastReadEventSeq: number

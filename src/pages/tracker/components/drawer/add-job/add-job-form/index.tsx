@@ -18,6 +18,7 @@ import { CompanyPicker } from '../../company-picker'
 import useTrackerStore from '../../../../store'
 
 interface AddJobFormProps {
+  submitting: boolean
   formData: AddJobFormData
   onChange: (field: keyof AddJobFormData, value: string) => void
   onCompanyChange: (id: string | null, name: string, confirmed: boolean) => void
@@ -27,6 +28,7 @@ interface AddJobFormProps {
 }
 
 export function AddJobForm({
+  submitting,
   formData,
   onChange,
   onCompanyChange,
@@ -46,7 +48,7 @@ export function AddJobForm({
   }
 
   return (
-    <div className='space-y-5'>
+    <fieldset disabled={submitting} className='min-w-0 space-y-5'>
       <FieldGroup className='gap-4'>
         <Field>
           <FieldLabel htmlFor='position'>
@@ -185,6 +187,7 @@ export function AddJobForm({
                   id='salary-min'
                   className='min-w-0'
                   type='number'
+                  step='any'
                   placeholder='最低'
                   value={formData.salaryMin}
                   onChange={(e) => onChange('salaryMin', e.target.value)}
@@ -197,6 +200,7 @@ export function AddJobForm({
                   aria-label='最高薪资'
                   className='min-w-0'
                   type='number'
+                  step='any'
                   placeholder='最高'
                   value={formData.salaryMax}
                   onChange={(e) => onChange('salaryMax', e.target.value)}
@@ -209,6 +213,6 @@ export function AddJobForm({
           </FieldGroup>
         </CollapsibleContent>
       </Collapsible>
-    </div>
+    </fieldset>
   )
 }

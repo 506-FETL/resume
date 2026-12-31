@@ -12,7 +12,7 @@ import { SourceDetailSkeleton } from '@/modules/experience/flows/original-previe
 import { prepareOriginalViewer } from '@/modules/experience/flows/original-preview/prepare'
 import { experienceError } from '@/modules/experience/flows/library/utils'
 import type { ExperienceSource } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import { experiencePreviewKind } from '../../../../../supabase/functions/shared/experience-file-formats'
 
 const SourceDetailContent = createDeferredComponent(
@@ -32,12 +32,11 @@ export default function SourceDetail({
   blockId?: string
   listSource?: ExperienceSource
 }) {
-  const owner = useExperienceSourcesStore((state) => state.ownerId)
+  const owner = useUserStore((state) => state.currentUser?.id ?? null)
   const client = useQueryClient()
-  const targetVersion = versionId ?? listSource?.currentVersionId ?? undefined
 
   const result = useQuery({
-    ...sourceReadQuery(owner, sourceId, targetVersion),
+    ...sourceReadQuery(owner, sourceId, versionId),
     // 上传新版本时保持同一份资料的操作菜单挂载，正文只显示目标版本。
     placeholderData: (previous, query) =>
       query?.queryKey[1] === owner && previous?.source.id === sourceId
@@ -51,24 +50,23 @@ export default function SourceDetail({
   const query = new URLSearchParams(useLocation().search)
 
   const sameVersion =
-    query.get('sourceId') === sourceId &&
-    query.get('versionId') === targetVersion
+    query.get('sourceId') === sourceId && query.get('versionId') === versionId
 
   const number = sameVersion ? Number(query.get('page')) : 0
   const page = Number.isSafeInteger(number) && number > 0 ? number : undefined
   const sheet = sameVersion ? query.get('sheet') || undefined : undefined
   const targetedView = !blockId && !!(page || sheet)
 
-  const sourceKind =
-    targetVersion === listSource?.currentVersionId
+  const previewVersion =
+    current?.version.id ?? versionId ?? listSource?.currentVersionId
+
+  const previewKind = current
+    ? current.version.fileName
+      ? experiencePreviewKind(current.version.fileName)
+      : 'paste'
+    : previewVersion === listSource?.currentVersionId
       ? listSource?.kind
       : undefined
-
-  const previewVersion = current?.version.id ?? targetVersion
-
-  const previewKind = current?.version.fileName
-    ? experiencePreviewKind(current.version.fileName)
-    : sourceKind
 
   useEffect(() => {
     if (

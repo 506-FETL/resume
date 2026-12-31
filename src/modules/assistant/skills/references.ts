@@ -50,8 +50,4 @@ export function getSkillReferences(parts: readonly AiMessagePart[]): AiSkillRefe
   return parts.filter((part): part is AiSkillReference => part.type === 'skill-reference')
 }
 
-export function getEditableMessageText(parts: readonly AiMessagePart[]): string {
-  return parts.filter(part => part.type === 'text').map(part => part.text).join('\n')
-}
-
 export { createUserParts } from '../application/references.ts'

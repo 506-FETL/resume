@@ -265,7 +265,7 @@ test('公开页与原有站点地图逐项匹配，增强入口可独立加载',
 test('浏览器和服务端只通过显式白名单跨运行环境共享，Edge 函数之间不互引私有实现', () => {
   const shared = new Set(
     [
-      'model-timeout',
+      'model-contract',
       'experience-file-formats',
       'experience-source-contract',
       'text-blocks',

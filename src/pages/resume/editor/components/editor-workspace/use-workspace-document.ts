@@ -1,3 +1,4 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useResumePrint } from '@/modules/template/ui/pagination/use-resume-print'
@@ -52,6 +53,8 @@ export function useWorkspaceDocument() {
   }, [setHandlePrint, handlePrint])
 
   const getShareSnapshot = useCallback(async () => {
+    currentRichTextSession(currentResumeId)?.flush()
+
     const before = useResumeStore.getState()
 
     if (before.currentResumeId !== currentResumeId || before.mode !== 'online')

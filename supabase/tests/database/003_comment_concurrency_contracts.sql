@@ -69,7 +69,7 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   pg_catalog.pg_get_functiondef(
-    'private.resolve_resume_comment_bootstrap_access_v1(text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text)'::regprocedure
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)'::regprocedure
   ) LIKE '%p_access_kind = ''collaborator''%',
   'collaborator bootstrap remains available behind the Edge boundary'
 );

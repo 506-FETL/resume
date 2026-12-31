@@ -150,12 +150,12 @@ export async function handleSubmissionRequest(request: Request) {
       return respond({ error: '简历版本无效' }, 400)
 
     if (action === 'correct-details') {
-      const { submittedOn, channel, note } = input
+      const { submittedOn, channel, note, expected } = input
 
       const { data, error } = await admin.rpc('update_job_submission_details', {
         p_user_id: userId,
         p_id: id,
-        p_input: { submittedOn, channel, note },
+        p_input: { submittedOn, channel, note, expected },
         p_reason: String(input.reason ?? '').trim(),
       })
 
@@ -260,6 +260,7 @@ export async function handleSubmissionRequest(request: Request) {
         '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
       submission_already_recorded:
         '这个岗位已经记录过投递，请刷新后查看或更正原记录。',
+      submission_details_conflict: '投递信息已变化，请刷新后重试。',
       material_original_missing: '这条投递没有原件可更正。',
     }
 

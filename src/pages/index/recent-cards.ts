@@ -1,14 +1,32 @@
 import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { RESUME_TYPES } from '@/modules/resume/contracts/schema/resume-type'
 import {
-  clearRecentCards,
   readRecentCards,
   writeRecentCards,
 } from '@/modules/resume/library/application/recent-cards'
 import type { Resume } from './types'
 
 // 云端列表与本地摘要之间只传递卡片用到的字段，不能直接序列化整份简历。
-function summary(value: unknown): Resume | undefined {
+function summary({
+  resume_id,
+  display_name,
+  type,
+  created_at,
+  updated_at,
+  parent_resume_id,
+}: Resume): Resume {
+  return {
+    resume_id,
+    display_name: display_name ?? undefined,
+    type,
+    created_at,
+    updated_at,
+    parent_resume_id,
+    isOffline: false,
+  }
+}
+
+function readCard(value: unknown): Resume | undefined {
   if (!value || typeof value !== 'object') return
 
   const row = value as Partial<Resume>
@@ -36,15 +54,7 @@ function summary(value: unknown): Resume | undefined {
   )
     return
 
-  return {
-    resume_id,
-    display_name: display_name ?? undefined,
-    type,
-    created_at,
-    updated_at,
-    parent_resume_id,
-    isOffline: false,
-  }
+  return summary(row as Resume)
 }
 
 export function readDashboardCards(owner: string) {
@@ -52,15 +62,11 @@ export function readDashboardCards(owner: string) {
 
   if (!Array.isArray(rows) || rows.length > 2) return []
 
-  const items = rows.map(summary)
+  const items = rows.map(readCard)
 
   return items.every((item) => item !== undefined) ? items : []
 }
 
 export function rememberDashboardCards(owner: string, items: Resume[]) {
-  const rows = items.slice(0, 2).map(summary)
-
-  if (rows.some((row) => !row)) return clearRecentCards()
-
-  writeRecentCards(owner, rows)
+  writeRecentCards(owner, items.slice(0, 2).map(summary))
 }

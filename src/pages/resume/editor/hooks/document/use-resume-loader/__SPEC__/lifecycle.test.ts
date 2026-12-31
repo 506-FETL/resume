@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { toast } from 'sonner'
 import type { SupabaseUser } from '@/modules/identity/store'
+import { registerRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import useResumeConfigStore from '@/modules/resume/store/config'
 import useResumeStore, { type ResumeState } from '@/modules/resume/store/form'
 import { useResumeDeletion, useResumeLoaderCleanup } from '../lifecycle'
@@ -39,6 +40,16 @@ afterEach(() => {
 test('隐藏页面只提交未同步修改，卸载前先发起退会再释放文档和事件监听', () => {
   const manualSync = vi.fn()
   const cleanup = vi.fn()
+  const flush = vi.fn()
+
+  onTestFinished(
+    registerRichTextSession({
+      resumeId: 'local-draft',
+      flush,
+      disconnect: vi.fn(),
+      end: vi.fn(),
+    }),
+  )
 
   const discard = vi.spyOn(
     useResumeConfigStore.getState(),
@@ -68,6 +79,7 @@ test('隐藏页面只提交未同步修改，卸载前先发起退会再释放�
   expect(manualSync).toHaveBeenCalledOnce()
   expect(leave()).toBe(false)
   expect(manualSync).toHaveBeenCalledTimes(2)
+  expect(flush).toHaveBeenCalledTimes(3)
 
   unmount()
   expect(discard).toHaveBeenCalledOnce()

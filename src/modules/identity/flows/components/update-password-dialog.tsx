@@ -134,7 +134,6 @@ export function UpdatePasswordDialog() {
                 id='old-password'
                 autoComplete='current-password'
                 type='password'
-                placeholder='请输入旧密码'
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
                 disabled={loading}
@@ -161,7 +160,6 @@ export function UpdatePasswordDialog() {
                 id='confirm-password'
                 autoComplete='new-password'
                 type='password'
-                placeholder='请再次输入新密码'
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={loading}

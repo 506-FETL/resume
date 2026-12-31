@@ -2,6 +2,7 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { TrackerProcessError } from '@/modules/tracker/contracts/errors'
 import useUserStore, { type SupabaseUser } from '@/modules/identity/store'
 import {
   workflowReads,
@@ -42,18 +43,16 @@ beforeEach(() => {
     responded: 0,
   })
 
-  update.mockImplementation(async (id, patch, current) => {
-    return job(id, {
-      ...current,
-      ...patch,
-      updated_at: '2026-11-11T01:00:00.000Z',
-    })
-  })
+  update.mockImplementation(async (_, patch, current) => ({
+    ...patch,
+    updated_at: '2026-11-11T01:00:00.000Z',
+    workflow_revision: current.workflow_revision,
+  }))
 })
 
 afterEach(() => {
   client.clear()
-  state().invalidateJobs(state().jobs.map((job) => job.id))
+  state().invalidateJobs(['a', 'b'])
   useUserStore.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
   vi.useRealTimers()
@@ -61,7 +60,7 @@ afterEach(() => {
 
 test('排序、搜索和指标生成稳定查询，单独定位看板不改变选择', async () => {
   state().setViewMode('list')
-  state().setFilterCompanyId('co')
+  state().setFilterCompany('co', '青山')
   state().setFocusedOnly(true)
   state().setShowArchived(true)
   state().setSort('days')
@@ -93,7 +92,7 @@ test('排序、搜索和指标生成稳定查询，单独定位看板不改变�
     focusedOnly: true,
     boardTarget: null,
     showArchived: false,
-    filterCompanyId: null,
+    filterCompany: null,
     searchKeyword: '',
   })
 
@@ -109,7 +108,7 @@ test('重新投递和恢复各自去重，不重复打开弹窗', async () => {
   add(job('a', { status: 'rejected' }))
   add(job('b'))
 
-  const reopen = state().correctJobStatus('a', 'applied')
+  const reopen = state().changeJobStatus('a', 'applied')
 
   await state().requestReopen('a')
 
@@ -140,41 +139,39 @@ test('字段写入失败回滚，之后可以继续写，同值不会重复提�
     state().saveJobFields('a', { position: '研发' }),
   ).rejects.toThrow('save failed')
 
-  expect(state().jobs[0].position).toBe('工程师')
+  expect(state().findJob('a')!.position).toBe('工程师')
   await state().saveJobFields('a', { position: '研发' })
   await state().saveJobFields('a', { position: '研发' })
   expect(update).toHaveBeenCalledTimes(2)
-  expect(state().jobs[0].position).toBe('研发')
+  expect(state().findJob('a')!.position).toBe('研发')
 })
 
 test('仅接纳提交字段及服务端生成的职位描述版本，取消重点后同步选择', async () => {
   add(job('a', { jd_text: null }))
 
-  update.mockResolvedValueOnce(
-    job('a', {
-      position: '旧标题',
-      jd_text: '校招',
-      jd_updated_at: date,
-      source: 'import',
-    }),
-  )
+  update.mockResolvedValueOnce({
+    jd_text: '校招',
+    jd_updated_at: date,
+    updated_at: date,
+    source: 'import',
+  })
 
   await state().saveJobFields('a', { jd_text: '校招' })
 
-  expect(state().jobs[0]).toMatchObject({
+  expect(state().findJob('a')!).toMatchObject({
     position: '工程师',
     jd_text: '校招',
     jd_updated_at: date,
     source: 'import',
   })
 
-  await state().toggleJobFocus('a', true)
-  expect(state().jobs[0].focused_at).toBeTruthy()
+  await state().toggleJobFocus(state().findJob('a')!)
+  expect(state().findJob('a')!.focused_at).toBeTruthy()
   state().setFocusedOnly(true)
   state().toggleSelect('a')
-  await state().toggleJobFocus('a', false)
+  await state().toggleJobFocus(state().findJob('a')!)
   expect(state().selectedIds.size).toBe(0)
-  expect(state().jobs[0].focused_at).toBeNull()
+  expect(state().findJob('a')!.focused_at).toBeNull()
 })
 
 test('阶段备注合并连续输入，保存失败保留草稿并支持重试', async () => {
@@ -189,12 +186,34 @@ test('阶段备注合并连续输入，保存失败保留草稿并支持重试',
   await vi.advanceTimersByTimeAsync(1)
   expect(state().saveStates.a.error).toBeTruthy()
   expect(state().hasPendingWorkflow()).toBe(true)
+
+  add(job('b'))
+  state().openJobDrawer(job('b'))
+  client.removeQueries({ queryKey: state().jobDetailQuery('a').queryKey })
+
+  expect(state().findJob('a')?.stage_details).toContainEqual(
+    expect.objectContaining({ notes: '一面' }),
+  )
+
   await state().retryWorkflow('a')
   expect(state().hasPendingWorkflow()).toBe(false)
+  expect(state().selectedJob?.id).toBe('b')
 
   expect(update.mock.calls[1][1].stage_details).toContainEqual(
     expect.objectContaining({ notes: '一面' }),
   )
+})
+
+test('已关闭的岗位详情按账户隔离，回收缓存后不保留旧岗位', () => {
+  add(job('a'))
+  state().openJobDrawer(job('a'))
+  login('other')
+  expect(state().findJob('a')).toBeUndefined()
+  login('account')
+  state().closeJobDrawer()
+  expect(state().findJob('a')?.position).toBe('工程师')
+  client.removeQueries({ queryKey: state().jobDetailQuery('a').queryKey })
+  expect(state().findJob('a')).toBeUndefined()
 })
 
 test('状态切换时提交完整流程，编辑和移除轮次后统一写回', async () => {
@@ -221,37 +240,46 @@ test('状态切换时提交完整流程，编辑和移除轮次后统一写回',
 
   await state().flushPendingWorkflows()
 
-  expect(state().jobs[0].interview_sub_stages).toContainEqual(
+  expect(state().findJob('a')!.interview_sub_stages).toContainEqual(
     expect.objectContaining({ id, label: '技术面', notes: '准备作品' }),
   )
 
   state().removeInterviewRound('a', id)
   await state().flushWorkflow('a')
 
-  expect(state().jobs[0].interview_sub_stages.map((r) => r.id)).not.toContain(
-    id,
-  )
+  expect(
+    state()
+      .findJob('a')!
+      .interview_sub_stages.map((r) => r.id),
+  ).not.toContain(id)
 })
 
 test('删除失败保留数据，成功后清除对应选择和保存状态', async () => {
   add(job('a'))
 
-  const target = state().jobs[0]
+  const target = state().findJob('a')!
 
   state().enterSelectMode()
   state().toggleSelect('a')
 
+  const refreshJobPages = vi.fn()
+  const refreshJobCounts = vi.fn()
+
+  store.setState({ refreshJobPages, refreshJobCounts })
+
   vi.mocked(workflowCommands.deleteCompany).mockRejectedValueOnce(
-    Error('offline'),
+    new TrackerProcessError('offline', null, 'network'),
   )
 
   await expect(state().deleteJobs([target])).rejects.toThrow('offline')
-  expect(state().jobs).toHaveLength(1)
+  expect(refreshJobPages).toHaveBeenCalledOnce()
+  expect(refreshJobCounts).toHaveBeenCalledOnce()
+  expect(state().findJob('a')).toEqual(target)
 
   vi.mocked(workflowCommands.deleteCompany).mockResolvedValueOnce(undefined)
 
   await state().deleteJobs([target])
-  expect(state().jobs).toEqual([])
+  expect(state().findJob('a')).toBeUndefined()
   expect(state().selectedIds.size).toBe(0)
   expect(state().saveStates.a).toBeUndefined()
 
@@ -273,7 +301,7 @@ test('助手确认删除时只需要岗位摘要，无需先打开追踪页或�
   expect(workflowCommands.deleteCompany).toHaveBeenCalledWith([id])
 })
 
-test('切换抽屉前保存旧职位，取消打开或立即关闭不让过期动画打开错误职位', async () => {
+test('切换抽屉前保存旧职位，立即打开当前岗位，关闭后保持关闭', async () => {
   vi.useFakeTimers()
   add(job('a'))
   add(job('b'))
@@ -288,8 +316,6 @@ test('切换抽屉前保存旧职位，取消打开或立即关闭不让过期�
   state().openJobDrawer(job('a'))
   state().openJobDrawer(job('b'))
   expect(flush).toHaveBeenCalledExactlyOnceWith('a')
-  expect(state().drawerOpen).toBe(false)
-  vi.advanceTimersToNextFrame()
   expect(state()).toMatchObject({ drawerOpen: true, selectedJob: { id: 'b' } })
   expect(load).not.toHaveBeenCalled()
 
@@ -307,7 +333,7 @@ test('切换抽屉前保存旧职位，取消打开或立即关闭不让过期�
   expect(state()).toMatchObject({ addDrawerOpen: true, referralSourceId: null })
 })
 
-test('操作前缺少职位或摘要修订已过期，不能按旧状态推进', async () => {
+test('操作前缺少职位或已换阶段，不能按旧状态推进', async () => {
   const load = vi.fn().mockResolvedValue(undefined)
 
   store.setState({ ensureJobLoaded: load })
@@ -323,19 +349,91 @@ test('操作前缺少职位或摘要修订已过期，不能按旧状态推进',
   )
 
   load.mockImplementationOnce(async () => {
-    store.setState({
-      jobs: [job('a', { status: 'screen', workflow_revision: 6 })],
-    })
+    state().acceptJobDetail(job('a', { status: 'offer', workflow_revision: 6 }))
   })
 
   await expect(state().changeJobStatus('a', 'interview')).rejects.toThrow(
     '进度已变化',
   )
 
-  expect(state().jobs[0]).toMatchObject({
-    status: 'screen',
+  expect(state().findJob('a')!).toMatchObject({
+    status: 'offer',
     workflow_revision: 6,
   })
 
   expect(update).not.toHaveBeenCalled()
+})
+
+test('已打开过的岗位接纳新详情，使用最新笔记和修订推进，保留未保存的本地编辑', async () => {
+  add(job('a', { status: 'screen', workflow_revision: 1 }))
+  state().openJobDrawer(state().findJob('a')!)
+
+  const fresh = job('a', {
+    status: 'screen',
+    workflow_revision: 2,
+    position: '新岗位',
+  })
+
+  state().acceptJobDetail(fresh)
+  expect(state().selectedJob?.position).toBe('新岗位')
+  await state().changeJobStatus('a', 'interview')
+  expect(update.mock.calls[0][2].workflow_revision).toBe(2)
+  state().editStageContent('a', 'interview', { notes: '本地草稿' })
+  state().acceptJobDetail({ ...fresh, workflow_revision: 4 })
+
+  expect(state().findJob('a')?.stage_details).toContainEqual(
+    expect.objectContaining({ notes: '本地草稿' }),
+  )
+})
+
+test('卡片关注标记变化不改岗位版本，按用户看到的关注原值取消', async () => {
+  add(job('a', { focused_at: null, jd_text: '职位详情' }))
+
+  const card = {
+    ...state().findJob('a')!,
+    focused_at: date,
+    workflowLoaded: false,
+  }
+
+  state().openJobDrawer(card)
+
+  expect(state().selectedJob).toMatchObject({
+    focused_at: date,
+    jd_text: '职位详情',
+  })
+
+  await state().toggleJobFocus(card)
+  expect(update).toHaveBeenCalledWith('a', { focused_at: null }, card)
+  expect(state().selectedJob?.focused_at).toBeNull()
+})
+
+test('点关注后离开当前列表，写入成功仍刷新统计并接纳返回值', async () => {
+  const card = job('a', { workflowLoaded: false })
+  const refreshJobCounts = vi.fn()
+
+  store.setState({ findCard: () => card, refreshJobCounts })
+  update.mockResolvedValueOnce({ focused_at: date })
+
+  const saving = state().toggleJobFocus(card)
+
+  store.setState({ findCard: () => undefined })
+
+  await saving
+  expect(state().findJob('a')?.focused_at).toBe(date)
+  expect(refreshJobCounts).toHaveBeenCalledOnce()
+})
+
+test('卡片读到新版备注但阶段未变，按新版修订继续推进', async () => {
+  add(
+    job('a', { status: 'screen', workflowLoaded: false, workflow_revision: 5 }),
+  )
+
+  const fresh = job('a', { status: 'screen', workflow_revision: 6 })
+
+  store.setState({
+    ensureJobLoaded: async () => state().acceptJobDetail(fresh),
+  })
+
+  await state().changeJobStatus('a', 'interview')
+  expect(update.mock.calls[0][2].workflow_revision).toBe(6)
 })

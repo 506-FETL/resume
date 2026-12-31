@@ -1,7 +1,4 @@
-import type { FontConfigType } from '@/modules/resume/contracts/schema/config/font'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
-import type { SpacingConfigType } from '@/modules/resume/contracts/schema/config/spacing'
-import type { ThemeConfigType } from '@/modules/resume/contracts/schema/config/theme'
 
 export interface RemoteUserUIState {
   userId: number
@@ -28,9 +25,6 @@ export type UIAction =
   | { kind: 'tab-switch'; tabId: ORDERType }
   | { kind: 'section-toggle'; tabId: ORDERType; open: boolean }
   | { kind: 'scroll'; position: number; target: 'window' | 'preview' }
-  | { kind: 'config-spacing'; data: Partial<SpacingConfigType> }
-  | { kind: 'config-font'; data: Partial<FontConfigType> }
-  | { kind: 'config-theme'; data: Partial<ThemeConfigType> }
 
 export interface UIActionBroadcastPayload {
   type: 'ui-action'

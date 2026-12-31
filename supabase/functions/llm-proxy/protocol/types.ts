@@ -40,7 +40,8 @@ export interface StreamUsage {
 
 export interface InspectedEvent {
   done: boolean
-  meaningful: boolean
+  hasAnswer: boolean
+  hasReasoning: boolean
   upstreamRequestId: string | null
   finishReason: string | null
   usage: StreamUsage | null

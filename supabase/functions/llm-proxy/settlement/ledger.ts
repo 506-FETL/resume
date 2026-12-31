@@ -76,7 +76,7 @@ export function createQuotaLedger(
       p_failure_code: params.failureCode ?? null,
     }
 
-    // 同一请求的结算可以重复提交，不需要重新预扣或生成回答。
+    // 首次结算未落库会被超时任务退回预扣，用同一请求号补记一次。
     let result = await admin.rpc('settle_ai_credit_request', input)
 
     if (result.error)

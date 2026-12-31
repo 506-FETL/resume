@@ -15,6 +15,7 @@ import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { readCompanyMembers } from '@/modules/tracker/store/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'
+import { parseSalaryRange, salaryRangeError } from '../salary'
 
 export function useAddJob(inline = false) {
   const { addDrawerOpen, closeAddDrawer, prependJob, referralSourceId } =
@@ -31,6 +32,7 @@ export function useAddJob(inline = false) {
   const [formData, setFormData] = useState<AddJobFormData>(INITIAL_FORM_DATA)
 
   const [submitting, setSubmitting] = useState(false)
+  const [jobId, setJobId] = useState(() => crypto.randomUUID())
   const [pendingTerminal, setPendingTerminal] = useState(false)
   const [duplicateId, setDuplicateId] = useState<string | null>(null)
   const [extracting, setExtracting] = useState(false)
@@ -105,12 +107,10 @@ export function useAddJob(inline = false) {
             next[field] = profile[field]
         }
 
-        const salary = profile.salary?.match(
-          /^(\d+(?:\.\d+)?)\s*[kK](?:\s*[-~～至]\s*(\d+(?:\.\d+)?)\s*[kK])?/,
-        )
+        const salary = parseSalaryRange(profile.salary)
 
-        if (salary && !current.salaryMin) next.salaryMin = salary[1]
-        if (salary?.[2] && !current.salaryMax) next.salaryMax = salary[2]
+        if (!current.salaryMin) next.salaryMin = salary.salaryMin
+        if (!current.salaryMax) next.salaryMax = salary.salaryMax
 
         return next
       })
@@ -140,6 +140,7 @@ export function useAddJob(inline = false) {
   }
 
   const resetForm = () => {
+    setJobId(crypto.randomUUID())
     setFormData(INITIAL_FORM_DATA)
   }
 
@@ -149,7 +150,10 @@ export function useAddJob(inline = false) {
     try {
       const { workflow, needsSubmission } = startJobWorkflow(formData.status)
 
-      const newJob = await createCompany(buildJobPayload(formData, workflow))
+      const newJob = await createCompany(
+        buildJobPayload(formData, workflow),
+        jobId,
+      )
 
       prependJob(newJob)
       closeAddDrawer()
@@ -165,8 +169,6 @@ export function useAddJob(inline = false) {
           .catch(reportWorkflowDialogFailure)
       }
     } catch (error) {
-      console.error('Failed to add job:', error)
-
       toast.error('添加失败', {
         description: getTrackerErrorMessage(error),
         action: getTrackerConflictAction(error, closeAddDrawer),
@@ -185,6 +187,14 @@ export function useAddJob(inline = false) {
       return
     }
 
+    const salaryError = salaryRangeError(formData)
+
+    if (salaryError) {
+      toast.error(salaryError)
+
+      return
+    }
+
     if (formData.tracker_company_id) {
       setSubmitting(true)
 
@@ -193,6 +203,7 @@ export function useAddJob(inline = false) {
 
         const duplicate = members.find(
           (row) =>
+            row.id !== jobId &&
             (row.recruitment_batch ?? '').trim() ===
               formData.recruitment_batch.trim() &&
             row.position.trim().toLocaleLowerCase() ===
@@ -230,7 +241,8 @@ export function useAddJob(inline = false) {
   }
 
   const handleOpenChange = (open: boolean) => {
-    if (!open && !pendingTerminal && duplicateId === null) handleCancel()
+    if (!open && !submitting && !pendingTerminal && duplicateId === null)
+      handleCancel()
   }
 
   return {

@@ -5,7 +5,10 @@ import {
   parseSharedTemplateDefinition,
   serializeTemplateForShare,
 } from '@/modules/template/domain/share'
-import { resolveDefaultTemplateBinding } from '@/modules/template/application/runtime/default-selection'
+import {
+  resolveTemplateBinding,
+  loadTemplateDefaults,
+} from '@/modules/template/application/lazy-defaults'
 import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 import type { TemplateSource } from '@/modules/template/adapters/source/types'
 import { persistPreparedResume } from '../browser-persistence'
@@ -13,25 +16,27 @@ import { prepareTemplateResume } from '../prepare'
 
 const storage = vi.hoisted(() => ({
   get: vi.fn(),
-  find: vi.fn(),
+  changed: vi.fn(),
   local: vi.fn(),
   cloud: vi.fn(),
 }))
 
 vi.mock('@/modules/template/adapters/source', () => ({
-  resumeTemplateSource: {},
+  resumeTemplateSource: {
+    getTemplateCatalogEntry: (...args: unknown[]) => entry(...args),
+    getTemplateVersion: (...args: unknown[]) => definition(...args),
+  },
 }))
 
 vi.mock('@/modules/resume/adapters/indexeddb/storage/database', () => ({
-  getDB: async () => ({ get: storage.get }),
+  getDB: async () => ({ get: storage.get, add: storage.local }),
 }))
 
-vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
-  createOfflineResumeFromSnapshot: storage.local,
+vi.mock('@/modules/resume/application/read-events', () => ({
+  notifyResumeReadChanged: storage.changed,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/create-snapshot', () => ({
-  findPreparedCloudResume: storage.find,
   createResumeFromSnapshot: storage.cloud,
 }))
 
@@ -72,7 +77,7 @@ beforeEach(() => {
 })
 
 it('缺失模板时按 ID 查找上架默认版本，已有精确引用直接沿用', async () => {
-  expect(await resolveDefaultTemplateBinding(binding, source)).toEqual(binding)
+  expect(await resolveTemplateBinding(binding)).toEqual(binding)
   expect(entry).not.toHaveBeenCalled()
 
   const item = {
@@ -83,19 +88,13 @@ it('缺失模板时按 ID 查找上架默认版本，已有精确引用直接沿
 
   entry.mockResolvedValueOnce({ item, listed: false })
 
-  await expect(
-    resolveDefaultTemplateBinding(undefined, source),
-  ).rejects.toMatchObject({ code: 'VERSION_NOT_FOUND' })
+  await expect(resolveTemplateBinding(undefined)).rejects.toMatchObject({
+    code: 'VERSION_NOT_FOUND',
+  })
 
   entry.mockResolvedValueOnce({ item, listed: true })
 
-  definition.mockResolvedValueOnce({
-    ...template(),
-    templateId: 'default',
-    version: 3,
-  })
-
-  expect(await resolveDefaultTemplateBinding(undefined, source)).toEqual({
+  expect(await resolveTemplateBinding(undefined)).toEqual({
     source: 'official',
     templateId: 'default',
     templateVersion: 3,
@@ -107,9 +106,19 @@ it('缺失模板时按 ID 查找上架默认版本，已有精确引用直接沿
     resolveTemplate(source, { ...binding, templateVersion: 0 }),
   ).rejects.toMatchObject({ code: 'INVALID_BINDING' })
 
-  await expect(
-    resolveTemplate(source, { ...binding, templateVersion: 2 }),
-  ).rejects.toMatchObject({ code: 'REFERENCE_MISMATCH' })
+  expect(definition).not.toHaveBeenCalled()
+
+  entry.mockResolvedValueOnce({ item, listed: true })
+
+  expect(await loadTemplateDefaults()).toEqual({
+    binding: { source: 'official', templateId: 'default', templateVersion: 3 },
+    appearance: template().appearanceDefaults,
+  })
+
+  expect(definition).toHaveBeenCalledWith({
+    templateId: 'default',
+    templateVersion: 3,
+  })
 })
 
 it('分享模板反序列化需要版本、素材、内容同时匹配', () => {
@@ -178,7 +187,7 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
   const record = { resume_id: prepared.resumeId, created_at: '2026-01-01' }
 
   storage.local
-    .mockResolvedValueOnce(record)
+    .mockResolvedValueOnce(prepared.resumeId)
     .mockRejectedValueOnce(new DOMException('已有这份简历', 'ConstraintError'))
 
   storage.get.mockResolvedValueOnce({
@@ -193,8 +202,8 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
 
   expect(created).toMatchObject({
     resumeId: prepared.resumeId,
-    createdAt: record.created_at,
-    updatedAt: record.created_at,
+    createdAt: expect.any(String),
+    updatedAt: created.createdAt,
     displayName: '我的简历',
   })
 
@@ -202,43 +211,18 @@ it('离线创建重试复用原条目身份，查到对应记录不覆盖已改�
 
   expect(storage.local).toHaveBeenCalledTimes(2)
   expect(storage.get).toHaveBeenCalledWith('resumes', prepared.resumeId)
+
+  expect(storage.changed.mock.calls).toEqual([
+    [prepared.resumeId],
+    [prepared.resumeId],
+  ])
+
+  storage.local.mockRejectedValueOnce(
+    new DOMException('空间不足', 'QuotaExceededError'),
+  )
+
+  await expect(persistPreparedResume(prepared)).rejects.toThrow('空间不足')
+  expect(storage.get).toHaveBeenCalledOnce()
+  expect(storage.changed).toHaveBeenCalledTimes(2)
   expect(storage.cloud).not.toHaveBeenCalled()
-})
-
-it('云端首次创建直接写入，只有回包不明或唯一键冲突时核实原记录', async () => {
-  const prepared = await prepareTemplateResume(input, source, identity)
-  const save = () => persistPreparedResume(prepared)
-
-  storage.cloud.mockResolvedValueOnce({
-    resume_id: prepared.resumeId,
-    created_at: '2026-01-01',
-  })
-
-  await expect(save()).resolves.toMatchObject({ resumeId: prepared.resumeId })
-  expect(storage.find).not.toHaveBeenCalled()
-  storage.cloud.mockRejectedValueOnce({ code: '42501' })
-  await expect(save()).rejects.toThrow('没有权限')
-  expect(storage.find).not.toHaveBeenCalled()
-
-  storage.cloud.mockRejectedValue(new Error('写入失败'))
-  storage.find.mockRejectedValueOnce(new Error('断开'))
-  await expect(save()).rejects.toThrow()
-  storage.find.mockResolvedValue(null)
-  await expect(save()).rejects.toThrow()
-  storage.cloud.mockRejectedValueOnce({ code: '23505', message: '已存在' })
-  await expect(save()).rejects.toThrow()
-
-  storage.find.mockResolvedValueOnce({
-    resume_id: prepared.resumeId,
-    created_at: '2026-01-01',
-    display_name: '已保存',
-    template_binding: binding,
-  })
-
-  await expect(save()).resolves.toMatchObject({
-    displayName: '已保存',
-    resumeId: prepared.resumeId,
-  })
-
-  expect(storage.cloud).toHaveBeenLastCalledWith(prepared)
 })

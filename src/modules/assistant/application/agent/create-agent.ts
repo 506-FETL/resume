@@ -11,7 +11,6 @@ export function bindAssistantAgent(
 ) {
   return runAgent.bind(null, {
     ...host,
-    now: () => performance.now(),
     createId: () => crypto.randomUUID(),
     transport: streamAgent,
     skillLoaders: { loadSkill, readSkillResource },

@@ -1,22 +1,22 @@
 # 96. 简历库第二阶段的源码定位与跨域协作（2026-12-29）
 
-继续在原试点工作树处理[上次复验](2026-12-27-library-cohesion-resolution.md)的两项缺口。范围和验收条件见[收尾规格](../archive/superpowers/2026-Q4/specs/2026-12-29-library-closure-design.md)和[计划](../archive/superpowers/2026-Q4/plans/2026-12-29-library-closure.md)。本次没有进入下一阶段。
+继续在原试点工作树处理[上次复验](2026-12-27-library-cohesion-resolution.md)的两项缺口。范围和验收条件见[收尾规格](../archive/2026-Q4/specs/2026-12-29-library-closure-design.md)和[计划](../archive/2026-Q4/plans/2026-12-29-library-closure.md)。本次没有进入下一阶段。
 
 **结论**　两次独立走查的阅读量合计从 35 降到 31。四项维护任务仍只改四处业务代码。全仓运行时跨域宿主从 87 回到 85。清理提示这一题较第一阶段多读一份文件，原规格要求每题均不增加，故源码定位只达到部分目标。即使将另一个偶然命中也计入，总数仍从 35 降至 32。
 
 ## 哪些职责真正变了
 
-- **岗位定制。** [任务状态](../../src/store/jd-variant/generate/task-state.ts)负责账户代次、在途取消和失败回执，[生成流程](../../src/store/jd-variant/generate/start-generation.ts)沿用发起时的身份。只有当前账户收到写入回执才通知列表，模型逐字返回不会触发读取。[丢弃](../../src/store/jd-variant/generate/task-actions.ts)等待失败状态落库和删除模块加载后，仍检查是否为原任务。[装配入口](../../src/flows/optimization/variants.ts)保留延迟加载与列表通知。首次检查曾拦下任务 Store 直接引用列表 Store 的尝试，最终版本复用原有端口隔离这两个状态模块。
-- **岗位结果。** 新增测试先复现了本机稿提示要同步、按钮却仍可发起关联的问题。[结果操作区](../../src/flows/optimization/components/jd-variant/components/generator-dialog/footer/index.tsx)用真实副本编号统一决定提示、按钮和传给打开动作的岗位。跨岗位查看云端任务不误报本机稿，也不绑定到当前岗位。打开前仍由弹窗核对当前访问、账户及岗位。
+- **岗位定制。** [任务状态](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/jd-variant/generate/task-state.ts)负责账户代次、在途取消和失败回执，[生成流程](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/jd-variant/generate/start-generation.ts)沿用发起时的身份。只有当前账户收到写入回执才通知列表，模型逐字返回不会触发读取。[丢弃](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/jd-variant/generate/task-actions.ts)等待失败状态落库和删除模块加载后，仍检查是否为原任务。[装配入口](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/optimization/variants.ts)保留延迟加载与列表通知。首次检查曾拦下任务 Store 直接引用列表 Store 的尝试，最终版本复用原有端口隔离这两个状态模块。
+- **岗位结果。** 新增测试先复现了本机稿提示要同步、按钮却仍可发起关联的问题。[结果操作区](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/optimization/components/jd-variant/components/generator-dialog/footer/index.tsx)用真实副本编号统一决定提示、按钮和传给打开动作的岗位。跨岗位查看云端任务不误报本机稿，也不绑定到当前岗位。打开前仍由弹窗核对当前访问、账户及岗位。
 - **库内选稿。** [页面岗位操作](../../src/pages/resume/hooks/use-job-preparation.ts)统一保存编辑限制和岗位绑定队列，去掉仅供卡片使用的重复对象。卡片仍持有打开编辑器所需的预览参数。已发出请求按回执推进，旧请求不能引发迟到跳转或覆盖其他来源的岗位。
-- **列表。** [读取和订阅](../../src/store/resume-library/listing/resume-list.ts)直接共享私有云端修订号，未分页初载同时核对请求号和库代次，不再把取消函数、修订号暴露给其他切片。通知先于首次读回时，哪怕列表还没有目标行，更新和删除也能使旧快照失效。变动只补读同侧一次，另一侧保留写回时的结果。[列表变更](../../src/store/resume-library/actions/resume-changes.ts)处理新增、编辑、删除和同步后的移除。没有新增切片或调度器。
-- **手动同步。** [本地迁移](../../src/modules/resume/adapters/indexeddb/storage/transfer.ts)只返回逐份回执，删除了重复的汇总计数与成功编号。唯一的生产消费者是[同步任务](../../src/flows/resume/offline-transfer/sync.ts)，每种结果只判断一次。成功和确认缺失才从列表移除，清理未确认或冲突时刷新但不当成功处理。生成中、上传结果待核实与已确认失败分别提示。数据库协议、上传前目标预留、上传确认和本机清理顺序均未更改。
+- **列表。** [读取和订阅](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/listing/resume-list.ts)直接共享私有云端修订号，未分页初载同时核对请求号和库代次，不再把取消函数、修订号暴露给其他切片。通知先于首次读回时，哪怕列表还没有目标行，更新和删除也能使旧快照失效。变动只补读同侧一次，另一侧保留写回时的结果。[列表变更](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/actions/resume-changes.ts)处理新增、编辑、删除和同步后的移除。没有新增切片或调度器。
+- **手动同步。** [本地迁移](../../src/modules/resume/adapters/indexeddb/storage/transfer.ts)只返回逐份回执，删除了重复的汇总计数与成功编号。唯一的生产消费者是[同步任务](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/offline-transfer/sync.ts)，每种结果只判断一次。成功和确认缺失才从列表移除，清理未确认或冲突时刷新但不当成功处理。生成中、上传结果待核实与已确认失败分别提示。数据库协议、上传前目标预留、上传确认和本机清理顺序均未更改。
 
 按原命令 `pnpm review:architecture --details` 比较宿主清单和领域集合。减少的是岗位结果弹窗和任务装配入口，无新增或改名抵销。扫描的入口数保持在 255。多域直接依赖减少，跨域业务仍然存在。没有修改扫描、导入规则、权限或数据库。
 
 ## 维护成本
 
-沿用[四道原题及停止条件](../archive/superpowers/2026-Q4/plans/2026-12-26-library-cohesion.md#51-同题源码走查)，不给阅读者答案、文件路径或目标值。只读生产源码，每题内去重，跨题重计。模拟变更没有改动产品排序和文案。[逐题清单](../archive/superpowers/2026-Q4/assets/2026-12-29-library-closure.json)保留检索词、路径、两个中间版本、每题的拟改位置数、源码摘要和回归证据。
+沿用[四道原题及停止条件](../archive/2026-Q4/plans/2026-12-26-library-cohesion.md#51-同题源码走查)，不给阅读者答案、文件路径或目标值。只读生产源码，每题内去重，跨题重计。模拟变更没有改动产品排序和文案。[逐题清单](../archive/2026-Q4/assets/2026-12-29-library-closure.json)保留检索词、路径、两个中间版本、每题的拟改位置数、源码摘要和回归证据。
 
 | 任务                       | 第一阶段 | 上次复验 | 最终两次 | 本次合计 | 第一阶段至本次拟改业务位置 |
 | -------------------------- | -------: | -------: | -------: | -------: | -------------------------: |
@@ -26,12 +26,12 @@
 | D 已上传但未确认清理的提示 |        6 |        7 |    3 + 4 |        7 |                      1 → 1 |
 | 合计                       |       35 |       35 |  15 + 16 |       31 |                      6 → 4 |
 
-1. **A** 只改[整库为空](../../src/store/resume-library/selection/empty.ts)的计数确认条件。刷新中仅有上次的零总数不够。首开还要匿名、无库账户、计数无错、模板可用、侧栏未关闭且未取消。正式页只附加身份已知、账户匹配。两位阅读者均沿提示定位了两种渲染和三处判断。比上次多 3 次。
+1. **A** 只改[整库为空](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/store/resume-library/selection/empty.ts)的计数确认条件。刷新中仅有上次的零总数不够。首开还要匿名、无库账户、计数无错、模板可用、侧栏未关闭且未取消。正式页只附加身份已知、账户匹配。两位阅读者均沿提示定位了两种渲染和三处判断。比上次多 3 次。
 2. **B** 只改关联失败的非 Error 兜底。云端设置与继续编辑共用一次选稿队列，携带执行时的原绑定。只接受同一账户、上下文和队列的回执，只有仍是最新操作的编辑请求才跳转。无岗位普通编辑不绑定。同步中本机稿、生成中云稿和带岗位的本机稿都不能直接编辑。第二人另扫到一处与答案无关的弹窗搜索片段，按原口径未计入。
 3. **C** 只改未分页读取写回时两侧的排列。初载核对请求号和库代次，手动同步还查账户，外部删除排除自身回声且只在订阅未取消、通知最新时回写。活跃分页只刷新分页。实时新增和主动添加的置顶行为另算，未将题目扩大到这两项。
-4. **D** 只改同步任务中清理待确认的提示。上传回执目标相符后才标记已确认，后续复制检查记录、复核或按快照删除失败都可能需要核对。只有本机明确删除成功才切换当前稿。保留列表项不保证本机实体一定存在。第二人多查了[同步窗口](../../src/flows/resume/offline-transfer/index.tsx)如何展示逐份提示。这里保留窗口生命周期与数据清理的分工。合并它们无法消除对上传回执的依赖。
+4. **D** 只改同步任务中清理待确认的提示。上传回执目标相符后才标记已确认，后续复制检查记录、复核或按快照删除失败都可能需要核对。只有本机明确删除成功才切换当前稿。保留列表项不保证本机实体一定存在。第二人多查了[同步窗口](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/offline-transfer/index.tsx)如何展示逐份提示。这里保留窗口生命周期与数据清理的分工。合并它们无法消除对上传回执的依赖。
 
-四题纯接线、类型和治理改动均为零。实际关联测试分别见[空库](../../src/pages/resume/__SPEC__/library-state.test.ts)、[岗位](../../src/pages/resume/hooks/__SPEC__/preparation.test.ts)、[未分页读取](../../src/store/resume-library/__SPEC__/sync.test.ts)、[手动同步](../../src/flows/resume/offline-transfer/__SPEC__/sync.test.ts)和[存储回执](../../src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts)。
+四题纯接线、类型和治理改动均为零。实际关联测试分别见[空库](https://github.com/506-FETL/resume/blob/acb708e22d701cfee0e89cb57339b04273fe9f13/src/pages/resume/__SPEC__/library-state.test.ts)、[岗位](../../src/pages/resume/hooks/__SPEC__/preparation.test.ts)、[未分页读取](https://github.com/506-FETL/resume/blob/f21d3786d37e586ee6853186e5a749fabe4ee643/src/store/resume-library/__SPEC__/sync.test.ts)、[手动同步](https://github.com/506-FETL/resume/blob/8fdeced166bb3ad7cff97417ad09558da8d71373/src/flows/resume/offline-transfer/__SPEC__/sync.test.ts)和[存储回执](../../src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts)。
 
 **过程与偏差**　第一版为 11、12、13、7，共 43 次。第二位阅读者第一次检索意外显示了两个测试文件中的三行文案，修正后未使用这些内容。去掉嵌套的卡片参数、合并编辑限制、把同侧读回和七种回执的判断各自集中后，第二版为 10、8、8、6，共 32 次。最后把实时订阅和未分页读回放在一起，移除跨切片的版本字段。每版均另找两位独立阅读者。三组阅读路径不同，不能把数字变化全归因于代码，也不能折算工时。
 
@@ -63,7 +63,7 @@
 
 ## 同机生产包对照
 
-用 12 月 27 日复验后的生产包作对照。隔离的无头 Chromium 147 使用相同合成输入和固定响应，列表与岗位各 14 对，分两轮反转顺序。备份 65 对，另以 64 份大正文做 7 对比较。测量不代表公网、生产服务或日常浏览器。[逐次耗时](../archive/superpowers/2026-Q4/assets/2026-12-29-library-closure.csv)和[原始样本](../archive/superpowers/2026-Q4/assets/2026-12-29-library-closure.jsonl.gz)保留慢样本与首次测量顺序。
+用 12 月 27 日复验后的生产包作对照。隔离的无头 Chromium 147 使用相同合成输入和固定响应，列表与岗位各 14 对，分两轮反转顺序。备份 65 对，另以 64 份大正文做 7 对比较。测量不代表公网、生产服务或日常浏览器。[逐次耗时](../archive/2026-Q4/assets/2026-12-29-library-closure.csv)和[原始样本](../archive/2026-Q4/assets/2026-12-29-library-closure.jsonl.gz)保留慢样本与首次测量顺序。
 
 | 空库      |  脚本数 |              解码字节 |                原预算 |
 | --------- | ------: | --------------------: | --------------------: |

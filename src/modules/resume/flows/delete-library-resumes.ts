@@ -63,7 +63,7 @@ export async function deleteLibraryResumes(
     const { context: job, setContext } = useJobContextStore.getState()
 
     if (job?.resumeId && removed.includes(job.resumeId))
-      setContext({ ...job, resumeId: null, resumeName: null, resumeType: null })
+      setContext({ ...job, resumeId: null, resumeName: null })
 
     return removed
   } finally {

@@ -38,7 +38,13 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   private richTextListener?: Parameters<RichTextInbox['listen']>[0]
   readonly room: CollaborationRoom = {
     id: createRealtimeUserId(),
-    send: ({ event, payload }) => this.broadcast(event, payload),
+    send: ({ event, payload }) => {
+      // 光标和界面状态随下一次操作刷新，不中断正文协作。
+      if (this.ready)
+        this.channel
+          ?.send({ type: 'broadcast', event, payload })
+          .catch(() => {})
+    },
   }
   readonly richText: RichTextInbox = {
     peerCount: () => this.peers.size,

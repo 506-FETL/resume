@@ -1,4 +1,8 @@
 import { isRecord } from '../protocol/values.ts'
+import {
+  ANALYSIS_COST,
+  ATS_SYSTEM_MARKER,
+} from '../../shared/model-contract.ts'
 
 const HEAVY_RESUME_WRITE_TOOLS = new Set<string>([
   'update_current_resume_field',
@@ -9,8 +13,6 @@ const HEAVY_RESUME_WRITE_TOOLS = new Set<string>([
   'restore_current_resume_version',
   'delete_resume_version',
 ])
-
-const ATS_SYSTEM_MARKER = 'ATS 简历评估引擎'
 
 function messagesContainAtsMarker(messages: unknown[]) {
   return messages.some((raw) => {
@@ -26,7 +28,8 @@ export function computeCost(messages: unknown[]): {
   cost: 1 | 3
   action: string
 } {
-  if (messagesContainAtsMarker(messages)) return { cost: 3, action: 'ats' }
+  if (messagesContainAtsMarker(messages))
+    return { cost: ANALYSIS_COST, action: 'ats' }
 
   let lastUserIndex = -1
 

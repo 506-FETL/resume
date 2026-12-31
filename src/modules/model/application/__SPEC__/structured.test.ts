@@ -8,8 +8,9 @@ import {
   runJobDescriptionStructured,
 } from '@/modules/model/flows/structured'
 
-const { quota, getSession } = vi.hoisted(() => ({
+const { quota, refetch, getSession } = vi.hoisted(() => ({
   quota: vi.fn(),
+  refetch: vi.fn(),
   getSession: vi.fn(),
 }))
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 
 vi.mock('@/modules/model/store/ai-quota', () => ({
   applyAiQuotaReservation: quota,
+  refetchAiQuota: refetch,
 }))
 
 const request = vi.fn()
@@ -210,6 +212,39 @@ it('缺少余额头的响应不会生成虚假的零余额回执', async () => {
 
   await requestLLM({})
   expect(quota).not.toHaveBeenCalled()
+})
+
+it('代理失败释放预扣后不应用旧预扣余额，错误不带上游正文', async () => {
+  request.mockResolvedValueOnce(
+    new Response('私人正文', {
+      status: 503,
+      headers: {
+        'x-ai-quota-reset-at': '2027-01-01T00:00:00Z',
+        'x-ai-quota-daily-limit': '20',
+        'x-ai-quota-remaining': '1',
+      },
+    }),
+  )
+
+  await expect(requestLLM({})).rejects.not.toThrow('私人正文')
+  expect(quota).not.toHaveBeenCalled()
+})
+
+it('预扣后收到流内失败事件会重新核实余额，不重新请求模型', async () => {
+  request.mockResolvedValueOnce(
+    new Response('data: {"error":{"code":"upstream_timeout"}}\n\n', {
+      headers: {
+        'x-ai-quota-reset-at': '2027-01-01T00:00:00Z',
+        'x-ai-quota-daily-limit': '20',
+        'x-ai-quota-remaining': '1',
+      },
+    }),
+  )
+
+  await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow()
+  expect(quota).toHaveBeenCalledOnce()
+  expect(refetch).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledOnce()
 })
 
 it('逐字节读取跨块 UTF-8、CRLF 和多行数据，忽略注释与用量，收到结束标记就释放连接', async () => {

@@ -2,6 +2,7 @@ import supabase from '@/lib/transport/supabase/client'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import type { NewVariant } from '../../contracts/variant-draft'
+import { mayHaveCommitted } from './write-result'
 import { renderFields } from './render-record'
 
 export async function saveCloudVariant(
@@ -15,7 +16,7 @@ export async function saveCloudVariant(
 
   assertCurrent()
 
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('resume_config')
     .insert({
       ...fields,
@@ -30,6 +31,8 @@ export async function saveCloudVariant(
   let revision = data?.updated_at
 
   if (error) {
+    if (!mayHaveCommitted(status)) throw error
+
     const saved = await supabase
       .from('resume_config')
       .select('updated_at')

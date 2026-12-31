@@ -1,5 +1,3 @@
-export { readCloudResume } from '@/modules/resume/adapters/supabase/get-by-id'
-
 export {
   readSavedResumePreview,
   readSavedResumeSource,

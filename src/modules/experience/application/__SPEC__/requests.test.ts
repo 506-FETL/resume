@@ -97,7 +97,7 @@ it('去重并按账户读取元数据，缺失项独立返回', async () => {
   })
 })
 
-it('空列表无需请求，未登录和非法编号均在请求前拦截', async () => {
+it('空列表和未登录都不发请求', async () => {
   expect(await readExperienceSourceMetadata([])).toEqual({
     items: [],
     missingIds: [],
@@ -110,10 +110,6 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
     code: 'unauthorized',
   })
 
-  await expect(readExperienceSourceMetadata(['bad'])).rejects.toMatchObject({
-    code: 'invalid_request',
-  })
-
   getSession.mockResolvedValueOnce({ data: { session: null } })
 
   await expect(
@@ -124,6 +120,14 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
 
   expect(query.select).not.toHaveBeenCalled()
   expect(request).not.toHaveBeenCalled()
+})
+
+it('非法编号导致查询失败，不误报为资料已删除', async () => {
+  query.error = Object.assign(new Error(), { code: '22P02' })
+
+  await expect(readExperienceSourceMetadata(['bad'])).rejects.toMatchObject({
+    code: 'unavailable',
+  })
 })
 
 it('原件按字节上传一次，断线保留操作号供重试，不额外回查', async () => {
@@ -230,7 +234,11 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
 
   for (const [action, run] of actions) {
     request.mockResolvedValueOnce(
-      Response.json({ deleted: true, sourceId: 's' }),
+      Response.json(
+        action === 'rename'
+          ? { id: 's', name: '私有关键词' }
+          : { deleted: true, sourceId: 's' },
+      ),
     )
 
     await run()
@@ -295,6 +303,7 @@ it('改名冲突提示刷新，删除回执指向其他资料时保留未确认�
     .mockResolvedValueOnce(
       Response.json({ code: 'source_name_conflict' }, { status: 409 }),
     )
+    .mockResolvedValueOnce(Response.json({ id: 'other', name: '新名' }))
     .mockResolvedValueOnce(Response.json({ deleted: true, sourceId: 'other' }))
 
   await expect(
@@ -304,18 +313,22 @@ it('改名冲突提示刷新，删除回执指向其他资料时保留未确认�
     outcome: 'rejected',
   })
 
+  await expect(
+    api.renameExperienceSource('s', '新名', '原名'),
+  ).rejects.toMatchObject({ outcome: 'unknown' })
+
   await expect(api.deleteExperienceSource('s', 'rev')).rejects.toMatchObject({
     code: 'removal_unknown',
     outcome: 'unknown',
   })
 
-  expect(input(1)).toEqual({
+  expect(input(2)).toEqual({
     action: 'delete-archive',
     sourceId: 's',
     versionId: 'rev',
   })
 
-  expect(request).toHaveBeenCalledTimes(2)
+  expect(request).toHaveBeenCalledTimes(3)
 })
 
 it('响应体读取时中断会直接上报取消，上传断线时保持结果未知', async () => {

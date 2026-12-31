@@ -70,7 +70,7 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
     setError(null)
 
     try {
-      await updateCompanyPolicy(id, policy)
+      await updateCompanyPolicy(id, policy, company.process_policy)
       toast.success('公司规则已更新')
     } catch (nextError) {
       setError(nextError)

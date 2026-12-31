@@ -11,9 +11,11 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useExperienceSourcesStore as sources } from '@/modules/experience/store'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { useExperiencePageStore as page } from '../../../store'
+import { pageKey } from '@/modules/experience/store/pages'
+import ReadingView from '../../reading-view'
 import SourceDetail from '..'
 import { CopySourceButton } from '../copy-source-button'
 
@@ -29,12 +31,10 @@ const api = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: api.toast }))
 
-vi.mock('@/modules/experience/store', async (original) => {
-  const { createSourcesStore } =
-    await original<typeof import('@/modules/experience/store')>()
-
-  return createSourcesStore('owner')
-})
+vi.mock('@/modules/experience/store', async (original) => ({
+  ...(await original<typeof import('@/modules/experience/store')>()),
+  removeExperience: api.remove,
+}))
 
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
   readExperienceSourceText: api.text,
@@ -144,7 +144,7 @@ async function menu(name: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
-  sources.setState({ remove: api.remove })
+  user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
   api.read.mockResolvedValue(detail())
   api.original.mockResolvedValue(new Blob(['file']))
   page.getState().select('source', 'v1')
@@ -153,7 +153,7 @@ beforeEach(() => {
 afterEach(() => {
   client.clear()
   page.setState(page.getInitialState(), true)
-  sources.setState(sources.getInitialState(), true)
+  user.getState().setCurrentUser(null)
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -417,4 +417,32 @@ it('下载使用选定版本原文件名，延后释放临时地址', async () =
   expect(revoke).not.toHaveBeenCalled()
   vi.advanceTimersByTime(1000)
   expect(revoke).toHaveBeenCalledWith('blob:download')
+})
+
+it('打开资料按编号读取当前版本，不把过期搜索结果当作指定版本，也不为阅读页重拉列表', async () => {
+  const key = pageKey('owner', '搜索', 0)
+  const old = { ...detail('v0').source, name: '旧标题' }
+
+  client.setQueryData(key, { items: [old], total: 1, hasMore: false })
+  await client.invalidateQueries({ queryKey: key })
+  page.getState().setQuery('搜索')
+  page.getState().select('source')
+
+  render(
+    <MemoryRouter>
+      <ReadingView backRef={{ current: null }} />
+    </MemoryRouter>,
+    { wrapper: QueryProvider },
+  )
+
+  await screen.findByText('原件v1')
+
+  expect(api.read).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      sourceId: 'source',
+      versionId: undefined,
+    }),
+  )
+
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true)
 })

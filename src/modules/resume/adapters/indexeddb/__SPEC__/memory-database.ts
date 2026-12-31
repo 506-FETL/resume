@@ -86,8 +86,6 @@ const put = async (store: string, value: OfflineResumeRecord, key?: string) =>
 const database = {
   transaction,
   get: async (store: string, key: string) => objectStore(store).get(key),
-  getKey: async (store: string, key: string) =>
-    table(store).has(key) ? key : undefined,
   add: async (store: string, value: OfflineResumeRecord, key?: string) => {
     if (table(store).has(key ?? value.resume_id))
       throw new DOMException('已存在', 'ConstraintError')

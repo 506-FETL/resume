@@ -28,34 +28,41 @@ function Command({
 }
 
 function CommandDialog({
-  title = 'Command Palette',
-  description = 'Search for a command to run...',
+  title,
+  description,
   children,
   className,
   commandProps,
+  onCloseAutoFocus,
   showCloseButton = false,
   ...props
 }: React.ComponentProps<typeof Dialog> & {
-  title?: string
-  description?: string
+  title: string
+  description: string
   className?: string
+  onCloseAutoFocus?: React.ComponentProps<
+    typeof DialogContent
+  >['onCloseAutoFocus']
   commandProps?: React.ComponentProps<typeof CommandPrimitive>
   showCloseButton?: boolean
 }) {
   return (
     <Dialog {...props}>
-      <DialogHeader className='sr-only'>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
       <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
           'top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0',
           className,
         )}
         showCloseButton={showCloseButton}
       >
-        <Command {...commandProps}>{children}</Command>
+        <DialogHeader className='sr-only'>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        <Command label={title} {...commandProps}>
+          {children}
+        </Command>
       </DialogContent>
     </Dialog>
   )

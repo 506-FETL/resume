@@ -186,7 +186,7 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
 
   await waitForJobEditor()
 
-  expect(api.setCurrentResume).toHaveBeenCalledWith('r', 'default')
+  expect(api.setCurrentResume).toHaveBeenCalledWith('r')
 
   expect(api.bind).toHaveBeenCalledWith('j', 'r', 'old')
   expect(api.setContext).toHaveBeenCalledWith(saved)
@@ -297,10 +297,7 @@ test.each(['设置后编辑', '编辑后设置'])(
     } else {
       await waitForJobEditor()
 
-      expect(api.setCurrentResume).toHaveBeenCalledExactlyOnceWith(
-        'r',
-        'default',
-      )
+      expect(api.setCurrentResume).toHaveBeenCalledExactlyOnceWith('r')
     }
   },
 )
@@ -426,7 +423,7 @@ test.each(['等待', '失败', '缺失', '正常'])(
       expect(screen.getByText('找不到原简历')).toBeInTheDocument()
     if (state === '正常') {
       fireEvent.click(button('来自 通用版'))
-      expect(api.setCurrentResume).toHaveBeenCalledWith('p', 'default')
+      expect(api.setCurrentResume).toHaveBeenCalledWith('p')
       expect(screen.getByTestId('path')).toHaveTextContent('/resume/editor')
     }
   },
@@ -534,7 +531,7 @@ test('旧卡片在同步期间不能把当前稿改回正在清理的本地编�
   }
 
   edit()
-  expect(api.setCurrentResume).toHaveBeenCalledWith('local-a', 'default')
+  expect(api.setCurrentResume).toHaveBeenCalledWith('local-a')
 })
 
 test('同步中的本机原稿不允许从岗位版本跳转', () => {

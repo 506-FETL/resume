@@ -1,13 +1,18 @@
 import type { ExtractedExperienceFile } from './types'
 
 type UploadRequest = {
-  operationId: string
   name: string
   conversationId?: string
 } & (
-  | { target: 'create'; sourceId?: never; expectedVersionId?: never }
+  | {
+      target: 'create'
+      operationId: string
+      sourceId?: never
+      expectedVersionId?: never
+    }
   | {
       target: 'replace'
+      operationId?: never
       sourceId: string
       expectedVersionId: string
       rename?: boolean

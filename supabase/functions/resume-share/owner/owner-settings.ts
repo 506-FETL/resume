@@ -176,7 +176,6 @@ export async function updateShareSettings({
       notifyShareCommentSettings({
         admin,
         share: savedShare,
-        userId,
       }).catch(() => {
         context.log({
           level: 'warn',

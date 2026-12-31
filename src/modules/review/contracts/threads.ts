@@ -22,17 +22,6 @@ export interface CommentPermissions {
   currentAnonymousId: string | null
 }
 
-export interface CommentVersionReference {
-  versionId: number
-  versionNo: number
-  versionName: string | null
-  status: 'active' | 'frozen'
-  documentHash: string
-  documentRevision: number
-  projectionReferenceDate: string
-  sharedLinkCount: number
-}
-
 export interface ResumeComment {
   id: string
   threadId: string
@@ -73,7 +62,6 @@ export type CommentErrorCode =
   | 'stale_document'
   | 'stale_revision'
   | 'invalid_selection'
-  | 'anchor_detached'
   | 'rate_limited'
   | 'database_deadlock'
   | 'content_too_long'

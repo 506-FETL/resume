@@ -6,6 +6,8 @@ import { strict as assert } from 'node:assert'
 import { readPublicShare } from '../public-read.ts'
 import { readShareRequest } from '../../transport/input.ts'
 import { hashPassword } from '../password.ts'
+import { verifyCommentToken } from '../../../shared/review/resume-comment-auth.ts'
+import { validateShareTokenClaims } from '../../../resume-comments/bootstrap/bootstrap-credentials.ts'
 
 const version = {
   id: 1,
@@ -37,7 +39,7 @@ async function read(
     accessToken?: string
     knownContentRevision?: string
   } = {},
-  staleProjection = false,
+  projection: 'current' | 'sync' | 'conflict' = 'current',
 ) {
   const template = {
     templateId: !live
@@ -108,7 +110,10 @@ async function read(
       document_hash: buildCommentAnchorDocument(
         {
           ...sections,
-          basics: { phone: '12345678901', name: staleProjection ? '旧' : '林' },
+          basics: {
+            phone: '12345678901',
+            name: projection === 'current' ? '林' : '旧',
+          },
         },
         version.projection_reference_date,
       ).documentHash,
@@ -116,6 +121,7 @@ async function read(
   }
 
   const admin = {
+    channel: () => ({ httpSend: async () => {}, unsubscribe: async () => {} }),
     rpc(name: string) {
       calls.push(name)
 
@@ -124,6 +130,9 @@ async function read(
         name.endsWith('_password_attempts')
       )
         return { data: true, error: null }
+
+      if (name === 'sync_live_resume_share_document' && projection === 'sync')
+        return { data: { documentRevision: 2, eventSeq: 3 }, error: null }
 
       return { data: null, error: { code: 'P0409' } }
     },
@@ -186,31 +195,60 @@ async function read(
   return { response, calls }
 }
 
-Deno.test('展示链接仅在输入密码后返回正文，不签发阅读或评论凭据', async () => {
-  const password = 'fixture'
+Deno.test(
+  '设密展示链接可复查访问权，阅读凭据不能评论，改密后须重新验证',
+  async () => {
+    const password = 'fixture'
 
-  const hidden = {
-    purpose: 'showcase',
-    password_hash: await hashPassword(password),
-  }
+    const hidden = {
+      purpose: 'showcase',
+      password_hash: await hashPassword(password),
+    }
 
-  const first = await read(hidden, true, hidden, { password })
-  const body = await first.response.json()
+    const first = await read(hidden, true, hidden, { password })
+    const body = await first.response.json()
 
-  assert.equal(
-    first.calls.filter(
-      (name) => name === 'consume_resume_share_password_attempt',
-    ).length,
-    2,
-  )
+    assert.equal(
+      first.calls.filter(
+        (name) => name === 'consume_resume_share_password_attempt',
+      ).length,
+      2,
+    )
 
-  assert(!body.read_access_token && !body.comment_access_token)
+    assert(body.read_access_token && !body.comment_access_token)
 
-  const next = await read(hidden, true, hidden)
+    const claims = await verifyCommentToken(
+      body.read_access_token,
+      'fixture-only'.repeat(3),
+    )
 
-  assert.deepEqual(await next.response.json(), { needPassword: true })
-  assert(!next.calls.includes('resume_config'))
-})
+    assert.throws(() => validateShareTokenClaims(claims), /访问凭证无效/)
+
+    const refresh = {
+      accessToken: body.read_access_token,
+      knownContentRevision: body.content_revision,
+    }
+
+    const granted = await read(hidden, true, hidden, refresh)
+
+    assert((await granted.response.json()).not_modified)
+    assert.deepEqual(granted.calls, ['resume_shares'])
+
+    const changed = {
+      ...hidden,
+      password_hash: await hashPassword('new-password'),
+    }
+
+    const denied = await read(changed, true, changed, refresh)
+
+    assert.deepEqual(await denied.response.json(), { needPassword: true })
+
+    const next = await read(hidden, true, hidden)
+
+    assert.deepEqual(await next.response.json(), { needPassword: true })
+    assert(!next.calls.includes('resume_config'))
+  },
+)
 
 Deno.test(
   '配置与分享设置未变化时不读取正文或模板，隐藏联系方式立即生效',
@@ -325,13 +363,28 @@ Deno.test('实时分享正文与已保存的评论一致时不查线程、不写
   assert(!calls.includes('ensure_resume_version_comment_scope'))
 })
 
+Deno.test('实时分享首次同步评论后，正文缓存标识使用同步后的修订', async () => {
+  const { response } = await read(
+    { allow_comments: true, settings_revision: 4 },
+    true,
+    {},
+    {},
+    'sync',
+  )
+
+  const result = await response.json()
+
+  assert.equal(result.document_revision, 2)
+  assert.equal(result.content_revision, '1:2:4:release:time')
+})
+
 Deno.test('实时评论投影发生版本冲突只提交一次，不轮询旧正文', async () => {
   const { response, calls } = await read(
     { allow_comments: true },
     true,
     {},
     {},
-    true,
+    'conflict',
   )
 
   assert.equal(response.status, 503)

@@ -1,6 +1,5 @@
 import { createStore } from 'zustand/vanilla'
 import { observe } from '@/lib/data/observers'
-import { record } from '@/lib/diagnostics'
 import {
   ExperienceSourceError,
   type ExperienceSourceReference,
@@ -12,7 +11,7 @@ export type UploadTab = 'files' | 'paste'
 
 export interface UploadJob {
   tab: UploadTab
-  operationId: string
+  id: string
   name: string
   archiveName?: string
   revisionConflict?: boolean
@@ -60,7 +59,7 @@ export function createUploadQueue({
     const added = files.map(
       (file): UploadJob => ({
         tab: 'files',
-        operationId: crypto.randomUUID(),
+        id: crypto.randomUUID(),
         name: file.name.slice(0, 160),
         archiveName,
         file,
@@ -73,10 +72,7 @@ export function createUploadQueue({
   }
 
   function refresh(id: string) {
-    observe(
-      () => invalidate(id),
-      () => record('projection', 'failed'),
-    )
+    observe(() => invalidate(id))
   }
 
   async function run(
@@ -85,7 +81,7 @@ export function createUploadQueue({
     function update(patch: Partial<UploadJob>) {
       store.setState(({ jobs }) => ({
         jobs: jobs.map((item) =>
-          item.operationId === job.operationId ? { ...item, ...patch } : item,
+          item.id === job.id ? { ...item, ...patch } : item,
         ),
       }))
     }
@@ -99,7 +95,6 @@ export function createUploadQueue({
       const name = job.archiveName ?? job.name
 
       const result = await persist({
-        operationId: job.operationId,
         name,
         ...(job.file ? { file: job.file } : { text: job.text ?? '' }),
         ...(sourceId
@@ -109,7 +104,7 @@ export function createUploadQueue({
               expectedVersionId: job.expectedVersionId!,
               rename: !job.file && name !== sourceName,
             }
-          : { target: 'create' }),
+          : { target: 'create', operationId: job.id }),
       })
 
       if (job.text && store.getState().text === job.text)
@@ -128,7 +123,10 @@ export function createUploadQueue({
         cause instanceof ExperienceSourceError &&
         cause.code === 'source_version_conflict'
 
-      if (sourceId && revisionConflict) refresh(sourceId)
+      if (sourceId && revisionConflict) {
+        baseVersion = undefined
+        refresh(sourceId)
+      }
 
       update({
         status: 'error',
@@ -147,6 +145,14 @@ export function createUploadQueue({
       (job) => job.tab === tab && job.status !== 'done',
     )
 
+    const conflict = selected.find((job) => job.revisionConflict)
+
+    if (conflict) {
+      if (!versionId || versionId === conflict.expectedVersionId) return
+
+      baseVersion = versionId
+    }
+
     if (tab === 'paste') {
       if (!text.trim()) return
 
@@ -156,10 +162,11 @@ export function createUploadQueue({
         selected = [
           {
             tab,
-            operationId: crypto.randomUUID(),
+            id:
+              selected[0]?.text === text ? selected[0].id : crypto.randomUUID(),
             name,
             text,
-            expectedVersionId: baseVersion ?? undefined,
+            expectedVersionId: baseVersion ?? versionId ?? undefined,
             status: 'queued',
           },
         ]
@@ -167,21 +174,10 @@ export function createUploadQueue({
 
     if (!selected.length) return
 
-    const conflict = selected.find((job) => job.revisionConflict)
-
-    if (conflict) {
-      if (!versionId || versionId === conflict.expectedVersionId) return
-
-      baseVersion = versionId
-    }
-
     const batch = selected.map(
       (job): UploadJob => ({
         ...job,
-        ...(job.revisionConflict && {
-          expectedVersionId: versionId!,
-          operationId: crypto.randomUUID(),
-        }),
+        ...(job.revisionConflict && { expectedVersionId: versionId! }),
         status: 'queued',
         error: undefined,
         revisionConflict: false,
@@ -226,9 +222,7 @@ export function createUploadQueue({
       if (store.getState().saving) return
 
       store.setState(({ jobs }) => ({
-        jobs: jobs.filter(
-          (job) => job.operationId !== id || job.status === 'done',
-        ),
+        jobs: jobs.filter((job) => job.id !== id || job.status === 'done'),
       }))
     },
     reopen(nextName = sourceName, versionId?: string | null) {

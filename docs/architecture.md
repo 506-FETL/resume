@@ -1,6 +1,6 @@
 # 项目目录与依赖边界
 
-本项目采用三层前端结构（以下路径均相对于 `src/`），配合按风险分级的写入一致性策略与 `@tanstack/react-query` 查询缓存。演变过程见[复查整改记录](archive/superpowers/2026-Q4/plans/2026-12-29-review-closure.md)和[第二轮精简记录](archive/superpowers/2026-Q4/plans/2026-12-31-round-two.md)。
+本项目采用三层前端结构（以下路径均相对于 `src/`），配合按风险分级的写入一致性策略与 `@tanstack/react-query` 查询缓存。演变过程见[复查整改记录](archive/2026-Q4/plans/2026-12-29-review-closure.md)和[第二轮精简记录](archive/2026-Q4/plans/2026-12-31-round-two.md)。
 
 ## 一、三层结构与落点
 

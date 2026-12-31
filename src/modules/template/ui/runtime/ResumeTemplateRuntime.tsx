@@ -7,16 +7,9 @@ import '@fontsource-variable/noto-sans-sc/wght.css'
 import '@/styles/resume-fonts.css'
 
 export function ResumeTemplateRuntime(props: RuntimeProps) {
-  const { data, definition, projectionReferenceDate, appearance } = props
-
   return (
     <ErrorBoundary
-      resetKeys={[
-        props.definition,
-        props.data,
-        props.appearance,
-        props.assetUrls,
-      ]}
+      resetKeys={[props.definition, props.data, props.appearance]}
       fallbackRender={({ error, resetErrorBoundary }) => (
         <div
           data-resume-runtime-ready='false'
@@ -29,12 +22,7 @@ export function ResumeTemplateRuntime(props: RuntimeProps) {
         </div>
       )}
     >
-      <TemplateRuntimeProviders
-        data={data}
-        appearance={appearance}
-        projectionReferenceDate={projectionReferenceDate}
-        tokens={definition.tokens}
-      >
+      <TemplateRuntimeProviders {...props}>
         <DeclarativeRenderer {...props} />
       </TemplateRuntimeProviders>
     </ErrorBoundary>

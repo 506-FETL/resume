@@ -1,12 +1,9 @@
-import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
 import { accountIdentity } from '@/modules/identity/store/account'
 import {
   ExperienceSourceError,
   type ExperienceSourceMetadata,
 } from '../../contracts/types'
-
-const sourceBatch = z.array(z.uuid()).max(100)
 
 export async function readExperienceSourceMetadata(
   sourceIds: string[],
@@ -21,9 +18,6 @@ export async function readExperienceSourceMetadata(
 
   if (!owner)
     throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
-
-  if (!sourceBatch.safeParse(sourceIds).success)
-    throw new ExperienceSourceError('资料编号或数量无效。', 'invalid_request')
 
   const ids = [...new Set(sourceIds)]
 

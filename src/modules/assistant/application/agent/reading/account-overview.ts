@@ -32,9 +32,10 @@ export function createOverviewReader(ports: OverviewPorts) {
     ])
 
     if (cloud.error) throw cloud.error
-    if (cloud.count === null) throw new Error('未能读取简历数量')
+    if (cloud.count === null || !Array.isArray(cloud.data))
+      throw new Error('未能读取简历数量和摘要')
 
-    const items = (cloud.data ?? []).map((row) => ({
+    const items = cloud.data.map((row) => ({
       id: row.resume_id,
       name: row.display_name,
       type: row.type,

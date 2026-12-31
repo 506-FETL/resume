@@ -1,12 +1,14 @@
 import { loadTemplateDefaults } from '@/modules/template/application/lazy-defaults'
 import { createNewResume } from '@/modules/resume/adapters/supabase/form'
-import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
+import {
+  FORM_DATA_KEYS,
+  getSectionLabel,
+} from '@/modules/resume/contracts/fields'
 import { accountIdentity } from '@/modules/identity/store/account'
-import { openDocument } from '../../document-actions'
+import { useCurrentResumeStore } from '@/modules/resume/store'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import { parseAssistantSection } from '@/modules/resume/contracts/schema/assistant-section'
-import { SECTION_LABELS } from '../section-labels'
 import { captureResumeBinding } from './resume-context'
 
 registerTool({
@@ -66,9 +68,7 @@ registerTool({
       }
     }
 
-    const filledSections = Object.keys(sectionColumns).map(
-      (key) => SECTION_LABELS[key],
-    )
+    const filledSections = Object.keys(sectionColumns).map(getSectionLabel)
 
     const summary = filledSections.length
       ? `「${displayName}」，预填${filledSections.join('、')}`
@@ -108,7 +108,8 @@ registerTool({
               (await bind(resumeId)) &&
               !context?.signal?.aborted
 
-            if (opened) openDocument(resumeId, type)
+            if (opened)
+              useCurrentResumeStore.getState().setCurrentResume(resumeId)
           } catch {
             return {
               ok: true,

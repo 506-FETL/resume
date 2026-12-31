@@ -1,5 +1,6 @@
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { FileText } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { LoadingRegion } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,13 +19,15 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   getExperienceRelations,
   setExperienceRelations,
 } from '@/modules/experience/adapters/remote/api'
 import type { ExperienceSourceReference } from '@/modules/experience/contracts/types'
 import { useResumeOptions } from './use-resume-options'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
+import { sourceKey } from '@/modules/experience/store/pages'
 import { experienceError } from '../library/utils'
 
 export function ExperienceResumeRelations({
@@ -38,16 +41,8 @@ export function ExperienceResumeRelations({
   onOpenChange: (open: boolean) => void
   reference: ExperienceSourceReference
 }) {
-  const [targetId, setTargetId] = useState('')
-
-  const [references, setReferences] = useState<
-    ExperienceSourceReference[] | null
-  >(null)
-
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const ownerId = useExperienceSourcesStore((state) => state.ownerId)
+  const [selection, setSelection] = useState('')
+  const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
 
   const {
     options,
@@ -58,67 +53,50 @@ export function ExperienceResumeRelations({
     retry,
   } = useResumeOptions(open, ownerId)
 
-  const requestRef = useRef<AbortController | null>(null)
+  const targetId =
+    open && options.some((row) => row.resume_id === selection) ? selection : ''
 
-  const linked = references?.find(
+  const queryKey = [...sourceKey(ownerId), 'relations', targetId]
+
+  const relations = useQuery(
+    {
+      queryKey,
+      enabled: !!ownerId && !!targetId,
+      staleTime: 0,
+      queryFn: ({ signal }) =>
+        getExperienceRelations({ target: 'resume', targetId, signal }),
+    },
+    client,
+  )
+
+  const references = relations.data
+
+  const linked = references?.some(
     (item) => item.sourceId === reference.sourceId,
   )
 
-  useEffect(() => {
-    if (!open || !targetId || !ownerId) return
+  const change = useMutation(
+    {
+      mutationKey: queryKey,
+      networkMode: 'always',
+      mutationFn: () =>
+        setExperienceRelations({
+          target: 'resume',
+          targetId,
+          changes: [
+            {
+              sourceId: reference.sourceId,
+              versionId: linked ? null : reference.versionId,
+            },
+          ],
+        }),
+      onSuccess: (next) => client.setQueryData(queryKey, next),
+    },
+    client,
+  )
 
-    const request = new AbortController()
-
-    requestRef.current = request
-    setReferences(null)
-    setError(null)
-    setSaving(false)
-
-    getExperienceRelations({
-      target: 'resume',
-      targetId,
-      signal: request.signal,
-    })
-      .then((next) => {
-        if (!request.signal.aborted) setReferences(next)
-      })
-      .catch((cause) => {
-        if (!request.signal.aborted) setError(experienceError(cause))
-      })
-
-    return () => {
-      request.abort()
-    }
-  }, [targetId, open, attempt, ownerId])
-
-  async function toggleRelation() {
-    const signal = requestRef.current?.signal
-
-    if (!references || saving || !signal || signal.aborted) return
-
-    setSaving(true)
-    setError(null)
-
-    try {
-      const next = await setExperienceRelations({
-        target: 'resume',
-        targetId,
-        changes: [
-          {
-            sourceId: reference.sourceId,
-            versionId: linked ? null : reference.versionId,
-          },
-        ],
-        signal,
-      })
-
-      if (!signal.aborted) setReferences(next)
-    } catch (cause) {
-      if (!signal.aborted) setError(experienceError(cause))
-    } finally {
-      if (!signal.aborted) setSaving(false)
-    }
-  }
+  const saving = change.isPending
+  const error = relations.error ?? change.error
 
   return (
     <ResponsiveDialog
@@ -135,10 +113,7 @@ export function ExperienceResumeRelations({
       <div className='space-y-3 px-6 py-4'>
         <Select
           value={targetId}
-          onValueChange={(id) => {
-            setReferences(null)
-            setTargetId(id)
-          }}
+          onValueChange={setSelection}
           disabled={!options.length || saving}
         >
           <SelectTrigger
@@ -202,11 +177,14 @@ export function ExperienceResumeRelations({
         )}
         {error && (
           <div role='alert' className='space-y-2 text-sm text-destructive'>
-            <p>{error}</p>
+            <p>{experienceError(error)}</p>
             <Button
               variant='outline'
               size='sm'
-              onClick={() => setAttempt((value) => value + 1)}
+              onClick={() => {
+                change.reset()
+                relations.refetch()
+              }}
             >
               重试读取
             </Button>
@@ -218,10 +196,8 @@ export function ExperienceResumeRelations({
           完成
         </Button>
         <Button
-          disabled={!references || saving || !!error}
-          onClick={() => {
-            toggleRelation()
-          }}
+          disabled={!references || relations.isFetching || saving || !!error}
+          onClick={() => change.mutate()}
         >
           {saving && <Spinner />}
           {linked ? '取消关联' : '关联这份资料'}

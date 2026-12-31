@@ -86,11 +86,6 @@ for (const width of [1440, 390]) {
                 ok: true,
 
                 eventSeq: writes.length,
-                meta: {
-                  authMode: 'anonymous',
-                  repair: false,
-                  coldStart: false,
-                },
                 data,
               },
             })
@@ -109,7 +104,6 @@ for (const width of [1440, 390]) {
                   .filter((n) => !['phone', 'email'].includes(n.fieldKey))
                   .map((node) => node.nodeKey),
               },
-              version: { versionId: 12, versionNo: 1, status: 'frozen' },
               threads: [],
 
               threadReadStates: [],
@@ -201,11 +195,14 @@ for (const width of [1440, 390]) {
       expect(writes[0]).toMatchObject({
         body: message,
         accessKind: 'share',
+        accessToken: 'test',
+        requestId: expect.any(String),
         anchor: { nodeKey: field },
         anonymous: { id: anonymousId },
-        releaseId,
-        versionId: 12,
       })
+
+      expect(writes[0]).not.toHaveProperty('releaseId')
+      expect(writes[0]).not.toHaveProperty('versionId')
 
       await expect(
         page.getByText(message, { exact: true }).first(),

@@ -3,12 +3,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
 import { Button } from '@/components/ui/button'
 import useAtsStore from '../../../store'
-
 import { ANALYSIS_COST } from '../../../const'
 
 interface AnalysisActionsProps {
   hasAnalysis: boolean
   hasReport: boolean
+  retrySave: boolean
   isProcessing: boolean
   onViewAnalysis: () => void
   onStartAnalysis: () => void
@@ -17,6 +17,7 @@ interface AnalysisActionsProps {
 export function AnalysisActions({
   hasAnalysis,
   hasReport,
+  retrySave,
   isProcessing,
   onViewAnalysis,
   onStartAnalysis,
@@ -25,6 +26,15 @@ export function AnalysisActions({
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
   const unlimited = useAiQuota().quota?.unlimited
   const analyzingSelection = isProcessing && hasAnalysis
+  const showCost = !unlimited && !analyzingSelection && !retrySave
+
+  const label = analyzingSelection
+    ? '检测中'
+    : retrySave
+      ? '重试保存'
+      : hasReport
+        ? '重新检测'
+        : '开始检测'
 
   return (
     <>
@@ -51,17 +61,13 @@ export function AnalysisActions({
         size='sm'
         onClick={onStartAnalysis}
         disabled={isProcessing || !selectedResumeId}
-        aria-label={
-          analyzingSelection ? '检测中' : hasReport ? '重新检测' : '开始检测'
-        }
-        aria-describedby={
-          !unlimited && !analyzingSelection ? 'analysis-cost' : undefined
-        }
+        aria-label={label}
+        aria-describedby={showCost ? 'analysis-cost' : undefined}
         aria-busy={analyzingSelection}
       >
         {analyzingSelection ? <Spinner aria-hidden /> : <RefreshCcw />}
-        {analyzingSelection ? '检测中' : hasReport ? '重新检测' : '开始检测'}
-        {!unlimited && !analyzingSelection && (
+        {label}
+        {showCost && (
           <span
             id='analysis-cost'
             className='ml-1 border-l border-current/25 pl-2 text-xs font-normal opacity-80'

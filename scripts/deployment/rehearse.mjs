@@ -183,7 +183,10 @@ async function rehearse(files, count) {
     )
 
     await client.query('select revision from public.ai_messages limit 1')
-    await client.query('select board_rank from public.company limit 1')
+
+    await client.query(
+      'select id, created_at from public.get_tracker_job_page(false,true,1)',
+    )
 
     if (retireLegacy) {
       const lookup = `select name,cost from public.resume_templates join public.ai_usage_logs using(user_id)

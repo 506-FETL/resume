@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react'
+import { useCallback, useEffect, useEffectEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { useUserStore } from '@/modules/identity/store/account'
@@ -20,7 +20,6 @@ export function useCommentRealtime({
   onAccessInvalidated,
   accessIdentityKey,
 }: UseCommentRealtimeOptions) {
-  const liveRef = useRef(false)
   const user = useUserStore((state) => state.currentUser?.id)
 
   const queryKey = ['comments', user, accessIdentityKey]
@@ -53,38 +52,23 @@ export function useCommentRealtime({
   }, [refetch])
 
   const handleError = useEffectEvent((error: unknown) => {
+    if (!isCommentError(error)) return
+
     const state = store.getState()
 
-    if (isCommentError(error)) {
-      if (
-        error.code === 'stale_release' ||
-        error.code === 'share_unavailable'
-      ) {
-        state.setAccessState('unavailable', error.code)
-        onAccessInvalidated?.(error.code)
-
-        return
-      }
-      if (error.code === 'comments_disabled') {
-        state.setAccessState('read_only', error.code)
-
-        return
-      }
-
-      state.setAccessState(state.accessState, error.code)
+    if (error.code === 'stale_release' || error.code === 'share_unavailable') {
+      state.setAccessState('unavailable')
+      onAccessInvalidated?.(error.code)
+    } else if (error.code === 'comments_disabled') {
+      state.setAccessState('read_only')
     }
-
-    state.setConnection('offline')
   })
 
   useEffect(() => {
-    if (!enabled) return
-    if (isPaused) store.getState().setConnection('offline')
-    else if (error) handleError(error)
+    if (!enabled || isPaused) return
+    if (error) handleError(error)
     else if (data) {
       const state = store.getState()
-
-      if (liveRef.current) state.setConnection('live')
 
       state.replaceScope({
         ...data.data,
@@ -130,7 +114,7 @@ export function useCommentRealtime({
         if (closed) return
         if (accessChangedVersion(previous, next)) {
           realtime.disconnect()
-          store.getState().setAccessState('unavailable', 'stale_release')
+          store.getState().setAccessState('unavailable')
           onAccessInvalidated?.('stale_release')
 
           return
@@ -151,9 +135,6 @@ export function useCommentRealtime({
           else if (event.eventSeq > store.getState().lastEventSeq) refetch()
         },
         onStatusChange(status) {
-          liveRef.current = status === 'live'
-          store.getState().setConnection(status)
-
           if (status === 'live' && disconnected)
             refetch({ cancelRefetch: false })
 
@@ -164,7 +145,6 @@ export function useCommentRealtime({
 
     return () => {
       closed = true
-      liveRef.current = false
       realtime.disconnect()
     }
   }, [
@@ -179,5 +159,8 @@ export function useCommentRealtime({
     onAccessInvalidated,
   ])
 
-  return refreshThreads
+  return {
+    refreshThreads,
+    loadError: isPaused ? '网络已断开，恢复后将自动重试' : error?.message,
+  }
 }

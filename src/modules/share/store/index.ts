@@ -1,10 +1,8 @@
-import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
-import { getCurrentPage } from './data/management'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import useQuickShare, { getQuickResumeId } from './quick-dialog'
-import { dialogKey, getDialogRows } from './data/readers'
+import { dialogKey } from './data/readers'
 import type { ResumeShareRecord } from '../contracts/share.types'
 import { createShareStore } from './state'
 import useUserStore from '@/modules/identity/store'
@@ -97,39 +95,6 @@ export function useManagementFilters() {
       resumeFilters,
     })),
   )
-}
-
-function subscribeShares(notify: () => void) {
-  return client.getQueryCache().subscribe(({ type, query }) => {
-    if (type !== 'updated' && type !== 'removed') return
-
-    const domain = query.queryKey[0]
-
-    if (domain === 'share-dialog' || domain === 'share-management') notify()
-  })
-}
-
-function noSubscription() {
-  return () => {}
-}
-
-export function useCurrentShare(id: string | null) {
-  const owner = useUserStore((state) => state.currentUser?.id)
-  const resumeId = useQuickShare((state) => state.target?.resumeId)
-  const filters = useManagementFilters()
-
-  // 只订阅缓存，不给已有查询注册新的 queryFn 或刷新策略。
-  function read() {
-    if (!id || !owner) return null
-
-    const rows = resumeId
-      ? getDialogRows(owner, resumeId)
-      : getCurrentPage(owner, filters)?.shares
-
-    return rows?.find((record) => record.id === id) ?? null
-  }
-
-  return useSyncExternalStore(id ? subscribeShares : noSubscription, read, read)
 }
 
 export default useShareStore

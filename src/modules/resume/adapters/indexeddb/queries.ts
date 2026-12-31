@@ -29,14 +29,6 @@ export async function getOfflineResumeProjection(
 ): Promise<Record<string, unknown>> {
   const db = await getDB()
 
-  if (keys.length === 1 && keys[0] === 'resume_id') {
-    const id = await db.getKey('resumes', resumeId)
-
-    if (id === undefined) throw new ResumeNotFoundError()
-
-    return { resume_id: id }
-  }
-
   let source: Record<string, unknown>
 
   if (keys.every((key) => OPTION_KEY.includes(key))) {
@@ -57,10 +49,6 @@ export async function getOfflineResumeProjection(
   }
 
   return Object.fromEntries(keys.map((key) => [key, source[key]]))
-}
-
-export function checkOfflineResume(id: string) {
-  return getOfflineResumeProjection(id, ['resume_id'])
 }
 
 export async function readOfflineResumeRevision(id: string) {

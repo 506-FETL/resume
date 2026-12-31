@@ -16,7 +16,6 @@ import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useTrackerStore from '../../../store'
 
 export function CompanyPicker({
   id,
@@ -41,7 +40,6 @@ export function CompanyPicker({
   inputClassName?: string
   feedbackPlacement?: 'below' | 'inline'
 }) {
-  const [choice, setChoice] = useState<{ id: string; name: string }>()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState<string | null>(null)
   const query = (allowCreate ? name : (search ?? '')).trim()
@@ -55,12 +53,6 @@ export function CompanyPicker({
     initialized,
     nextName,
   } = useCompanyOptions(open, query)
-
-  const boundName = useTrackerStore((state) =>
-    value
-      ? state.jobs.find((job) => job.tracker_company_id === value)?.company
-      : '',
-  )
 
   const reduce = useReducedMotion()
 
@@ -80,10 +72,6 @@ export function CompanyPicker({
   const nextPage = () => {
     if (more && !companiesLoading && !companiesError) loadCompanies()
   }
-
-  const selectedName =
-    companies.find((company) => company.id === value)?.name ??
-    (value && choice?.id === value ? choice.name : name || boundName || '')
 
   const duplicates = useMemo(() => {
     const names = new Set<string>()
@@ -132,7 +120,7 @@ export function CompanyPicker({
                 (allowCreate
                   ? '输入公司名称，选择或新建'
                   : '搜索并选择已有公司')),
-          value: allowCreate ? name : (search ?? selectedName),
+          value: allowCreate ? name : (search ?? name),
           onChange: (event) => {
             const input = event.target.value
 
@@ -167,8 +155,6 @@ export function CompanyPicker({
           value: company.id || 'create',
           selected: company.id ? company.id === value : confirmed && !value,
           onSelect: () => {
-            if (!allowCreate) setChoice(company)
-
             onChange(company.id || null, company.name, true)
           },
           label: company.id ? (

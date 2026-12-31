@@ -11,7 +11,7 @@ export async function resolveTemplateBinding(value: unknown) {
   const { resolveDefaultTemplateBinding } =
     await import('@/modules/template/application/default-selection')
 
-  return resolveDefaultTemplateBinding(value)
+  return resolveDefaultTemplateBinding()
 }
 
 export async function loadTemplateDefaults(selected?: ResumeTemplateBinding) {

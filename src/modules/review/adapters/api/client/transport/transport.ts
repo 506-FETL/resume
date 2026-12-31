@@ -38,7 +38,6 @@ export function buildCommentAccessBody(
   return {
     accessKind: 'share',
     accessToken: access.accessToken,
-    versionId: access.versionId,
     ...(access.anonymous
       ? {
           anonymous: {
@@ -56,24 +55,17 @@ export async function requestComment<T>(
   op: string,
   input: Record<string, unknown> = {},
 ): Promise<CommentApiSuccess<T>> {
-  const requestId =
-    typeof input.requestId === 'string' ? input.requestId : crypto.randomUUID()
-
   const { data, error, response } = await supabase.functions.invoke(
     'resume-comments',
     {
       region: getDatabaseFunctionRegion('resume-comments'),
-      headers: { 'x-request-id': requestId },
       body: {
         op,
         ...buildCommentAccessBody(access, resolvedOwnerScopeId),
-        ...(access.kind === 'share' ? { releaseId: access.releaseId } : {}),
         ...input,
       },
     },
   )
-
-  const responseId = response?.headers.get('x-request-id') ?? requestId
 
   if (error || data?.ok !== true) {
     const body =
@@ -88,14 +80,12 @@ export async function requestComment<T>(
       detail?.message ??
         (error && !response ? '无法连接评论服务' : '评论服务暂时不可用'),
       detail?.retryAfterSeconds,
-      responseId,
-      detail?.details,
+      response?.headers.get('x-request-id') ?? undefined,
     )
   }
 
   return {
     data: data.data as T,
     eventSeq: data.eventSeq,
-    requestId: responseId,
   }
 }

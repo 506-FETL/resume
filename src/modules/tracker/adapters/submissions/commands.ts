@@ -4,13 +4,28 @@ import type {
   SubmissionInput,
 } from '../../contracts/submissions'
 import { invokeSubmission } from './invoke'
+import { getJobSubmission } from './queries'
+import { jobChanges } from '../../application/changes'
+import { isUnconfirmedTrackerWrite } from '../../contracts/errors'
 
 export async function recordJobSubmission(
   input: SubmissionInput,
 ): Promise<JobSubmission> {
   const { file, ...fields } = input
 
-  return invokeSubmission({ ...fields, action: 'record' }, file)
+  try {
+    return await invokeSubmission({ ...fields, action: 'record' }, file)
+  } catch (error) {
+    if (!isUnconfirmedTrackerWrite(error)) throw error
+
+    const saved = await getJobSubmission(input.jobId)
+
+    if (saved?.id !== input.id) throw error
+
+    jobChanges.publish(saved.user_id)
+
+    return saved
+  }
 }
 
 export async function updateJobSubmissionDetails(
@@ -22,16 +37,28 @@ export async function updateJobSubmissionDetails(
     reason: string
   },
 ): Promise<JobSubmission> {
+  const original = {
+    submittedOn: record.submitted_on,
+    channel: record.channel,
+    note: record.note,
+  }
+
+  const expected: Partial<typeof original> = {}
+  const patch: Partial<typeof original> = {}
+
+  for (const key of ['submittedOn', 'channel', 'note'] as const) {
+    if (fields[key] !== original[key]) {
+      expected[key] = original[key]
+      patch[key] = fields[key]
+    }
+  }
+
   return invokeSubmission({
     action: 'correct-details',
     id: record.id,
+    expected,
     reason: fields.reason,
-    submittedOn:
-      fields.submittedOn !== record.submitted_on
-        ? fields.submittedOn
-        : undefined,
-    channel: fields.channel !== record.channel ? fields.channel : undefined,
-    note: fields.note !== record.note ? fields.note : undefined,
+    ...patch,
   })
 }
 

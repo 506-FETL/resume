@@ -1,6 +1,9 @@
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
-import { hasAuthCallback } from '@/modules/identity/adapters/callback'
+import {
+  hasAuthCallback,
+  recoveryCallback,
+} from '@/modules/identity/adapters/callback'
 import { authSession } from '@/modules/identity/flows/components/auth-session/load'
 import { describeRoute } from '@/routes/policy'
 import { preloadPage, selectWorkspaceVisit } from '@/routes/visit'
@@ -35,10 +38,14 @@ if (pathname === '/' && hasAuthCallback) {
   robots.content = 'noindex'
   document.head.append(robots)
 
+  const target = recoveryCallback.isRecovery
+    ? '/reset-password'
+    : WORKSPACE_PATH
+
   window.history.replaceState(
     window.history.state,
     '',
-    `${WORKSPACE_PATH}${search}${hash}`,
+    `${target}${search}${hash}`,
   )
 }
 

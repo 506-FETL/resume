@@ -7,7 +7,6 @@ import {
   normalizeResumeAppearance,
 } from '@/modules/resume/contracts/schema/config/appearance'
 import { create } from 'zustand'
-import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from '@/modules/resume/store/persistence-settings'
 
 interface ResumeConfigState {
   spacing: ResumeAppearanceConfig['spacing']
@@ -29,7 +28,6 @@ interface ResumeConfigState {
   hydrateFromSnapshot: (
     snapshot: Partial<PersistedResumeSnapshot> | null | undefined,
   ) => void
-  readLegacyLocalConfig: () => ResumeAppearanceConfig | null
 }
 
 let persistResumeAppearance:
@@ -42,36 +40,7 @@ function applyAppearance(
   ) => void,
   appearance: ResumeAppearancePatch,
 ) {
-  set((state) => ({
-    ...mergeResumeAppearance(
-      {
-        spacing: state.spacing,
-        font: state.font,
-        theme: state.theme,
-      },
-      appearance,
-    ),
-  }))
-}
-
-function readLegacyLocalConfig(): ResumeAppearanceConfig | null {
-  if (typeof window === 'undefined' || !window.localStorage) {
-    return null
-  }
-
-  const raw = window.localStorage.getItem(LEGACY_RESUME_CONFIG_STORAGE_KEY)
-
-  if (!raw) {
-    return null
-  }
-
-  try {
-    const parsed = JSON.parse(raw)
-
-    return normalizeResumeAppearance(parsed?.state)
-  } catch {
-    return null
-  }
+  set((state) => mergeResumeAppearance(state, appearance))
 }
 
 const useResumeConfigStore = create<ResumeConfigState>()((set, get) => ({
@@ -121,7 +90,6 @@ const useResumeConfigStore = create<ResumeConfigState>()((set, get) => ({
       ...normalizeResumeAppearance(snapshot),
       spacingPreview: null,
     })),
-  readLegacyLocalConfig,
 }))
 
 export function registerResumeConfigPersistence(

@@ -1,3 +1,4 @@
+import { ShareDialogRowsContext } from '../../hooks/use-share-dialog-snapshot'
 import QueryProvider from '@/lib/data/query-provider'
 import useQuickShare from '@/modules/share/store/quick-dialog'
 import { LoadingRegion } from '@/components/loading-skeleton'
@@ -200,10 +201,12 @@ function QuickDialogPanel({ getSnapshot, returnFocusTo }: QuickDialogProps) {
           }}
         />
       </ShareDrawer>
-      <ArchiveDialog />
-      <SettingsDialog />
-      <DeleteDialog />
-      <VersionDialog getCurrentSnapshot={async () => getSnapshot()} />
+      <ShareDialogRowsContext value={shares}>
+        <ArchiveDialog />
+        <SettingsDialog />
+        <DeleteDialog />
+        <VersionDialog getCurrentSnapshot={getSnapshot} />
+      </ShareDialogRowsContext>
     </>
   )
 }

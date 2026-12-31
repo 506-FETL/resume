@@ -48,6 +48,10 @@ const release = {
 
 const row = {
   id: created.id,
+  show_phone: created.showPhone,
+  show_email: created.showEmail,
+  allow_comments: created.allowComments,
+  has_password: created.has_password,
   settings_revision: created.settings_revision + 1,
   version_id: 8,
   version: { id: 8, document_revision: 1 },
@@ -215,6 +219,28 @@ const settingsRow = {
   is_active: true,
   updated_at: created.updated_at,
 }
+
+it('清除密码和隐藏联系方式需要实际返回对应状态', async () => {
+  const fetch = vi.fn()
+
+  vi.stubGlobal('fetch', fetch)
+
+  for (const changes of [{ password: null }, { showPhone: false }]) {
+    fetch.mockResolvedValueOnce(
+      Response.json({
+        ok: true,
+        settings: { ...settingsRow, has_password: true, show_phone: true },
+      }),
+    )
+
+    await expect(
+      updateResumeShareSettings(created.id, {
+        expectedRevision: created.settings_revision,
+        changes,
+      }),
+    ).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
+  }
+})
 
 it('设置事务未确认密码时保留旧标记，确认后直接使用返回值', async () => {
   const key = 'resume-share:password-required:' + created.id

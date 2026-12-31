@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { LEGACY_RESUME_CONFIG_STORAGE_KEY } from '@/modules/resume/store/persistence-settings'
 import useResumeConfigStore, {
   registerResumeConfigPersistence,
 } from '../config'
@@ -27,20 +26,10 @@ afterEach(() => {
   registerResumeConfigPersistence(null)
   useResumeConfigStore.setState(useResumeConfigStore.getInitialState(), true)
   useResumeExportStore.setState(useResumeExportStore.getInitialState(), true)
-  localStorage.removeItem(LEGACY_RESUME_CONFIG_STORAGE_KEY)
 })
 
-it('旧配置读取可恢复合法值，格式损坏回退为空，预览提交前不触发写入', () => {
-  expect(config().readLegacyLocalConfig()).toBeNull()
-  localStorage.setItem(LEGACY_RESUME_CONFIG_STORAGE_KEY, '{')
-  expect(config().readLegacyLocalConfig()).toBeNull()
-
-  localStorage.setItem(
-    LEGACY_RESUME_CONFIG_STORAGE_KEY,
-    JSON.stringify({ state: { spacing: { pageMargin: 32 } } }),
-  )
-
-  config().hydrateFromSnapshot(config().readLegacyLocalConfig())
+it('预览间距在提交前不触发写入，取消后沿用上次提交值', () => {
+  config().replaceConfig({ spacing: { pageMargin: 32 } })
 
   const save = vi.fn()
 

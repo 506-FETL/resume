@@ -21,6 +21,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { analyzeDescription } from './analysis/analyze'
 import { deferDialog } from '@/components/deferred-dialog'
+import { prepareVariantInput } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
 import type { JdVariantDialogProps } from '@/modules/optimization/flows/components/jd-variant/components/generator-dialog'
 import ExperienceEditor from '../benchmark'
 import { resumeStamp } from './comparison/keywords'
@@ -43,9 +44,11 @@ const ComparisonResultView = createDeferredComponent<
   ComponentProps<typeof import('./comparison/comparison-result').default>
 >(() => import('./comparison/comparison-result'), '比对结果')
 
-const VariantDialog = deferDialog<JdVariantDialogProps>(
-  () => import('./variant-dialog'),
+const VariantDialog = deferDialog<JdVariantDialogProps, 'JdVariantDialog'>(
+  () =>
+    import('@/modules/optimization/flows/components/jd-variant/components/generator-dialog'),
   '派生针对性简历',
+  'JdVariantDialog',
 )
 
 interface JobDescriptionToolProps {
@@ -211,6 +214,7 @@ function JobDescriptionTool({
                     aria-describedby={noticeId}
                     onClick={(event) => {
                       event.currentTarget.focus({ preventScroll: true })
+                      prepareVariantInput(resumeId)
                       setDeriveOpen(true)
                     }}
                   >
@@ -286,7 +290,7 @@ function JobDescriptionTool({
                 skipInputStep
                 recentJds={[]}
                 onOpenResume={(draftId) => {
-                  setCurrentResume(draftId, 'default')
+                  setCurrentResume(draftId)
 
                   navigate(
                     jobContext

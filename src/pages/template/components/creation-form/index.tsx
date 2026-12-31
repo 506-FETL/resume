@@ -9,12 +9,10 @@ export default function TemplateCreationForm({
   formId,
   formRef,
   creation,
-  onCreate,
 }: {
   formId: string
   formRef: Ref<HTMLFormElement>
   creation: ReturnType<typeof useTemplateCreation>
-  onCreate: () => void
 }) {
   const { loading, ready, draft, patchDraft } = creation
   const disabled = !ready || loading
@@ -31,9 +29,7 @@ export default function TemplateCreationForm({
       onSubmit={(event) => {
         event.preventDefault()
 
-        if (!ready || loading) return
-
-        onCreate()
+        creation.create()
       }}
     >
       <FieldGroup className='gap-5'>

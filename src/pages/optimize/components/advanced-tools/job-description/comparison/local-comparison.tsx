@@ -1,4 +1,4 @@
-import { keywordPattern } from '../../analysis-rules/matches'
+import { keywordPattern } from '@/modules/optimization/domain/checks/job-terms'
 
 export function HighlightedLine({
   text,

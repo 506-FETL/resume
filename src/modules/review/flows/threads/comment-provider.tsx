@@ -37,8 +37,13 @@ export function ResumeCommentProvider({
     createCommentSession(access, refreshAccess),
   )
 
-  // 分享正文修订时重新加载可见评论和选区哈希，单独轮换令牌不影响正在输入的内容。
-  const accessIdentityKey = `${getAccessIdentityKey(access)}:${documentRevision ?? ''}`
+  // 正文和脱敏范围决定可见评论，单独轮换令牌不影响草稿。
+  const accessIdentityKey = [
+    getAccessIdentityKey(access),
+    documentRevision,
+    access.kind === 'share' ? access.privacyKey : '',
+  ].join(':')
+
   const previousAccessIdentityKeyRef = useRef(accessIdentityKey)
 
   useEffect(() => {
@@ -72,7 +77,7 @@ export function ResumeCommentProvider({
 
   const handleAccessInvalidated = useCallback(
     (reason: 'stale_release' | 'share_unavailable') => {
-      store.getState().setAccessState('unavailable', reason)
+      store.getState().setAccessState('unavailable')
 
       if (reason === 'stale_release')
         store.getState().preserveDraftsForNextScope()
@@ -82,7 +87,7 @@ export function ResumeCommentProvider({
     [onAccessInvalidated, store],
   )
 
-  const refreshThreads = useCommentRealtime({
+  const { refreshThreads, loadError } = useCommentRealtime({
     accessIdentityKey,
     client,
     createUpdates,
@@ -98,6 +103,7 @@ export function ResumeCommentProvider({
       client,
       prepareActor,
       refreshThreads,
+      loadError,
       invalidateAccess: handleAccessInvalidated,
       panelHeaderContent,
       store,
@@ -107,6 +113,7 @@ export function ResumeCommentProvider({
       client,
       prepareActor,
       refreshThreads,
+      loadError,
       handleAccessInvalidated,
       panelHeaderContent,
       store,

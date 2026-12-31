@@ -84,16 +84,17 @@ export async function extractDocx(
 
   unzip.register(UnzipInflate)
 
-  for (let offset = 0; offset < bytes.length; offset += 1024) {
+  const chunkSize = 64 * 1024
+
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
     checkAbort(signal)
 
-    unzip.push(
-      bytes.subarray(offset, offset + 1024),
-      offset + 1024 >= bytes.length,
-    )
+    const end = offset + chunkSize
+
+    unzip.push(bytes.subarray(offset, end), end >= bytes.length)
 
     if (failure) throw failure
-    if (offset % (64 * 1024) === 0)
+    if (end < bytes.length)
       await new Promise<void>((resolve) => setTimeout(resolve, 0))
   }
 

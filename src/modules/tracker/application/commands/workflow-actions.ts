@@ -4,6 +4,7 @@ import type { WorkflowDrafts } from './workflow-drafts'
 import type { FieldWrites } from './field-writes'
 import type {
   ApplicationStatus,
+  JobApplication,
   InterviewSubStage,
   StageDetail,
 } from '@/modules/tracker/contracts/jobs'
@@ -34,7 +35,7 @@ export function createWorkflowActions(
 
   return {
     changeNotes: (id: string, command: TimelineNoteCommand) =>
-      enqueue(id, (runtime) => {
+      enqueue(id, () => {
         const current = find(id)!
 
         const activities = changeTimelineNotes(
@@ -46,12 +47,12 @@ export function createWorkflowActions(
           }),
         )
 
-        return writePatch(id, runtime, { activities })
+        return writePatch(current, { activities })
       }),
-    saveJobFields: (id: string, changes: EditableJobFields) =>
-      enqueue(id, (runtime) => {
-        return writePatch(id, runtime, changes)
-      }),
+    saveJobFields: (
+      target: string | JobApplication,
+      changes: EditableJobFields,
+    ) => writePatch(target, changes),
     prepareWorkflowCommand: async (id: string) => {
       const runtime = runtimeFor(id)
 
@@ -59,10 +60,8 @@ export function createWorkflowActions(
 
       await flushWorkflow(id)
 
-      const job = find(id)
+      const job = core.requireJob(id, runtime)
 
-      if (!job || !core.isLive(id, runtime))
-        throw new Error('该职位已删除或不可用')
       if (runtime.draft) throw new Error('有新的修改尚未保存，请稍后再操作')
 
       return {
@@ -73,8 +72,7 @@ export function createWorkflowActions(
     },
     flushWorkflow,
     retryWorkflow: flushWorkflow,
-    hasPendingWorkflow: () =>
-      [...runtimes.values()].some((job) => job.draft || job.saving),
+    hasPendingWorkflow: () => [...runtimes.values()].some((job) => job.editing),
     flushPendingWorkflows: () =>
       Promise.allSettled([...runtimes.keys()].map(flushWorkflow)),
     changeJobStatus: (
@@ -86,12 +84,10 @@ export function createWorkflowActions(
         // 在同一串行任务内刷新，不能 enqueue 后再 await 自己后面的队列。
         await persistDirty(id, runtime)
 
-        if (!core.isLive(id, runtime)) throw new Error('该职位已删除或不可用')
-
-        const job = find(id)!
+        const job = core.requireJob(id, runtime)
 
         if (job.status === target) {
-          if (Object.keys(fields).length) await writePatch(id, runtime, fields)
+          if (Object.keys(fields).length) await writePatch(job, fields)
 
           return
         }
@@ -109,7 +105,7 @@ export function createWorkflowActions(
           core.ports.createId,
         )
 
-        await writePatch(id, runtime, {
+        await writePatch(job, {
           ...fields,
           status: transitioned.status,
           stage_details: transitioned.stage_details,
@@ -130,17 +126,11 @@ export function createWorkflowActions(
 
       if (!job) return
 
-      const details = normalizeJobWorkflow(job).stage_details
-      // 展开保存整个条目，保留终态 source_stage 的 undefined / null 语义。
-      const content: Partial<Pick<StageDetail, 'start_date' | 'notes'>> = {}
-
-      if ('notes' in patch) content.notes = patch.notes
-      if ('start_date' in patch) content.start_date = patch.start_date
-      if (!Object.keys(content).length) return
+      const details = job.stage_details
 
       const updated = details.some((detail) => detail.stage === stage)
         ? details.map((detail) =>
-            detail.stage === stage ? { ...detail, ...content } : detail,
+            detail.stage === stage ? { ...detail, ...patch } : detail,
           )
         : [
             ...details,
@@ -149,7 +139,7 @@ export function createWorkflowActions(
               status: '待处理' as const,
               start_date: null,
               notes: '',
-              ...content,
+              ...patch,
             },
           ]
 
@@ -160,7 +150,7 @@ export function createWorkflowActions(
       }).stage_details
 
       editWorkflow(
-        id,
+        job,
         'stage_details',
         next,
         immediate || 'start_date' in patch,
@@ -174,27 +164,14 @@ export function createWorkflowActions(
     ) => {
       const job = find(id)
 
-      if (
-        !job ||
-        !job.interview_sub_stages.some((round) => round.id === roundId)
-      )
-        return
-
-      const content: Partial<
-        Pick<InterviewSubStage, 'label' | 'start_date' | 'notes'>
-      > = {}
-
-      if ('label' in patch) content.label = patch.label
-      if ('notes' in patch) content.notes = patch.notes
-      if ('start_date' in patch) content.start_date = patch.start_date
-      if (!Object.keys(content).length) return
+      if (!job) return
 
       const next = job.interview_sub_stages.map((round) =>
-        round.id === roundId ? { ...round, ...content } : round,
+        round.id === roundId ? { ...round, ...patch } : round,
       )
 
       editWorkflow(
-        id,
+        job,
         'interview_sub_stages',
         normalizeInterviewSubStages(job.status, next),
         immediate || 'start_date' in patch,
@@ -225,7 +202,7 @@ export function createWorkflowActions(
       ]
 
       editWorkflow(
-        id,
+        job,
         'interview_sub_stages',
         normalizeInterviewSubStages(job.status, next),
         true,
@@ -243,7 +220,7 @@ export function createWorkflowActions(
       )
 
       editWorkflow(
-        id,
+        job,
         'interview_sub_stages',
         normalizeInterviewSubStages(job.status, next),
         true,

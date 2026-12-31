@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { sourceReadQuery } from '@/modules/experience/store/reads'
 import { createDeferredComponent } from '@/components/deferred-content'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import useUserStore from '@/modules/identity/store'
 import ExperienceOriginalPreview from '../../original-preview'
 import { OriginalPreviewPlaceholder } from '../../original-preview/placeholder'
 import { needsPagePreview } from '../../original-preview/prepare'
@@ -32,7 +32,7 @@ export default function FileCitationView({
   sheet,
   onLoaded,
 }: Props) {
-  const owner = useExperienceSourcesStore((state) => state.ownerId)
+  const owner = useUserStore((state) => state.currentUser?.id ?? null)
 
   const {
     data: detail,

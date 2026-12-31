@@ -1,11 +1,9 @@
 import { preloadTemplate } from '@/modules/resume/flows/preload-template'
 import { useShallow } from 'zustand/react/shallow'
-import { createOwnerResumeLoader } from './owner'
-import type { LoadedDocumentIdentity } from './route'
 import { useCollaborationRoute, getCollaborationLoadKey } from './route'
-import { hydrateLoadedAppearance, isOwnerMustHostError } from './appearance'
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useResumeLoaderCleanup, useResumeDeletion } from './lifecycle'
-import { canReuseLoadedDocument } from './reuse'
+import { hasLoadedOwnerDocument, isActiveHost } from './reuse'
 import { useEffect, useRef, useState } from 'react'
 import {
   matchPath,
@@ -35,7 +33,7 @@ export function useResumeLoader() {
   locationHashRef.current = location.hash
 
   const terminalActionKeyRef = useRef<string | null>(null)
-  const loadedDocumentIdentityRef = useRef<LoadedDocumentIdentity | null>(null)
+  const loadedOwnerIdRef = useRef<string | null>(null)
 
   const { resumeId, setCurrentResume, clearCurrentResume } =
     useCurrentResumeStore(
@@ -71,12 +69,10 @@ export function useResumeLoader() {
   // 处理 URL 参数切换简历
   useEffect(() => {
     if (queryResumeId && queryResumeId !== resumeId) {
-      setCurrentResume(queryResumeId, 'default')
+      setCurrentResume(queryResumeId)
     }
   }, [resumeId, queryResumeId, setCurrentResume])
 
-  // effect 只以稳定文档身份为键；host 只追加 session 参数时 loadKey 不变，
-  // 因而不会销毁已连接的 DocumentManager。
   useEffect(() => {
     let cancelled = false
     const isCurrentLoad = () => !cancelled
@@ -123,16 +119,15 @@ export function useResumeLoader() {
       return
     }
 
-    // 已加载的 owner 文档不因 host 开启/停止时的 URL source 变化重建。
-    // 门禁位于 discard/loading/loadResumeData/resumeHosting 之前，因此是真正的 no-op。
+    const ownerLoaded = hasLoadedOwnerDocument(
+      activeResumeId,
+      loadedOwnerIdRef.current,
+    )
+
+    // 房主开启和结束协作时只改变地址，保留现有文档和预览。
     if (
-      canReuseLoadedDocument(
-        route,
-        activeResumeId,
-        loadKey,
-        loadedDocumentIdentityRef.current,
-        authState,
-      )
+      ownerLoaded &&
+      (route.kind === 'none' || isActiveHost(route, authState))
     ) {
       setLoading(false)
 
@@ -179,16 +174,26 @@ export function useResumeLoader() {
         })
     }
 
-    const loadOwnerResume = createOwnerResumeLoader(
-      loadResumeData,
-      loadedDocumentIdentityRef,
-      assertCurrentLoad,
-    )
+    const loadOwnerResume = async () => {
+      await loadResumeData(activeResumeId, {
+        preloadTemplate,
+        source: { kind: 'owner' },
+      })
+
+      assertCurrentLoad()
+      loadedOwnerIdRef.current = activeResumeId
+    }
 
     const runLoad = async () => {
       try {
         if (route.kind === 'none') {
-          await loadOwnerResume(activeResumeId)
+          await loadOwnerResume()
+
+          // 同页切稿不触发卸载。原稿已保存、新稿已就绪后再释放旧协作。
+          const session = useCollaborationStore.getState()
+
+          if (session.resumeId && session.resumeId !== activeResumeId)
+            await session.stopSharing({ silent: true, bestEffort: true })
 
           return
         }
@@ -214,7 +219,7 @@ export function useResumeLoader() {
                   { code: 'collaboration_document_missing' },
                 )
 
-              const result = await loadResumeData(route.resumeId, {
+              await loadResumeData(route.resumeId, {
                 preloadTemplate,
                 source: {
                   kind: 'collaboration',
@@ -225,15 +230,18 @@ export function useResumeLoader() {
               })
 
               assertCurrentLoad()
-              hydrateLoadedAppearance(result, { collaborationSource: true })
             })
         } catch (error) {
           // 主持注册也能新建房间。只有服务端确认邀请仍有效且属于本人时才能恢复。
-          if (!isOwnerMustHostError(error)) throw error
+          if (
+            !(error instanceof CollaborationOperationError) ||
+            error.code !== 'owner_must_host'
+          )
+            throw error
 
           assertCurrentLoad()
-          await loadOwnerResume(route.resumeId)
-          assertCurrentLoad()
+
+          if (!ownerLoaded) await loadOwnerResume()
 
           // 恢复失败由会话 store 提示。
           sessionActionReportedError = true
@@ -244,15 +252,34 @@ export function useResumeLoader() {
 
         assertCurrentLoad()
 
-        loadedDocumentIdentityRef.current = {
-          resumeId: route.resumeId,
-          source: 'collaboration',
-          loadKey,
-        }
+        loadedOwnerIdRef.current = null
 
         toast.info('已加入实时协作', { description: '正在与发起者同步内容' })
       } catch (error) {
         if (!isCurrentLoad()) return
+
+        const { currentResumeId, pendingChanges } = useResumeStore.getState()
+
+        if (
+          route.kind === 'none' &&
+          currentResumeId &&
+          currentResumeId !== activeResumeId &&
+          pendingChanges
+        ) {
+          const params = new URLSearchParams({ resumeId: currentResumeId })
+          const session = useCollaborationStore.getState()
+
+          if (session.isSharing && session.role === 'host' && session.sessionId)
+            params.set('collabSession', session.sessionId)
+
+          toast.error(
+            `未能切换简历，${getErrorMessage(error, '请先保存当前简历')}`,
+          )
+
+          navigate(`?${params}`, { replace: true })
+
+          return
+        }
 
         if (
           isResumeNotFoundError(error) &&
@@ -280,9 +307,7 @@ export function useResumeLoader() {
     queueMicrotask(() => {
       if (!isCurrentLoad()) return
 
-      runLoad().catch((error) => {
-        console.warn('[resume-loader] unexpected load failure:', error)
-      })
+      runLoad().catch(backgroundFailure.script)
     })
 
     return () => {

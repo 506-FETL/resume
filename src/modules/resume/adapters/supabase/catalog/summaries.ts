@@ -15,7 +15,9 @@ export async function getResumeSummaries(limit?: number) {
 
     if (error) throw error
 
-    return data ?? []
+    if (!Array.isArray(data)) throw new Error('简历摘要返回格式异常')
+
+    return data
   }
 
   const data = await (limit === undefined

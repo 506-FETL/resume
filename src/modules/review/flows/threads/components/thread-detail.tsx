@@ -1,3 +1,5 @@
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
+import { fieldLabel } from '@/modules/resume/contracts/field-labels'
 import { Spinner } from '@/components/ui/spinner'
 import type { ReactNode } from 'react'
 import type {
@@ -14,57 +16,10 @@ import { CommentComposer } from './composer/comment-composer'
 import { CommentTree } from './comment-tree'
 import { canResolveThread } from '@/modules/review/domain/permissions'
 
-const COMMENT_SECTION_LABELS: Record<string, string> = {
-  basics: '基本信息',
-  job_intent: '求职意向',
-  application_info: '申请信息',
-  edu_background: '教育经历',
-  work_experience: '工作经历',
-  internship_experience: '实习经历',
-  campus_experience: '校园经历',
-  project_experience: '项目经历',
-  skill_specialty: '技能特长',
-  honors_certificates: '荣誉证书',
-  self_evaluation: '自我评价',
-  hobbies: '兴趣爱好',
-}
-
-const COMMENT_FIELD_LABELS: Record<string, string> = {
-  age: '年龄',
-  applicationMajor: '申请专业',
-  applicationSchool: '申请院校',
-  companyName: '公司名称',
-  content: '内容',
-  dateEntry: '到岗时间',
-  description: '描述',
-  duration: '时间',
-  email: '邮箱',
-  expectedSalary: '期望薪资',
-  experienceName: '经历名称',
-  gender: '性别',
-  height: '身高',
-  intentionalCity: '意向城市',
-  jobIntent: '意向职位',
-  name: '名称',
-  nation: '民族',
-  nativePlace: '籍贯',
-  participantRole: '项目角色',
-  phone: '手机号',
-  position: '职位',
-  professionalDegree: '专业与学历',
-  projectName: '项目名称',
-  role: '角色',
-  schoolName: '学校名称',
-  skill: '技能',
-  subtitle: '补充信息',
-  weight: '体重',
-  workYears: '工作年限',
-}
-
 function formatCommentField(nodeKey: string) {
   const [sectionKey = '', , fieldKey = ''] = nodeKey.split('/')
-  const section = COMMENT_SECTION_LABELS[sectionKey] ?? sectionKey
-  const field = COMMENT_FIELD_LABELS[fieldKey] ?? fieldKey
+  const section = getSectionLabel(sectionKey)
+  const field = fieldLabel(fieldKey)
 
   return [section, field].filter(Boolean).join(' · ')
 }

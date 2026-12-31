@@ -2,6 +2,8 @@ import type { InspectedEvent } from '../protocol/types.ts'
 import { isRecord } from '../protocol/values.ts'
 
 export function inspectSseEvent(rawEvent: string): InspectedEvent {
+  if (/^event:\s*error\s*$/m.test(rawEvent)) throw new Error('upstream_error')
+
   const data = rawEvent
     .replaceAll('\r\n', '\n')
     .split('\n')
@@ -13,26 +15,37 @@ export function inspectSseEvent(rawEvent: string): InspectedEvent {
   if (!data || data === '[DONE]')
     return { ...emptyEvent, done: data === '[DONE]' }
 
-  try {
-    return inspectPayload(JSON.parse(data))
-  } catch {
-    return emptyEvent
-  }
+  return inspectPayload(JSON.parse(data))
+}
+
+export function deliveryState(reason: string) {
+  return reason === 'stop' ||
+    reason === 'tool_calls' ||
+    reason === 'function_call'
+    ? 'completed'
+    : 'partial'
 }
 
 const emptyEvent: InspectedEvent = {
   done: false,
-  meaningful: false,
+  hasAnswer: false,
+  hasReasoning: false,
   upstreamRequestId: null,
   finishReason: null,
   usage: null,
 }
 
 export function inspectPayload(payload: unknown): InspectedEvent {
-  if (!isRecord(payload)) return emptyEvent
+  if (
+    !isRecord(payload) ||
+    payload.error ||
+    (!Array.isArray(payload.choices) && !isRecord(payload.usage))
+  )
+    throw new Error('upstream_invalid_response')
 
   const choices = Array.isArray(payload.choices) ? payload.choices : []
-  let meaningful = false
+  let hasAnswer = false
+  let hasReasoning = false
   let finishReason: string | null = null
 
   for (const rawChoice of choices) {
@@ -48,13 +61,14 @@ export function inspectPayload(payload: unknown): InspectedEvent {
 
     if (!contentEnvelope) continue
 
-    meaningful ||=
+    hasAnswer ||=
       (typeof contentEnvelope.content === 'string' &&
-        contentEnvelope.content.length > 0) ||
-      (typeof contentEnvelope.reasoning_content === 'string' &&
-        contentEnvelope.reasoning_content.length > 0) ||
+        contentEnvelope.content.trim().length > 0) ||
       (Array.isArray(contentEnvelope.tool_calls) &&
         contentEnvelope.tool_calls.length > 0)
+    hasReasoning ||=
+      typeof contentEnvelope.reasoning_content === 'string' &&
+      contentEnvelope.reasoning_content.trim().length > 0
   }
 
   const rawUsage = isRecord(payload.usage) ? payload.usage : null
@@ -75,7 +89,8 @@ export function inspectPayload(payload: unknown): InspectedEvent {
 
   return {
     done: false,
-    meaningful,
+    hasAnswer,
+    hasReasoning,
     upstreamRequestId:
       typeof payload.id === 'string' ? payload.id.slice(0, 200) : null,
     finishReason,

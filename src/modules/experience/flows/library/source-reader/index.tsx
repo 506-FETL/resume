@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { OriginalPreviewPlaceholder } from '../../original-preview/placeholder'
 import { Spinner } from '@/components/ui/spinner'
@@ -25,46 +25,28 @@ function ReaderContent({
 }) {
   const moreRef = useRef<HTMLButtonElement>(null)
   const [result, setResult] = useState<ExperienceContentResult | null>(null)
-  const [offset, setOffset] = useState(0)
+  const [page, setPage] = useState({ offset: 0, versionId, refresh: false })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const previousAttemptRef = useRef(0)
-  const resolvedVersionRef = useRef(versionId)
 
   useEffect(() => {
-    setResult(null)
-    setOffset(0)
-  }, [sourceId, versionId])
-
-  useEffect(() => {
-    let active = true
     const controller = new AbortController()
-    const refresh = attempt !== previousAttemptRef.current
-
-    previousAttemptRef.current = attempt
+    const { signal } = controller
 
     setLoading(true)
     setError(null)
 
     readExperienceContent({
       sourceId,
-      versionId:
-        versionId ?? (offset > 0 ? resolvedVersionRef.current : undefined),
-      offset,
-      refresh,
-      signal: controller.signal,
-      onMetadata: (metadata) => {
-        if (active) onLoaded?.(metadata)
-      },
+      ...page,
+      signal,
+      onMetadata: onLoaded,
     })
       .then((next) => {
-        if (!active) return
-
-        resolvedVersionRef.current = next.version.id
+        if (signal.aborted) return
 
         setResult((previous) =>
-          offset === 0
+          page.offset === 0
             ? next
             : {
                 ...next,
@@ -78,17 +60,23 @@ function ReaderContent({
         onLoaded?.(next)
       })
       .catch((cause) => {
-        if (active) setError(experienceError(cause))
+        if (!signal.aborted) setError(experienceError(cause))
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!signal.aborted) setLoading(false)
       })
 
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [sourceId, versionId, offset, attempt, onLoaded])
+    return () => controller.abort()
+  }, [sourceId, page, onLoaded])
+
+  const loadMore = useCallback(() => {
+    if (result)
+      setPage({
+        offset: result.blocks.length,
+        versionId: result.version.id,
+        refresh: false,
+      })
+  }, [result])
 
   useEffect(() => {
     const more = moreRef.current
@@ -97,7 +85,7 @@ function ReaderContent({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) setOffset(result.blocks.length)
+        if (entry.isIntersecting) loadMore()
       },
       { rootMargin: '200px 0px' },
     )
@@ -105,7 +93,7 @@ function ReaderContent({
     observer.observe(more)
 
     return () => observer.disconnect()
-  }, [continuous, result, loading, error])
+  }, [continuous, result, loading, error, loadMore])
 
   const citedVersionId = versionId ?? result?.version.id
 
@@ -144,7 +132,7 @@ function ReaderContent({
           <p className='text-destructive'>{error}</p>
           <Button
             variant='outline'
-            onClick={() => setAttempt((value) => value + 1)}
+            onClick={() => setPage({ ...page, refresh: true })}
           >
             重新读取
           </Button>
@@ -155,7 +143,7 @@ function ReaderContent({
           variant='outline'
           ref={moreRef}
           disabled={loading}
-          onClick={() => setOffset(result.blocks.length)}
+          onClick={loadMore}
         >
           {loading && <Spinner />}继续读取原文
         </Button>

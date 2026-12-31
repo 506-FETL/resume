@@ -5,8 +5,6 @@ const EXPOSE_HEADERS = [
   'Server-Timing',
   'X-Request-Id',
   'X-Sb-Edge-Region',
-  'X-Comment-Auth-Mode',
-  'X-Comment-Scope-Repair',
   'X-AI-Quota-Remaining',
   'X-AI-Quota-Daily-Limit',
   'X-AI-Quota-Reset-At',

@@ -45,7 +45,7 @@ function cloudOptions(owner: string | null) {
     queryKey: ['dashboard-resumes', 'cloud', owner],
     networkMode: 'always',
     refetchOnWindowFocus: true,
-    queryFn: async () => {
+    queryFn: async ({ queryKey }) => {
       if (!owner) return empty
 
       try {
@@ -53,8 +53,7 @@ function cloudOptions(owner: string | null) {
       } catch (error) {
         if (error instanceof WorkspaceReadError && error.reason === 'denied') {
           clearRecentCards()
-
-          return null
+          client.setQueryData(queryKey, null)
         }
 
         throw error
@@ -78,8 +77,11 @@ export function useDashboardResumes(owner: string | null, enabled: boolean) {
   const cloud = useQuery({ ...cloudOptions(owner), enabled }, client)
 
   const cached = useMemo(
-    () => (owner && enabled ? readDashboardCards(owner) : []),
-    [owner, enabled],
+    () =>
+      owner && enabled && cloud.data === undefined
+        ? readDashboardCards(owner)
+        : [],
+    [owner, enabled, cloud.data],
   )
 
   useEffect(() => {
@@ -93,11 +95,11 @@ export function useDashboardResumes(owner: string | null, enabled: boolean) {
 
   return {
     cloudState: {
-      items: cloud.data === null ? empty.items : (cloud.data?.items ?? cached),
+      items: cloud.data?.items ?? cached,
       total: cloud.data?.total ?? 0,
       loading: cloud.isFetching,
       hasLoaded: !!cloud.data,
-      error: cloud.isError || cloud.data === null ? '云端简历加载失败' : null,
+      error: cloud.isError ? '云端简历加载失败' : null,
     },
     localState: {
       ...(local.data ?? empty),

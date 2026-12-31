@@ -1,37 +1,21 @@
 import { record } from '@/lib/diagnostics'
 
-const reportFailure = () => record('projection', 'failed')
-
-// 观察者只接收已经确认的事实。同步异常与异步拒绝均不能改变调用方的写入结果。
-export function observe(
-  effect: () => unknown,
-  failed: () => void = reportFailure,
-) {
-  const report = () => {
+// 观察者只接收已经确认的事实。监听失败不能改变调用方的写入结果。
+export async function observe(effect: () => unknown) {
+  try {
+    await effect()
+  } catch {
     if (import.meta.env.DEV && !import.meta.env.TEST)
       console.warn('后台观察者执行失败')
 
-    failed()
-  }
-
-  try {
-    Promise.resolve(effect()).catch(report)
-  } catch {
-    report()
+    record('projection', 'failed')
   }
 }
 
-export function createObservers<Args extends unknown[]>(onError?: () => void) {
+export function createObservers<Args extends unknown[]>() {
   type Listener = (...args: Args) => void
 
   const listeners = new Set<Listener>()
-  const failures = new Set<() => void>(onError ? [onError] : [])
-
-  const failed = () => {
-    if (!failures.size) return reportFailure()
-
-    for (const listener of failures) observe(listener)
-  }
 
   function subscribe(listener: Listener) {
     listeners.add(listener)
@@ -41,18 +25,9 @@ export function createObservers<Args extends unknown[]>(onError?: () => void) {
     }
   }
 
-  function onFailure(listener: () => void) {
-    failures.add(listener)
-
-    return () => {
-      failures.delete(listener)
-    }
-  }
-
   function publish(...args: Args) {
-    for (const listener of [...listeners])
-      observe(() => listener(...args), failed)
+    for (const listener of [...listeners]) observe(() => listener(...args))
   }
 
-  return { publish, subscribe, onFailure }
+  return { publish, subscribe }
 }

@@ -2,6 +2,10 @@ import { expect, test, vi } from 'vitest'
 import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { job } from '../../../domain/process/__SPEC__/job'
 import { normalizeJobWorkflow } from '../../../domain/process/workflow'
+import {
+  isWorkflowWrite,
+  type JobFieldsPatch,
+} from '../../../contracts/commands'
 import { WorkflowRevisionConflict } from '../../../contracts/errors'
 import type { JobApplication } from '../../../contracts/jobs'
 import { createWorkflowRuntime } from '../../workflow/runtime'
@@ -22,7 +26,6 @@ function setup(initial: Partial<JobApplication> = {}) {
   )
 
   const state: Partial<PersistenceState> = {
-    jobs: [current],
     selectedJob: current,
     saveStates: {},
     refreshJobPages: vi.fn(),
@@ -33,9 +36,10 @@ function setup(initial: Partial<JobApplication> = {}) {
   }
 
   const save: WorkflowPorts['updateCompany'] = async (_, patch, original) => ({
-    ...original,
     ...patch,
-    workflow_revision: original.workflow_revision! + 1,
+    ...(isWorkflowWrite(patch) && {
+      workflow_revision: original.workflow_revision! + 1,
+    }),
     updated_at: now.toISOString(),
   })
 
@@ -76,6 +80,8 @@ function setup(initial: Partial<JobApplication> = {}) {
     ports,
   )
 
+  core.remember(current)
+
   const drafts = createWorkflowDrafts(core)
   const writes = createFieldWrites(core)
 
@@ -101,7 +107,6 @@ function setup(initial: Partial<JobApplication> = {}) {
     holdNextSave,
     get,
     current: () => core.find(id)!,
-    refresh: (patch: Partial<JobApplication>) => core.merge(id, patch, true),
   }
 }
 
@@ -207,6 +212,37 @@ test('未记录投递不能跳过留档流程', async () => {
   )
 
   expect(actions.updateCompany).not.toHaveBeenCalled()
+})
+
+test('关注和联系人按点击时的原值提交，关注回包不回退联系人和岗位版本', async () => {
+  const actions = setup()
+  const original = actions.current()
+  const focus = deferred<JobFieldsPatch>()
+  const focused_at = now.toISOString()
+  const contacts = [{ id: '1', name: '张三', role: '', channel: '', note: '' }]
+
+  actions.updateCompany.mockReturnValueOnce(focus.promise)
+
+  const focusing = actions.saveJobFields(id, { focused_at })
+  const saving = actions.saveJobFields(id, { contacts })
+
+  expect(actions.updateCompany).toHaveBeenNthCalledWith(
+    2,
+    id,
+    { contacts },
+    original,
+  )
+
+  await saving
+  focus.resolve({ focused_at })
+  await focusing
+
+  expect(actions.current()).toMatchObject({
+    focused_at,
+    contacts,
+    updated_at: now.toISOString(),
+    workflow_revision: original.workflow_revision,
+  })
 })
 
 test('同一笔记按用户输入顺序保存', async () => {
@@ -321,6 +357,11 @@ test('删除前要求先保存，正在删除时拒绝重复删除和新的流�
   const removing = actions.deleteJobs([target])
 
   await expect(actions.deleteJobs([target])).rejects.toThrow('正在删除')
+
+  await expect(actions.saveJobFields(id, { archived: true })).rejects.toThrow(
+    '正在删除',
+  )
+
   await expect(actions.prepareWorkflowCommand(id)).rejects.toThrow('正在删除')
   expect(actions.deleteCompany).toHaveBeenCalledOnce()
   pending.resolve(undefined)
@@ -343,7 +384,6 @@ test('岗位失效时迟到回执不应用到新记录，原操作中止', async
     job(id, { workflow_revision: 10, status: 'offer' }),
   )
 
-  actions.refresh(incoming)
   receipt.resolve()
 
   await expect(preparation).rejects.toThrow('该职位已删除或不可用')

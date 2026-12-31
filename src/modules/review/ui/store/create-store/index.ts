@@ -13,7 +13,6 @@ export function createResumeCommentStore(): ResumeCommentStore {
   return createStore<ResumeCommentStoreState>()((set, get) => ({
     scope: null,
     scopeEpoch: 0,
-    version: null,
     queryKey: [],
     threads: () => {
       const { scope, queryKey } = get()
@@ -40,9 +39,7 @@ export function createResumeCommentStore(): ResumeCommentStore {
     lastReadEventSeq: 0,
     threadReadStateById: {},
     highlightsHidden: false,
-    connection: 'idle',
     accessState: 'active',
-    lastError: null,
     pendingEntities: {},
     mutationErrors: {},
     contentNotice: null,

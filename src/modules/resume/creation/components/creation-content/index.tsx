@@ -8,7 +8,7 @@ import useUserStore from '@/modules/identity/store'
 import { ArrowLeft } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { CreationChoices } from '../choose-step'
 import { CreationFooter } from '../creation-footer'
 import { CreationStepPanel } from '../creation-step-panel'
@@ -45,7 +45,6 @@ interface CreationContentProps {
   creating: boolean
   setCreating: Dispatch<SetStateAction<boolean>>
   panelHostRef: RefObject<HTMLDivElement | null>
-  cancelReadRef: RefObject<(() => void) | null>
   measureRef: (element: HTMLDivElement | null) => void
   refreshBounds: () => void
 }
@@ -60,7 +59,6 @@ export default function CreationContent({
   creating,
   setCreating,
   panelHostRef,
-  cancelReadRef,
   measureRef,
   refreshBounds,
 }: CreationContentProps) {
@@ -85,14 +83,6 @@ export default function CreationContent({
     creating,
     setCreating,
   })
-
-  useLayoutEffect(() => {
-    cancelReadRef.current = flow.cancelRead
-
-    return () => {
-      cancelReadRef.current = null
-    }
-  }, [cancelReadRef, flow.cancelRead])
 
   const title =
     step === 'review'

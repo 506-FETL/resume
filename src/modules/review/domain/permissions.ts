@@ -17,7 +17,9 @@ export function resolveCommentPermissions(
     currentUserId:
       access.kind === 'collaborator' ? access.userId : currentUserId,
     currentAnonymousId:
-      access.kind === 'share' ? (access.anonymous?.id ?? null) : null,
+      access.kind === 'share' && !currentUserId
+        ? (access.anonymous?.id ?? null)
+        : null,
   }
 }
 

@@ -101,9 +101,7 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   createThread(input: CommentThreadInput) {
-    const { requestId, ...payload } = input
-
-    return this.mutate('create_thread', payload, requestId)
+    return this.mutate('create_thread', { ...input })
   }
 
   createReply(
@@ -112,15 +110,12 @@ export class ResumeCommentClient implements CommentClient {
     parentCommentId: string,
     requestId: string,
   ) {
-    return this.mutate(
-      'create_reply',
-      {
-        threadId: thread.id,
-        parentCommentId,
-        body,
-      },
+    return this.mutate('create_reply', {
+      threadId: thread.id,
+      parentCommentId,
+      body,
       requestId,
-    )
+    })
   }
 
   editComment(
@@ -186,15 +181,8 @@ export class ResumeCommentClient implements CommentClient {
     })
   }
 
-  private async mutate(
-    op: string,
-    input: Record<string, unknown>,
-    requestId: string = crypto.randomUUID(),
-  ) {
-    const result = await this.request<CommentMutationResult>(op, {
-      ...input,
-      requestId,
-    })
+  private async mutate(op: string, input: Record<string, unknown>) {
+    const result = await this.request<CommentMutationResult>(op, input)
 
     if (result.data?.thread === undefined)
       throw new CommentError('unexpected', '未能确认评论更新，请重试')

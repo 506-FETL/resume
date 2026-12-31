@@ -84,6 +84,14 @@ it('官方定义只读正文，仍拒绝错误版本与不支持的渲染协议'
     '版本与请求不一致',
   )
 
-  expect(await source.getTemplateVersion(ref)).toEqual(template)
-  expect(transport.mock.lastCall![1].select).toBe('content')
+  const binding = { ...ref, source: 'official' }
+
+  expect(await source.getTemplateVersion(binding)).toEqual(template)
+
+  expect(transport.mock.lastCall![1]).toEqual({
+    select: 'content',
+    template_id: 'eq.' + ref.templateId,
+    version: 'eq.' + ref.templateVersion,
+    limit: '1',
+  })
 })

@@ -97,6 +97,7 @@ const share = {
   current_release_id: 'r',
   current_release: [release],
   show_phone: false,
+  show_email: true,
   allow_comments: true,
 }
 
@@ -304,7 +305,6 @@ const job = {
   position: '前端',
   resumeId: id,
   resumeName: null,
-  resumeType: null,
 }
 
 const application = { purpose: 'application', jobId: job.id } as const
@@ -431,6 +431,21 @@ it('发布前选中的历史版本已删除，提示重新选择', async () => {
       getCurrentSource: vi.fn(),
     }),
   ).rejects.toThrow('所选历史版本已删除')
+})
+
+it('分享列表的请求异常和缺少隐私设置都不能当作正常数据', async () => {
+  result(null)
+  await expect(records.listResumeShares(id)).rejects.toThrow('分享列表')
+  result([])
+  await expect(records.listResumeShares(id)).resolves.toEqual([])
+
+  expect(() => records.toRecord({ ...share, show_email: null })).toThrow(
+    '分享设置',
+  )
+
+  expect(() => records.toRecord({ ...share, version: { id: 7 } })).toThrow(
+    '版本',
+  )
 })
 
 it('批次、版本和记录一致，归档和停用独立执行，编辑未设置新密码时不传密码', async () => {

@@ -178,6 +178,7 @@ it('拒绝畸形 JSON、额外字段、超限结果，忽略只命中代码标�
     expect(() => parse(invalid)).toThrow('安全对应')
   }
 
+  expect(() => validate(Array(31).fill(issue))).toThrow('安全对应')
   expect(validate([issue], 'Javscript-x')).toEqual([])
   expect(validate([issue], 'Javscript '.repeat(61))).toEqual([])
 

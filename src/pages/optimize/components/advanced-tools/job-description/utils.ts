@@ -1,8 +1,8 @@
 import type { JobDescriptionComparisonResult, JobSectionMatch } from './types'
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import type { AnalysisState } from '@/pages/optimize/types'
-import { SECTION_LABEL_MAP } from '../analysis-rules/const'
-import { uniqueTerms } from '../analysis-rules/matches'
+import { SECTION_LABELS } from '@/modules/resume/contracts/fields'
+import { uniqueTerms } from '@/modules/optimization/domain/checks/job-terms'
 import {
   isPlainObject,
   normalizeInlineText,
@@ -20,7 +20,7 @@ function strings(value: unknown, limit = 5) {
 }
 
 function isSectionKey(key: unknown): key is keyof ResumeSchema {
-  return typeof key === 'string' && Object.hasOwn(SECTION_LABEL_MAP, key)
+  return typeof key === 'string' && Object.hasOwn(SECTION_LABELS, key)
 }
 
 export function normalizeJobDescriptionComparisonResult(
@@ -59,7 +59,7 @@ export function normalizeJobDescriptionComparisonResult(
 
       sections.set(sectionKey, {
         sectionKey,
-        sectionLabel: SECTION_LABEL_MAP[sectionKey],
+        sectionLabel: SECTION_LABELS[sectionKey],
         analysis,
         matchedKeywords,
       })

@@ -1,7 +1,6 @@
 import type {
   CommentScopeSummary,
   CommentThreadReadState,
-  CommentVersionReference,
   ResumeCommentThread,
 } from '@/modules/review/contracts/threads.ts'
 
@@ -41,6 +40,7 @@ export type CommentAccessContext =
       releaseId: string
       versionId: number
       commentsEnabled: boolean
+      privacyKey: string
       anonymous?: AnonymousCommentCredential | null
     }
 
@@ -50,7 +50,6 @@ export interface CommentRealtimeAccess {
 
 export interface CommentScopeSnapshot {
   scope: CommentScopeSummary
-  version: CommentVersionReference
   threads: ResumeCommentThread[]
   lastReadEventSeq: number
   threadReadStates: CommentThreadReadState[]
@@ -66,7 +65,6 @@ export function commentScopeSnapshot(
 ): CommentScopeSnapshot {
   return {
     scope: source.scope,
-    version: source.version,
     threads: source.threads,
     lastReadEventSeq: source.lastReadEventSeq,
     threadReadStates: source.threadReadStates,
@@ -90,5 +88,4 @@ export interface CommentDocumentSyncResult {
 export interface CommentApiSuccess<T> {
   data: T
   eventSeq: number
-  requestId: string | null
 }

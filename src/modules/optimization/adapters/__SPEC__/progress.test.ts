@@ -100,11 +100,3 @@ it.each(['PS409', '40001', '42501', '55P03'])(
     )
   },
 )
-
-it('目标变化时不发送正文', async () => {
-  await expect(
-    saveWithProgress(document, { ...report, resume_id: 'other' }, changes),
-  ).rejects.toThrow('已切换')
-
-  expect(db.rpc).not.toHaveBeenCalled()
-})

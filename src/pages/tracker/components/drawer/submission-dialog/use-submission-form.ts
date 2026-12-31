@@ -1,9 +1,10 @@
 import { trackerBusinessDate } from '@/modules/tracker/contracts/follow-up'
-import type { SubmissionFormProps } from './types'
-import type { SubmissionMaterialKind } from '@/modules/tracker/contracts/submissions'
-import { useEffect, useRef, useState } from 'react'
+import type {
+  SubmissionMaterialKind,
+  SubmissionTarget,
+} from '@/modules/tracker/contracts/submissions'
+import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION } from '@/lib/motion'
 import {
   saveSubmission,
   type SubmissionDraft,
@@ -19,7 +20,7 @@ type FormDraft = Omit<SubmissionDraft, 'versionId'> & {
   version?: TrackerOption
 }
 
-export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
+export function useSubmissionForm(target: SubmissionTarget) {
   const { jobId, correctingRecord } = target
   const correcting = Boolean(correctingRecord)
 
@@ -28,14 +29,6 @@ export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
   const [open, setOpen] = useState(true)
 
   const close = () => setOpen(false)
-
-  useEffect(() => {
-    if (open) return
-
-    const timer = setTimeout(onClose, reduce ? 0 : DURATION.base * 1000)
-
-    return () => clearTimeout(timer)
-  }, [open, onClose, reduce])
 
   const job = useTrackerStore((state) => state.findJob(jobId))
 

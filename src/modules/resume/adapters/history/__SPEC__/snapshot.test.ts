@@ -1,8 +1,5 @@
 import { expect, test } from 'vitest'
-import {
-  areSnapshotsEqual,
-  buildResumeSnapshot,
-} from '../../../domain/history/build-snapshot'
+import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import { createResumeSnapshotHash } from '../snapshot-hash'
 
 const templateBinding = {
@@ -57,7 +54,7 @@ test('旧版栏目名可以恢复，新旧字段共存时优先现值，修改�
   expect(original.workExperience.items[0].companyName).toBe('青山')
 })
 
-test('快照比较和摘要忽略对象键顺序，条目换序或内容变化仍能识别', async () => {
+test('快照摘要忽略对象键顺序，条目换序或内容变化仍能识别', async () => {
   const first = { entryId: 'a', name: '游泳' }
   const second = { entryId: 'b', name: '长跑' }
 
@@ -73,9 +70,7 @@ test('快照比较和摘要忽略对象键顺序，条目换序或内容变化�
 
   const hash = await createResumeSnapshotHash(snapshot)
 
-  expect(areSnapshotsEqual(snapshot, reordered)).toBe(true)
   expect(await createResumeSnapshotHash(reordered)).toBe(hash)
-  expect(areSnapshotsEqual(snapshot, null)).toBe(false)
 
   for (const hobbies of [
     [second, first],
@@ -86,7 +81,6 @@ test('快照比较和摘要忽略对象键顺序，条目换序或内容变化�
       hobbies: { hobbies },
     })
 
-    expect(areSnapshotsEqual(snapshot, changed)).toBe(false)
     expect(await createResumeSnapshotHash(changed)).not.toBe(hash)
   }
 })

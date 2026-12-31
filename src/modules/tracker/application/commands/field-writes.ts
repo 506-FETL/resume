@@ -1,20 +1,17 @@
 import { isWorkflowWrite, workflowRevision } from '../../contracts/commands'
 import type { PersistenceRuntime } from '../workflow/runtime'
-import type { Runtime, JobFieldsPatch } from '../workflow/types'
+import type { JobFieldsPatch } from '../workflow/types'
+import { WorkflowRevisionConflict } from '../../contracts/errors'
 import { sameValue } from '../workflow/values'
 import type { JobApplication } from '../../contracts/jobs'
 
 export function createFieldWrites(core: PersistenceRuntime) {
   const { companyJobsChanged, updateCompany } = core.ports
 
-  const { find, merge, isLive } = core
+  const { merge, requireJob } = core
 
-  function accept(
-    id: string,
-    current: JobApplication,
-    accepted: JobFieldsPatch,
-  ) {
-    merge(id, accepted)
+  function accept(current: JobApplication, accepted: JobFieldsPatch) {
+    const merged = merge(current, accepted)
 
     if (accepted.tracker_company_id) {
       core.get().resetCompanyOptions()
@@ -35,15 +32,19 @@ export function createFieldWrites(core: PersistenceRuntime) {
       if ('position' in accepted) core.get().resetCompanyOptions()
     }
 
-    return find(id)!
+    return merged
   }
 
   async function writePatch(
-    id: string,
-    runtime: Runtime,
+    target: string | JobApplication,
     patch: JobFieldsPatch,
   ) {
-    const current = find(id)!
+    const current = typeof target === 'string' ? requireJob(target) : target
+    const { id } = current
+    const runtime = core.runtimes.get(id)
+
+    if (runtime?.deleting) throw new Error('该职位正在删除')
+
     const fields = Object.keys(patch) as (keyof JobFieldsPatch)[]
 
     if (fields.every((key) => sameValue(patch[key], current[key])))
@@ -51,33 +52,22 @@ export function createFieldWrites(core: PersistenceRuntime) {
 
     const workflow = isWorkflowWrite(patch)
 
-    if (workflow) workflowRevision(current)
-    if (patch.status) core.saveState(id, runtime, 'transitioning')
+    if (workflow && current.workflowLoaded === false)
+      throw new WorkflowRevisionConflict()
+    if (runtime && patch.status) core.saveState(id, runtime, 'transitioning')
 
     try {
       const saved = await updateCompany(id, patch, current)
 
-      if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
+      if (workflow) workflowRevision(saved)
 
-      const accepted: JobFieldsPatch = Object.fromEntries(
-        fields.map((key) => [key, saved[key]]),
-      )
+      const latest = workflow
+        ? requireJob(id, runtime)
+        : (core.find(id) ?? current)
 
-      accepted.updated_at = saved.updated_at
-
-      if (workflow) accepted.workflow_revision = workflowRevision(saved)
-      if ('tracker_company_id' in patch) {
-        accepted.company = saved.company
-        accepted.company_logo = saved.company_logo
-      }
-      if ('jd_text' in patch) {
-        accepted.source = saved.source
-        accepted.jd_updated_at = saved.jd_updated_at
-      }
-
-      return accept(id, current, accepted)
+      return accept(latest, saved)
     } finally {
-      if (patch.status) core.saveState(id, runtime, 'idle')
+      if (runtime && patch.status) core.saveState(id, runtime, 'idle')
     }
   }
 

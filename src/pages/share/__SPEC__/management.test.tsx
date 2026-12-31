@@ -9,12 +9,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { share, version } from '@/modules/share/flows/__SPEC__/fixtures'
-import useShareStore, { preloadManagement } from '@/modules/share/store'
+import useShareStore, {
+  managementQueries,
+  preloadManagement,
+} from '@/modules/share/store'
 import QueryProvider from '@/lib/data/query-provider'
-import { getCurrentPage } from '@/modules/share/store/data/management'
+import type { ShareManagementPage } from '@/modules/share/contracts/management'
+import { cardsKey } from '@/modules/share/store/data/management'
 import Management from '../index'
 
 const {
@@ -193,9 +198,29 @@ test('预取和挂载共用卡片和统计查询，单独刷新统计不重取�
   expect(page).toHaveBeenCalledOnce()
   expect(counts).toHaveBeenCalledOnce()
 
-  act(() => state().invalidateManagement({ cards: false, stats: true }))
+  act(() => state().invalidateManagement({ cards: false }))
   await waitFor(() => expect(counts).toHaveBeenCalledTimes(2))
   expect(page).toHaveBeenCalledOnce()
+})
+
+test('返回管理页时按缓存时效刷新列表和统计，离开时关闭创建框', async () => {
+  const app = await show()
+  const { cards: query, stats } = managementQueries(state())
+  const old = { updatedAt: Date.now() - 60_000 }
+
+  act(() => {
+    client.setQueryData(query.queryKey, cards, old)
+    client.setQueryData(stats.queryKey, summary, old)
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+
+  await waitFor(() => expect(counts).toHaveBeenCalledTimes(2))
+  expect(page).toHaveBeenCalledTimes(2)
+  focusManager.setFocused(undefined)
+  act(() => state().setCreateDialogOpen(true))
+  app.unmount()
+  expect(state().createDialogOpen).toBe(false)
 })
 
 test('分享管理初次列表和统计可独立重试，刷新失败保留已有链接，离开后停止管理读取', async () => {
@@ -221,7 +246,11 @@ test('分享管理初次列表和统计可独立重试，刷新失败保留已�
   await click('重试')
   await waitFor(() => expect(screen.queryByText(/分享链接刷新失败/)).toBeNull())
   app.unmount()
-  expect(state().managementOpen).toBe(false)
+  page.mockClear()
+  counts.mockClear()
+  await state().invalidateManagement()
+  expect(page).not.toHaveBeenCalled()
+  expect(counts).not.toHaveBeenCalled()
 })
 
 test('翻页先聚焦页码再滚动到顶部，输入法组字期间不提交查询，搜索、清空和重置回到第一页', async () => {
@@ -416,9 +445,9 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
         await within(card).findByText('已归档')
 
         expect(
-          getCurrentPage('owner', state())?.shares.find(
-            (item) => item.id === row.id,
-          ),
+          client
+            .getQueryData<ShareManagementPage>(cardsKey('owner', state()))
+            ?.shares.find((item) => item.id === row.id),
         ).toMatchObject({
           is_active: false,
           archivedAt: row.updated_at,

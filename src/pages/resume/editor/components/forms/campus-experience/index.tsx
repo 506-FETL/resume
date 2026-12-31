@@ -62,7 +62,7 @@ function CampusExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>经历名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入经历名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function CampusExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>角色</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入角色' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

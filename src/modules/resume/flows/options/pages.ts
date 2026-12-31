@@ -1,15 +1,11 @@
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
-import { refreshQueries, workspaceQueryClient } from '@/lib/data/query-client'
+import { refreshQueries } from '@/lib/data/query-client'
 
 export const resumeOptionPages = 'resumes'
 
 export const versionOptionPages = 'versions'
 
 export type OptionKind = typeof resumeOptionPages | typeof versionOptionPages
-
-export function clearOptionPages() {
-  workspaceQueryClient.removeQueries({ queryKey: ['resume-options'] })
-}
 
 export function invalidateVersionPages(resumeId?: string) {
   refreshQueries({

@@ -36,25 +36,9 @@ export async function executeCommentMutation({
   anonymousPepper: string
   success: (data: unknown, eventSeq: number) => Response
 }): Promise<Response> {
-  requireActor(access)
-
-  if (access.kind === 'share') {
-    const expectedReleaseId = readUuid(body, 'releaseId')
-    const expectedVersionId = readNonNegativeInteger(body, 'versionId')
-
-    if (
-      expectedReleaseId !== access.releaseId ||
-      expectedVersionId !== access.versionId
-    ) {
-      throw new CommentApiError(
-        'stale_release',
-        '分享已发布新版本，请刷新后重试',
-        409,
-      )
-    }
-  }
-
   if (op === 'mark_read' || op === 'mark_thread_read') {
+    requireActor(access)
+
     const { data, error } = await admin.rpc('mark_resume_comment_read', {
       p_scope_id: access.scope.id,
       p_thread_id:
@@ -71,7 +55,7 @@ export async function executeCommentMutation({
     return success(data, Number(data.eventSeq))
   }
 
-  const requestId = readRequestId(body)
+  requireWrite(access)
 
   const payload: Record<string, unknown> = {
     manageAll: access.canManageAll,
@@ -86,8 +70,6 @@ export async function executeCommentMutation({
     payload.body = normalizeCommentBody(body.body)
   if (op === 'create_reply')
     payload.parentCommentId = readUuid(body, 'parentCommentId')
-
-  requireWrite(access)
 
   if (op === 'delete_thread' && !access.canManageAll) {
     throw new CommentApiError(
@@ -108,10 +90,9 @@ export async function executeCommentMutation({
   if (['edit_comment', 'delete_comment'].includes(op))
     payload.commentId = readUuid(body, 'commentId')
 
-  const networkKey = await hashNetworkKey(
-    getClientAddress(req),
-    anonymousPepper,
-  )
+  const networkKey = access.share
+    ? await hashNetworkKey(getClientAddress(req), anonymousPepper)
+    : ''
 
   const mutationResult = await admin.rpc('execute_resume_comment_mutation_v1', {
     p_op: op,
@@ -119,7 +100,10 @@ export async function executeCommentMutation({
     p_actor_kind: access.actorKind,
     p_actor_id: access.actorId,
     p_actor_key: access.actorKey,
-    p_request_id: requestId,
+    p_request_id:
+      op === 'create_thread' || op === 'create_reply'
+        ? readRequestId(body)
+        : null,
     p_payload: payload,
     p_network_key: networkKey,
     p_share_id: access.share?.id ?? null,

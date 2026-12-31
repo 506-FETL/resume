@@ -76,7 +76,6 @@ const job = {
   jdText: '要求',
   resumeId: 'active',
   resumeName: '准备稿',
-  resumeType: null,
 }
 
 afterEach(() => {
@@ -97,7 +96,7 @@ it('只清空已删除简历的编辑目标和岗位关联，保留岗位本身'
   expect(jobs.getState().context).toEqual({
     ...job,
     resumeName: null,
-    resumeType: null,
+
     resumeId: null,
   })
 })

@@ -1,16 +1,12 @@
 import type { MouseEventHandler } from 'react'
-import type { ImportDraft } from '@/modules/resume/creation/contracts/drafts'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
-import {
-  getDraftRevision,
-  loadImportDraft,
-  subscribeDraft,
-} from '@/modules/resume/creation/adapters/drafts'
+import { importDraftQuery } from '@/modules/resume/creation/adapters/drafts'
 import { preparationScope } from '@/lib/data/preparation-database'
 import useUserStore from '@/modules/identity/store'
 
@@ -22,33 +18,13 @@ export default function ImportDraftNotice({
   const reduceMotion = useReducedMotion()
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
 
-  const revision = useSyncExternalStore(subscribeDraft, getDraftRevision)
-
-  const [saved, setSaved] = useState<{
-    scope: string
-    draft: ImportDraft | null
-  } | null>(null)
-
-  const scope = preparationScope(userId)
-
-  useEffect(() => {
-    let active = true
-
-    loadImportDraft(scope)
-      .then((draft) => {
-        if (active) setSaved({ scope, draft })
-      })
-      .catch(() => {
-        if (active) setSaved(null)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [scope, revision])
-
-  const draft = saved?.scope === scope ? saved.draft : null
-  const visible = Boolean(draft?.sourceText)
+  const { data: visible } = useQuery(
+    {
+      ...importDraftQuery(preparationScope(userId)),
+      select: (draft) => Boolean(draft?.sourceText),
+    },
+    client,
+  )
 
   return (
     <AnimatePresence initial={false}>

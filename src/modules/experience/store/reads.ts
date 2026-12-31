@@ -11,7 +11,7 @@ import {
 import { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { pageKey, sourceKey, type SourceKind } from './pages'
-import type { ExperienceSlice } from './types'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 function requireOwner(owner: string | null) {
   if (!owner) throw new Error('请先登录后使用职业档案。')
@@ -138,24 +138,32 @@ async function read<T, K extends QueryKey>(
   }
 }
 
-export const createReadsSlice: ExperienceSlice<'read' | 'original'> = (
-  _set,
-  get,
-) => ({
-  read(sourceId, versionId, offset = 0, refresh = false, blockIds, limit = 20) {
-    return read(
-      sourceReadQuery(
-        get().ownerId,
-        sourceId,
-        versionId,
-        offset,
-        blockIds,
-        limit,
-      ),
-      refresh,
-    )
-  },
-  original(sourceId, versionId) {
-    return read(originalQuery(get().ownerId, sourceId, versionId))
-  },
-})
+export function readExperience(
+  sourceId: string,
+  versionId?: string,
+  offset = 0,
+  refresh = false,
+  blockIds?: string[],
+  limit = 20,
+) {
+  return read(
+    sourceReadQuery(
+      accountIdentity.getState().userId,
+      sourceId,
+      versionId,
+      offset,
+      blockIds,
+      limit,
+    ),
+    refresh,
+  )
+}
+
+export function downloadExperienceOriginal(
+  sourceId: string,
+  versionId: string,
+) {
+  return read(
+    originalQuery(accountIdentity.getState().userId, sourceId, versionId),
+  )
+}

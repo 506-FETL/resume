@@ -119,6 +119,7 @@ test('确认后创建职位，终态不臆测来源，删除返回删除前字�
   })
 
   expect(store.prependJob).toHaveBeenCalledOnce()
+  expect(api.createCompany.mock.calls[0][1]).toBe(notify.mock.calls[0][0])
 
   expect(await run('delete_job', { jobId: 'a' })).toMatchObject({
     ok: true,

@@ -9,13 +9,13 @@ import type {
 
 export type { ExperienceContentResult } from '../contracts/content'
 
-interface ContentPorts {
-  snapshot: () => MaterialReader
+interface ContentPorts extends MaterialReader {
   parse: (blob: Blob, fileName: string) => Promise<ExperienceFileContent>
 }
 
 export function createContentReader({
-  snapshot,
+  read,
+  original,
   parse,
 }: ContentPorts): ReadExperienceContent {
   const contents = new WeakMap<Blob, Promise<ExperienceFileContent>>()
@@ -24,12 +24,11 @@ export function createContentReader({
     options: ReadExperienceOptions,
   ): Promise<ExperienceContentResult> {
     const { sourceId, versionId, offset = 0, limit = 20, blockIds } = options
-    const state = snapshot()
     const { signal } = options
 
     signal?.throwIfAborted()
 
-    const result = await state.read(sourceId, versionId, 0, options.refresh)
+    const result = await read(sourceId, versionId, 0, options.refresh)
 
     signal?.throwIfAborted()
     options.onMetadata?.(result)
@@ -51,7 +50,7 @@ export function createContentReader({
               offsets
                 .slice(index, index + 3)
                 .map((pageOffset) =>
-                  state.read(sourceId, result.version.id, pageOffset),
+                  read(sourceId, result.version.id, pageOffset),
                 ),
             )),
           )
@@ -76,7 +75,7 @@ export function createContentReader({
             return { ...result, blocks, hasMore: false }
         }
 
-        const page = await state.read(
+        const page = await read(
           sourceId,
           result.version.id,
           offset,
@@ -97,7 +96,7 @@ export function createContentReader({
       }
     }
 
-    const blob = await state.original(sourceId, result.version.id)
+    const blob = await original(sourceId, result.version.id)
 
     signal?.throwIfAborted()
 

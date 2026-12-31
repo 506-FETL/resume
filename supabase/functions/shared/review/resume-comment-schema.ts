@@ -41,7 +41,6 @@ export const COMMENT_ERROR_CODES = [
   'stale_document',
   'stale_revision',
   'invalid_selection',
-  'anchor_detached',
   'rate_limited',
   'database_deadlock',
   'content_too_long',
@@ -55,17 +54,6 @@ export type CommentErrorCode =
   | 'owner_must_host'
   | 'collaboration_session_conflict'
   | 'session_id_retired'
-  | 'upgrade_required'
-
-export interface CommentApiErrorBody {
-  code: CommentErrorCode
-  message: string
-  retryAfterSeconds?: number
-}
-
-export type CommentApiResponse<T> =
-  | { ok: true; data: T; eventSeq: number }
-  | { ok: false; error: CommentApiErrorBody }
 
 export interface CommentAnchorInput {
   nodeKey: string
@@ -258,15 +246,5 @@ export function readCommentAnchor(value: unknown): CommentAnchorInput {
     suffix,
     nodeTextHash,
     createdAtContentHash,
-  }
-}
-
-export function isSafeCommentLink(value: string): boolean {
-  try {
-    const url = new URL(value)
-
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol)
-  } catch {
-    return false
   }
 }

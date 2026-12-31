@@ -36,7 +36,11 @@ export async function invokeSubmission(
     })
 
   if (error) {
-    const status = error.context?.status ?? error.status
+    const status =
+      error.context?.status ??
+      error.status ??
+      (error.name === 'FunctionsFetchError' ? 0 : undefined)
+
     const detail = await error.context?.json?.().catch(() => null)
     const message = typeof detail?.error === 'string' ? detail.error : fallback
 
@@ -52,14 +56,21 @@ export async function invokeSubmission(
     )
   }
 
-  if (
-    !reading &&
-    input.action !== 'delete-jobs' &&
-    (!data?.id || (input.id && data.id !== input.id))
-  )
-    throw trackerProcessError('未收到投递记录，请刷新后核对。')
+  if (reading) return data
 
-  if (!reading) jobChanges.publish(owner)
+  if (input.action === 'delete-jobs') {
+    if (!Array.isArray(input.ids) || data?.deleted !== input.ids.length)
+      throw trackerProcessError(fallback)
+  } else if (
+    !data?.job_id ||
+    data.user_id !== owner ||
+    data.id !== input.id ||
+    (input.jobId && data.job_id !== input.jobId)
+  ) {
+    throw trackerProcessError('未收到投递记录，请刷新后核对。')
+  }
+
+  jobChanges.publish(owner)
 
   return data
 }

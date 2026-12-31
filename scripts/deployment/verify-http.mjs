@@ -94,7 +94,11 @@ export async function business(env) {
             conversation +
             '&limit=1',
         ),
-        read('company?select=id,board_rank&limit=1'),
+        read('rpc/get_tracker_job_page', {
+          p_archived: false,
+          p_board: true,
+          p_limit: 1,
+        }),
         read('ats?select=id,resume_id&limit=1'),
         read('rpc/list_experience_sources', {
           p_query: '',
@@ -134,7 +138,8 @@ export async function business(env) {
 
     assert(
       cards.some((card) => card.resume_id === id) &&
-        jobs[0]?.board_rank &&
+        uuid.test(jobs[0]?.id) &&
+        Number.isFinite(Date.parse(jobs[0].created_at)) &&
         reports[0]?.resume_id,
       '测试分享、岗位或 ATS 样本不完整',
     )

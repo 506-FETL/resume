@@ -6,8 +6,7 @@ import type { RefObject } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
-import { getExperienceListSource } from '../../utils'
+import { useSourceList } from '@/modules/experience/flows/library/use-source-list'
 import { useExperiencePageStore } from '../../store'
 import SourceDetail from '../source-detail'
 
@@ -28,9 +27,14 @@ export default function ReadingView({
   const navigate = useNavigate()
   const location = useLocation()
 
-  const source = useExperienceSourcesStore((state) =>
-    getExperienceListSource(state, { query, offset, filter }, sourceId),
+  const { page } = useSourceList(
+    query,
+    offset,
+    false,
+    filter === 'all' ? undefined : filter,
   )
+
+  const source = page?.items.find((item) => item.id === sourceId)
 
   function returnToLibrary() {
     closeDetail()

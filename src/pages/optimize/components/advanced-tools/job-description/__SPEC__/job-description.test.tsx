@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import useJdVariantStore, { makeIdleTask } from '@/modules/optimization/store'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   act,
@@ -63,15 +64,18 @@ vi.mock('@/modules/resume/adapters/automerge/document/sync', () => ({
   syncAutomergeDocument: api.sync,
 }))
 
-vi.mock('../variant-dialog', () => ({
-  default: ({
-    initialJd,
-    onOpenResume,
-  }: {
-    initialJd: string
-    onOpenResume: (id: string) => void
-  }) => <button onClick={() => onOpenResume('copy')}>{initialJd}</button>,
-}))
+vi.mock(
+  '@/modules/optimization/flows/components/jd-variant/components/generator-dialog',
+  () => ({
+    JdVariantDialog: ({
+      initialJd,
+      onOpenResume,
+    }: {
+      initialJd: string
+      onOpenResume: (id: string) => void
+    }) => <button onClick={() => onOpenResume('copy')}>{initialJd}</button>,
+  }),
+)
 
 vi.mock('../../../analysis/custom-editor/deferred', () => ({
   ValueEditor: ({
@@ -199,9 +203,21 @@ it('读取失败可以重试，按原岗位和去空格的描述生成副本并�
   expect(api.read).toHaveBeenCalledWith(expect.objectContaining({ id: 'job' }))
   expect(screen.queryByRole('alert')).toBeNull()
   expect(generate).toHaveAccessibleDescription(/生成副本 2 点/)
+
+  useJdVariantStore.setState({
+    tasks: {
+      resume: {
+        ...makeIdleTask('resume'),
+        phase: 'error',
+        errorMessage: '上次生成失败',
+      },
+    },
+  })
+
   fireEvent.click(generate)
+  expect(useJdVariantStore.getState().tasks.resume).toBeUndefined()
   fireEvent.click(await screen.findByRole('button', { name: jd }))
-  expect(api.open).toHaveBeenCalledWith('copy', 'default')
+  expect(api.open).toHaveBeenCalledExactlyOnceWith('copy')
   expect(screen.getByText('/resume/editor?jobId=job')).toBeInTheDocument()
 })
 

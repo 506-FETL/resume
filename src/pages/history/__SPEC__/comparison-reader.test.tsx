@@ -10,15 +10,11 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { db, id, setupDB, first, version, range, record } from './records'
+import { snapshotQuery } from '@/modules/template/application/history-snapshot'
 import type { ReactNode } from 'react'
 import { HistoryContext, useHistoryData } from '../store'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import {
-  snapshotQuery,
-  preloadHistory,
-  currentQuery,
-  timelineQuery,
-} from '../store/queries'
+import { preloadHistory, currentQuery, timelineQuery } from '../store/queries'
 import {
   preloadResumeOptions,
   useResumeOptions,

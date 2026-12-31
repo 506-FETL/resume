@@ -28,8 +28,8 @@ export default function ExperienceCitedBlock({
   const block = result?.blocks.find((item) => item.id === blockId)
 
   useEffect(() => {
-    let active = true
     const controller = new AbortController()
+    const { signal } = controller
 
     setError(null)
 
@@ -38,22 +38,19 @@ export default function ExperienceCitedBlock({
       versionId,
       refresh: attempt > 0,
       blockIds: [blockId],
-      signal: controller.signal,
+      signal,
     })
       .then((next) => {
-        if (!active) return
+        if (signal.aborted) return
 
         setResult(next)
         onLoaded?.(next)
       })
       .catch((cause) => {
-        if (active) setError(experienceError(cause))
+        if (!signal.aborted) setError(experienceError(cause))
       })
 
-    return () => {
-      active = false
-      controller.abort()
-    }
+    return () => controller.abort()
   }, [sourceId, versionId, blockId, attempt, onLoaded])
 
   useLayoutEffect(() => {

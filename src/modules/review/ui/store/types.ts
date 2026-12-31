@@ -1,11 +1,10 @@
 import type { StoreApi } from 'zustand/vanilla'
+import type { EditorDocumentSyncResult } from '../../application/working-document'
 import type { CommentAnchor } from '../../contracts/anchors.ts'
 import type { CommentEditTarget } from '../../domain/comment-edit'
 import type {
-  CommentErrorCode,
   CommentScopeSummary,
   CommentThreadReadState,
-  CommentVersionReference,
   ResumeCommentThread,
 } from '@/modules/review/contracts/threads.ts'
 
@@ -29,8 +28,6 @@ export interface PendingCommentCreationSnapshot {
   scopeEpoch: number
 }
 
-export type CommentConnectionState = 'idle' | 'connecting' | 'live' | 'offline'
-
 export type CommentAccessState = 'active' | 'read_only' | 'unavailable'
 
 interface ThreadMutation {
@@ -46,7 +43,6 @@ interface CommentDrafts {
 export interface ResumeCommentStoreState extends CommentDrafts {
   scope: CommentScopeSummary | null
   scopeEpoch: number
-  version: CommentVersionReference | null
   queryKey: readonly unknown[]
   threads: () => ResumeCommentThread[]
   activeThreadId: string | null
@@ -60,16 +56,13 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   lastReadEventSeq: number
   threadReadStateById: Record<string, CommentThreadReadState>
   highlightsHidden: boolean
-  connection: CommentConnectionState
   accessState: CommentAccessState
-  lastError: CommentErrorCode | null
   pendingEntities: Record<string, true>
   mutationErrors: Record<string, string>
   contentNotice: string | null
 
   replaceScope: (input: {
     scope: CommentScopeSummary
-    version: CommentVersionReference
     threads: ResumeCommentThread[]
     eventSeq: number
     lastReadEventSeq: number
@@ -77,12 +70,12 @@ export interface ResumeCommentStoreState extends CommentDrafts {
     queryKey?: readonly unknown[]
   }) => void
   applyMutation: (input: ThreadMutation) => void
-  removeComment: (threadId: string, commentId?: string) => void
-  applyDocumentSync: (
-    input: import('../../contracts/protocol').CommentDocumentSyncResult & {
-      eventSeq: number
-    },
+  removeComment: (
+    threadId: string,
+    commentId?: string,
+    eventSeq?: number,
   ) => void
+  applyDocumentSync: (input: EditorDocumentSyncResult) => void
   beginPending: (entityKey: string) => void
   finishPending: (entityKey: string) => void
   failPending: (entityKey: string, message: string) => void
@@ -103,11 +96,7 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   cancelRelink: () => void
   setRelinkError: (message: string | null) => void
   setHighlightsHidden: (hidden: boolean) => void
-  setConnection: (connection: CommentConnectionState) => void
-  setAccessState: (
-    state: CommentAccessState,
-    error?: CommentErrorCode | null,
-  ) => void
+  setAccessState: (state: CommentAccessState) => void
   markReadLocally: (eventSeq: number) => void
   markThreadReadLocally: (threadId: string, eventSeq: number) => void
 }

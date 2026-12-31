@@ -107,25 +107,26 @@ test.each([
 )
 
 test.each([
-  { Form: Education, title: '教育背景', placeholder: '请输入学校名称' },
-  { Form: Campus, title: '校园经历', placeholder: '请输入经历名称' },
-  { Form: Work, title: '工作经历', placeholder: '请输入公司名称' },
-  { Form: Internships, title: '实习经验', placeholder: '请输入公司名称' },
-  { Form: Projects, title: '项目经验', placeholder: '请输入项目名称' },
+  { Form: Education, title: '教育背景', label: '学校' },
+  { Form: Campus, title: '校园经历', label: '经历名称' },
+  { Form: Work, title: '工作经历', label: '公司名称' },
+  { Form: Internships, title: '实习经验', label: '公司名称' },
+  { Form: Projects, title: '项目经验', label: '项目名称' },
 ])(
   '$title 新增时聚焦首字段，第二条有独立的输入和可见性',
-  async ({ Form, title, placeholder }) => {
+  async ({ Form, title, label }) => {
     render(<Form />)
     fireEvent.click(button('添加' + title))
 
-    const first = await screen.findByPlaceholderText(placeholder)
+    const first = await screen.findByRole('textbox', { name: label })
 
     expect(first).toHaveFocus()
+    expect(first).not.toHaveAttribute('placeholder')
     change(first, '测试经历')
     expect(first).toHaveValue('测试经历')
     fireEvent.click(button('添加' + title))
 
-    const next = screen.getByPlaceholderText(placeholder)
+    const next = screen.getByRole('textbox', { name: label })
 
     expect(next).not.toHaveValue('测试经历')
     fireEvent.click(button('隐藏' + title))
@@ -168,13 +169,13 @@ test('新增多条个人资料，删除前一项时后一项仍可编辑', async
 
   fireEvent.click(add)
   fireEvent.click(add)
-  change(screen.getAllByPlaceholderText('标签')[1], '主页')
-  change(screen.getAllByPlaceholderText('值')[1], 'example.org')
+  change(screen.getAllByRole('textbox', { name: '标签' })[1], '主页')
+  change(screen.getAllByRole('textbox', { name: '值' })[1], 'example.org')
   fireEvent.click(button('删除自定义字段 1'))
 
   await waitFor(() =>
-    expect(screen.getByPlaceholderText('标签')).toHaveValue('主页'),
+    expect(screen.getByRole('textbox', { name: '标签' })).toHaveValue('主页'),
   )
 
-  expect(screen.getByPlaceholderText('值')).toHaveValue('example.org')
+  expect(screen.getByRole('textbox', { name: '值' })).toHaveValue('example.org')
 })

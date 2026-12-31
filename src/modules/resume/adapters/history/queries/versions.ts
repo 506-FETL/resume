@@ -12,13 +12,19 @@ import {
   VERSION_SUMMARY_SELECTOR,
 } from './selectors'
 
+function historyOwner() {
+  const userId = accountIdentity.getState().userId
+
+  if (!userId) throw new Error('用户未登录')
+
+  return userId
+}
+
 export async function getFrozenVersionForRestore(
   resumeId: string,
   versionId: number,
 ) {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) throw new Error('用户未登录')
+  const userId = historyOwner()
 
   const { data, error } = await supabase
     .from('resume_config_versions')
@@ -37,9 +43,7 @@ export async function getFrozenVersionForRestore(
 export async function listResumeVersions(
   resumeId: string,
 ): Promise<ResumeVersionListItem[]> {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) throw new Error('用户未登录')
+  const userId = historyOwner()
 
   return collectPages(async (from, to) => {
     const { data, error } = await supabase
@@ -55,14 +59,14 @@ export async function listResumeVersions(
 
     if (error) throw error
 
-    return (data ?? []) as ResumeVersionListItem[]
+    if (!Array.isArray(data)) throw new Error('历史版本列表返回格式异常')
+
+    return data as ResumeVersionListItem[]
   })
 }
 
 export async function getCurrentResumeVersion(resumeId: string) {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) throw new Error('用户未登录')
+  const userId = historyOwner()
 
   const { data, error } = await supabase
     .from('resume_config_versions')
@@ -84,9 +88,7 @@ export async function getResumeVersionForShare(
   resumeId: string,
   versionId: number,
 ) {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) throw new Error('用户未登录')
+  const userId = historyOwner()
 
   const { data, error } = await supabase
     .from('resume_config_versions')
@@ -102,11 +104,7 @@ export async function getResumeVersionForShare(
 }
 
 export async function readVersionSnapshot(id: number, resumeId?: string) {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) {
-    throw new Error('用户未登录')
-  }
+  const userId = historyOwner()
 
   let query = supabase
     .from('resume_config_versions')
@@ -118,19 +116,13 @@ export async function readVersionSnapshot(id: number, resumeId?: string) {
 
   const { data, error } = await query.single()
 
-  if (error) {
-    throw error
-  }
+  if (error) throw error
 
   return data.snapshot as unknown
 }
 
 export async function listResumeHistoryVersionSummaries(resumeId?: string) {
-  const userId = accountIdentity.getState().userId
-
-  if (!userId) {
-    throw new Error('用户未登录')
-  }
+  const userId = historyOwner()
 
   return collectPages(async (from, to) => {
     let query = supabase
@@ -147,6 +139,8 @@ export async function listResumeHistoryVersionSummaries(resumeId?: string) {
 
     if (error) throw error
 
-    return (data ?? []) as ResumeHistoryVersionSummaryRecord[]
+    if (!Array.isArray(data)) throw new Error('历史版本摘要返回格式异常')
+
+    return data as ResumeHistoryVersionSummaryRecord[]
   })
 }

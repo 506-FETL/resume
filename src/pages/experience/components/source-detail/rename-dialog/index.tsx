@@ -10,7 +10,7 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogFooter,
 } from '@/components/ui/responsive-dialog'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { renameExperience } from '@/modules/experience/store'
 
 export function RenameSourceDialog({
   sourceId,
@@ -87,9 +87,11 @@ export function RenameSourceDialog({
             if (!draft) return
 
             perform(async () => {
-              await useExperienceSourcesStore
-                .getState()
-                .rename(sourceId, name.trim().slice(0, 160), draft.original)
+              await renameExperience(
+                sourceId,
+                name.trim().slice(0, 160),
+                draft.original,
+              )
 
               onOpenChange(false)
             })

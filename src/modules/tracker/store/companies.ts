@@ -55,8 +55,12 @@ export const trackerCompanyActions = {
       queryKey: optionKey(accountIdentity.getState().userId),
     })
   },
-  async updateCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
-    const company = await updateTrackerCompanyPolicy(id, policy)
+  async updateCompanyPolicy(
+    id: string,
+    policy: CompanyProcessPolicy,
+    expected: CompanyProcessPolicy,
+  ) {
+    const company = await updateTrackerCompanyPolicy(id, policy, expected)
 
     acceptCompanyPolicy(id, company.process_policy)
 

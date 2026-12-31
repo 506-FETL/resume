@@ -50,7 +50,7 @@ export async function generateVariant(
   if (jdText.trim().length < MIN_JD_CHARS)
     throw new Error(`岗位描述至少需要 ${MIN_JD_CHARS} 字`)
 
-  // 只查真实父链，展示用的截断树和无权限时的占位节点都不能证明可派生。
+  // 付费生成前核实完整父链，展示树只读指定深度。
   await drafts.assertCanDerive(parentResumeId)
 
   const source = await drafts.readParent(parentResumeId)

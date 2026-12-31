@@ -16,16 +16,12 @@ export function useDeriveJd(resumeId: string | null) {
       networkMode: 'always',
       gcTime: 0,
       queryFn: async () => {
-        const record = isOfflineResumeId(id)
-          ? await readOfflineResumeJobDescription(id)
-          : await import('@/modules/resume/adapters/supabase/cloud-reads').then(
-              ({ readCloudResumeJobDescription }) =>
-                readCloudResumeJobDescription(id),
-            )
+        if (isOfflineResumeId(id)) return readOfflineResumeJobDescription(id)
 
-        if (!record) throw new Error('未找到这份简历，请刷新后重试')
+        const { readCloudResumeJobDescription } =
+          await import('@/modules/resume/adapters/supabase/cloud-reads')
 
-        return record
+        return readCloudResumeJobDescription(id)
       },
     },
     workspaceQueryClient,
@@ -35,7 +31,7 @@ export function useDeriveJd(resumeId: string | null) {
     text: data?.linked_jd_text ?? '',
     loading: isLoading,
     error: error?.message ?? null,
-    retry: () => {
+    retry() {
       refetch()
     },
   }

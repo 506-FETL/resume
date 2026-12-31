@@ -1,6 +1,6 @@
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
 import { useEffect, useMemo } from 'react'
-import isEqual from 'es-toolkit/compat/isEqual'
+import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { checkResume } from '@/modules/optimization/application/content-check'
 import { derivedEvidence } from '@/modules/optimization/adapters/evidence-service'
@@ -13,6 +13,10 @@ import useUserStore from '@/modules/identity/store'
 import { cancelProofreading } from '../../utils/check-actions'
 import { useResumeCheckStore } from '../../store/checks'
 import { useResumeReviewStore } from '../../review-store'
+
+function targetKey({ section, path, quote }: CheckTarget) {
+  return section + path + ':' + quote
+}
 
 const emptyRecord: PreparationRecord = { evidence: [], resolutions: {} }
 const INPUT_CHECK_DELAY = 250
@@ -161,20 +165,12 @@ export function useResumeChecks() {
         }))
 
     const ruleTargets = new Set(
-      result.issues.flatMap((issue) =>
-        issue.targets.map((target) =>
-          JSON.stringify([target.section, target.path, target.quote]),
-        ),
-      ),
+      result.issues.flatMap((issue) => issue.targets.map(targetKey)),
     )
 
     const distinctAiIssues = aiIssues.filter(
       (issue) =>
-        !issue.targets.every((target) =>
-          ruleTargets.has(
-            JSON.stringify([target.section, target.path, target.quote]),
-          ),
-        ),
+        !issue.targets.every((target) => ruleTargets.has(targetKey(target))),
     )
 
     const issues = [
@@ -190,7 +186,7 @@ export function useResumeChecks() {
 
     useResumeCheckStore.setState({
       snapshotRevision,
-      issues: isEqual(issues, state.issues) ? state.issues : issues,
+      issues,
       aiEvidence: result.aiEvidence,
       record,
       sourceStatus,

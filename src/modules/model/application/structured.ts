@@ -1,4 +1,5 @@
 import { throttle } from '@/lib/throttle'
+import { assertCompleteReply } from '../contracts/stream'
 import type {
   CallModel,
   StreamUpdate,
@@ -9,7 +10,7 @@ export function createStructuredStream(
   callLLM: CallModel,
 ): StreamStructuredJson {
   return async function streamStructuredJson(req, onUpdate, options) {
-    const { throttleMs = 100, signal, requireComplete = false } = options || {}
+    const { throttleMs = 100, signal } = options || {}
 
     const stream = await callLLM(req, signal)
 
@@ -48,17 +49,7 @@ export function createStructuredStream(
 
       throttledUpdate?.flush()
 
-      if (requireComplete) {
-        if (finishReason === 'length')
-          throw new Error('AI 输出达到长度限制，结果不完整，请重试')
-        if (finishReason === 'content_filter')
-          throw new Error(
-            'AI 输出被内容过滤，无法生成完整结果，请调整输入后重试',
-          )
-        if (finishReason !== 'stop')
-          throw new Error('AI 输出中断，结果不完整，请重试')
-        if (!fullContent.trim()) throw new Error('AI 未返回有效结果，请重试')
-      }
+      assertCompleteReply(finishReason, fullContent)
 
       return { content: fullContent, reasoning: fullReasoning, finishReason }
     } finally {

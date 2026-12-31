@@ -1,7 +1,4 @@
-import type {
-  ExampleRef,
-  TemplateCatalogItem,
-} from '@/modules/template/contracts/source'
+import type { TemplateCatalogItem } from '@/modules/template/contracts/source'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { creationDestination } from '@/modules/resume/creation/contracts/creation'
@@ -33,10 +30,6 @@ export function useTemplateCreation(
   const authStatus = useUserStore((state) => state.authStatus)
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const previewOpen = useTemplatePageStore((state) => state.previewOpen)
-
-  const details = useTemplatePageStore(
-    (state) => state.previewStep === 'details',
-  )
 
   const currentId = useCurrentResumeStore((state) => state.resumeId)
   const ready = authStatus !== 'unknown'
@@ -88,11 +81,10 @@ export function useTemplateCreation(
     }
   }, [resourceKey, selectedKey, previewOpen, ownerId])
 
-  const isExampleReady = (example: ExampleRef) =>
-    !!definition && !!exampleData && exampleKey(example) === selectedKey
+  const exampleReady = !!definition && !!exampleData
 
-  async function create(example: ExampleRef) {
-    if (loading || !ready || !details || !previewOpen) return
+  async function create() {
+    if (loading || !ready || !exampleReady) return
 
     const session = sessionRef.current
 
@@ -105,9 +97,6 @@ export function useTemplateCreation(
       const { submitResume } = await import('@/modules/resume/creation/submit')
 
       if (!isCurrent()) return
-
-      if (!definition || !exampleData || exampleKey(example) !== selectedKey)
-        throw new Error('请等待模板加载完成')
 
       operationIdRef.current ??= crypto.randomUUID()
 
@@ -142,7 +131,8 @@ export function useTemplateCreation(
     loading,
     error,
     mode,
-    isExampleReady,
+    example,
+    exampleReady,
     create,
     draft,
     patchDraft,

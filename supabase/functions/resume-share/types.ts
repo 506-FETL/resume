@@ -17,6 +17,7 @@ export interface GetResult {
   projection_reference_date?: string
   comment_scope_id?: string
   comment_privacy?: string
+  read_access_token?: string
   comment_access_token?: string
   comment_access_expires_at?: string
   error?: string

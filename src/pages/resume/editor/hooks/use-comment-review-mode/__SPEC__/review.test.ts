@@ -1,3 +1,4 @@
+import { deferred } from '../../../../../../../tests/support/vitest/deferred'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { resumeChanges } from '@/modules/resume/application/changes'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
@@ -36,16 +37,15 @@ vi.mock('@/modules/identity/store', () => ({
 
 vi.mock('@/modules/resume/adapters/history/queries/versions', () => ({
   listResumeVersions: api.list,
-  getResumeVersionForShare: api.get,
 }))
 
-vi.mock('@/modules/resume/domain/snapshot', () => ({
-  mapSourceToPersistedSnapshot: (s: unknown) => s,
+vi.mock('@/modules/template/application/resume-history', () => ({
+  getResumeHistoryVersionSnapshot: api.get,
 }))
 
 vi.mock('@/modules/review/domain/anchors/document.ts', () => ({
   buildCommentAnchorDocument: () => ({
-    document: { body: '新内容' },
+    document: { nodes: [{ nodeKey: 'projects' }, { nodeKey: 'work' }] },
     documentHash: 'new',
   }),
 }))
@@ -84,7 +84,7 @@ beforeEach(() => {
     },
   ])
 
-  api.get.mockResolvedValue({ snapshot: { name: '存档' } })
+  api.get.mockResolvedValue({ name: '存档' })
   client.getAccessContext.mockReturnValue({ kind: 'owner', resumeId: 'r' })
 
   client.syncWorkingDocument.mockResolvedValue({
@@ -123,9 +123,9 @@ test('切换历史版使用当时快照，删除正在看的版本自动退回�
 
   await waitFor(() => expect(result.current.sources).toHaveLength(2))
 
-  await act(async () => {
-    expect(await result.current.selectSource('history:2')).toBe(true)
-  })
+  act(() => result.current.selectSource('history:2'))
+  await waitFor(() => expect(result.current.selectedKey).toBe('history:2'))
+  expect(api.get).toHaveBeenCalledWith(2, 'r')
 
   expect(result.current).toMatchObject({
     isWorking: false,
@@ -158,28 +158,54 @@ test('失败保留工作版，重试后可以手动切回，协作者不请求�
   await waitFor(() => expect(result.current.sources).toHaveLength(2))
   api.get.mockRejectedValueOnce(Error('读取失败'))
 
+  act(() => result.current.selectSource('history:2'))
+  await waitFor(() => expect(result.current.error).toBe('读取失败'))
+  expect(result.current.isWorking).toBe(true)
+  expect(result.current.switching).toBe(false)
+
+  act(() => result.current.selectSource('history:2'))
+  await waitFor(() => expect(result.current.isWorking).toBe(false))
+  act(() => result.current.selectSource('working'))
+  expect(result.current.snapshotOverride).toBeNull()
+  act(() => result.current.selectSource('history:2'))
+  expect(result.current.isWorking).toBe(false)
+  rerender(true)
+  expect(result.current.sources).toHaveLength(1)
+  expect(result.current.isWorking).toBe(true)
+  expect(api.get).toHaveBeenCalledTimes(2)
+  expect(api.list).toHaveBeenCalledOnce()
+})
+
+test('读取历史期间切换简历，旧版本返回后正文与评论仍指向新稿', async () => {
+  const { result, rerender } = renderHook(
+    (resumeId: string) => useCommentReviewMode({ ...options, resumeId }),
+    { initialProps: 'first' },
+  )
+
+  await waitFor(() => expect(result.current.sources).toHaveLength(2))
+
+  const read = deferred<unknown>()
+
+  api.get.mockReturnValueOnce(read.promise)
+  act(() => result.current.selectSource('history:2'))
+  expect(result.current.switching).toBe(true)
+  api.list.mockResolvedValueOnce([{ id: 3, status: 'active' }])
+  rerender('second')
+
   await act(async () => {
-    expect(await result.current.selectSource('history:2')).toBe(false)
+    read.resolve({ name: '旧稿' })
+    await read.promise
   })
+
+  await waitFor(() => expect(result.current.sourcesLoading).toBe(false))
 
   expect(result.current).toMatchObject({
-    isWorking: true,
-    error: '读取失败',
+    access: { kind: 'owner', resumeId: 'second' },
+    snapshotOverride: null,
+    selectedKey: 'working',
     switching: false,
+    error: null,
   })
-
-  await act(async () => {
-    await result.current.selectSource('history:2')
-  })
-
-  await act(async () => {
-    await result.current.selectSource('working')
-  })
-
-  expect(result.current.snapshotOverride).toBeNull()
-  rerender(true)
-  expect(await result.current.selectSource('history:2')).toBe(false)
-  expect(api.list).toHaveBeenCalledOnce()
 })
 
 test('冲突后重读到不同投影时停止，不能借用较新修订提交旧正文', async () => {
@@ -253,6 +279,7 @@ test('评论同步失败独立记录，不反向标记简历保存失败，恢�
   expect(state.applyDocumentSync).toHaveBeenCalledWith({
     updated: true,
     eventSeq: 8,
+    nodeOrder: ['projects', 'work'],
   })
 })
 

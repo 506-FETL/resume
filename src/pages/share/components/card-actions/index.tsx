@@ -1,4 +1,4 @@
-import { toggleError } from '@/modules/share/contracts/publication'
+import { toggleShareLink } from '@/modules/share/flows/toggle-link'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import {
   Archive,
@@ -9,7 +9,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useRef } from 'react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -38,7 +37,6 @@ export default function CardActions({
     openArchiveDialog,
     openDeleteDialog,
     openVersionDialog,
-    setActive,
   } = useShareStore.getState()
 
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
@@ -55,15 +53,6 @@ export default function CardActions({
   const archived = Boolean(share.archivedAt)
   const title = linkName(share)
   const url = buildShareUrl(share.token)
-
-  const handleToggleActive = async () => {
-    try {
-      await setActive(share, !share.is_active)
-      toast.success(share.is_active ? '链接已关闭' : '链接已启用')
-    } catch (error) {
-      toast.error(toggleError(error))
-    }
-  }
 
   return (
     <div
@@ -144,7 +133,7 @@ export default function CardActions({
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={busy || archived}
-              onClick={handleToggleActive}
+              onClick={() => toggleShareLink(share)}
             >
               <Power />
               {share.is_active ? '关闭链接' : '启用链接'}

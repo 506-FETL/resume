@@ -12,7 +12,10 @@ import {
   normalizeDateRange,
   normalizeDateToken,
 } from '../../advanced-tools/analysis-rules/text'
-import { SECTION_LABEL_MAP } from '../../advanced-tools/analysis-rules/const'
+import {
+  FORM_DATA_KEYS,
+  SECTION_LABELS,
+} from '@/modules/resume/contracts/fields'
 import { FIELD_LABEL_MAP } from '../../../const'
 
 export interface Issue {
@@ -90,7 +93,7 @@ export function documentSections(resume: ResumeSchema, issues: Issue[]) {
   const result: Section[] = []
   const { sections } = buildAtsAssessmentInput(resume)
 
-  for (const key of Object.keys(SECTION_LABEL_MAP) as (keyof ResumeSchema)[]) {
+  for (const key of FORM_DATA_KEYS) {
     const section = sections.find((s) => s.key === key)
     const groups: Field[][] = []
 
@@ -98,12 +101,12 @@ export function documentSections(resume: ResumeSchema, issues: Issue[]) {
       groups.push([
         field(
           'application_info.applicationSchool',
-          '报考学校',
+          FIELD_LABEL_MAP.applicationSchool,
           resume.application_info.applicationSchool,
         ),
         field(
           'application_info.applicationMajor',
-          '报考专业',
+          FIELD_LABEL_MAP.applicationMajor,
           resume.application_info.applicationMajor,
         ),
       ])
@@ -170,7 +173,7 @@ export function documentSections(resume: ResumeSchema, issues: Issue[]) {
       .filter((group) => group.length)
 
     if (visible.length)
-      result.push({ key, label: SECTION_LABEL_MAP[key], groups: visible })
+      result.push({ key, label: SECTION_LABELS[key], groups: visible })
   }
 
   return result

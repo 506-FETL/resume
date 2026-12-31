@@ -1,13 +1,5 @@
 import { z } from 'zod'
-import { hiddenField, resumeEntryIdSchema } from '../shared'
-
-const schoolName = z.string().trim().default('')
-
-export type SchoolName = z.infer<typeof schoolName>
-
-const professional = z.string().trim().default('')
-
-export type Professional = z.infer<typeof professional>
+import { createExperienceSchema, durationField } from '../shared'
 
 const degree = z.enum([
   '不填',
@@ -26,30 +18,12 @@ const degree = z.enum([
 
 export type Degree = z.infer<typeof degree>
 
-const duration = z.array(z.string().trim()).length(2)
-
-export type EduDuration = z.infer<typeof duration>
-
-const eduInfo = z.string().trim()
-
-export type EduInfo = z.infer<typeof eduInfo>
-
-const eduBackgroundItemSchema = z.object({
-  entryId: resumeEntryIdSchema,
-  hidden: hiddenField,
-  schoolName,
-  professional,
+export const eduBackgroundFormSchema = createExperienceSchema({
+  schoolName: z.string().trim().default(''),
+  professional: z.string().trim().default(''),
   degree,
-  duration,
-  eduInfo,
-})
-
-export type EduBackgroundItem = z.infer<typeof eduBackgroundItemSchema>
-
-const eduBackgroundListSchema = z.array(eduBackgroundItemSchema)
-
-export const eduBackgroundFormSchema = z.object({
-  items: eduBackgroundListSchema,
+  duration: durationField,
+  eduInfo: z.string().trim(),
 })
 
 export type EduBackgroundFormType = z.infer<typeof eduBackgroundFormSchema>

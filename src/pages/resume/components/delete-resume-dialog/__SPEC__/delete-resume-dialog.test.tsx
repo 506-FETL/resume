@@ -45,9 +45,9 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
 
   const confirm = vi.fn()
 
-  const dialog = (resume: typeof row) => (
+  const dialog = (resume: typeof row, open = true) => (
     <DeleteResumeDialog
-      open
+      open={open}
       resumeName={resume.resume_id}
       resume={resume}
       onOpenChange={vi.fn()}
@@ -72,6 +72,11 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
   fireEvent.click(screen.getByRole('button', { name: '重新核对' }))
   await screen.findByText(/2 个历史版本、1 个分享链接/)
   expect(read).toHaveBeenLastCalledWith(['second'])
+  rerender(dialog(second, false))
+  read.mockResolvedValueOnce(new Map([['second', { ...impact, shares: 3 }]]))
+  rerender(dialog(second))
+  expect(button()).toBeDisabled()
+  await screen.findByText(/2 个历史版本、3 个分享链接/)
   expect(confirm).not.toHaveBeenCalled()
   fireEvent.click(button())
 

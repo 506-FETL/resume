@@ -3,12 +3,6 @@ import {
   workspaceQueryClient as client,
   refreshQueries,
 } from '@/lib/data/query-client'
-import { matchesManagementPage } from '@/modules/share/domain/status'
-import {
-  SHARE_PAGE_SIZE,
-  type ShareManagementPage,
-} from '@/modules/share/contracts/management'
-import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice, ShareStoreState } from '../types'
 import type { SharePorts } from '../ports'
 
@@ -37,41 +31,6 @@ export function cardsKey(owner: string | undefined, state: Filters) {
   ] as const
 }
 
-export function getCurrentPage(owner: string | undefined, state: Filters) {
-  return client.getQueryData<ShareManagementPage>(cardsKey(owner, state))
-}
-
-export function updateCurrentPage(
-  owner: string,
-  state: ShareStoreState,
-  record: ResumeShareRecord,
-  action: 'update' | 'create' | 'delete',
-) {
-  const queryKey = cardsKey(owner, state)
-  const previous = getCurrentPage(owner, state)
-
-  if (!previous) return
-
-  const matches =
-    action !== 'delete' && matchesManagementPage(state, record, Date.now())
-
-  const shares = previous.shares.flatMap((item) =>
-    item.id !== record.id ? item : matches ? record : [],
-  )
-
-  if (
-    action === 'create' &&
-    matches &&
-    state.pageNumber === 1 &&
-    !shares.some((item) => item.id === record.id)
-  ) {
-    shares.unshift(record)
-    shares.splice(SHARE_PAGE_SIZE)
-  }
-
-  client.setQueryData(queryKey, { ...previous, shares })
-}
-
 export function createShareManagement({
   currentOwner,
   readShareManagementPage,
@@ -87,12 +46,14 @@ export function createShareManagement({
         queryKey: key,
         queryFn: () => readShareManagementPage(key[3]),
         enabled: !!owner,
+        refetchOnWindowFocus: true,
         retryOnMount: false,
       }),
       stats: queryOptions({
         queryKey: ['share-management', owner, 'stats', scope] as const,
         queryFn: () => readShareManagementCounts(scope),
         enabled: !!owner,
+        refetchOnWindowFocus: true,
         retryOnMount: false,
       }),
     }
@@ -110,17 +71,10 @@ export function createShareManagement({
   const createManagementReaders: ShareSlice<
     Pick<
       ShareDataSlice,
-      | 'bootstrapPage'
-      | 'leaveManagement'
-      | 'invalidateManagement'
-      | 'setPageNumber'
-      | 'setPageKeyword'
+      'invalidateManagement' | 'setPageNumber' | 'setPageKeyword'
     >
   > = (set, get) => ({
-    bootstrapPage: () => set({ managementOpen: true }),
-    leaveManagement: () =>
-      set({ managementOpen: false, createDialogOpen: false }),
-    invalidateManagement: ({ cards = true, stats = true } = {}) => {
+    invalidateManagement: ({ cards = true } = {}) => {
       const owner = currentOwner()
 
       if (!owner) return
@@ -132,7 +86,8 @@ export function createShareManagement({
           query.getObserversCount() === 0 ||
           query.state.fetchStatus === 'fetching' ||
           query.state.status === 'error' ||
-          (query.queryKey[2] === 'cards' ? cards : stats),
+          cards ||
+          query.queryKey[2] === 'stats',
       })
     },
     setPageNumber: (pageNumber) => set({ pageNumber }),

@@ -116,6 +116,23 @@ export function confirmAppliedFindings(report: ProgressReport, data: unknown) {
   return data
 }
 
+export async function findSavedAtsReport(resumeId: string, requestId: string) {
+  const user = requireUserId()
+
+  const { data, error } = await supabase
+    .from('ats')
+    .select(atsReportFields)
+    .eq('user_id', user)
+    .eq('resume_id', resumeId)
+    .eq('meta->>requestId', requestId)
+    .maybeSingle()
+
+  if (error) throw error
+  if (data) analysisChanges.publish(user, 'summary')
+
+  return data as AtsEvaluationResult | null
+}
+
 export async function createAtsConfig(payload: AtsCreatePayload) {
   const userId = requireUserId()
 
@@ -147,6 +164,7 @@ export async function createAtsConfig(payload: AtsCreatePayload) {
   if (error) {
     throw error
   }
+  if (!Number.isInteger(data?.id)) throw new Error('报告保存结果未确认')
 
   analysisChanges.publish(userId, 'summary')
 
@@ -167,8 +185,7 @@ export async function setChecklistProgress(
 
   if (error?.code === 'PS409')
     throw new Error('清单项目已变化，请重新读取报告。')
-  if (error || data?.id !== itemId || data.isDone !== done)
-    throw new Error('清单保存结果未确认，请重新读取报告。')
+  if (error || !data) throw new Error('清单保存结果未确认，请重新读取报告。')
 
   return data
 }

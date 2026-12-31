@@ -2,17 +2,16 @@ import { CommentApiError, isRecord } from './resume-comment-schema.ts'
 
 const encoder = new TextEncoder()
 
-export interface ShareCommentAccessToken {
+type ShareAccessToken = {
   version: 1
   issuedAt: number
   expiresAt: number
-  kind: 'share'
   shareId: string
-  versionId: number
-  releaseId: string
-  scopeId: string
   passwordGeneration: string
-}
+} & (
+  | { kind: 'read' }
+  | { kind: 'share'; versionId: number; releaseId: string; scopeId: string }
+)
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -51,7 +50,7 @@ async function importHmacKey(secret: string) {
 }
 
 export async function signCommentToken(
-  payload: ShareCommentAccessToken,
+  payload: ShareAccessToken,
   secret: string,
 ): Promise<string> {
   const encodedPayload = bytesToBase64Url(
@@ -69,24 +68,24 @@ export async function signCommentToken(
   return `${encodedPayload}.${bytesToBase64Url(new Uint8Array(signature))}`
 }
 
-function readTokenPayload(value: unknown): ShareCommentAccessToken {
+function readTokenPayload(value: unknown): ShareAccessToken {
   if (
     !isRecord(value) ||
     value.version !== 1 ||
-    value.kind !== 'share' ||
+    (value.kind !== 'share' && value.kind !== 'read') ||
     !Number.isInteger(value.issuedAt) ||
     !Number.isInteger(value.expiresAt)
   ) {
     throw new CommentApiError('unauthorized', '评论访问凭证无效', 401)
   }
 
-  return value as unknown as ShareCommentAccessToken
+  return value as unknown as ShareAccessToken
 }
 
 export async function verifyCommentToken(
   token: string,
   secret: string,
-): Promise<ShareCommentAccessToken> {
+): Promise<ShareAccessToken> {
   const [encodedPayload, encodedSignature, extra] = token.split('.')
 
   if (!encodedPayload || !encodedSignature || extra) {

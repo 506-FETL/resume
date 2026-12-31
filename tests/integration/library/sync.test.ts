@@ -184,6 +184,20 @@ test('首次同步只请求一次插入，不预读云端正文', async () => {
   expect(supabase.maybeSingle).not.toHaveBeenCalled()
 })
 
+test('上传返回别的简历编号时保留本地原稿', async () => {
+  upload.mockImplementationOnce(uploadOfflineResumeToCloud)
+
+  resolveRequest.mockReturnValueOnce({
+    data: { resume_id: crypto.randomUUID() },
+    error: null,
+  })
+
+  const issues = await syncResumes([id])
+
+  expect(issues?.has(id)).toBe(true)
+  expect(await local()).toBeDefined()
+})
+
 test('断网保留来源，未修改时用同一编号重试', async () => {
   upload.mockRejectedValueOnce(new Error('断网'))
   await syncResumes([id])
@@ -225,7 +239,7 @@ test.each(['正常', '第二份失败', '改选其他稿'])(
     })
 
     client.setQueryData(offlineOptionsQuery.queryKey, visible)
-    current.getState().setCurrentResume(id, 'default')
+    current.getState().setCurrentResume(id)
 
     const hold = deferred<{ resume_id: string }>()
 
@@ -252,7 +266,7 @@ test.each(['正常', '第二份失败', '改选其他稿'])(
       expect(current.getState().resumeId).toBe(first)
 
       if (mode === '改选其他稿')
-        current.getState().setCurrentResume('local-other', 'default')
+        current.getState().setCurrentResume('local-other')
 
       if (mode === '第二份失败') hold.reject(Error('拒绝上传'))
       else hold.resolve({ resume_id: second })
@@ -614,7 +628,7 @@ test('上传回执等待中关窗，只拒绝删除进行中的云端目标，�
 })
 
 test('同步成功只把仍指向来源的当前简历改为已核实的云端目标', async () => {
-  current.getState().setCurrentResume(id, 'default')
+  current.getState().setCurrentResume(id)
 
   try {
     await syncResumes([id])
@@ -627,7 +641,7 @@ test('同步成功只把仍指向来源的当前简历改为已核实的云端�
 test('等待云端回执时重新编辑原稿，保留本地和当前选择', async () => {
   const old = form.getState()
 
-  current.getState().setCurrentResume(id, 'default')
+  current.getState().setCurrentResume(id)
 
   upload.mockImplementationOnce(async (_data, _meta, _type, { resumeId }) => {
     form.setState({ currentResumeId: id, pendingChanges: true })
@@ -672,10 +686,10 @@ test.each([null, 'u'])(
 )
 
 test('上传时改选另一份简历，不改变新的当前选择', async () => {
-  current.getState().setCurrentResume(id, 'default')
+  current.getState().setCurrentResume(id)
 
   try {
-    duringUpload(() => current.getState().setCurrentResume('other', 'default'))
+    duringUpload(() => current.getState().setCurrentResume('other'))
 
     await syncResumes([id])
     expect(current.getState().resumeId).toBe('other')

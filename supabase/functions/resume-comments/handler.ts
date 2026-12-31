@@ -124,9 +124,9 @@ export async function handleCommentRequest(req: Request) {
     )
 
     await assertResolvedSharePasswordGeneration({
-      input: accessInput.rpcInput,
+      passwordGeneration: accessInput.passwordGeneration,
       sharePasswordHash: resolvedAccess.sharePasswordHash,
-      tokenSecret: accessInput.shareTokenSecret,
+      tokenSecret,
     })
 
     const access = resolvedAccess.access

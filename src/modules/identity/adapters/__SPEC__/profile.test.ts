@@ -93,6 +93,8 @@ it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async (
   expect(await getUserProfile()).toEqual({ full_name: '青' })
   expect(db.eq).toHaveBeenCalledWith('id', 'owner')
   expect(db.auth.getSession).not.toHaveBeenCalled()
+  result(null)
+  await expect(getUserProfile()).rejects.toThrow('读取用户资料失败')
 
   db.auth.updateUser.mockResolvedValue({
     data: { user: { id: 'owner', user_metadata: { full_name: '白' } } },
@@ -113,11 +115,34 @@ it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async (
   expect(db.from).not.toHaveBeenCalled()
 })
 
-it('换邮箱直接由当前登录会话发送确认邮件', async () => {
-  db.auth.updateUser.mockResolvedValue({ data: { user: { id: 'owner' } } })
-  await updateProfile('email', 'next@example.invalid')
+it('没有收到新用户名或邮箱的确认时不提示成功', async () => {
+  db.auth.updateUser.mockResolvedValue({
+    data: { user: { id: 'owner', user_metadata: { full_name: '旧名' } } },
+  })
+
+  await expect(updateProfile('full_name', '新名')).rejects.toThrow('未确认')
+
+  await expect(updateProfile('email', 'next@example.invalid')).rejects.toThrow(
+    '未确认',
+  )
+})
+
+it('区分待验证邮箱和已生效的邮箱', async () => {
+  const email = 'next@example.invalid'
+
+  db.auth.updateUser.mockResolvedValueOnce({
+    data: { user: { new_email: email } },
+  })
+
+  await expect(updateProfile('email', email)).resolves.toBe('pending')
 
   expect(db.auth.updateUser).toHaveBeenCalledWith({
     email: 'next@example.invalid',
   })
+
+  db.auth.updateUser.mockResolvedValueOnce({ data: { user: { email } } })
+
+  await expect(updateProfile('email', 'Next@example.invalid')).resolves.toBe(
+    'updated',
+  )
 })

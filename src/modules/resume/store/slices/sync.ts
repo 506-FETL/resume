@@ -3,7 +3,6 @@ import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { getTimestamp } from '@/utils/date'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import {
   buildResumeConfigPayload,
@@ -74,7 +73,7 @@ export function createSyncSlice(
 
         // 常规保存同步序列化。仅卸载时还有旧请求，需在销毁编辑器前固定最后一稿。
         const doc = previous ? manager.cloneDocument(source) : source
-        const payload = buildResumeConfigPayload(state, doc)
+        const payload = buildResumeConfigPayload(doc, state.hasCloudAppearance)
 
         if (previous) await previous.catch(() => undefined)
 
@@ -101,8 +100,7 @@ export function createSyncSlice(
         isSyncing: false,
         pendingChanges: !stable,
         syncError: null,
-        lastSyncTime: getTimestamp(),
-        ...(stable ? { appearanceDirty: false } : {}),
+        lastSyncTime: Date.now(),
       })
     } catch (error) {
       if (get().documentSessionId === session)

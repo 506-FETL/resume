@@ -2,7 +2,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   attachStoredAnonymousCommentIdentity,
-  deriveAnonymousAvatarVisual,
   ensureAnonymousCommentIdentity,
   loadAnonymousCommentIdentity,
 } from '../anonymous-identity'
@@ -70,7 +69,7 @@ test('初始化保留正文顺序、旧版里程碑和作者信息，后续请�
   const { data } = await client.bootstrapScope()
 
   expect(data.scope.nodeOrder).toEqual(['work', 'projects'])
-  expect(data.version.versionName).toBe('校招')
+  expect(data.scope.versionId).toBe(3)
 
   expect(data.threads[0].comments.map((c) => c.author.displayName)).toEqual([
     '测试用户',
@@ -164,9 +163,4 @@ test('匿名身份按版本复用，凭据轮换保留同链接身份，损坏�
     expect(loadAnonymousCommentIdentity(3)).toBeNull()
     expect(localStorage.getItem(key)).toBeNull()
   }
-
-  expect(deriveAnonymousAvatarVisual(id)).toMatchObject({
-    initials: '匿',
-    hue: expect.any(Number),
-  })
 })

@@ -30,8 +30,6 @@ const customFieldSchema = z
   })
   .optional()
 
-export type BasicCustomField = z.infer<typeof customFieldSchema>
-
 export const basicsSchema = z.object({
   photo: resumePhotoSchema.nullable().default(null),
   name: z.string().trim(),

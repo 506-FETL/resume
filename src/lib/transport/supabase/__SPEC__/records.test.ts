@@ -177,6 +177,8 @@ it('搜索响应校验角色和命中类型，区分接口缺失', async () => {
   await expect(search()).rejects.toThrow('角色')
   result([{ role: 'user', match_type: 'content' }])
   await expect(search()).rejects.toThrow('命中类型')
+  result(null)
+  await expect(search()).rejects.toThrow('搜索结果')
 
   const missing = { code: 'PGRST202', message: 'search_ai_conversations' }
 

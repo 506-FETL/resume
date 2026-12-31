@@ -81,6 +81,7 @@ export function CommentSurface({
   const accessState = useResumeCommentStore((state) => state.accessState)
   const access = client.getAccessContext()
   const actions = useCommentActions()
+  const { selectThread } = actions
 
   const resolvedPermissions = resolveCommentPermissions(
     access,
@@ -91,7 +92,7 @@ export function CommentSurface({
   const { clearSelection } = useCommentSelection({
     rootRef,
     documentHash: scope?.documentHash ?? '',
-    enabled: enabled && accessState !== 'unavailable',
+    enabled: enabled && !!scope && accessState !== 'unavailable',
   })
 
   const setOpen = useCallback(
@@ -130,10 +131,10 @@ export function CommentSurface({
     (threadId: string) => {
       setPicker(null)
       setCreationSnapshot(null)
-      setActiveThread(threadId)
+      selectThread(threadId).catch(backgroundFailure.save)
       setOpen(true)
     },
-    [setActiveThread, setOpen],
+    [selectThread, setOpen],
   )
 
   const handleSelectionComment = useCallback(async () => {

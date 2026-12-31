@@ -12,18 +12,3 @@ export const RESUME_BADGE_COLORS: Record<ResumeBadgeTone, string> = {
   variant:
     'border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-900 dark:bg-purple-950 dark:text-purple-300',
 }
-
-export const RESUME_CARD_APPEARANCE = {
-  cloud: {
-    label: '云端简历',
-    icon: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300',
-  },
-  local: {
-    label: '本地简历',
-    icon: 'bg-slate-100 text-slate-600 dark:bg-slate-400/15 dark:text-slate-300',
-  },
-  variant: {
-    label: '岗位版本',
-    icon: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
-  },
-} as const

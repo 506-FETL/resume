@@ -46,7 +46,7 @@ const context = {
   id: 'job',
   userId: 'reader',
   resumeId: 'resume',
-  resumeType: 'default',
+
   company: '甲',
   position: '研发',
 }
@@ -82,7 +82,7 @@ it.each([
     expect(screen.queryByText('已就绪')).toBeNull()
     expect(await screen.findByText('甲 · 研发')).toBeInTheDocument()
     expect(api.load).toHaveBeenCalledWith('job', expect.any(AbortSignal), false)
-    expect(api.set).toHaveBeenCalledWith('resume', 'default')
+    expect(api.set).toHaveBeenCalledWith('resume')
     expect(prepare).toHaveBeenCalledWith('reader', 'resume')
     unmount()
     expect(useJobContextStore.getState().context).toBeNull()
@@ -179,7 +179,7 @@ it('简历库退场晚于编辑器读取时，旧页不重读岗位，卸载后�
   expect(useJobContextStore.getState().context).toEqual(bound)
   expect(screen.getByText('甲 · 研发')).toBeInTheDocument()
   expect(api.load).toHaveBeenCalledTimes(2)
-  expect(api.set).toHaveBeenCalledExactlyOnceWith('second', 'default')
+  expect(api.set).toHaveBeenCalledExactlyOnceWith('second')
   view.unmount()
   expect(useJobContextStore.getState().context).toBeNull()
 })
@@ -214,7 +214,7 @@ it('同一路径改选岗位后取消旧读取，上一份结果不会替换当�
   expect(api.load.mock.calls[0][1].aborted).toBe(true)
   await act(async () => finish(context))
   expect(useJobContextStore.getState().context?.id).toBe('next')
-  expect(api.set).toHaveBeenCalledExactlyOnceWith('second', 'default')
+  expect(api.set).toHaveBeenCalledExactlyOnceWith('second')
 })
 
 it('保留岗位参数返回跟进页时不重读，回到同一岗位复用新鲜结果', async () => {
@@ -266,7 +266,7 @@ it('同一路径切换账户后，旧回执不能替换新账户的岗位和简�
     expect(api.load.mock.calls[0][1].aborted).toBe(true)
     await act(async () => finish(context))
     expect(useJobContextStore.getState().context?.userId).toBe('other')
-    expect(api.set).toHaveBeenCalledExactlyOnceWith('other-resume', 'default')
+    expect(api.set).toHaveBeenCalledExactlyOnceWith('other-resume')
   } finally {
     view.unmount()
     useUserStore.setState({ currentUser: initial })

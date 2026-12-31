@@ -5,17 +5,13 @@ import type {
 import { collectPages } from '@/lib/transport/supabase/pagination'
 import supabase from '@/lib/transport/supabase/client'
 import { trackerOwner } from '../owner'
-import { trackerProcessError } from '../process-error'
+import { trackerProcessError, trackerRows } from '../process-error'
 
 export async function listAssistantJobs(): Promise<AssistantJobSummary[]> {
   const owner = trackerOwner()
 
   return collectPages(async (from, to) => {
-    const {
-      data,
-      error,
-      status: responseStatus,
-    } = await supabase
+    const response = await supabase
       .from('company')
       .select('id,company,position,status,location,salary,next_action,archived')
       .eq('user_id', owner)
@@ -23,9 +19,7 @@ export async function listAssistantJobs(): Promise<AssistantJobSummary[]> {
       .order('id', { ascending: false })
       .range(from, to)
 
-    if (error) throw trackerProcessError(error, responseStatus)
-
-    return data ?? []
+    return trackerRows(response)
   })
 }
 
@@ -36,11 +30,7 @@ export async function listAssistantJobOverviews(
   const owner = trackerOwner()
 
   const fetchPage = async (from: number, to: number) => {
-    const {
-      data,
-      error,
-      status: responseStatus,
-    } = await supabase
+    const response = await supabase
       .from('company')
       .select('id,company,position,status')
       .eq('user_id', owner)
@@ -48,9 +38,7 @@ export async function listAssistantJobOverviews(
       .order('id', { ascending: false })
       .range(from, to)
 
-    if (error) throw trackerProcessError(error, responseStatus)
-
-    return data ?? []
+    return trackerRows(response)
   }
 
   return limit === undefined

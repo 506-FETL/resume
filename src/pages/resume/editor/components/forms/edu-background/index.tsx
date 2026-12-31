@@ -87,7 +87,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>学校</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入学校名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -100,7 +100,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>专业</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入所学专业' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -131,7 +131,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                         leadingIcon={<GraduationCap />}
                         className='w-full'
                       >
-                        <SelectValue placeholder='请选择学历' />
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>

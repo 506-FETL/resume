@@ -30,11 +30,6 @@ export function throwCollaborationRpcError(error: unknown): never {
         '协作会话标识已永久失效，请重新开启协作',
         409,
       ),
-      'P0409:upgrade_required': new CommentApiError(
-        'upgrade_required',
-        '请刷新页面后重新开启实时协作',
-        426,
-      ),
       '22023:invalid_collaboration_claim': new CommentApiError(
         'not_found',
         '协作会话参数无效',

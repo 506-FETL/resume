@@ -80,11 +80,6 @@ export function createRemoteTemplateSource(
         .parse(response)
 
       if (!row) return null
-      if (row.metadata.templateId !== id)
-        throw new TemplateResolutionError(
-          'REFERENCE_MISMATCH',
-          '目录模板与请求不一致',
-        )
 
       return { item: row.metadata, listed: row.listed }
     },
@@ -113,28 +108,17 @@ export function createRemoteTemplateSource(
       return readPublishedDefinition(definition, parsed)
     },
     async getExample(ref) {
-      const { exampleId, version: number } = exampleRefSchema.parse({
-        exampleId: ref.exampleId,
-        version: ref.version,
-      })
+      const { exampleId, version: number } = exampleRefSchema.parse(ref)
 
       const [response, { exampleSchema }] = await Promise.all([
         version('official_resume_example_versions', {
           example_id: 'eq.' + exampleId,
           version: 'eq.' + number,
         }),
-        import('../resources/resource-schema'),
+        import('../resources/example-schema'),
       ])
 
-      const example = exampleSchema.parse(response)
-
-      if (example.exampleId !== exampleId || example.version !== number)
-        throw new TemplateResolutionError(
-          'REFERENCE_MISMATCH',
-          '示例版本与请求不一致',
-        )
-
-      return example
+      return exampleSchema.parse(response)
     },
   }
 }

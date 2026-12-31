@@ -54,7 +54,6 @@ it('历史候选按页读取模板引用，旧数据沿用原兜底且不更新�
     {
       resume_id: 'r',
       display_name: ' ',
-      type: 'basic',
       updated_at: 'now',
       template_binding: null,
     },
@@ -64,14 +63,13 @@ it('历史候选按页读取模板引用，旧数据沿用原兜底且不更新�
     {
       resumeId: 'r',
       displayName: '未命名简历',
-      type: 'default',
       updatedAt: 'now',
       templateBinding: null,
     },
   ])
 
   expect(db.select).toHaveBeenCalledExactlyOnceWith(
-    'resume_id,display_name,type,updated_at,template_binding',
+    'resume_id,display_name,updated_at,template_binding',
   )
 
   expect(db.eq).toHaveBeenCalledExactlyOnceWith('user_id', 'owner')

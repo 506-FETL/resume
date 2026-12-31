@@ -8,7 +8,6 @@ import { resolveBinding } from '@/modules/template/domain/declarative/binding/bi
 import { templateAssetUrl } from '@/modules/template/domain/asset-url'
 import { ShapeView } from '../template-shapes'
 import { resolveColor } from '@/modules/template/domain/declarative/styles/styles'
-import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 
 export function renderMediaNode(
   node: Extract<TemplateNode, { type: 'shape' | 'meter' | 'photo' | 'image' }>,
@@ -16,7 +15,7 @@ export function renderMediaNode(
   context: TemplateRenderContext,
   presentation: NodePresentation,
 ): ReactNode {
-  const { definition, environment, assetUrls } = context
+  const { definition, environment } = context
   const { style, common, paint } = presentation
 
   switch (node.type) {
@@ -116,31 +115,16 @@ export function renderMediaNode(
     }
 
     case 'image': {
-      const asset = definition.assets.find((asset) => asset.id === node.asset)!
+      const asset = definition.assets.find((asset) => asset.id === node.asset)
 
-      const url = assetUrls?.get(asset.id)
-
-      if (!url) {
-        if (asset.required)
-          throw new TemplateResolutionError(
-            'LOAD_FAILED',
-            '模板必需素材尚未就绪',
-          )
-
-        return null
-      }
-      if (url !== templateAssetUrl(asset.sha256))
-        throw new TemplateResolutionError(
-          'INVALID_DEFINITION',
-          '模板图片必须使用已发布的官方素材',
-        )
+      if (!asset) return null
 
       return (
         <img
           key={node.id}
           {...common}
           data-resume-decoration
-          src={url}
+          src={templateAssetUrl(asset.sha256)}
           alt={node.alt}
           width={asset.width}
           height={asset.height}

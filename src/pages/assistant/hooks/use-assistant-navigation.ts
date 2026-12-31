@@ -21,7 +21,7 @@ import {
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import { loadAssistantMessages } from './conversation/conversation-reads'
 import { getErrorMessage } from '@/utils/error'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
+import { invalidateExperience } from '@/modules/experience/store'
 import useAssistantStore, {
   cancelActiveAssistantRun,
   clearLastConversationId,
@@ -89,10 +89,10 @@ export function useAssistantNavigation(bindShortcuts = false) {
       const owner = accountIdentity.getState().userId
 
       if (!owner) return false
-      if (
-        state.activeConversationId === id &&
-        !('targetMessageId' in options)
-      ) {
+
+      const sameConversation = state.activeConversationId === id
+
+      if (sameConversation && !('targetMessageId' in options)) {
         useAssistantStore.setState({ pendingConversationId: null })
 
         if (options.closeOverlays !== false) closeOverlays()
@@ -111,8 +111,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
         useAssistantStore.getState().pendingConversationId === id
 
       try {
-        const sameConversation = state.activeConversationId === id
-
         const page = sameConversation
           ? getThread(id)
           : await loadAssistantMessages(owner, id)
@@ -146,7 +144,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
         return true
       } catch (error) {
-        if (useAssistantStore.getState().pendingConversationId === id) {
+        if (ownView()) {
           useAssistantStore.setState({
             pendingConversationId: null,
             ...(state.pendingConversationId !== null &&
@@ -190,29 +188,27 @@ export function useAssistantNavigation(bindShortcuts = false) {
         conversations[deletedIndex - 1] ??
         null
 
+      if (activeConversationId === id) cancelActiveAssistantRun()
+
       try {
-        if (activeConversationId === id) cancelActiveAssistantRun()
-
         await deleteConversation(intent)
-
-        const stillSelected =
-          useAssistantStore.getState().activeConversationId === id
-
-        useExperienceSourcesStore.getState().invalidate()
-        removeConversationLocal(id)
-        toast.success('已删除会话')
-
-        if (!stillSelected) return
-
-        clearLastConversationId(id)
-
-        useAssistantStore.getState().setConversationView(null)
-
-        if (candidate) await openConversation(candidate.id)
       } catch (error) {
-        useExperienceSourcesStore.getState().invalidate()
         toast.error('删除尚未完成', { description: getErrorMessage(error) })
+
+        return
+      } finally {
+        invalidateExperience()
       }
+
+      removeConversationLocal(id)
+      toast.success('已删除会话')
+
+      if (useAssistantStore.getState().activeConversationId !== id) return
+
+      clearLastConversationId(id)
+      useAssistantStore.getState().setConversationView(null)
+
+      if (candidate) await openConversation(candidate.id)
     },
     [openConversation],
   )

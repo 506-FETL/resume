@@ -1,8 +1,16 @@
+import { z } from 'zod'
 import { measureSave } from '@/lib/diagnostics'
-import { confirmResumeSave } from '../../application/save-receipt'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import type { ResumeDocumentWrite } from '../../contracts/save'
+import { normalizeResumeType } from '../../contracts/schema/resume-type'
 import supabase from '@/lib/transport/supabase/client'
+
+const savedResume = z.object({
+  resume_id: z.string(),
+  updated_at: z.iso.datetime({ offset: true }).nullable(),
+  display_name: z.string().nullable(),
+  description: z.string().nullable(),
+  type: z.string().transform(normalizeResumeType).nullable(),
+})
 
 interface DocumentPayload {
   document_data: string
@@ -24,7 +32,9 @@ export type CommitDocument = (input: {
   progress?: Record<string, unknown>
 }>
 
-export interface CloudDocumentWrite extends ResumeDocumentWrite {
+export interface CloudDocumentWrite {
+  config: Record<string, unknown>
+  expectedUpdatedAt?: string | null
   commit?: CommitDocument
 }
 
@@ -60,7 +70,10 @@ export async function saveResumeDocument(
     }
 
     const changed = Object.keys(config).length > 0
-    const record = confirmResumeSave(data, resumeId, changed)
+    const { data: record } = savedResume.safeParse(data)
+
+    if (record?.resume_id !== resumeId || (changed && !record.updated_at))
+      throw new Error('未收到这份简历的保存结果，请重试')
 
     if (changed) {
       const { display_name, updated_at } = record

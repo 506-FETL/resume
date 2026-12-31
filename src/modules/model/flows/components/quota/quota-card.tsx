@@ -27,7 +27,7 @@ export function QuotaCard() {
           title='额度说明'
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true })
-            openDialog({ reason: 'manual' })
+            openDialog('manual')
           }}
         >
           <CircleHelp />

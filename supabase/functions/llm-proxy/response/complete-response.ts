@@ -1,5 +1,5 @@
-import type { DeliveryContext } from '../protocol/types.ts'
-import { inspectPayload } from './events.ts'
+import type { DeliveryContext, InspectedEvent } from '../protocol/types.ts'
+import { deliveryState, inspectPayload } from './events.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
 
 export async function createCompleteResponse({
@@ -11,9 +11,11 @@ export async function createCompleteResponse({
   const { release, settle } = ledger
 
   let payload: unknown
+  let event: InspectedEvent
 
   try {
     payload = await upstream.json()
+    event = inspectPayload(payload)
   } catch {
     await release('upstream_invalid_response')
 
@@ -24,10 +26,10 @@ export async function createCompleteResponse({
     )
   }
 
-  const event = inspectPayload(payload)
-
-  if (!event.meaningful) {
-    await release('upstream_empty_response')
+  if (!event.hasAnswer || !event.finishReason) {
+    await release(
+      event.hasAnswer ? 'upstream_invalid_response' : 'upstream_empty_response',
+    )
 
     return context.json(
       { error: 'upstream_unavailable' },
@@ -38,7 +40,7 @@ export async function createCompleteResponse({
 
   scheduleBackground(
     settle({
-      deliveryState: 'completed',
+      deliveryState: deliveryState(event.finishReason),
       usage: event.usage,
       finishReason: event.finishReason,
       upstreamRequestId: event.upstreamRequestId,

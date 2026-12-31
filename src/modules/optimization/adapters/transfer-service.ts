@@ -33,7 +33,7 @@ export async function prepareTransferTarget(
   let targetId: string | undefined =
     previous?.revision === revision ? previous?.targetId : undefined
 
-  // 只有旧版映射缺少修订时间。首次重试核对一次，避免重复建稿或丢掉本地修改。
+  // 旧版只存目标 ID。首次重试核对并回填 revision 后，不再查询云端原稿。
   if (previous?.targetId && !previous.revision) {
     const { templateBinding, ...content } = resume.data
 

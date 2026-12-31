@@ -4,10 +4,14 @@ declare
   entry regprocedure;
 begin
   foreach entry in array array[
-    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)'::regprocedure,
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)'::regprocedure,
     'public.sync_live_resume_share_document(uuid,timestamptz,uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb)'::regprocedure,
     'public.create_resume_comment_anonymous_identity_v2(uuid,bigint,uuid,text)'::regprocedure,
     'public.revoke_resume_comment_collaboration_session_v2(text,uuid,uuid)'::regprocedure,
+    'public.claim_resume_comment_collaboration_session_v2(text,uuid,uuid,uuid,text,timestamptz)'::regprocedure,
+    'public.claim_resume_comment_collaboration_member_v2(text,uuid,uuid,uuid)'::regprocedure,
+    'public.release_resume_comment_collaboration_member_v2(text,uuid,uuid,uuid)'::regprocedure,
+    'public.next_resume_comment_event_seq(uuid)'::regprocedure,
     'public.begin_delete_experience_source(uuid,uuid,uuid,uuid)'::regprocedure,
     'public.mark_resume_comment_read(uuid,uuid,text,uuid,bigint)'::regprocedure,
     'public.create_share_once(uuid,jsonb,text)'::regprocedure,
@@ -15,6 +19,7 @@ begin
     'public.save_experience_source(uuid,uuid,jsonb)'::regprocedure,
     'public.delete_tracker_jobs(uuid,uuid[])'::regprocedure,
     'public.save_job_submission_material(uuid,uuid,uuid,jsonb,jsonb,boolean,text)'::regprocedure,
+    'public.update_job_submission_details(uuid,uuid,jsonb,text)'::regprocedure,
     'public.reserve_recognition(text,uuid,text,smallint,integer,integer)'::regprocedure,
     'public.tracker_submission_date(jsonb,date,text)'::regprocedure
   ] loop
@@ -33,6 +38,9 @@ begin
     'public.restore_resume_version(uuid,uuid,bigint,timestamptz,boolean,jsonb,text[],jsonb)'::regprocedure,
     'public.prepare_resume_deletion(uuid[])'::regprocedure,
     'public.delete_confirmed_resumes(uuid[])'::regprocedure,
+    'public.create_tracker_process(jsonb)'::regprocedure,
+    'public.get_tracker_job_page(boolean,boolean,integer,text,timestamptz,uuid,jsonb)'::regprocedure,
+    'public.update_tracker_company_policy(uuid,text,text)'::regprocedure,
     'public.write_tracker_workflow(uuid,bigint,jsonb)'::regprocedure
   ] loop
     assert has_function_privilege('authenticated',entry,'execute')
@@ -40,6 +48,9 @@ begin
   end loop;
   assert not exists (
     select from pg_proc where pronamespace='public'::regnamespace and proname in (
+      'save_job_submission','update_tracker_company_logo','get_dashboard_ats_assessments','get_share_management_counts',
+      'ensure_resume_working_comment_scope','ensure_resume_history_comment_scope','ensure_resume_share_release_comment_scope',
+      'sync_resume_working_comment_document','delete_resume_history_version_with_comments','append_resume_comment_event',
       'open_resume_editor_inbox','refresh_automerge_peer','send_automerge_sync_batch','send_resume_yjs_packet',
       'resolve_job_submission','pending_deleted_submission_files','begin_delete_archived_source',
       'claim_resume_comment_request','sync_resume_version_comment_document_v3','resolve_resume_comment_access_v2',
@@ -59,12 +70,14 @@ begin
   ), '旧写入入口仍可用';
   assert to_regclass('public.resume_comment_collaboration_member_leases') is null;
   assert to_regclass('private.backend_maintenance_runs') is null;
+  assert to_regprocedure('public.update_tracker_company_policy(uuid,text)') is null;
   assert to_regclass('private.backend_edge_dispatches') is null;
   assert to_regclass('private.resume_restore_receipts') is null;
   assert to_regclass('private.resume_yjs_resets') is null;
   assert to_regclass('public.resume_yjs_states') is null;
   assert to_regclass('private.automerge_peers') is null;
   assert to_regclass('public.resume_comment_requests') is null;
+  assert to_regprocedure('private.share_management_page_keys(text,uuid[],text,integer)') is null;
   assert to_regclass('public.experience_source_operations') is null;
   assert to_regclass('private.deleted_submission_files') is null;
   assert to_regclass('private.retired_submission_corrections') is null;

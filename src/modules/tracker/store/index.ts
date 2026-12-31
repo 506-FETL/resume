@@ -1,7 +1,6 @@
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { companyJobsChanged } from '@/modules/tracker/store/company-reads'
-import { assertWorkflowRevision } from '@/modules/tracker/contracts/commands'
 import { WorkflowRevisionConflict } from '@/modules/tracker/contracts/errors'
 import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
 import { create } from 'zustand'
@@ -11,15 +10,6 @@ import { trackerCompanyActions } from './companies'
 import { notifySubmissionChanged } from './submissions'
 import type { TrackerStore } from './types'
 
-let pendingDrawerOpenFrame: number | null = null
-
-function cancelPendingDrawerOpen() {
-  if (pendingDrawerOpenFrame === null) return
-
-  cancelAnimationFrame(pendingDrawerOpenFrame)
-  pendingDrawerOpenFrame = null
-}
-
 const useTrackerStore = create<TrackerStore>()((set, get) => {
   const persistence = createTrackerPersistence(get, set)
 
@@ -27,7 +17,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...persistence,
     ...trackerCompanyActions,
     notifySubmissionChanged,
-    correctJobStatus: (...args) => get().changeJobStatus(...args),
     reopenRequest: null,
     requestReopen: async (jobId, target = 'interview') => {
       const snapshot = await persistence.prepareWorkflowCommand(jobId)
@@ -88,16 +77,17 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
 
         const loaded = get().findJob(id)
 
-        if (!loaded || job.workflow_revision === undefined)
+        if (
+          !loaded ||
+          loaded.workflowLoaded === false ||
+          loaded.status !== job.status
+        )
           throw new WorkflowRevisionConflict()
-
-        assertWorkflowRevision(loaded, job.workflow_revision)
       }
 
       return persistence.changeJobStatus(id, target, fields)
     },
     // 初始状态
-    jobs: [],
     viewMode: 'board',
 
     // 看板 UI
@@ -112,7 +102,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     metricFilter: null,
     searchKeyword: '',
     showArchived: false,
-    filterCompanyId: null,
+    filterCompany: null,
     focusedOnly: false,
     groupByCompany: false,
 
@@ -130,15 +120,17 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     ...createTrackerView(set),
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
-    toggleJobFocus: async (id, focused) => {
-      await get().saveJobFields(id, {
+    toggleJobFocus: async (job) => {
+      const focused = !job.focused_at
+
+      await get().saveJobFields(job, {
         focused_at: focused ? new Date().toISOString() : null,
       })
 
       if (get().focusedOnly && !focused) {
         const selectedIds = new Set(get().selectedIds)
 
-        selectedIds.delete(id)
+        selectedIds.delete(job.id)
         set({ selectedIds })
       }
     },
@@ -150,8 +142,12 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       }),
     setShowArchived: (value) =>
       set({ showArchived: value, boardTarget: null, selectedIds: new Set() }),
-    setFilterCompanyId: (id) =>
-      set({ filterCompanyId: id, boardTarget: null, selectedIds: new Set() }),
+    setFilterCompany: (id, name) =>
+      set({
+        filterCompany: id ? { id, name } : null,
+        boardTarget: null,
+        selectedIds: new Set(),
+      }),
     setGroupByCompany: (value) => set({ groupByCompany: value }),
     setSort: (sortBy) =>
       set((state) =>
@@ -177,34 +173,21 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       })
     },
     openJobDrawer: (job) => {
-      const current = get().findJob(job.id)
+      const current = get().jobForDrawer(job)
 
       if (!current) return
-
-      cancelPendingDrawerOpen()
 
       const previousId = get().selectedJob?.id
 
       if (previousId && previousId !== job.id)
         get().flushWorkflow(previousId).catch(backgroundFailure.save)
 
-      set({ selectedJob: current, drawerOpen: false })
+      set({ selectedJob: current, drawerOpen: true })
 
       if (current.workflowLoaded === false)
         client.prefetchQuery(get().jobDetailQuery(current.id))
-
-      // 先确定当前职位，再在下一帧打开抽屉，避免快速换选展示上一条记录。
-      pendingDrawerOpenFrame = requestAnimationFrame(() => {
-        pendingDrawerOpenFrame = null
-
-        set((state) =>
-          state.selectedJob?.id === job.id ? { drawerOpen: true } : {},
-        )
-      })
     },
     closeJobDrawer: () => {
-      cancelPendingDrawerOpen()
-
       const id = get().selectedJob?.id
 
       if (id) get().flushWorkflow(id).catch(backgroundFailure.save)
@@ -232,7 +215,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         )
 
         return {
-          jobs: state.jobs.filter((job) => !idsSet.has(job.id)),
           selectedIds: nextSelectedIds,
           saveStates: Object.fromEntries(
             Object.entries(state.saveStates).filter(([id]) => !idsSet.has(id)),
@@ -247,16 +229,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       get().refreshJobPages()
       get().refreshJobCounts()
 
-      set((state) => ({
-        jobs: [
-          get().acceptNewJob(job),
-          ...state.jobs.filter((row) => row.id !== job.id),
-        ],
-        saveStates: {
-          ...state.saveStates,
-          [job.id]: { status: 'idle', error: null },
-        },
-      }))
+      get().acceptNewJob(job)
 
       get().resetCompanyOptions()
       companyJobsChanged(job.tracker_company_id, undefined, job.status)
@@ -274,7 +247,7 @@ export function showFocusedTrackerJobs() {
     !state.searchKeyword &&
     !state.metricFilter &&
     !state.boardTarget &&
-    !state.filterCompanyId &&
+    !state.filterCompany &&
     !state.showArchived &&
     !state.filterStatus &&
     !state.selectedIds.size
@@ -283,7 +256,7 @@ export function showFocusedTrackerJobs() {
 
   useTrackerStore.setState({
     showArchived: false,
-    filterCompanyId: null,
+    filterCompany: null,
     filterStatus: null,
     metricFilter: null,
     boardTarget: null,

@@ -163,6 +163,22 @@ it('提交中禁止关闭及重复保存，验证通过后更新密码并清空�
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it('更新回执不属于当前账号时不提示密码修改成功', async () => {
+  auth.updateUser.mockResolvedValueOnce({
+    data: { user: { id: 'other' } },
+    error: null,
+  })
+
+  fill()
+
+  await act(async () => {
+    submit()
+  })
+
+  expect(toast.success).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('旧密码')).toBeEnabled()
+})
+
 it('更新失败保留弹窗，不向用户展示服务端错误详情', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   auth.updateUser.mockResolvedValueOnce({ error: new Error('服务端详情') })

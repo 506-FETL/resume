@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest'
 import { database, seed } from './memory-database'
-import {
-  hasPersistedAppearance,
-  readLegacyLocalAppearance,
-} from '../appearance'
+import { hasPersistedAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import { readLegacyLocalAppearance } from '../appearance'
 import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
 import { assertOfflineDerivation } from '../lineage'
@@ -14,7 +12,7 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
   seed('local-b', {
     parent_resume_id: 'local-a',
     derived_status: 'ready',
-    linked_jd_text: '岗位'.repeat(60),
+    linked_jd_text: '岗位'.repeat(39) + '前🎯端',
   })
 
   seed('local-c', { parent_resume_id: 'local-b' })
@@ -29,7 +27,7 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
         {
           resumeId: 'local-b',
           derivedStatus: 'ready',
-          jdSnippet: '岗位'.repeat(40),
+          jdSnippet: '岗位'.repeat(39) + '前🎯',
           children: [{ resumeId: 'local-c', children: [] }],
         },
       ],

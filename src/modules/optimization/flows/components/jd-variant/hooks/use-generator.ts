@@ -1,5 +1,3 @@
-import type { GenerateVariantArgs } from '../types'
-import { useCallback } from 'react'
 import useJdVariantStore, { makeIdleTask } from '@/modules/optimization/store'
 
 export function prepareVariantInput(parentResumeId: string) {
@@ -28,24 +26,19 @@ export function useJdVariantGenerator(
 
   const state = task && matches ? task : makeIdleTask(parentResumeId)
 
-  const generate = useCallback(
-    (args: GenerateVariantArgs) => {
-      if (busy) return
+  function generate(jdText: string) {
+    const args = { parentResumeId, jdText }
 
-      return jobId
-        ? startGenerate(args, { id: jobId, jdText: initialJd })
-        : startGenerate(args)
-    },
-    [startGenerate, jobId, initialJd, busy],
-  )
-
-  function abort() {
-    if (matches) abortTask(parentResumeId)
+    return jobId
+      ? startGenerate(args, { id: jobId, jdText: initialJd })
+      : startGenerate(args)
   }
 
-  function reset() {
-    if (matches) clearTask(parentResumeId)
+  return {
+    state,
+    busy,
+    generate,
+    abort: () => abortTask(parentResumeId),
+    reset: () => clearTask(parentResumeId),
   }
-
-  return { state, busy, generate, abort, reset }
 }

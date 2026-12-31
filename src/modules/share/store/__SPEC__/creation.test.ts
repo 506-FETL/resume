@@ -1,7 +1,9 @@
 import quick, { getQuickResumeId } from '../quick-dialog'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { cardsKey, getCurrentPage } from '../data/management'
-import { getDialogRows } from '../data/readers'
+import type { ShareManagementPage } from '../../contracts/management'
+import type { ResumeShareRecord } from '../../contracts/share.types'
+import { cardsKey } from '../data/management'
+import { dialogKey } from '../data/readers'
 import { expect, it, vi } from 'vitest'
 import { deferred } from '../../../../../tests/support/vitest/deferred'
 import { bindReleaseCreation } from '@/modules/share/application/create-release'
@@ -55,8 +57,13 @@ function fixture() {
 
     return {
       ...ui,
-      shares: getDialogRows('owner', getQuickResumeId()),
-      pageShares: getCurrentPage('owner', ui)?.shares ?? [],
+      shares:
+        client.getQueryData<ResumeShareRecord[]>(
+          dialogKey('owner', getQuickResumeId()),
+        ) ?? [],
+      pageShares:
+        client.getQueryData<ShareManagementPage>(cardsKey('owner', ui))
+          ?.shares ?? [],
     }
   }
 
@@ -156,7 +163,7 @@ it('发布明确回滚、模板转换失败都不保留冻结命令或刷新候�
   expect(invalidateVersionPages).toHaveBeenCalledOnce()
 })
 
-it('旧客户端未完成的设密链接不能移除密码，更新修订后可手动启用', async () => {
+it('旧客户端未完成设密时不能直接启用，设置密码后可手动启用', async () => {
   const { owner, state } = fixture()
   const waiting = { ...created, is_active: false }
 
@@ -168,11 +175,6 @@ it('旧客户端未完成的设密链接不能移除密码，更新修订后可�
 
   const settings = { label: null, expiresAt: null, allowComments: false }
 
-  await expect(
-    state().updateSettings(waiting, { ...settings, password: null }),
-  ).rejects.toThrow('访问密码')
-
-  expect(owner.updateResumeShareSettings).not.toHaveBeenCalled()
   owner.setResumeShareActive.mockRejectedValueOnce(new SharePasswordRequired())
   await expect(state().setActive(waiting, true)).rejects.toThrow('访问密码')
 

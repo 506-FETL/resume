@@ -64,7 +64,9 @@ test('本地写入失败时确认卡和工具均报错，重试成功后才记�
   ])
 })
 
-test('初始化曾经失败的同一目标不能静默接受字段修改', async ({ page }) => {
+test('初始化失败后再次修改会重新读取目标，简历仍不存在时不能写入', async ({
+  page,
+}) => {
   const missing = 'local-00000000-0000-4000-8000-000000000000'
 
   await expect(
@@ -83,13 +85,20 @@ test('初始化曾经失败的同一目标不能静默接受字段修改', async
         }),
       missing,
     ),
-  ).rejects.toThrow('简历尚未就绪')
+  ).rejects.toThrow('离线简历不存在')
 
   expect(
-    await page.evaluate(
-      () => window.assistant.editor().self_evaluation.content,
-    ),
-  ).toBe('')
+    await page.evaluate(() => {
+      const { currentResumeId, isInitialized, self_evaluation } =
+        window.assistant.editor()
+
+      return {
+        currentResumeId,
+        isInitialized,
+        content: self_evaluation.content,
+      }
+    }),
+  ).toEqual({ currentResumeId: null, isInitialized: false, content: '' })
 })
 
 test('等待确认时退出账户不接受原提案', async ({ page }) => {

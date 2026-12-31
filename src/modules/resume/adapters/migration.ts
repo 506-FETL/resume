@@ -57,7 +57,7 @@ export async function syncOfflineResumesToCloud(
 
       const { targetId, assertCurrent } = target
 
-      const saved = await uploadOfflineResumeToCloud(
+      await uploadOfflineResumeToCloud(
         data,
         {
           display_name: resume.display_name,
@@ -70,9 +70,6 @@ export async function syncOfflineResumesToCloud(
         resume.type,
         { resumeId: targetId, expectedOwner: owner },
       )
-
-      if (saved.resume_id !== targetId)
-        throw new Error('同步目标不一致，请重试')
 
       uploaded = true
       assertCurrent?.()

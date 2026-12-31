@@ -1,6 +1,6 @@
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import { SECTION_LABELS } from '@/modules/optimization/domain/preparation/const'
+import { SECTION_LABELS } from '@/modules/resume/contracts/fields'
 import { cn } from '@/lib/utils'
 import { populatedSections } from '@/modules/resume/creation/utils'
 import { REVIEW_MODULES } from '@/modules/resume/creation/const'

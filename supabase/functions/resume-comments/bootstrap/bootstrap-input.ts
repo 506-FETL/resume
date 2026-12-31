@@ -31,12 +31,6 @@ export async function buildBootstrapInput({
 
   if (accessKind === 'owner') {
     if (!userId) return invalidBootstrapCredential('请先登录')
-    if (
-      body.historyVersionId !== undefined ||
-      body.shareReleaseId !== undefined
-    ) {
-      throw new CommentApiError('not_found', '评论访问参数无效', 400)
-    }
 
     const locatorKeys = ['scopeId', 'resumeId', 'versionId'].filter(
       (key) => body[key] !== undefined,
@@ -64,7 +58,7 @@ export async function buildBootstrapInput({
     }
 
     return {
-      shareTokenSecret: null,
+      passwordGeneration: null,
       rpcInput: {
         p_access_kind: 'owner',
         p_user_id: userId,
@@ -73,7 +67,6 @@ export async function buildBootstrapInput({
         p_version_id: versionId,
         p_share_id: null,
         p_release_id: null,
-        p_password_generation: null,
         p_session_id: null,
         p_collaborator_role: null,
         p_member_lease_id: null,
@@ -96,7 +89,7 @@ export async function buildBootstrapInput({
 
     // 身份来自登录态，会话、角色和成员归属由同一次评论 RPC 校验。
     return {
-      shareTokenSecret: null,
+      passwordGeneration: null,
       rpcInput: {
         p_access_kind: 'collaborator',
         p_user_id: userId,
@@ -105,7 +98,6 @@ export async function buildBootstrapInput({
         p_version_id: versionId,
         p_share_id: null,
         p_release_id: null,
-        p_password_generation: null,
         p_session_id: readRequiredString(body, 'sessionId', 64),
         p_collaborator_role: role,
         p_member_lease_id: readUuid(body, 'memberLeaseId'),
@@ -127,26 +119,16 @@ export async function buildBootstrapInput({
   let anonymousId: string | null = null
   let anonymousSecretHash: string | null = null
 
-  if (isRecord(body.anonymous)) {
-    try {
-      anonymousId = readUuid(body.anonymous, 'id')
+  if (!userId && isRecord(body.anonymous)) {
+    anonymousId = readUuid(body.anonymous, 'id')
 
-      const anonymousSecret = readRequiredString(body.anonymous, 'secret', 128)
+    const secret = readRequiredString(body.anonymous, 'secret', 128)
 
-      anonymousSecretHash = await hashAnonymousSecret(
-        anonymousSecret,
-        anonymousPepper,
-      )
-    } catch {
-      if (!userId) return invalidBootstrapCredential('匿名评论凭证无效')
-
-      anonymousId = null
-      anonymousSecretHash = null
-    }
+    anonymousSecretHash = await hashAnonymousSecret(secret, anonymousPepper)
   }
 
   return {
-    shareTokenSecret: tokenSecret,
+    passwordGeneration: token.passwordGeneration,
     rpcInput: {
       p_access_kind: 'share',
       p_user_id: userId,
@@ -155,7 +137,6 @@ export async function buildBootstrapInput({
       p_version_id: token.versionId,
       p_share_id: token.shareId,
       p_release_id: token.releaseId,
-      p_password_generation: token.passwordGeneration,
       p_session_id: null,
       p_collaborator_role: null,
       p_member_lease_id: null,

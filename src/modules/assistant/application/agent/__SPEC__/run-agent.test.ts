@@ -2,6 +2,8 @@
 import { expect, test, vi } from 'vitest'
 import { createCitationLinks } from '@/modules/assistant/contracts/citation'
 import { bindAssistantAgent } from '@/modules/assistant/application/agent/create-agent'
+import { QuotaExceededError } from '@/modules/model/contracts/quota'
+import { completeAssistantReply } from '../../run/reply'
 import { ExperienceFileTurn } from '../reading/experience-file-input'
 import type { AgentTool } from '../tool-registry'
 import { message } from './messages'
@@ -181,15 +183,100 @@ test('工具执行失败保留错误，步数用尽返回已完成的进展', as
   })
 })
 
-test('请求失败保留原始错误，不自动重发写入', async () => {
-  const { options } = setup()
-  const request = vi.fn().mockRejectedValue(Error('模型请求超时'))
+test.each([Error('模型请求超时'), new QuotaExceededError()])(
+  '请求失败保留业务错误 $message，不自动重发写入',
+  async (error) => {
+    const { options } = setup()
+    const request = vi.fn().mockRejectedValue(error)
 
-  await expect(runAgent(options, { request, tools: [] })).rejects.toThrow(
-    '模型请求超时',
+    await expect(runAgent(options, { request, tools: [] })).rejects.toBe(error)
+
+    expect(request).toHaveBeenCalledOnce()
+  },
+)
+
+test('SDK 拒绝异常帧时保留已显示的文字，日志和保存的错误提示不带原帧', async ({
+  onTestFinished,
+}) => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  onTestFinished(() => log.mockRestore())
+
+  const { options } = setup()
+
+  const invalid = stream({
+    content: '原帧私密内容',
+    tool_calls: [{ function: { name: 'save', arguments: {} } }],
+  })
+
+  const request = async () =>
+    new Response(
+      'data: {"choices":[{"delta":{"content":"已显示"}}]}\n\n' +
+        (await invalid.text()),
+      { headers: invalid.headers },
+    )
+
+  const result = await completeAssistantReply(
+    {
+      ...options.target,
+      signal: options.signal,
+      messageId: 'reply',
+      replyTo: 'q',
+    },
+    {
+      generate: (onParts) =>
+        runAgent(
+          { ...options, callbacks: { onParts } },
+          { request, tools: [] },
+        ),
+      save: async (message) => message,
+      now: () => '2026-12-31T00:00:00Z',
+    },
   )
 
-  expect(request).toHaveBeenCalledOnce()
+  expect(result.kind).toBe('paused')
+  expect(result.saved?.parts).toContainEqual({ type: 'text', text: '已显示' })
+
+  expect(result.saved?.parts.at(-1)).toMatchObject({
+    text: expect.stringContaining('AI 输出异常，请重试'),
+  })
+
+  expect(JSON.stringify(result.saved)).not.toContain('原帧私密内容')
+  expect(log).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['length', '长度限制'],
+  ['content_filter', '内容过滤'],
+  ['unexpected', '中断'],
+])(
+  '回复以 %s 结束时保留已显示的片段，不当作完整回答',
+  async (reason, message) => {
+    const { options, callbacks } = setup()
+
+    const request = vi
+      .fn()
+      .mockResolvedValue(stream({ content: '部分' }, reason))
+
+    await expect(runAgent(options, { request, tools: [] })).rejects.toThrow(
+      message,
+    )
+
+    expect(request).toHaveBeenCalledOnce()
+
+    expect(callbacks.onParts).toHaveBeenCalledWith(
+      expect.arrayContaining([{ type: 'text', text: '部分' }]),
+    )
+  },
+)
+
+test('只有推理过程而没有回答时不能报成功', async () => {
+  const { options } = setup()
+  const request = async () => stream({ reasoning_content: '检查字段' })
+
+  await expect(runAgent(options, { request, tools: [] })).rejects.toThrow(
+    '有效结果',
+  )
 })
 
 test('已经取消的轮次不发请求', async () => {
@@ -204,6 +291,35 @@ test('已经取消的轮次不发请求', async () => {
   )
 
   expect(request).not.toHaveBeenCalled()
+})
+
+test('工具写入后停止回复，保留已完成的写入结果，不再调用模型', async () => {
+  const { options, controller, callbacks } = setup()
+  const request = vi.fn().mockResolvedValueOnce(invoke())
+
+  const write = tool(async () => {
+    controller.abort()
+
+    return { applied: true }
+  })
+
+  await expect(
+    runAgent(options, { request, tools: [write] }),
+  ).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+
+  expect(request).toHaveBeenCalledOnce()
+
+  expect(callbacks.onParts).toHaveBeenLastCalledWith(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'tool-call',
+        state: 'result',
+        result: { applied: true },
+      }),
+    ]),
+  )
 })
 
 test('开启思考时代理收到布尔开关，思考与最终回复分别展示', async () => {

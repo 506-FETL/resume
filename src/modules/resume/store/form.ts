@@ -175,7 +175,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
       return
     }
 
-    applyResumeChange(set, get, { appearanceDirty: true }, (doc) => {
+    applyResumeChange(set, get, {}, (doc) => {
       if (sanitized.spacing) {
         doc.spacing = { ...(doc.spacing ?? {}), ...sanitized.spacing }
       }
@@ -195,7 +195,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
   },
 
   setTemplateBinding: (templateBinding) => {
-    const previousBinding = get().templateBinding
+    const previous = get()
 
     applyResumeChange(
       set,
@@ -205,26 +205,19 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
         doc.templateBinding = templateBinding
       },
       (error) => {
-        set({ templateBinding: previousBinding })
+        set({
+          templateBinding: previous.templateBinding,
+          pendingChanges: previous.pendingChanges,
+          syncError: previous.syncError,
+          documentChangeRevision: previous.documentChangeRevision,
+        })
 
         throw error
       },
     )
   },
 
-  toggleVisibility: (id) => {
-    const nextValue = !get().visibility[id]
-
-    applyResumeChange(
-      set,
-      get,
-      (prev) => ({ visibility: { ...prev.visibility, [id]: nextValue } }),
-      (doc) => {
-        ensureSection(doc, 'visibility')
-        doc.visibility[id] = nextValue
-      },
-    )
-  },
+  toggleVisibility: (id) => get().setVisibility(id, !get().visibility[id]),
 
   getVisibility: (id) => get().visibility[id] !== true,
 
@@ -232,7 +225,7 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
     applyResumeChange(
       set,
       get,
-      (prev) => ({ visibility: { ...prev.visibility, [id]: isHidden } }),
+      { visibility: { ...get().visibility, [id]: isHidden } },
       (doc) => {
         ensureSection(doc, 'visibility')
         doc.visibility[id] = isHidden

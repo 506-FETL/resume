@@ -47,7 +47,8 @@ export async function saveExperienceSource(
 
   const { data, error } = await admin.rpc('save_experience_source', {
     p_owner: owner,
-    p_operation: input.operationId,
+    // RPC 要求非空。换版按原版本校验，只有新建会保存操作号。
+    p_operation: input.sourceId ?? input.operationId,
     p_input: {
       sourceId: input.sourceId,
       conversationId: input.conversationId,

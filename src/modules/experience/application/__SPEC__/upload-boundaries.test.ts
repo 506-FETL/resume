@@ -21,10 +21,8 @@ const io = vi.hoisted(() => {
 
 vi.mock('@/lib/transport/supabase/client', () => ({ default: io.query }))
 
-vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: {
-    getState: () => ({ ownerId: io.ownerId }),
-  },
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: io.ownerId }) },
 }))
 
 vi.mock('../../adapters/remote/save', () => ({ saveExperienceSource: io.save }))

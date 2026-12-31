@@ -1,4 +1,4 @@
-import type { GeneratorPhase } from '../types'
+import type { GeneratorPhase } from '@/modules/optimization/contracts/variant'
 import { Check } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'

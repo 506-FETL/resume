@@ -236,14 +236,28 @@ test('根路径的重置邮件回调保留凭据和返回目标，失效时可�
 }) => {
   const requests = watchGuestRequests(page)
   const verification: unknown[] = []
+  let finish!: () => void
 
-  await page.route(api + '/auth/v1/verify*', (route) => {
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+
+  await page.route(api + '/auth/v1/verify*', async (route) => {
     verification.push(route.request().postDataJSON())
+    await pending
 
     return route.fulfill({ status: 403, json: { message: '已过期' } })
   })
 
   await page.goto('/?redirect=%2Fhistory#type=recovery&token_hash=expired')
+  await expect.poll(() => verification.length).toBe(1)
+
+  await expect(
+    page.getByRole('status').filter({ hasText: '设置新密码' }),
+  ).toBeVisible()
+
+  await expect(page.locator('[data-slot=skeleton]')).toHaveCount(3)
+  finish()
   await expect(page).toHaveURL('/reset-password?redirect=%2Fhistory')
   await expect(page.getByRole('alert')).toContainText('已过期')
 

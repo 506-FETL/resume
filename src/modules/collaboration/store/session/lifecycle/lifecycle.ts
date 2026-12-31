@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { backgroundFailure } from '@/lib/diagnostics'
 import {
   createCollaborationPhaseState,
   createStoppedSessionState,
@@ -42,8 +43,8 @@ export const cleanupSession = (
   ) {
     try {
       docManager.disableCollaboration()
-    } catch (cleanupError) {
-      console.warn('[collaboration] Automerge cleanup failed:', cleanupError)
+    } catch (error) {
+      backgroundFailure.cleanup(error)
     }
   }
 

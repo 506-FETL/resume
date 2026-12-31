@@ -24,10 +24,7 @@ const { original, open, docx, destroy, terminate, worker } = vi.hoisted(() => ({
   worker: vi.fn(),
 }))
 
-vi.mock('@/modules/experience/store', () => ({
-  useExperienceSourcesStore: (read: (s: object) => unknown) =>
-    read({ ownerId: 'owner' }),
-}))
+vi.mock('@/modules/identity/store', () => ({ default: () => 'owner' }))
 
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
   downloadExperienceSource: original,

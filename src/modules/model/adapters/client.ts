@@ -1,7 +1,7 @@
 import { createModelClient as bindClient } from '@/modules/model/adapters/call'
 import supabase from '@/lib/transport/supabase/client'
 
-type ModelConsumer = Pick<Parameters<typeof bindClient>[0], 'applyReservation'>
+type ModelConsumer = Omit<Parameters<typeof bindClient>[0], 'session'>
 
 export function createModelClient(consumer: ModelConsumer) {
   return bindClient({

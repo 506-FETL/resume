@@ -55,14 +55,6 @@ export default function MaterialPreview({
   const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    if (open) return
-
-    const timer = setTimeout(onClose, reduce ? 0 : DURATION.base * 1000)
-
-    return () => clearTimeout(timer)
-  }, [open, onClose, reduce])
-
-  useEffect(() => {
     if (!revisionId && record.material_kind === 'platform')
       PlatformPreview.preload().catch(backgroundFailure.script)
   }, [record.material_kind, revisionId])
@@ -92,6 +84,7 @@ export default function MaterialPreview({
         style={{ animationDuration: `${reduce ? 0 : DURATION.base}s` }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          onClose()
 
           const target = returnFocusRef.current
 

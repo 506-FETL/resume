@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest'
 import { readPublishedDefinition } from '@/modules/template/domain/definition-schema'
-import {
-  catalogItemSchema,
-  exampleSchema,
-} from '@/modules/template/adapters/source/resources/resource-schema'
+import { catalogItemSchema } from '@/modules/template/adapters/source/resources/resource-schema'
+import { exampleSchema } from '@/modules/template/adapters/source/resources/example-schema'
 import { releases } from '../../../scripts/self-host/releases.ts'
 import { readFileSync } from 'node:fs'
 
@@ -30,11 +28,25 @@ it('随库发布的两个目录、定义和示例全部使用真实解析器核�
       version: metadata.currentVersion,
     })
 
-    const item = catalogItemSchema.parse(metadata)
+    const item = catalogItemSchema.parse({
+      ...metadata,
+      newField: true,
+      category: { ...metadata.category, newField: true },
+    })
+
     const example = item.defaultExample
     const prefix = `values ('${example.exampleId}', ${example.version}, '`
     const raw = sql.split(prefix)[1].split("', '")[0]
-    const data = exampleSchema.parse(JSON.parse(raw.replaceAll("''", "'")))
+    const sample = JSON.parse(raw.replaceAll("''", "'"))
+
+    const data = exampleSchema.parse({
+      ...sample,
+      newField: true,
+      content: { ...sample.content, newField: true },
+    })
+
+    expect(item).toEqual(metadata)
+    expect(data.content).not.toHaveProperty('newField')
 
     expect(item.previews[0]).toMatchObject({
       example,

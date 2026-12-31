@@ -94,9 +94,25 @@ export async function visit(
     }),
   )
 
-  await page.route(api + 'get_tracker_job_page', (r) =>
-    r.fulfill({ json: jobs }),
-  )
+  await page.route(api + 'get_tracker_job_page', (route) => {
+    const { p_filters: filters, p_status: lane } = route
+      .request()
+      .postDataJSON()
+
+    const status = filters.status ?? lane
+
+    const json = jobs.filter((job) => {
+      if (status && job.status !== status) return false
+      if (filters.metric === 'pending')
+        return job.status in counts.pendingByStage
+      if (filters.metric === 'applied')
+        return ['applied', 'assessment', 'interview'].includes(job.status)
+
+      return !filters.metric || job.status === filters.metric
+    })
+
+    return route.fulfill({ json })
+  })
 
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/tracker')

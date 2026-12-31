@@ -56,12 +56,7 @@ export default function HistoryResumeSelector({
       onMore={() => {
         if (owner) data.more()
       }}
-      onChange={(id) => {
-        const item = data.items.find((row) => row.resumeId === id)
-
-        if (item)
-          useCurrentResumeStore.getState().setCurrentResume(id, item.type)
-      }}
+      onChange={useCurrentResumeStore.getState().setCurrentResume}
       renderItem={(row) => (
         <div className='w-full min-w-0 space-y-1 py-1'>
           <div className='flex min-w-0 items-center gap-2'>

@@ -13,6 +13,7 @@ export async function getUserProfile() {
     .single()
 
   if (error) throw error
+  if (!data) throw new Error('读取用户资料失败')
 
   return data
 }
@@ -76,9 +77,23 @@ export async function updateProfile(
   field: 'email' | 'full_name',
   value: string,
 ) {
-  const { error } = await supabase.auth.updateUser(
+  const { data, error } = await supabase.auth.updateUser(
     field === 'email' ? { email: value } : { data: { full_name: value } },
   )
 
   if (error) throw error
+
+  if (field === 'full_name') {
+    if (data.user?.user_metadata?.full_name !== value)
+      throw new Error('用户名保存未确认')
+
+    return 'updated'
+  }
+
+  const email = value.toLowerCase()
+
+  if (data.user?.email?.toLowerCase() === email) return 'updated'
+  if (data.user?.new_email?.toLowerCase() === email) return 'pending'
+
+  throw new Error('邮箱更换未确认')
 }

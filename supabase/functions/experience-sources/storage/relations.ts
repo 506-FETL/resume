@@ -39,7 +39,7 @@ export async function handleExperienceRelations(
 
   if (error) throw error
 
-  return (data ?? []).flatMap((row) => {
+  return data.flatMap((row) => {
     const source = row.source as unknown as {
       name: string
       status: string

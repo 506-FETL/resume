@@ -15,8 +15,10 @@ export function bindAccountOverview(resumes: ResumeOverview) {
       })
 
       if (error) throw error
+      if (!Number.isInteger(data?.total) || !data.statuses)
+        throw new Error('未能读取求职统计')
 
-      return data as { total: number; statuses: Record<string, number> }
+      return data
     },
   })
 }

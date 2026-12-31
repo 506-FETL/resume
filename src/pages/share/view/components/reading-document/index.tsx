@@ -114,7 +114,7 @@ export function ReadingDocument({
         <Suspense fallback={null}>
           <ShareResumeComments
             key={state.commentAccess.privacyKey}
-            access={state.commentAccess.context}
+            access={state.commentAccess}
             refreshAccess={refreshCommentAccess}
             onAccessInvalidated={onAccessInvalidated}
             rootRef={documentRef}

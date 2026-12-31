@@ -18,7 +18,10 @@ import type {
   CreationEntry,
   OnResumeCreated,
 } from '@/modules/resume/creation/types'
-import { useCreationDraftStore } from '@/modules/resume/creation/draft-store'
+import {
+  flushDraft,
+  useCreationDraftStore,
+} from '@/modules/resume/creation/draft-store'
 import { openCreationEntry, prepareProfileDraft } from './profile'
 
 const loadServices = loadComponent(
@@ -80,6 +83,7 @@ export function useCreationFlow({
     return () => {
       sessionRef.current += 1
       abortRef.current?.abort()
+      flushDraft()
     }
   }, [open, loadDraft, setCreating, routeJobId])
 
@@ -91,37 +95,27 @@ export function useCreationFlow({
     abortRef.current?.abort()
 
     const controller = new AbortController()
-    const originalText = state.draft.sourceText
+    const { signal } = controller
 
     abortRef.current = controller
     setImportStage(file ? 'reading' : 'organizing')
     setError(null)
 
-    const isCurrent = () =>
-      !controller.signal.aborted &&
-      useCreationDraftStore.getState().draft.sourceText === originalText
-
     let restoreState: 'saved' | 'opened' | undefined
 
     try {
       if (file?.name.toLowerCase().endsWith('.json')) {
-        const files = await loadBackupFiles().then(
-          (module) => module.default,
-          () => null,
-        )
+        const { default: files } = await loadBackupFiles()
 
-        if (!isCurrent()) return
-        if (!files) throw new Error('备份还原功能加载失败，请刷新页面。')
+        signal.throwIfAborted()
 
-        const item = await files.restoreBackup(file, controller.signal)
+        const item = await files.restoreBackup(file, signal)
 
         restoreState = 'saved'
 
-        if (!isCurrent()) return
+        if (signal.aborted) return
 
-        useCurrentResumeStore
-          .getState()
-          .setCurrentResume(item.resume_id, item.type)
+        useCurrentResumeStore.getState().setCurrentResume(item.resume_id)
 
         onClose()
         onCreated?.(item.resume_id, 'offline')
@@ -132,29 +126,29 @@ export function useCreationFlow({
       }
 
       const source = file
-        ? await extractResumeFile(file, controller.signal)
+        ? await extractResumeFile(file, signal)
         : {
-            text: originalText,
+            text: state.draft.sourceText,
             sourceName: state.draft.sourceName || '粘贴内容',
           }
 
-      if (!isCurrent()) return
+      if (signal.aborted) return
 
       const result = await organizeResumeText(source.text, {
-        signal: controller.signal,
+        signal,
         ownerId: userId,
         allowOnline: online && allowOnline,
         onStage: (stage) => {
-          if (isCurrent()) setImportStage(stage)
+          if (!signal.aborted) setImportStage(stage)
         },
       })
 
-      if (!isCurrent()) return
+      if (signal.aborted) return
 
       storeImportResult(result, source, file)
       state.setStep('review')
     } catch (reason) {
-      if (!isCurrent()) return
+      if (signal.aborted) return
 
       if (restoreState) {
         const { libraryQuery, librarySearchInput } =
@@ -183,7 +177,7 @@ export function useCreationFlow({
             restoreState === 'opened' ? 'on-next-visit' : undefined,
           )
 
-      if (!controller.signal.aborted) setImportStage(null)
+      if (!signal.aborted) setImportStage(null)
     }
   }
 
@@ -200,21 +194,11 @@ export function useCreationFlow({
     setCreating(true)
     setError(null)
 
-    const services = await loadServices().then(
-      (module) => module.default,
-      () => null,
-    )
-
-    if (!isCurrent()) return
-
-    if (!services) {
-      setError('创建简历所需的文件未加载，请重试')
-      setCreating(false)
-
-      return
-    }
-
     try {
+      const { default: services } = await loadServices()
+
+      if (!isCurrent()) return
+
       const outcome = await services.submitDraft({
         online,
         ownerId: userId,

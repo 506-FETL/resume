@@ -8,11 +8,7 @@ import { cn } from '@/lib/utils'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
-export function FocusButton({
-  job,
-}: {
-  job: Pick<JobApplication, 'id' | 'position' | 'focused_at'>
-}) {
+export function FocusButton({ job }: { job: JobApplication }) {
   const reduce = useReducedMotion()
   const focused = Boolean(job.focused_at)
 
@@ -46,7 +42,7 @@ export function FocusButton({
 
         useTrackerStore
           .getState()
-          .toggleJobFocus(job.id, !focused)
+          .toggleJobFocus(job)
           .catch((error) => {
             toast.error('关注标记保存失败', {
               description: getTrackerErrorMessage(error),

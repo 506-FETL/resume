@@ -90,6 +90,7 @@ it('职位描述未读完时不启动生成，内容就绪后才按来源简历�
 
   expect(actions.startGenerate).not.toHaveBeenCalled()
   rerender(<JdVariantDialog {...props} skipInputStep />)
+  rerender(<JdVariantDialog {...props} skipInputStep />)
 
   expect(actions.startGenerate).toHaveBeenCalledExactlyOnceWith({
     parentResumeId: 'parent',
@@ -158,6 +159,25 @@ it('关联失败允许重试，成功后仅打开派生简历并清除任务', a
   expect(actions.clearTask).toHaveBeenCalledWith('parent')
 })
 
+it('绑定期间刷新了同一岗位的展示信息，关联成功仍打开新简历', async () => {
+  tasks.parent = {
+    ...tasks.parent,
+    phase: 'success',
+    draftResumeId: 'new',
+    job: { id: 'job', jdText: jd },
+  }
+
+  const pending = deferred<typeof actions.context>()
+
+  actions.bind.mockReturnValueOnce(pending.promise)
+  render(<JdVariantDialog {...props} jobId='job' />)
+  click('用于此岗位并打开')
+  await screen.findByRole('button', { name: /正在关联岗位/ })
+  actions.context = { ...actions.context }
+  await act(async () => pending.resolve({ id: 'job', resumeId: 'new' }))
+  expect(props.onOpenResume).toHaveBeenCalledExactlyOnceWith('new')
+})
+
 it('绑定期间同一岗位的简历已切换，迟到的关联结果不能改回选择或清除任务', async () => {
   tasks.parent = {
     ...tasks.parent,
@@ -171,6 +191,10 @@ it('绑定期间同一岗位的简历已切换，迟到的关联结果不能改�
   actions.bind.mockReturnValueOnce(pending.promise)
   render(<JdVariantDialog {...props} jobId='job' />)
   click('用于此岗位并打开')
+
+  expect(
+    await screen.findByRole('button', { name: /正在关联岗位/ }),
+  ).toBeDisabled()
 
   expect(actions.bind).toHaveBeenCalledExactlyOnceWith('job', 'new', 'original')
 
@@ -235,6 +259,7 @@ it('已关窗的绑定迟到时不清掉重开的窗口，也不再导航', asyn
   const { rerender } = render(<JdVariantDialog {...props} jobId='job' />)
 
   click('用于此岗位并打开')
+  await screen.findByRole('button', { name: /正在关联岗位/ })
   rerender(<JdVariantDialog {...props} jobId='job' open={false} />)
   rerender(<JdVariantDialog {...props} jobId='job' />)
   await act(async () => pending.resolve({ id: 'job', resumeId: 'new' }))

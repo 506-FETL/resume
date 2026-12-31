@@ -1,4 +1,3 @@
-import { cachedResume } from '@/modules/resume/library/store/library/queries'
 import { GitBranch } from 'lucide-react'
 import { type RefObject, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -11,7 +10,6 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import { accountIdentity } from '@/modules/identity/store/account'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useResumeStore from '@/modules/resume/store/form'
 
@@ -45,9 +43,7 @@ export function VariantLineagePopover({
   )
 
   const handleOpen = (id: string) => {
-    const target = cachedResume(accountIdentity.getState().userId, id)
-
-    setCurrentResume(id, target?.type ?? 'default')
+    setCurrentResume(id)
     navigate('/resume/editor')
   }
 

@@ -26,7 +26,7 @@ export function UploadJobList({
     >
       {jobs.map((job, index) => (
         <motion.div
-          key={job.operationId}
+          key={job.id}
           initial={{ opacity: 0, y: reduced ? 0 : 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{
@@ -72,7 +72,7 @@ export function UploadJobList({
               size='icon-sm'
               variant='ghost'
               aria-label={`移除${job.name}`}
-              onClick={() => remove(job.operationId)}
+              onClick={() => remove(job.id)}
             >
               <X />
             </Button>

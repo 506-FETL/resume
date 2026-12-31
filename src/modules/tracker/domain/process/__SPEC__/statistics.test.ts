@@ -1,85 +1,33 @@
 import { expect, test } from 'vitest'
-import {
-  countJobs,
-  describeOverview,
-  getTrackerOverviewStats,
-} from '../statistics'
-import { job } from './job'
+import { describeOverview } from '../statistics'
 
-const now = Date.parse('2026-02-10T11:00:00')
+test('筛选只改变当前范围，回复率按全部有投递记录的岗位计算', () => {
+  const history = { historicalApplied: 3, responded: 2, archivedTotal: 1 }
 
-test('搜索、公司和关注筛选只改变当前范围，回复率仍按所有有投递留档的岗位计算', () => {
-  const rows = [
-    job('active', {
-      has_submission: true,
-      focused_at: '2026-02-09',
-      next_action_date: '2026-02-10',
-    }),
-    job('archived', {
-      has_submission: true,
-      archived: true,
-      status: 'rejected',
-      stage_details: [
-        {
-          stage: 'rejected',
-          source_stage: 'written',
-          status: '已拒绝',
-          start_date: null,
-          notes: '',
-        },
-      ],
-    }),
-    job('back', {
-      has_submission: true,
-      tracker_company_id: 'other',
-      activities: [
-        {
-          id: 'back',
-          type: 'status_change',
-          from_stage: 'interview',
-          to_stage: 'applied',
-          label: '回退',
-          at: '2026-02-08',
-        },
-      ],
-    }),
-    job('unverified', {
-      status: 'interview',
-      position: '设计师',
-    }),
-  ]
-
-  const history = {
-    historicalApplied: 3,
-    responded: 2,
-    responseRate: 67,
+  const counts = {
+    ...history,
+    active: { applied: 1 },
+    archived: { offer: 1 },
+    pending: 1,
+    pendingByStage: { applied: 1 },
   }
 
   expect(
-    getTrackerOverviewStats(now, rows, false, '前端', 'company', true),
-  ).toEqual({
-    ...history,
+    describeOverview(counts, history, false, null, null).stats,
+  ).toMatchObject({
     total: 1,
     applied: 1,
-    interview: 0,
-    offer: 0,
     pending: 1,
+    responseRate: 67,
   })
 
-  expect(getTrackerOverviewStats(now, rows, true)).toEqual({
-    ...history,
+  expect(
+    describeOverview(counts, history, true, null, null).stats,
+  ).toMatchObject({
     total: 1,
-    applied: 0,
-    interview: 0,
-    offer: 0,
+    offer: 1,
     pending: 0,
-  })
-
-  expect(getTrackerOverviewStats(now, rows)).toMatchObject({
-    ...history,
-    total: 3,
-    applied: 3,
-    interview: 1,
+    responseRate: 67,
   })
 })
 
@@ -90,16 +38,13 @@ test('看板筛选保留阶段总数，待办按阶段单独计数且不包含�
     archivedTotal: 1,
   }
 
-  const counts = countJobs(
-    now,
-    [
-      job('late', { next_action_date: '2026-02-09' }),
-      job('later', { next_action_date: '2026-02-11' }),
-      job('final', { status: 'offer' }),
-      job('old', { archived: true, next_action_date: '2026-02-09' }),
-    ],
-    history,
-  )
+  const counts = {
+    ...history,
+    active: { applied: 2, offer: 1 },
+    archived: { applied: 1 },
+    pending: 1,
+    pendingByStage: { applied: 1 },
+  }
 
   expect(
     describeOverview(counts, history, false, null, 'pending'),

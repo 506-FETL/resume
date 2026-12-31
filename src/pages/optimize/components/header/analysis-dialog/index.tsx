@@ -24,7 +24,7 @@ export function AnalysisDialog({
   opener,
 }: AnalysisDialogProps) {
   const progress = useAtsStore((s) => s.analysisState)
-  const error = useAtsStore((s) => s.analysisError)
+  const { error } = progress
   const unlimited = useAiQuota().quota?.unlimited
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
   const { option, report: current } = useAtsReport()
@@ -62,11 +62,15 @@ export function AnalysisDialog({
           <X />
         </Button>
       </header>
-      <AnalysisProgress progress={progress} report={report} error={error} />
+      <AnalysisProgress progress={progress} report={report} />
       <footer className='flex shrink-0 flex-wrap items-center justify-end gap-3 border-t px-5 py-4 pb-[max(env(safe-area-inset-bottom),1rem)] md:px-6'>
         {report ? (
           <Button className='max-md:w-full' onClick={() => onClose(true)}>
             查看报告 <ArrowRight />
+          </Button>
+        ) : error && progress.pending ? (
+          <Button onClick={onRetry}>
+            <RefreshCcw /> 重试保存
           </Button>
         ) : error ? (
           <>

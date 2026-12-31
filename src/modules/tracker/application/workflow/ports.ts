@@ -52,7 +52,7 @@ export interface WorkflowCommands {
     id: string,
     patch: JobFieldsPatch,
     current: JobApplication,
-  ): Promise<JobApplication>
+  ): Promise<JobFieldsPatch>
   deleteCompany(ids: string[]): Promise<void>
   reopenTrackerProcess(
     input: ReopenProcessInput,

@@ -41,9 +41,12 @@ function upload(
       commands.push(name)
       assert.equal(name, 'save_experience_source')
       assert.equal(args.p_owner, owner)
-      assert.equal(args.p_operation, operationId)
 
       const input = args.p_input as Record<string, unknown>
+
+      assert.equal(args.p_operation, input.sourceId ?? operationId)
+
+      if (input.sourceId) assert.equal(input.expectedVersionId, versionId)
 
       assert.equal(input.objectKey, uploaded.at(-1))
       assert.equal('requestHash' in input, false)
@@ -75,14 +78,16 @@ function upload(
 
   type Admin = Parameters<typeof saveExperienceSource>[0]
 
-  const save = () =>
+  const save = (replace = false) =>
     saveExperienceSource(
       admin as unknown as Admin,
       owner,
       {
         action: 'save',
         name: file.name,
-        operationId,
+        ...(replace
+          ? { sourceId: id, expectedVersionId: versionId }
+          : { operationId }),
         extracted: {
           kind: 'file',
           sourceName: file.name,
@@ -101,6 +106,14 @@ function upload(
     contentHash: () => contentHash,
   }
 }
+
+Deno.test('换版仅用资料编号和原修订，按原字节上传', async () => {
+  const { save, uploaded, removed } = upload()
+
+  await save(true)
+  assert.equal(uploaded.length, 1)
+  assert.deepEqual(removed, [])
+})
 
 Deno.test('文本原件只读取一次，校验通过后直接上传', async () => {
   const text = new File([' 资料\r\n'], '经历.txt')

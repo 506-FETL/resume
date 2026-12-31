@@ -72,7 +72,6 @@ SELECT extensions.ok(
             'private.current_user_owns_resume(uuid)'::regprocedure,
             'private.dashboard_ats_assessment_rows(uuid,integer,integer,text[],text[])'::regprocedure,
             'private.share_management_matches(text,uuid[])'::regprocedure,
-            'private.share_management_page_keys(text,uuid[],text,integer)'::regprocedure,
             'private.share_option_match(text,text)'::regprocedure,
             'private.tracker_has_response(text,jsonb,jsonb)'::regprocedure,
             'private.tracker_matches_search(text,text,text,text,uuid,timestamp with time zone,jsonb)'::regprocedure,
@@ -166,7 +165,7 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   has_function_privilege(
     'service_role',
-    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND has_function_privilege(
@@ -176,7 +175,7 @@ SELECT extensions.ok(
   )
   AND NOT has_function_privilege(
     'anon',
-    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND NOT has_function_privilege(

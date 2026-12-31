@@ -1,5 +1,6 @@
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
-import type { AnalysisStatus, AtsLlmDraft } from '../types'
+import type { AnalysisStatus, AtsLlmDraft, PendingAtsReport } from '../types'
+import isEqual from 'es-toolkit/compat/isEqual'
 import {
   buildAtsAssessmentInput,
   normalizeAtsEvaluationResult,
@@ -8,31 +9,48 @@ import {
   parseLlmJsonObject,
   runAtsStructured,
 } from '@/modules/model/flows/structured'
-import { createAtsConfig } from '@/modules/optimization/adapters/reports-service'
+import {
+  createAtsConfig,
+  findSavedAtsReport,
+} from '@/modules/optimization/adapters/reports-service'
 import type { ResumeReportLabel as AtsResumeLabel } from '@/modules/resume/contracts/report-projections'
 import { fetchResumeDataForAnalysis } from '../utils/resume-data'
 
 interface AnalysisRequest {
   id: string
   owner: string
-  offline: boolean
-
+  uploadId?: (revision: string) => string
+  pending?: PendingAtsReport
   selectUploaded: (label: AtsResumeLabel) => void
-  progress: (status: AnalysisStatus) => void
+  progress: (status: AnalysisStatus, pending?: PendingAtsReport) => void
 }
 
 export async function analyzeResume({
   id,
   owner,
-  offline,
-
+  uploadId,
+  pending,
   selectUploaded,
   progress,
 }: AnalysisRequest) {
+  if (pending) {
+    const { payload, assessment } = pending
+    const saved = await findSavedAtsReport(id, payload.meta.requestId)
+
+    if (saved) return saved
+
+    const current = await fetchResumeDataForAnalysis(id, false)
+
+    if (!isEqual(assessment, buildAtsAssessmentInput(current)))
+      return 'changed' as const
+
+    return createAtsConfig(payload)
+  }
+
   let resumeId = id
   let resume
 
-  if (offline) {
+  if (uploadId) {
     const [{ getOfflineResumeById }, { uploadOfflineResumeToCloud }] =
       await Promise.all([
         import('@/modules/resume/library/adapters/local-documents'),
@@ -49,8 +67,12 @@ export async function analyzeResume({
         display_name: local.display_name,
         description: '从本地上传的简历',
       },
-      'default',
-      { forAnalysis: true, expectedOwner: owner },
+      local.type,
+      {
+        forAnalysis: true,
+        expectedOwner: owner,
+        resumeId: uploadId(local.updated_at || local.created_at),
+      },
     )
 
     resumeId = cloud.resume_id
@@ -88,7 +110,13 @@ export async function analyzeResume({
     new Date().toISOString(),
   )
 
-  progress('saving')
+  const payload = {
+    ...result,
+    meta: { ...result.meta, requestId: crypto.randomUUID() },
+    resume_id: resumeId,
+  }
 
-  return createAtsConfig({ ...result, resume_id: resumeId })
+  progress('saving', { owner, assessment, payload })
+
+  return createAtsConfig(payload)
 }

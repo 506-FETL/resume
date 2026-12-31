@@ -18,7 +18,6 @@ interface ScaledReadonlyPreviewProps {
   data: TemplateResumeData
   appearance: Partial<ResumeAppearanceConfig>
   definition?: TemplateDefinition | null
-  assetUrls?: ReadonlyMap<string, string>
   className?: string
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
@@ -30,17 +29,15 @@ function ScaledReadonlyPreview({
   data,
   appearance,
   definition,
-  assetUrls: suppliedAssetUrls,
   className,
   documentRef,
   sourceRef,
   onDocumentStateChange,
   projectionReferenceDate = resumeReferenceDate(new Date()),
 }: ScaledReadonlyPreviewProps) {
-  const { resource, retry, assetUrls } = useResolvedResumeTemplate({
+  const { resource, retry } = useResolvedResumeTemplate({
     binding: data.templateBinding,
     definition,
-    assetUrls: suppliedAssetUrls,
   })
 
   const effectiveAppearance = useMemo(
@@ -71,9 +68,8 @@ function ScaledReadonlyPreview({
         definition: resolved,
         appearance: effectiveAppearance,
         projectionReferenceDate,
-        assetUrls,
       },
-    [data, resolved, effectiveAppearance, projectionReferenceDate, assetUrls],
+    [data, resolved, effectiveAppearance, projectionReferenceDate],
   )
 
   if (!content)

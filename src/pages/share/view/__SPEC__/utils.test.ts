@@ -55,9 +55,9 @@ test('访问失效或需要密码时撤下旧正文和评论权限', () => {
 test('重复版本复用正文，权限与发布信息每次独立更新', () => {
   expect(ready).toMatchObject({
     commentAccess: {
-      scopeId: 'scope',
       privacyKey: 'link:legacy',
-      context: { accessToken: 'synthetic', commentsEnabled: true },
+      accessToken: 'synthetic',
+      commentsEnabled: true,
     },
   })
 
@@ -75,7 +75,8 @@ test('重复版本复用正文，权限与发布信息每次独立更新', () =>
     displayName: '修订版',
     commentAccess: {
       privacyKey: 'link:new',
-      context: { releaseId: 'second', commentsEnabled: false },
+      releaseId: 'second',
+      commentsEnabled: false,
     },
   })
 
