@@ -9,25 +9,23 @@ export function orderThreads(
     scope?.nodeOrder?.map((nodeKey, index) => [nodeKey, index]) ?? [],
   )
 
-  return [...threads]
-    .sort((left, right) => {
-      const resolvedDifference =
-        Number(Boolean(left.resolvedAt)) - Number(Boolean(right.resolvedAt))
+  return [...threads].sort((left, right) => {
+    const resolvedDifference =
+      Number(Boolean(left.resolvedAt)) - Number(Boolean(right.resolvedAt))
 
-      if (resolvedDifference !== 0) return resolvedDifference
+    if (resolvedDifference !== 0) return resolvedDifference
 
-      const nodeDifference =
-        (nodeOrder.get(left.anchor.nodeKey) ?? Number.MAX_SAFE_INTEGER) -
-        (nodeOrder.get(right.anchor.nodeKey) ?? Number.MAX_SAFE_INTEGER)
+    const nodeDifference =
+      (nodeOrder.get(left.anchor.nodeKey) ?? Number.MAX_SAFE_INTEGER) -
+      (nodeOrder.get(right.anchor.nodeKey) ?? Number.MAX_SAFE_INTEGER)
 
-      if (nodeDifference !== 0) return nodeDifference
+    if (nodeDifference !== 0) return nodeDifference
 
-      const offsetDifference =
-        left.anchor.startGraphemeOffset - right.anchor.startGraphemeOffset
+    const offsetDifference =
+      left.anchor.startGraphemeOffset - right.anchor.startGraphemeOffset
 
-      if (offsetDifference !== 0) return offsetDifference
+    if (offsetDifference !== 0) return offsetDifference
 
-      return Date.parse(right.lastActivityAt) - Date.parse(left.lastActivityAt)
-    })
-    .map((thread) => thread.id)
+    return Date.parse(right.lastActivityAt) - Date.parse(left.lastActivityAt)
+  })
 }

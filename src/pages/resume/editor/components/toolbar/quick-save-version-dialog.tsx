@@ -1,7 +1,7 @@
 import { flushRichTextMirror } from '@/modules/resume/application/document/rich-text-session'
 import { Spinner } from '@/components/ui/spinner'
 import type { FormEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,20 +30,15 @@ export function QuickSaveVersionDialog({
 }: QuickSaveVersionDialogProps) {
   const [versionName, setVersionName] = useState('')
   const [saving, setSaving] = useState(false)
-  const isMountedRef = useRef(true)
-  const savingRef = useRef(false)
-  const requestRef = useRef<{ name: string; id: string } | null>(null)
 
-  useEffect(() => {
-    isMountedRef.current = true
-
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
+  const requestRef = useRef<{
+    name: string
+    id: string
+    resumeId: string
+  } | null>(null)
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && savingRef.current) return
+    if (!nextOpen && saving) return
     if (!nextOpen) {
       requestRef.current = null
       setVersionName('')
@@ -52,19 +47,12 @@ export function QuickSaveVersionDialog({
     onOpenChange(nextOpen)
   }
 
-  const notifyIfMounted = (notify: () => void) => {
-    if (isMountedRef.current) notify()
-  }
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    if (savingRef.current) return
+    if (saving) return
 
-    savingRef.current = true
     setSaving(true)
-
-    let completed = false
 
     try {
       const normalizedVersionName = versionName.trim()
@@ -73,14 +61,7 @@ export function QuickSaveVersionDialog({
 
       const resumeState = useResumeStore.getState()
 
-      if (resumeState.pendingChanges) {
-        await resumeState.manualSync()
-
-        const synced = useResumeStore.getState()
-
-        if (synced.pendingChanges || synced.syncError)
-          throw new Error(synced.syncError ?? '简历尚未同步，无法创建新版本')
-      }
+      if (resumeState.pendingChanges) await resumeState.manualSync()
 
       const current = useResumeStore.getState()
 
@@ -91,9 +72,13 @@ export function QuickSaveVersionDialog({
       )
         throw new Error('当前简历已变化或尚未同步，请确认后再保存')
 
-      if (requestRef.current?.name !== normalizedVersionName)
+      if (
+        requestRef.current?.name !== normalizedVersionName ||
+        requestRef.current.resumeId !== resumeId
+      )
         requestRef.current = {
           name: normalizedVersionName,
+          resumeId,
           id: crypto.randomUUID(),
         }
 
@@ -107,34 +92,17 @@ export function QuickSaveVersionDialog({
 
       if (useResumeStore.getState().currentResumeId !== resumeId) return
 
-      window.dispatchEvent(
-        new CustomEvent('resume-active-version-created', {
-          detail: { resumeId },
-        }),
+      toast.success(
+        replayed ? '此前已保存该版本，请核对历史记录' : '新版本已创建',
       )
 
-      notifyIfMounted(() =>
-        toast.success(
-          replayed ? '此前已保存该版本，请核对历史记录' : '新版本已创建',
-        ),
-      )
-
-      completed = true
+      setVersionName('')
+      onOpenChange(false)
     } catch (error) {
-      notifyIfMounted(() =>
-        toast.error(error instanceof Error ? error.message : '保存版本失败'),
-      )
+      if (useResumeStore.getState().currentResumeId === resumeId)
+        toast.error(error instanceof Error ? error.message : '保存版本失败')
     } finally {
-      savingRef.current = false
-
-      if (isMountedRef.current) {
-        setSaving(false)
-
-        if (completed) {
-          setVersionName('')
-          onOpenChange(false)
-        }
-      }
+      setSaving(false)
     }
   }
 

@@ -16,9 +16,6 @@ export function createSubmissionActions(
     getCompanyProgressById,
     reopenTrackerProcess,
     recordJobSubmission,
-    assertTrackerAccountScope,
-    createTrackerAccountGuard,
-    getTrackerAccountScope,
   } = core.ports
 
   const { find, isLive, merge, enqueue } = core
@@ -26,14 +23,7 @@ export function createSubmissionActions(
   const { accept } = writes
 
   const refreshSubmissionJob = async (id: string, runtime: Runtime) => {
-    const scope = getTrackerAccountScope()
-
-    const saved = await getCompanyProgressById(
-      id,
-      createTrackerAccountGuard(scope),
-    )
-
-    assertTrackerAccountScope(scope)
+    const saved = await getCompanyProgressById(id)
 
     if (!saved || !isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
@@ -56,10 +46,7 @@ export function createSubmissionActions(
 
         const current = find(input.jobId)!
 
-        const result = await reopenTrackerProcess(
-          input,
-          createTrackerAccountGuard(getTrackerAccountScope()),
-        )
+        const result = await reopenTrackerProcess(input)
 
         if (!isLive(input.jobId, runtime))
           throw new Error('该职位已删除或不可用')
@@ -68,17 +55,13 @@ export function createSubmissionActions(
       }),
     recordSubmission: (input: SubmissionInput) =>
       enqueue(input.jobId, async (runtime) => {
-        const scope = getTrackerAccountScope()
-
         try {
           await persistDirty(input.jobId, runtime)
         } catch {
-          assertTrackerAccountScope(scope)
-
           throw new Error('流程内容保存失败，尚未发送投递记录，请重试')
         }
 
-        return recordJobSubmission(input, createTrackerAccountGuard(scope))
+        return recordJobSubmission(input)
       }),
   }
 }

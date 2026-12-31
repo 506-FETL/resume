@@ -22,8 +22,6 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
       return
     }
 
-    const current = state.isReportAccountCurrent()
-
     const edits = Object.fromEntries(
       suggestions.flatMap((suggestion, i) =>
         suggestion.fixed ? [] : [[issue.finding.id + ':' + i, suggestion]],
@@ -43,8 +41,6 @@ export function useIssueSave(issue: Issue, onSaved: () => void) {
 
       if (saved) onSaved()
     } catch (e) {
-      if (!current()) return
-
       setError(getErrorMessage(e, '保存失败，请重试'))
     } finally {
       setSaving(false)

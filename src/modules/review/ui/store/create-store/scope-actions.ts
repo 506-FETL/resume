@@ -1,9 +1,11 @@
-import {
-  indexCommentThreadReadStates,
-  mergeCommentThreadReadStateMaps,
-} from '../read-state.ts'
+import { mergeThreadReads } from '../read-state.ts'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
-import { threadView } from './thread-view'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import type {
+  CommentApiSuccess,
+  CommentScopeSnapshot,
+} from '../../../contracts/protocol'
+import { orderThreads } from './order-threads'
 
 function rememberDrafts(state: ResumeCommentStoreState) {
   const { scope, draftsByScopeId, draftsByThreadKey, editTargetsByKey } = state
@@ -41,28 +43,36 @@ export function createScopeActions(
           ? input.lastReadEventSeq
           : Math.max(state.lastReadEventSeq, input.lastReadEventSeq)
 
-        const threadsById = Object.fromEntries(
-          input.threads.map((thread) => [thread.id, thread]),
+        const queryKey =
+          input.queryKey ??
+          (state.queryKey.length
+            ? state.queryKey
+            : ['comments', crypto.randomUUID()])
+
+        // 编辑器保存后的独立校准和实时查询共用同一份讨论列表。
+        if (!input.queryKey)
+          workspaceQueryClient.setQueryData<
+            CommentApiSuccess<CommentScopeSnapshot>
+          >(queryKey, (old) => ({
+            requestId: null,
+            eventSeq: input.eventSeq,
+            data: {
+              ...old?.data,
+              scope: input.scope,
+              version: input.version,
+              threads: orderThreads(input.threads, input.scope),
+              threadReadStates: input.threadReadStates ?? [],
+              lastReadEventSeq: input.lastReadEventSeq,
+            },
+          }))
+
+        const liveThreadIds = new Set(input.threads.map((item) => item.id))
+
+        const threadReadStateById = mergeThreadReads(
+          liveThreadIds,
+          input.threadReadStates,
+          scopeChanged ? undefined : state.threadReadStateById,
         )
-
-        const liveThreadIds = new Set(Object.keys(threadsById))
-
-        const incomingThreadReadStates = Object.fromEntries(
-          Object.entries(
-            indexCommentThreadReadStates(input.threadReadStates),
-          ).filter(([threadId]) => liveThreadIds.has(threadId)),
-        )
-
-        const threadReadStateById = scopeChanged
-          ? incomingThreadReadStates
-          : mergeCommentThreadReadStateMaps(
-              Object.fromEntries(
-                Object.entries(state.threadReadStateById).filter(([threadId]) =>
-                  liveThreadIds.has(threadId),
-                ),
-              ),
-              incomingThreadReadStates,
-            )
 
         const draftsByScopeId = rememberDrafts(state)
         const saved = draftsByScopeId[input.scope.id]
@@ -71,18 +81,7 @@ export function createScopeActions(
           scope: input.scope,
           scopeEpoch: scopeChanged ? state.scopeEpoch + 1 : state.scopeEpoch,
           version: input.version,
-          accessibleScopes: input.accessibleScopes.map((scope) =>
-            scope.id === input.scope.id
-              ? {
-                  ...scope,
-                  lastReadEventSeq: Math.max(
-                    scope.lastReadEventSeq,
-                    lastReadEventSeq,
-                  ),
-                }
-              : scope,
-          ),
-          ...threadView(threadsById, input.scope),
+          queryKey,
           activeThreadId:
             !scopeChanged &&
             state.activeThreadId &&
@@ -121,9 +120,7 @@ export function createScopeActions(
         scope: null,
         scopeEpoch: state.scopeEpoch + 1,
         version: null,
-        counts: { unresolved: 0, resolved: 0, detached: 0 },
-        threadsById: {},
-        orderedThreadIds: [],
+        queryKey: [],
         activeThreadId: null,
         hoveredThreadId: null,
         selection: null,

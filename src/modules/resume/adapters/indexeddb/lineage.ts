@@ -14,9 +14,9 @@ async function findRoot(id: string, read: ReadRecord, deriving = false) {
 
   if (!current) throw new Error('源简历不存在')
 
-  const sourceStatus = current.derived_status
+  const source = current
 
-  if (deriving) assertDerivationAllowed(sourceStatus, 0)
+  if (deriving) assertDerivationAllowed(source, 0)
 
   while (current.parent_resume_id) {
     seen.add(current.resume_id)
@@ -28,7 +28,7 @@ async function findRoot(id: string, read: ReadRecord, deriving = false) {
 
     // 本地旧记录在删除父稿后可能仍有旧 ID。事务明确读到不存在时视为独立根稿。
     if (!parent) break
-    if (deriving) assertDerivationAllowed(sourceStatus, seen.size)
+    if (deriving) assertDerivationAllowed(source, seen.size)
 
     current = parent
   }

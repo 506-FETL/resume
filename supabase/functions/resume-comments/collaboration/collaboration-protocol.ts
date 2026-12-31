@@ -2,7 +2,6 @@ import {
   CommentApiError,
   isRecord,
 } from '../../shared/review/resume-comment-schema.ts'
-import { isPositiveSafeInteger, isUuidValue } from '../threads/validation.ts'
 
 export function throwCollaborationRpcError(error: unknown): never {
   if (
@@ -54,39 +53,4 @@ export function throwCollaborationRpcError(error: unknown): never {
   }
 
   throw error
-}
-
-export function readClaimedMember(
-  value: unknown,
-  expected: {
-    sessionId: string
-    userId: string
-    memberLeaseId: string
-  },
-) {
-  if (
-    !isRecord(value) ||
-    value.sessionId !== expected.sessionId ||
-    value.userId !== expected.userId ||
-    value.memberLeaseId !== expected.memberLeaseId ||
-    value.protocolVersion !== 2 ||
-    !isUuidValue(value.scopeId) ||
-    !isUuidValue(value.ownerUserId) ||
-    !isPositiveSafeInteger(value.versionId) ||
-    (value.role !== 'editor' && value.role !== 'viewer') ||
-    typeof value.expiresAt !== 'string' ||
-    !Number.isFinite(Date.parse(value.expiresAt))
-  ) {
-    throw new Error('Invalid collaboration member claim response')
-  }
-
-  return {
-    ...expected,
-    ownerUserId: value.ownerUserId,
-    scopeId: value.scopeId,
-    versionId: value.versionId,
-    role: value.role as 'editor' | 'viewer',
-    expiresAt: value.expiresAt,
-    protocolVersion: 2 as const,
-  }
 }

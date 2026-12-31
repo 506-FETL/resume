@@ -1,3 +1,7 @@
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
 import { beforeEach, vi } from 'vitest'
 import type { OfflineResumeRecord } from '../storage/database'
 
@@ -98,8 +102,7 @@ const database = {
     entries('created_at').map((row) => row.primaryKey),
 }
 
-const { session, upload, cloud, toast } = vi.hoisted(() => ({
-  session: vi.fn(),
+const { upload, cloud, toast } = vi.hoisted(() => ({
   upload: vi.fn(),
   cloud: {
     getResumeSummaries: vi.fn(),
@@ -120,11 +123,6 @@ vi.mock('idb', () => ({ openDB: async () => database }))
 vi.mock('../storage/database', () => ({
   getDB: async () => database,
   OPTION_KEY: ['resume_id', 'display_name', 'created_at', 'updated_at'],
-}))
-
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionOwner: session,
-  readSessionUser: session,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/form', () => ({
@@ -180,7 +178,7 @@ beforeEach(() => {
     cmp: (a: string, b: string) => a.localeCompare(b),
   })
 
-  session.mockResolvedValue({ id: 'u' })
+  setUser('u')
   cloud.getResumeSummaries.mockResolvedValue([{ resume_id: 'cloud' }])
 
   upload.mockImplementation(async (_data, _info, _type, options) => ({
@@ -190,4 +188,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
-export { database, session, upload, cloud, toast }
+export function setUser(id: string | null) {
+  useUserStore.getState().setCurrentUser(id ? ({ id } as SupabaseUser) : null)
+}
+
+export { database, upload, cloud, toast }

@@ -24,22 +24,14 @@ export async function saveExperience(
 ) {
   if (!validDraft(after) || before === after) throw new Error('请先完成修改')
 
-  const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-
-  const resume = await writeResumeFields(
-    context,
-    [
-      {
-        before,
-        after,
-        expectedEntryId: source.entryId,
-        path: source.path,
-      },
-    ],
-    isCurrent,
-  )
-
-  if (!resume || !isCurrent()) return false
+  const { resume } = await writeResumeFields(context, [
+    {
+      before,
+      after,
+      expectedEntryId: source.entryId,
+      path: source.path,
+    },
+  ])
 
   return useAtsStore
     .getState()

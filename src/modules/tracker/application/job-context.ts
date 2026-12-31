@@ -1,5 +1,4 @@
 import { TrackerProcessError } from '../contracts/errors'
-import type { AccountGuard } from '../contracts/account'
 import type { JobContext } from '../contracts/job-reference'
 
 export interface JobContextRepository {
@@ -9,7 +8,6 @@ export interface JobContextRepository {
     includeDescription: boolean,
     signal?: AbortSignal,
   ): Promise<JobContext | null>
-  ownsResume(owner: string, resumeId: string): Promise<boolean>
   bind(
     owner: string,
     jobId: string,
@@ -24,8 +22,7 @@ export interface JobContextRepository {
 }
 
 interface JobContextPorts {
-  account: AccountGuard
-  currentUser(): Promise<{ id: string } | null>
+  currentOwner(): string | null
   jobs: JobContextRepository
   jobsChanged(owner: string): void
 }
@@ -46,11 +43,18 @@ function requireJob(job: JobContext | null) {
 }
 
 export function createJobContext({
-  account,
-  currentUser,
+  currentOwner,
   jobs,
   jobsChanged,
 }: JobContextPorts) {
+  function owner() {
+    const id = currentOwner()
+
+    if (!id) throw new Error('请先登录')
+
+    return id
+  }
+
   async function readJobContext(
     jobId: string,
     signal?: AbortSignal,
@@ -58,72 +62,28 @@ export function createJobContext({
   ) {
     assertJobId(jobId)
 
-    const scope = account.getTrackerAccountScope()
-    const user = await currentUser()
-
-    account.createTrackerAccountGuard(scope)(user?.id ?? null)
-
-    const job = await jobs.read(user!.id, jobId, includeDescription, signal)
-
-    account.assertTrackerAccountScope(scope)
-
-    return requireJob(job)
+    return requireJob(
+      await jobs.read(owner(), jobId, includeDescription, signal),
+    )
   }
 
   async function bindJobResume(
     jobId: string,
     resumeId: string,
-    isCurrent: () => boolean,
     expectedResumeId: string | null,
   ) {
     assertJobId(jobId)
 
-    const scope = account.getTrackerAccountScope()
-    const user = await currentUser()
-    const guard = account.createTrackerAccountGuard(scope)
+    const userId = owner()
+    const saved = await jobs.bind(userId, jobId, resumeId, expectedResumeId)
 
-    function checkTarget() {
-      guard(user?.id ?? null)
+    if (!saved)
+      throw new TrackerProcessError(
+        '岗位已删除或关联的简历已更换，请回岗位核实',
+        jobId,
+      )
 
-      if (!isCurrent())
-        throw new TrackerProcessError('岗位已切换，请回原岗位核实关联')
-    }
-
-    checkTarget()
-
-    const owns = await jobs.ownsResume(user!.id, resumeId)
-
-    checkTarget()
-
-    if (!owns)
-      throw new TrackerProcessError('只能关联自己的云端简历', null, 'forbidden')
-
-    let job = await jobs.bind(user!.id, jobId, resumeId, expectedResumeId)
-
-    checkTarget()
-
-    if (!job) {
-      // 原请求已成功但回执丢失时只读回结果，其他新绑定不能被旧操作覆盖。
-      job = await jobs.read(user!.id, jobId, true)
-      checkTarget()
-
-      if (job && job.resumeId !== resumeId)
-        throw new TrackerProcessError(
-          '岗位关联的简历已更换，请回岗位核实',
-          jobId,
-        )
-    }
-
-    const saved = requireJob(job)
-
-    if (
-      saved.id !== jobId ||
-      saved.userId !== user!.id ||
-      saved.resumeId !== resumeId
-    )
-      throw new TrackerProcessError('未能核实岗位关联，请重新打开岗位')
-
-    jobsChanged(user!.id)
+    jobsChanged(userId)
 
     return saved
   }
@@ -131,10 +91,6 @@ export function createJobContext({
   async function readJobContextDescription(
     context: JobContext,
   ): Promise<string> {
-    const scope = account.getTrackerAccountScope()
-
-    account.createTrackerAccountGuard(scope)(context.userId)
-
     if (context.jdText !== undefined) return context.jdText
 
     if (!context.resumeId) throw new Error('还没有准备中的简历')

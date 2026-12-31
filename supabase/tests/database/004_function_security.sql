@@ -67,8 +67,7 @@ SELECT extensions.ok(
           has_function_privilege('authenticated', functions.oid, 'EXECUTE')
           AND functions.oid NOT IN (
             'private.ats_nonempty_text(jsonb)'::regprocedure,
-            'private.can_receive_automerge(text)'::regprocedure,
-            'private.can_use_editor_caret(text)'::regprocedure,
+            'private.can_join_collaboration(text)'::regprocedure,
             'private.end_resume_collaboration(uuid)'::regprocedure,
             'private.current_user_owns_resume(uuid)'::regprocedure,
             'private.dashboard_ats_assessment_rows(uuid,integer,integer,text[],text[])'::regprocedure,
@@ -119,7 +118,6 @@ SELECT extensions.ok(
       ('resume_comment_threads'),
       ('resume_comments'),
       ('resume_comment_events'),
-      ('resume_comment_requests'),
       ('resume_comment_collaboration_sessions'),
       ('resume_comment_collaboration_members')
     ) AS protected(table_name)
@@ -168,7 +166,7 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   has_function_privilege(
     'service_role',
-    'public.resolve_resume_comment_access_v2(integer,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,smallint,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND has_function_privilege(
@@ -178,7 +176,7 @@ SELECT extensions.ok(
   )
   AND NOT has_function_privilege(
     'anon',
-    'public.resolve_resume_comment_access_v2(integer,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,smallint,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND NOT has_function_privilege(

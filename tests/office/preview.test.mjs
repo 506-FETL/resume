@@ -155,14 +155,14 @@ test('Vercel 独立函数包渲染 Office 文档', async (t) => {
       return
     }
 
-    const body = await new Request(source, {
+    assert.equal(request.headers['content-type'], 'application/json')
+
+    const input = await new Request(source, {
       method: 'POST',
       headers: request.headers,
       body: request,
       duplex: 'half',
-    }).formData()
-
-    const input = JSON.parse(body.get('input'))
+    }).json()
 
     const file = fixtures.find(
       ({ target }) =>

@@ -1,83 +1,79 @@
 import { useCallback } from 'react'
-import { useResumeCommentContext } from '../../context'
-import { CommentScopeChangedError } from './helpers'
-import type { useCommentReadContext } from './use-comment-access'
+import { hasServerReadPrincipal } from '@/modules/review/domain/access'
+import { isCommentThreadUnread } from '@/modules/review/ui/store/read-state'
+import { useResumeCommentContext } from '../../comment-context'
 
 export function useCommentReadActions(
   setPendingAction: (value: string | null) => void,
   setErrorMessage: (value: string | null) => void,
-  resolveReadContext: ReturnType<typeof useCommentReadContext>,
 ) {
   const { client, store } = useResumeCommentContext()
 
   const markThreadRead = useCallback(
     async (threadId: string) => {
       const state = store.getState()
-      const readState = state.threadReadStateById[threadId]
+      const read = state.threadReadStateById[threadId]
 
-      if (!readState) return
+      if (!read || !isCommentThreadUnread(read, state.lastReadEventSeq)) return
+
+      const eventSeq = read.latestCommentEventSeq
+
+      state.markThreadReadLocally(threadId, eventSeq)
+
       if (
-        readState.latestCommentEventSeq <=
-        Math.max(readState.lastReadEventSeq, state.lastReadEventSeq)
-      ) {
+        !hasServerReadPrincipal(
+          client.getAccessContext(),
+          client.getAuthenticatedUserId(),
+        )
+      )
         return
-      }
-
-      const eventSeq = readState.latestCommentEventSeq
-
-      store.getState().markThreadReadLocally(threadId, eventSeq)
-
-      const entityKey = `thread:${threadId}:read`
-
-      setPendingAction(entityKey)
-      setErrorMessage(null)
 
       try {
-        const { hasServerPrincipal, isCurrent } = await resolveReadContext()
-
-        if (!isCurrent()) throw new CommentScopeChangedError()
-        if (!hasServerPrincipal) return
-
         const response = await client.markThreadRead(threadId, eventSeq)
-
-        if (!isCurrent()) return
-
         const value = Number(response.data.scopeLastReadEventSeq)
 
-        if (Number.isSafeInteger(value) && value >= 0) {
-          store.getState().markReadLocally(value)
-        }
-      } catch (error) {
-        setErrorMessage(
-          error instanceof Error ? error.message : '标记评论已读失败',
+        if (
+          state.scopeEpoch === store.getState().scopeEpoch &&
+          Number.isSafeInteger(value)
         )
-      } finally {
-        setPendingAction(null)
+          state.markReadLocally(value)
+      } catch (error) {
+        if (state.scopeEpoch === store.getState().scopeEpoch)
+          setErrorMessage(
+            error instanceof Error ? error.message : '标记评论已读失败',
+          )
       }
     },
-    [client, resolveReadContext, store, setPendingAction, setErrorMessage],
+    [client, store, setErrorMessage],
   )
 
-  const markAllRead = useCallback(async () => {
-    const eventSeq = store.getState().lastEventSeq
+  async function markAllRead() {
+    const state = store.getState()
 
-    store.getState().markAllReadLocally(eventSeq)
+    state.markReadLocally(state.lastEventSeq)
+
+    if (
+      !hasServerReadPrincipal(
+        client.getAccessContext(),
+        client.getAuthenticatedUserId(),
+      )
+    )
+      return
+
     setPendingAction('comments:mark-all-read')
     setErrorMessage(null)
 
     try {
-      const { hasServerPrincipal, isCurrent } = await resolveReadContext()
-
-      if (!isCurrent()) throw new CommentScopeChangedError()
-      if (hasServerPrincipal) await client.markRead(eventSeq)
+      await client.markRead(state.lastEventSeq)
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : '全部标记已读失败',
-      )
+      if (state.scopeEpoch === store.getState().scopeEpoch)
+        setErrorMessage(
+          error instanceof Error ? error.message : '全部标记已读失败',
+        )
     } finally {
       setPendingAction(null)
     }
-  }, [client, resolveReadContext, store, setPendingAction, setErrorMessage])
+  }
 
   return { markThreadRead, markAllRead }
 }

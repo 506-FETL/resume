@@ -18,7 +18,7 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
   const filters: TrackerFilters = { ...base }
 
   if (state.filterStatus) filters.status = state.filterStatus
-  if (state.metricFilter) filters.metric = state.metricFilter
+  if (view === 'list' && state.metricFilter) filters.metric = state.metricFilter
   if (
     view === 'list' &&
     state.sortBy !== 'company' &&

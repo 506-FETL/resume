@@ -147,12 +147,7 @@ it('关联失败允许重试，成功后仅打开派生简历并清除任务', a
 
   expect(actions.bind).toHaveBeenCalledTimes(2)
 
-  expect(actions.bind).toHaveBeenLastCalledWith(
-    'job',
-    'new',
-    expect.any(Function),
-    'original',
-  )
+  expect(actions.bind).toHaveBeenLastCalledWith('job', 'new', 'original')
 
   expect(actions.setContext).toHaveBeenCalledWith({
     id: 'job',
@@ -177,18 +172,9 @@ it('绑定期间同一岗位的简历已切换，迟到的关联结果不能改�
   render(<JdVariantDialog {...props} jobId='job' />)
   click('用于此岗位并打开')
 
-  expect(actions.bind).toHaveBeenCalledExactlyOnceWith(
-    'job',
-    'new',
-    expect.any(Function),
-    'original',
-  )
+  expect(actions.bind).toHaveBeenCalledExactlyOnceWith('job', 'new', 'original')
 
-  const current = actions.bind.mock.calls[0][2]
-
-  expect(current()).toBe(true)
   actions.context = { id: 'job', resumeId: 'another' }
-  expect(current()).toBe(false)
   await act(async () => pending.resolve({ id: 'job', resumeId: 'new' }))
   expect(actions.setContext).not.toHaveBeenCalled()
   expect(props.onOpenResume).not.toHaveBeenCalled()

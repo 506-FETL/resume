@@ -48,18 +48,8 @@ export default function LoadedPreview({
     documentState?.key === previewKey ? documentState.state : null,
   )
 
-  const guidePreviewStatus =
-    documentState?.key === previewKey ? documentState.state.status : 'loading'
-
   return (
-    <div
-      ref={rootRef}
-      data-feature-guide-canvas-resume={
-        guidePreviewStatus === 'ready' ? '' : undefined
-      }
-      data-feature-guide-preview-status={guidePreviewStatus}
-      className='flex h-full min-h-0 flex-col'
-    >
+    <div ref={rootRef} className='flex h-full min-h-0 flex-col'>
       <PreviewHeader name={name}>
         <AnnotationControls
           rootRef={rootRef}

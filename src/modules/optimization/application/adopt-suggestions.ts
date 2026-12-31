@@ -26,17 +26,16 @@ export type ProgressReport = Pick<
 
 interface FieldReceipt {
   resume: ResumeSchema
-  progress?: { status: 'saved'; findings: Record<string, unknown> }
+  progress?: Record<string, unknown>
 }
 
 interface AdoptionPorts {
   saveFields(
     target: ResumeTarget,
     changes: Suggestion[],
-    current: () => boolean,
     report: ProgressReport,
     progress: ReturnType<typeof suggestionChanges>,
-  ): Promise<FieldReceipt | undefined>
+  ): Promise<FieldReceipt>
   saveFindings(
     report: ProgressReport,
     changes: ReturnType<typeof suggestionChanges>,
@@ -44,7 +43,6 @@ interface AdoptionPorts {
 }
 
 export interface ReportSession {
-  guard(owner: string): () => boolean
   visible(): Pick<AtsEvaluationResult, 'id' | 'findings'> | null
   confirm(id: number, findings: FindingsGroup): void
 }
@@ -62,33 +60,27 @@ export function createSuggestionAdoption(
     if (report.resume_id !== target.resumeId)
       throw new Error('报告和当前简历不匹配，请重新选择。')
 
-    const current = session.guard(report.user_id)
-
     const { edits, fields } = planSuggestionEdits(
       report.findings,
       target.resume,
       selection,
     )
 
-    if (!current() || session.visible()?.id !== report.id)
+    if (session.visible()?.id !== report.id)
       throw new Error('报告已切换，请重新读取。')
 
     const changes = suggestionChanges(report.findings, edits)
 
     const receipt = fields.length
-      ? await ports.saveFields(target, fields, current, report, changes)
+      ? await ports.saveFields(target, fields, report, changes)
       : undefined
-
-    if (!current() || (fields.length && !receipt)) return false
 
     if (receipt && session.visible()?.id === report.id)
       onResumeSaved(receipt.resume)
 
     // 云端正文和进度在同一个事务提交。正文已相同或只写本地时，仅更新报告。
     const saved =
-      receipt?.progress?.findings ?? (await ports.saveFindings(report, changes))
-
-    if (!current()) return false
+      receipt?.progress ?? (await ports.saveFindings(report, changes))
 
     session.confirm(report.id, ensureAtsFindingsHaveSuggestions(saved))
 

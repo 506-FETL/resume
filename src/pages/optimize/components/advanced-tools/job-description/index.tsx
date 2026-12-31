@@ -76,12 +76,6 @@ function JobDescriptionTool({
   const target = getJobDescriptionSessionKey(resumeId, resumeType)
   const sessionKey = `${owner}:${jobContext ? `${jobContext.id}:` : ''}${target}`
 
-  const legacyKey = jobContext
-    ? `${jobContext.userId}:${jobContext.id}:${target}`
-    : resumeType === 'online' && resume
-      ? target
-      : undefined
-
   const session =
     useJobDescriptionToolStore((state) => state.sessions[sessionKey]) ??
     initialSession
@@ -92,8 +86,8 @@ function JobDescriptionTool({
     session
 
   useEffect(() => {
-    load(sessionKey, legacyKey)
-  }, [load, sessionKey, legacyKey])
+    load(sessionKey)
+  }, [load, sessionKey])
 
   const jd = useQuery(jobDescriptionQuery(jobContext), client)
   const edited = session.jobDescriptionEdited ?? Boolean(session.jobDescription)

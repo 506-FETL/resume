@@ -30,10 +30,6 @@ type Selection = Awaited<ReturnType<typeof readLatestAtsSelection>>
 const ownerId = () => useUserStore.getState().currentUser?.id
 const key = (id: string | null) => ['ats-report', ownerId(), id] as const
 
-function guardAccount(owner: string | undefined) {
-  return () => Boolean(owner) && owner === ownerId()
-}
-
 function changeReport(
   id: number,
   update: (report: AtsEvaluationResult) => AtsEvaluationResult,
@@ -61,7 +57,6 @@ export function createAtsReports(
   const visible = () => selection()?.report ?? null
 
   const { normalizeReport, adoptSuggestions } = bindSuggestionAdoption({
-    guard: guardAccount,
     visible,
     confirm: (id, findings) =>
       changeReport(id, (report) => ({ ...report, findings })),
@@ -170,7 +165,6 @@ export function createAtsReports(
         set({ pendingChecklist })
       }
     },
-    isReportAccountCurrent: () => guardAccount(ownerId()),
   }
 }
 

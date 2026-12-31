@@ -1,7 +1,5 @@
 import type { CommentAnchor } from '@/modules/review/contracts/anchors.ts'
 
-export type CommentScopeKind = 'version'
-
 export type CommentAuthor =
   | {
       kind: 'user'
@@ -24,17 +22,6 @@ export interface CommentPermissions {
   currentAnonymousId: string | null
 }
 
-export interface CommentScopeReference {
-  id: string
-  kind: CommentScopeKind
-  resumeId: string
-  ownerUserId: string
-  documentHash: string
-  documentRevision: number
-  projectionReferenceDate: string
-  source: { kind: 'version'; versionId: number }
-}
-
 export interface CommentVersionReference {
   versionId: number
   versionNo: number
@@ -44,12 +31,6 @@ export interface CommentVersionReference {
   documentRevision: number
   projectionReferenceDate: string
   sharedLinkCount: number
-}
-
-export interface CommentThreadCounts {
-  unresolved: number
-  resolved: number
-  detached: number
 }
 
 export interface ResumeComment {
@@ -78,30 +59,6 @@ export interface ResumeCommentThread {
   comments: ResumeComment[]
 }
 
-export type ResumeCommentEventType =
-  | 'thread_created'
-  | 'comment_replied'
-  | 'comment_edited'
-  | 'comment_deleted'
-  | 'thread_deleted'
-  | 'thread_resolved'
-  | 'thread_reopened'
-  | 'anchor_moved'
-  | 'anchor_detached'
-  | 'anchor_relinked'
-  | 'document_synced'
-  | 'settings_changed'
-
-export interface ResumeCommentEvent {
-  eventSeq: number
-  type: ResumeCommentEventType
-  threadId: string | null
-  createdAt: string
-  isOwn?: boolean
-  clientRequestId?: string
-  commentId?: string
-}
-
 export interface CommentThreadReadState {
   threadId: string
   latestCommentEventSeq: number
@@ -125,7 +82,7 @@ export type CommentErrorCode =
 
 export interface CommentScopeSummary {
   id: string
-  kind: CommentScopeKind
+  kind: 'version'
   resumeId: string
   ownerUserId: string
   versionId: number
@@ -134,16 +91,4 @@ export interface CommentScopeSummary {
   nodeOrder: string[]
   projectionReferenceDate: string
   nextEventSeq: number
-}
-
-export interface AccessibleCommentScopeSummary {
-  id: string
-  kind: CommentScopeKind
-  resumeId: string
-  versionId: number
-  projectionReferenceDate: string
-  documentRevision: number
-  nextEventSeq: number
-  lastReadEventSeq: number
-  updatedAt: string
 }

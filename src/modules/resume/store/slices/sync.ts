@@ -3,7 +3,6 @@ import type { StoreApi } from 'zustand'
 import type { ResumeState } from '../form'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
 import { getTimestamp } from '@/utils/date'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
 import {
@@ -59,8 +58,6 @@ export function createSyncSlice(
     set({ isSyncing: true })
 
     try {
-      let ready = false
-
       if (isOfflineResumeId(id)) {
         if (!saveOffline) throw new Error('本地简历尚未就绪，请重新打开')
 
@@ -78,8 +75,6 @@ export function createSyncSlice(
         // 常规保存同步序列化。仅卸载时还有旧请求，需在销毁编辑器前固定最后一稿。
         const doc = previous ? manager.cloneDocument(source) : source
         const payload = buildResumeConfigPayload(state, doc)
-
-        ready = hasCompleteResumeEntryIds(doc)
 
         if (previous) await previous.catch(() => undefined)
 
@@ -107,9 +102,7 @@ export function createSyncSlice(
         pendingChanges: !stable,
         syncError: null,
         lastSyncTime: getTimestamp(),
-        ...(stable
-          ? { appearanceDirty: false, entryIdMigrationReady: ready }
-          : {}),
+        ...(stable ? { appearanceDirty: false } : {}),
       })
     } catch (error) {
       if (get().documentSessionId === session)

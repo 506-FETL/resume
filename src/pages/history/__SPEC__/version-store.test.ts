@@ -101,6 +101,24 @@ test('同一关键词合并请求，版本正文按账号和版本隔离，读�
   ).toBeUndefined()
 })
 
+test('未确认版本保存后重试，沿用同一操作号且不重复创建', async () => {
+  const result = await open()
+
+  db.create.mockRejectedValueOnce(Error('断网'))
+
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
+
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
+
+  const ids = db.create.mock.calls.map(([input]) => input.operation_id)
+
+  expect(ids).toEqual([expect.any(String), ids[0]])
+})
+
 test('同一份正文不重复保存，切号后不再提交旧简历', async () => {
   const result = await open()
   const content_hash = result.current.currentResume?.contentHash
@@ -159,8 +177,6 @@ function selection() {
     versionId: 2,
     operationId: crypto.randomUUID(),
     revision: record.updated_at,
-    targetNo: version(2).version_no,
-    targetRevision: version(2).updated_at,
   }
 }
 
@@ -186,7 +202,6 @@ test('确认失败后按原操作重试，恢复与备份只使用事务已确�
     current: { ...record, display_name: '恢复简历' },
     restored: { ...version(5), snapshot: oldSnapshot },
     backup: { ...version(4), snapshot: input.currentSnapshot },
-    contentHash: 'hash-5',
   }))
 
   db.timeline.mockResolvedValueOnce({

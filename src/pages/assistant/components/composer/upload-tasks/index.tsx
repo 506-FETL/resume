@@ -47,7 +47,7 @@ export function UploadTasks({
             <InputGroupButton
               type='button'
               size='sm'
-              disabled={task.status === 'uploading'}
+              disabled={task.status !== 'error'}
               onClick={() => uploads.remove(task)}
             >
               移除

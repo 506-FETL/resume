@@ -1,12 +1,11 @@
-import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
+import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 import type { CommentErrorCode } from '@/modules/review/contracts/threads.ts'
-import { getCommentAuthToken } from './auth-token'
+import supabase from '@/lib/transport/supabase/client'
 import { CommentError } from '../../../../contracts/errors'
 import type {
   CommentAccessContext,
   CommentApiSuccess,
 } from '../../../../contracts/protocol'
-import { asNumber, asRecord, isUuid } from '../protocol/values'
 
 export function buildCommentAccessBody(
   access: CommentAccessContext,
@@ -57,83 +56,46 @@ export async function requestComment<T>(
   op: string,
   input: Record<string, unknown> = {},
 ): Promise<CommentApiSuccess<T>> {
-  // 请求入口同步冻结作用域；鉴权等待期间切换版本时，旧请求不能借用新 access。
-  const accessBody = buildCommentAccessBody(access, resolvedOwnerScopeId)
+  const requestId =
+    typeof input.requestId === 'string' ? input.requestId : crypto.randomUUID()
 
-  const authToken = await getCommentAuthToken()
+  const { data, error, response } = await supabase.functions.invoke(
+    'resume-comments',
+    {
+      region: getDatabaseFunctionRegion('resume-comments'),
+      headers: { 'x-request-id': requestId },
+      body: {
+        op,
+        ...buildCommentAccessBody(access, resolvedOwnerScopeId),
+        ...(access.kind === 'share' ? { releaseId: access.releaseId } : {}),
+        ...input,
+      },
+    },
+  )
 
-  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  const responseId = response?.headers.get('x-request-id') ?? requestId
 
-  const requestId = isUuid(input.requestId)
-    ? input.requestId
-    : crypto.randomUUID()
+  if (error || data?.ok !== true) {
+    const body =
+      error?.context instanceof Response
+        ? await error.context.json().catch(() => null)
+        : data
 
-  const url = getDatabaseFunctionUrl('resume-comments')
-
-  const requestHeaders = {
-    'Content-Type': 'application/json',
-    apikey: publishableKey,
-    Authorization: `Bearer ${authToken ?? publishableKey}`,
-    'x-client-info': 'resume-app/comments',
-    'x-request-id': requestId,
-  }
-
-  const requestBody = JSON.stringify({
-    op,
-    ...accessBody,
-    ...(access.kind === 'share'
-      ? { releaseId: access.releaseId, versionId: access.versionId }
-      : {}),
-    ...input,
-  })
-
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: requestHeaders,
-    body: requestBody,
-  }).catch(() => {
-    throw new CommentError(
-      'unexpected',
-      '无法连接评论服务',
-      undefined,
-      requestId,
-    )
-  })
-
-  const responseRequestIdHeader = response.headers.get('x-request-id')
-
-  const responseRequestId = isUuid(responseRequestIdHeader)
-    ? responseRequestIdHeader
-    : requestId
-
-  const result = asRecord(await response.json().catch(() => null))
-
-  if (!response.ok || result.ok !== true) {
-    const error = asRecord(result.error)
-    const code = String(error.code ?? 'unexpected') as CommentErrorCode
+    const detail = body?.error
 
     throw new CommentError(
-      code,
-      String(error.message ?? '评论服务暂时不可用'),
-      error.retryAfterSeconds == null
-        ? undefined
-        : asNumber(error.retryAfterSeconds),
-      responseRequestId,
-      error.details,
+      (detail?.code ?? 'unexpected') as CommentErrorCode,
+      detail?.message ??
+        (error && !response ? '无法连接评论服务' : '评论服务暂时不可用'),
+      detail?.retryAfterSeconds,
+      responseId,
+      detail?.details,
     )
   }
-
-  if (op === 'bootstrap_scope' && result.protocolVersion !== 1)
-    throw new CommentError(
-      'unexpected',
-      '评论服务协议不兼容',
-      undefined,
-      responseRequestId,
-    )
 
   return {
-    data: result.data as T,
-    eventSeq: asNumber(result.eventSeq),
-    requestId: responseRequestId,
+    data: data.data as T,
+    eventSeq: data.eventSeq,
+    requestId: responseId,
   }
 }

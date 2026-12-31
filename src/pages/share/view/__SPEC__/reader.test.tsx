@@ -41,8 +41,9 @@ vi.mock('@/modules/review/flows/threads/hooks/use-comment-realtime', () => ({
   useCommentRealtime: realtime,
 }))
 
-vi.mock('@/lib/transport/supabase/client', () => ({
+vi.mock('@/lib/transport/supabase/client', async () => ({
   default: {
+    ...(await import('@/modules/review/flows/threads/__SPEC__/client')),
     auth: {
       onAuthStateChange: vi.fn(),
       getSession: async () => ({ data: { session: null } }),
@@ -201,6 +202,9 @@ test('等当前文档排版就绪才可导出，缩放可切回适宽，访问�
 
   fetchShare.mockResolvedValueOnce({ unavailable: true })
   fireEvent(window, new Event('focus'))
+  fireEvent(window, new Event('online'))
+  expect(fetchShare).toHaveBeenCalledOnce()
+  fireEvent(document, new Event('visibilitychange'))
   await screen.findByText('链接不可用')
   expect(screen.queryByText('候选人')).toBeNull()
 })
@@ -225,13 +229,11 @@ test('连续阅读超过十五分钟，首次回复按需刷新凭证并保留�
   act(() => store.getState().setDraft('thread', '在写的回复'))
   vi.spyOn(Date, 'now').mockReturnValue(now + 901_000)
 
-  fetch.mockResolvedValueOnce(
-    response({ thread: raw.threads[0], counts: raw.counts }),
-  )
+  fetch.mockResolvedValueOnce(response({ thread: raw.threads[0] }))
 
   await act(async () => {
     await client.createReply(
-      { id: 'thread', revision: 1 },
+      { id: 'thread' },
       '在写的回复',
       'parent',
       crypto.randomUUID(),
@@ -319,7 +321,13 @@ test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权�
   const session = realtime.mock.lastCall![0]
   const state = session.store.getState
 
-  await waitFor(() => expect(state().orderedThreadIds).toEqual(['thread']))
+  await waitFor(() =>
+    expect(
+      state()
+        .threads()
+        .map((item) => item.id),
+    ).toEqual(['thread']),
+  )
 
   act(() => {
     state().setDraft('thread', '未发送评论')
@@ -353,7 +361,12 @@ test('正文更新后撤下旧评论、刷新选区哈希并保留草稿，权�
     accessToken: 'second',
   })
 
-  expect(state().orderedThreadIds).toEqual([])
+  expect(
+    state()
+      .threads()
+      .map((item) => item.id),
+  ).toEqual([])
+
   expect(state().selection).toBeNull()
   expect(state().contentNotice).toContain('内容已更新')
   expect(state().draftsByThreadKey.thread).toBe('未发送评论')

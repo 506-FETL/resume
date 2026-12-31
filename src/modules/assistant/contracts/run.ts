@@ -4,6 +4,5 @@ export type AssistantRunPhase =
   | 'generating'
   | 'confirming'
   | 'applying'
-  | 'compacting'
   | 'settling'
   | 'saving'

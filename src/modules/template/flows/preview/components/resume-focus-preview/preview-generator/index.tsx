@@ -11,14 +11,12 @@ import { normalizeResumeAppearance } from '@/modules/resume/contracts/schema/con
 export default function PreviewGenerator({
   snapshot,
   projectionReferenceDate,
-  signal,
   retry,
   onReady,
   onError,
 }: {
   projectionReferenceDate: string
   snapshot: PersistedResumeSnapshot
-  signal: AbortSignal
   retry: boolean
   onReady: (paper: ResumePreviewPaper) => void
   onError: (error: unknown) => void
@@ -78,9 +76,21 @@ export default function PreviewGenerator({
 
       capturingRef.current = true
 
-      capturePaper(page, signal).then(onReady, onError)
+      const clone = page.cloneNode(true) as HTMLElement
+
+      clone
+        .querySelectorAll('[data-resume-comment-ui]')
+        .forEach((node) => node.remove())
+
+      const style = getComputedStyle(page)
+
+      onReady({
+        html: clone.outerHTML,
+        width: parseFloat(style.width),
+        height: parseFloat(style.height),
+      })
     },
-    [onError, onReady, signal],
+    [onError, onReady],
   )
 
   const definition = resource.status === 'ready' ? resource.data : null
@@ -112,53 +122,4 @@ export default function PreviewGenerator({
       <ResumeTemplateRuntime {...content} />
     </CanonicalPagedDocument>
   )
-}
-
-async function capturePaper(
-  page: HTMLElement,
-  signal: AbortSignal,
-): Promise<ResumePreviewPaper> {
-  const clone = page.cloneNode(true) as HTMLElement
-  const style = getComputedStyle(page)
-  const width = parseFloat(style.width)
-  const height = parseFloat(style.height)
-  const copies = new Map<string, string>()
-
-  clone
-    .querySelectorAll('[data-resume-comment-ui]')
-    .forEach((node) => node.remove())
-
-  const images = clone.querySelectorAll<HTMLImageElement>('img[src^="blob:"]')
-
-  try {
-    // 模板资源会在引擎卸载后释放；成品持有自己的 URL，直到缓存淘汰。
-    for (const image of images) {
-      const url = image.src
-      let copy = copies.get(url)
-
-      if (!copy) {
-        const response = await fetch(url, { signal })
-        const blob = await response.blob()
-
-        signal.throwIfAborted()
-        copy = URL.createObjectURL(blob)
-        copies.set(url, copy)
-      }
-
-      image.src = copy
-    }
-
-    signal.throwIfAborted()
-
-    return {
-      html: clone.outerHTML,
-      width,
-      height,
-      objectUrls: [...copies.values()],
-    }
-  } catch (error) {
-    copies.forEach((url) => URL.revokeObjectURL(url))
-
-    throw error
-  }
 }

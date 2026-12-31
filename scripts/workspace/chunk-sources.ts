@@ -6,6 +6,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
     /^lib\/(utils|styles\/merge-classes)$/,
   ],
   'user-state': [
+    /^modules\/assistant\/store\/sessions\/draft-storage$/,
     /^modules\/identity\/store(?:\/|$)/,
     /^modules\/\w+\/(application|adapters)\/changes$/,
     /^modules\/resume\/(application\/(read-events|initialization-handoff)|adapters\/automerge\/initialization|store\/current|library\/application\/recent-cards)$/,
@@ -15,7 +16,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
   'workspace-session': [
     /^modules\/identity\/flows\/components\/auth-session(\/subscription)?$/,
     /^modules\/identity\/adapters\/supabase\/(profile|events)$/,
-    /^lib\/transport\/supabase\/(client|session)$/,
+    /^lib\/transport\/supabase\/(client|session|options)$/,
     /^(app\/integrations\/github-stars|modules\/resume\/adapters\/supabase\/read-owned-row)$/,
   ],
   // 抽屉仅在触摸导航时下载，预取模块不应静态导入它。
@@ -49,6 +50,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
     /^pages\/resume\/components\/resume-card(?:\/(card-actions|variant-details))?$/,
   ],
   'navigation-state': [
+    /^modules\/identity\/application\/auth\/redirect$/,
     /^routes\/(assistant\/navigation|updates\/changelog-release)$/,
     /^(app\/updates\/use-changelog-status|store\/changelog|modules\/identity\/flows\/hooks\/use-current-user)$/,
   ],
@@ -66,6 +68,7 @@ export const workspaceGroups: Record<string, RegExp[]> = {
     /^modules\/resume\/adapters\/indexeddb\/(storage\/database|read-model)$/,
   ],
   'resume-cards': [
+    /^modules\/resume\/(contracts\/variant-draft|domain\/variant\/draft)$/,
     /^modules\/resume\/(creation\/hooks\/use-creation-dialog|adapters\/automerge\/document-loader|contracts\/persisted-fields)$/,
     /^(modules\/optimization\/adapters\/preparation\/storage|lib\/data\/preparation-database)$/,
     /^(routes\/tracker\/job-context-url|utils\/date|components\/ui\/empty)$/,
@@ -81,17 +84,17 @@ export const workspaceGroups: Record<string, RegExp[]> = {
   ],
   'form-fields': [
     /^components\/ui\/(field|label)$/,
-    /^modules\/identity\/(application\/auth\/redirect|flows\/hooks\/use-redirect)$/,
+    /^modules\/identity\/flows\/hooks\/use-redirect$/,
   ],
   'job-context-data': [
     /^app\/job-context\/bar$/,
-    /^modules\/tracker\/((store|application)\/job-context|store\/account-scope|adapters\/process-error|contracts\/errors)$/,
+    /^modules\/tracker\/((store|application)\/job-context|adapters\/process-error|contracts\/errors)$/,
   ],
   'template-definition': [
     /^modules\/template\/domain\/(declarative\/|definition-schema|share)/,
   ],
   'template-source': [
-    /^modules\/template\/adapters\/source(\/resources\/(assets|resource-envelope)|\/transport\/remote|\/catalog\/preview-url)?$/,
+    /^modules\/template\/adapters\/source(\/transport\/remote)?$/,
   ],
   'template-store': [/^modules\/template\/store(?:\/|$)/],
   'resume-schema': [/^modules\/resume\/(contracts\/schema\/|domain\/fields$)/],
@@ -114,11 +117,7 @@ export function workspaceSourceChunk(pathname: string) {
   const file = pathname.replace(/(?:\/index)?\.tsx?$/, '')
 
   if (file === 'components/ui/sidebar/mobile-sidebar/load') return
-  if (
-    file === 'modules/template/store/use-template-name' ||
-    file === 'modules/template/store/images'
-  )
-    return
+  if (file === 'modules/template/store/use-template-name') return
   if (file === 'lib/media/text/blocks') return
 
   return groups.find(([, patterns]) =>

@@ -24,24 +24,18 @@ export {
   getHistoricalMessage,
 } from '@/modules/assistant/adapters/supabase/messages'
 
-export {
-  readContextCheckpoint,
-  saveContextCheckpoint,
-} from '@/modules/assistant/adapters/supabase/context'
-
 export const {
   loadAssistantConversations,
   loadConversationSummary,
   readLatestMessages,
-  readOlderMessages,
+  conversationListQuery,
+  conversationMessagesQuery,
 } = bindConversationHistory({
   getConversation,
   listConversations,
   getConversationWithMessages,
   listMessages,
 })
-
-export { resetConversationReads } from '@/modules/assistant/application/conversation-history'
 
 export { listMessages }
 
@@ -53,7 +47,7 @@ export async function deleteConversation({
     await import('@/modules/experience/adapters/remote/api')
 
   try {
-    await deleteConversationExperienceSources(id, userId)
+    await deleteConversationExperienceSources(id)
   } catch (error) {
     if (await getConversation(userId, id)) throw error
   } finally {

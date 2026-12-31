@@ -25,13 +25,12 @@ export interface TrackerCounts {
   pendingByStage: Partial<Record<ApplicationStatus, number>>
   pending: number
   historicalApplied: number
-  unresolvedSubmissions: number
   responded: number
 }
 
 export type TrackerHistoryCounts = Pick<
   TrackerCounts,
-  'historicalApplied' | 'responded' | 'unresolvedSubmissions' | 'archivedTotal'
+  'historicalApplied' | 'responded' | 'archivedTotal'
 >
 
 export interface TrackerFilters {
@@ -69,7 +68,6 @@ export type JobApplicationProgress = Pick<
   | 'has_submission'
   | 'primary_submission_id'
   | 'material_updated_at'
-  | 'unresolved_submissions'
 >
 
 export type CompanyMember = Pick<

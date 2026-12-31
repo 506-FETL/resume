@@ -14,7 +14,10 @@ import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { definitionQuery } from '@/modules/template/store'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
-import { useTemplateSwitchStore } from '../../template-switch/store'
+import {
+  useTemplateSwitchStore,
+  useTemplateUndo,
+} from '../../template-switch/store'
 import TemplateSwitchDialog from '../template-switch-dialog'
 
 function PaperSample({ color, columns }: { color: string; columns: boolean }) {
@@ -97,7 +100,7 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
     workspaceQueryClient,
   )
 
-  const undo = useTemplateSwitchStore((s) => s.undoRecord)
+  const undo = useTemplateUndo()
   const theme = useResumeConfigStore((s) => s.theme.theme)
   const updateTheme = useResumeConfigStore((s) => s.updateTheme)
 

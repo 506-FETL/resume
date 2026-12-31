@@ -61,7 +61,6 @@ export function CheckModeToggle() {
           trigger={
             <Button
               variant='ghost'
-              data-feature-guide-sort
               aria-label='管理栏目'
               title='管理栏目'
               className='ml-auto shrink-0 gap-1.5 px-2 font-medium text-foreground/80 hover:text-foreground'

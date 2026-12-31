@@ -55,8 +55,62 @@ it('投递超时保留表单，直接重试且不声称已经生成版本', asyn
   fireEvent.submit(container.querySelector('form')!)
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 
+  const firstId = submit.mock.calls[0][1].operationId
+
+  expect(firstId).toEqual(expect.any(String))
+  expect(submit.mock.calls[1][1].operationId).toBe(firstId)
+
   expect(submit).toHaveBeenLastCalledWith(
     { kind: 'current' },
     expect.objectContaining({ purpose: 'application', label: '投递链接' }),
   )
+})
+
+it('回执丢失后改名称、改密码、关闭后重开都不复用旧链接', async () => {
+  const submit = vi.fn().mockRejectedValue(new IncompleteShareCreation())
+
+  const form = (open: boolean) => (
+    <CreateForm
+      formId='share-form'
+      open={open}
+      submitting={false}
+      onSubmittingChange={vi.fn()}
+      resumeId='resume'
+      onCreate={submit}
+    />
+  )
+
+  const { container, rerender } = render(form(true), { wrapper: QueryProvider })
+
+  async function publish() {
+    fireEvent.submit(container.querySelector('form')!)
+    await screen.findByRole('alert')
+  }
+
+  fireEvent.click(screen.getByRole('switch', { name: '需要访问密码' }))
+
+  fireEvent.change(screen.getByLabelText('访问密码'), {
+    target: { value: 'first' },
+  })
+
+  await publish()
+
+  fireEvent.change(screen.getByLabelText('链接名称'), {
+    target: { value: '另一链接' },
+  })
+
+  await publish()
+
+  fireEvent.change(screen.getByLabelText('访问密码'), {
+    target: { value: 'second' },
+  })
+
+  await publish()
+  rerender(form(false))
+  rerender(form(true))
+  await publish()
+
+  expect(
+    new Set(submit.mock.calls.map(([, options]) => options.operationId)).size,
+  ).toBe(4)
 })

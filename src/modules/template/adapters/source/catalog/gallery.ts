@@ -1,4 +1,4 @@
-import type { CatalogQuery, ResourceOptions } from '../types'
+import type { CatalogQuery } from '../types'
 import { z } from 'zod'
 import { templateIdSchema } from '@/modules/template/contracts/identity'
 import {
@@ -7,8 +7,8 @@ import {
   catalogQuerySchema,
   exampleRefSchema,
 } from './catalog-schema'
-import { publicTemplateResources } from '../resources/public-resources'
-import { CATALOG_PAGE_SIZE, catalogQueryKey } from '../types'
+import { publicTemplateTransport as transport } from '../transport/transport'
+import { CATALOG_PAGE_SIZE } from '../types'
 
 const cardRows = z
   .array(
@@ -26,53 +26,40 @@ const cardRows = z
   )
   .max(CATALOG_PAGE_SIZE + 1)
 
-const { loader, transport } = publicTemplateResources
-
 export const galleryCatalogSource = {
-  listTemplatePage(query: CatalogQuery = {}, options: ResourceOptions = {}) {
+  async listTemplatePage(query: CatalogQuery = {}) {
     const { offset, style, layout } = catalogQuerySchema.parse(query)
 
-    return loader.read(
-      `catalog-cards:${catalogQueryKey({ offset, style, layout })}`,
-      () =>
-        transport('official_template_card_summaries', {
-          select:
-            'template_id,current_version,name,description,style,layout,default_example,default_asset,card_asset',
-          order: 'sort_order.asc,template_id.asc',
-          offset: String(offset),
-          limit: String(CATALOG_PAGE_SIZE + 1),
-          ...(style && { style: `eq.${style}` }),
-          ...(layout && { layout: `eq.${layout}` }),
-        }),
-      (input) => {
-        const rows = cardRows.parse(input)
-
-        return {
-          items: rows.slice(0, CATALOG_PAGE_SIZE).map((row) => ({
-            templateId: row.template_id,
-            currentVersion: row.current_version,
-            name: row.name,
-            description: row.description,
-            category: { style: row.style, layout: row.layout },
-            defaultExample: row.default_example,
-            defaultPreview: { asset: row.default_asset },
-            ...(row.card_asset && { cardPreview: { asset: row.card_asset } }),
-          })),
-          nextOffset:
-            rows.length > CATALOG_PAGE_SIZE ? offset + CATALOG_PAGE_SIZE : null,
-        }
-      },
-      'catalog',
-      options.force,
+    const rows = cardRows.parse(
+      await transport('official_template_card_summaries', {
+        select:
+          'template_id,current_version,name,description,style,layout,default_example,default_asset,card_asset',
+        order: 'sort_order.asc,template_id.asc',
+        offset: String(offset),
+        limit: String(CATALOG_PAGE_SIZE + 1),
+        ...(style && { style: `eq.${style}` }),
+        ...(layout && { layout: `eq.${layout}` }),
+      }),
     )
+
+    return {
+      items: rows.slice(0, CATALOG_PAGE_SIZE).map((row) => ({
+        templateId: row.template_id,
+        currentVersion: row.current_version,
+        name: row.name,
+        description: row.description,
+        category: { style: row.style, layout: row.layout },
+        defaultExample: row.default_example,
+        defaultPreview: { asset: row.default_asset },
+        ...(row.card_asset && { cardPreview: { asset: row.card_asset } }),
+      })),
+      nextOffset:
+        rows.length > CATALOG_PAGE_SIZE ? offset + CATALOG_PAGE_SIZE : null,
+    }
   },
-  getCatalogFacets(options?: ResourceOptions) {
-    return loader.read(
-      'facets',
-      () => transport('rpc/official_resume_template_facets'),
-      (input) => catalogFacetsSchema.parse(input),
-      'catalog',
-      options?.force,
+  async getCatalogFacets() {
+    return catalogFacetsSchema.parse(
+      await transport('rpc/official_resume_template_facets'),
     )
   },
 }

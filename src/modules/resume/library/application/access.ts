@@ -40,7 +40,7 @@ interface ReadPorts {
   isOfflineResumeId: (id: string) => boolean
   getOfflineResumeSummaries: (limit?: number) => Promise<ResumeListItem[]>
   getResumeSummaries: (limit?: number) => Promise<ResumeListItem[]>
-  getCurrentUser: () => Promise<unknown>
+  signedIn: () => boolean
   getOfflineResumeById: (
     id: string,
   ) => Promise<
@@ -52,7 +52,7 @@ interface ReadPorts {
 }
 
 export function createLibraryQueries({
-  getCurrentUser,
+  signedIn,
   getResumeSummaries,
   getOfflineResumeById,
   getOfflineResumeSummaries,
@@ -66,9 +66,7 @@ export function createLibraryQueries({
   ): Promise<AccessibleResumeListItem[]> {
     const localPromise = getOfflineResumeSummaries(limit)
 
-    const cloudPromise = getCurrentUser().then((user) =>
-      user ? getResumeSummaries(limit) : [],
-    )
+    const cloudPromise = signedIn() ? getResumeSummaries(limit) : []
 
     const [cloudResumes, localResumes] = await Promise.all([
       cloudPromise,

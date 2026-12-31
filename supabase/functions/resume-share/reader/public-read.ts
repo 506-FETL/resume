@@ -4,7 +4,6 @@ import type { readShareRequest } from '../transport/input.ts'
 import {
   readCurrentRelease,
   sharePolicyFields,
-  ensureShareCommentScope,
   loadReleasedShareSource,
 } from '../transport/repository.ts'
 import type { SharedVersionRow } from './live-source.ts'
@@ -16,7 +15,7 @@ import {
 } from '../../shared/review/resume-comment-auth.ts'
 import { sha256, getClientAddress, verifyPassword } from './password.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
-import { broadcastCommentInvalidation } from '../../shared/review/resume-comment-events.ts'
+import { loadVersionScope } from '../../shared/review/version-scope.ts'
 import {
   redactShareContacts,
   canReadShareComments,
@@ -250,7 +249,7 @@ export async function readPublicShare({
   const commentsVisible = canReadShareComments(data)
 
   const commentScope = commentsVisible
-    ? await ensureShareCommentScope(admin, version)
+    ? await loadVersionScope(admin, data.user_id, version.id)
     : null
 
   const source = notModified
@@ -262,21 +261,6 @@ export async function readPublicShare({
           commentScope,
           resumeId: data.resume_id,
           ownerUserId: data.user_id,
-          onSync: (scopeId, versionId, eventSeq) => {
-            scheduleBackground(
-              broadcastCommentInvalidation({
-                admin,
-                scopeId,
-                versionId,
-                secret:
-                  Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ??
-                  commentTokenSecret,
-                eventSeq,
-                type: 'document_synced',
-              }),
-              'live_share_comment_notification_failed',
-            )
-          },
         })
       : await loadReleasedShareSource(admin, currentRelease, version)
 
@@ -330,7 +314,7 @@ export async function readPublicShare({
     document_revision: version.document_revision,
     allow_comments: commentsVisible && data.allow_comments,
     projection_reference_date:
-      commentScope?.projectionReferenceDate ??
+      commentScope?.projection_reference_date ??
       version.projection_reference_date,
     comment_scope_id: commentScope?.id,
     comment_privacy: commentPrivacy,

@@ -406,9 +406,14 @@ for (const lastRemoved of [false, true]) {
         await expect(pagination).toHaveCount(0)
         await expect(cards).toHaveCount(10)
         await expect(error).toHaveCount(0)
-        expect(reads).toBe(2)
-        // 末页消失时 React Query 会按顺序刷新已读的两页。
-        expect(offsets).toEqual([0, 10, 10, 0, 10])
+
+        // 分页会先消失，等 React Query 依次刷新已读的两页再核对请求。
+        await expect
+          .poll(() => ({ reads, offsets }))
+          .toEqual({
+            reads: 2,
+            offsets: [0, 10, 10, 0, 10],
+          })
 
         return
       }

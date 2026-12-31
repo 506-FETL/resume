@@ -8,7 +8,7 @@ export const initialSession = createInitialJobDescriptionToolSession()
 
 interface JobDescriptionStore {
   sessions: Record<string, JobDescriptionToolSession>
-  load: (key: string, legacyKey?: string) => void
+  load: (key: string) => void
   update: (
     key: string,
     changes: Partial<JobDescriptionToolSession>,
@@ -16,19 +16,11 @@ interface JobDescriptionStore {
   ) => void
 }
 
-function readSession(
-  key: string,
-  legacyKey?: string,
-): JobDescriptionToolSession {
+function readSession(key: string): JobDescriptionToolSession {
   try {
     const stored = localStorage.getItem(`${storageKey}:${key}`)
 
-    const raw = stored
-      ? JSON.parse(stored)
-      : legacyKey
-        ? JSON.parse(localStorage.getItem(storageKey) ?? 'null')?.state
-            ?.sessions?.[legacyKey]
-        : null
+    const raw = stored && JSON.parse(stored)
 
     if (!raw || typeof raw !== 'object') return initialSession
 
@@ -54,12 +46,10 @@ function readSession(
 const useJobDescriptionToolStore = create<JobDescriptionStore>()(
   (set, get) => ({
     sessions: {},
-    load: (key, legacyKey) => {
-      const existing = get().sessions[key]
+    load: (key) => {
+      if (get().sessions[key]) return
 
-      if (existing && (existing !== initialSession || !legacyKey)) return
-
-      const session = readSession(key, legacyKey)
+      const session = readSession(key)
 
       set((state) => ({ sessions: { ...state.sessions, [key]: session } }))
     },

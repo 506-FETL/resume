@@ -2,6 +2,7 @@ import { expect, test } from '../../../support/playwright/test'
 import {
   confirmChange,
   openAssistant,
+  signOutFromAssistant,
   waitForAssistant,
 } from '../../fixtures/assistant/actions'
 import { signIn, ownerId } from '../../../support/playwright/auth'
@@ -99,12 +100,12 @@ test('等待确认时退出账户不接受原提案', async ({ page }) => {
   const accept = page.getByRole('button', { name: '确认应用' })
 
   await expect(accept).toBeVisible()
-  await page.evaluate(() => window.assistant.signOut())
+  await signOutFromAssistant(page)
   await expect(accept).toBeHidden()
 
-  expect(await page.evaluate(() => window.assistant.result())).toMatchObject({
-    cancelled: true,
-  })
+  await page.goto('/tests/browser/fixtures/assistant/assistant.html')
+  await waitForAssistant(page)
+  await expect(accept).toHaveCount(0)
 
   expect(await page.evaluate((id) => window.assistant.read(id), id)).toBe(
     '原文',

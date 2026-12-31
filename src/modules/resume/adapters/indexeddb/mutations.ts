@@ -1,8 +1,3 @@
-import {
-  resumeDeletionTarget,
-  type ResumeDeletionReceipt,
-  type ResumeDeletionTarget,
-} from '../../contracts/deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
 import { offlineResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
@@ -144,59 +139,59 @@ export async function updateOfflineResumeMeta(
   return { display_name, description, updated_at }
 }
 
-export async function deleteOfflineResumes(
-  targets: ResumeDeletionTarget[],
-  {
-    available,
-    transfer,
-  }: { available?: (id: string) => boolean; transfer?: boolean } = {},
-) {
+// 同步期间若用户又编辑了原稿，保留新内容。未同步的子稿还需通过父稿编号查找云端映射。
+export async function removeTransferredResume(source: OfflineResumeRecord) {
   const db = await getDB()
   const tx = db.transaction('resumes', 'readwrite')
+  const row = await tx.store.get(source.resume_id)
 
-  const receipts = await Promise.all(
-    targets.map(async ({ id, revision }): Promise<ResumeDeletionReceipt> => {
-      const row = await tx.store.get(id)
+  if (!row || row.updated_at !== source.updated_at)
+    throw new Error('本地简历有新修改或不可用，请先核对云端副本')
 
-      if (!row || !revision || (available && !available(id)))
-        return { id, status: 'unavailable' }
-      if (resumeDeletionTarget(row).revision !== revision)
-        return { id, status: 'changed' }
+  await tx.store.delete(row.resume_id)
+  await tx.done
+  notifyResumeReadChanged(row.resume_id)
+}
 
-      return { id, status: 'removed', backup: row }
-    }),
-  )
+type DeletedResume = OfflineResumeRecord & { detachedChildren?: string[] }
 
-  const removed = receipts.filter((item) => item.status === 'removed')
+export async function deleteOfflineResumes(ids: string[]) {
+  const db = await getDB()
+  const tx = db.transaction('resumes', 'readwrite')
+  const backups: DeletedResume[] = []
 
-  await Promise.all(removed.map(({ id }) => tx.store.delete(id)))
+  for (const id of ids) {
+    const row = await tx.store.get(id)
 
-  // 同步后的子稿还要沿用云端父稿编号。只有主动删除才解除关联。
-  if (!transfer) {
-    const index = tx.store.index('parent_resume_id')
+    if (!row) continue
 
-    for (const { id, backup } of removed) {
-      const children = await index.getAll(id)
+    backups.push(row)
+    await tx.store.delete(id)
+  }
 
-      if (backup)
-        backup.detachedChildren = children.map((child) => child.resume_id)
+  // 整批删除后再解除未选中子稿的关联，撤销时可以按原关系恢复。
+  const index = tx.store.index('parent_resume_id')
 
-      for (const child of children)
-        await tx.store.put({ ...child, parent_resume_id: null })
-    }
+  for (const backup of backups) {
+    const children = await index.getAll(backup.resume_id)
+
+    backup.detachedChildren = children.map((child) => child.resume_id)
+
+    for (const child of children)
+      await tx.store.put({ ...child, parent_resume_id: null })
   }
 
   await tx.done
 
-  for (const { id } of removed) notifyResumeReadChanged(id)
+  for (const backup of backups) notifyResumeReadChanged(backup.resume_id)
 
-  return receipts
+  return backups
 }
 
 export async function undoOfflineDeletion({
   detachedChildren = [],
   ...record
-}: NonNullable<ResumeDeletionReceipt['backup']>) {
+}: DeletedResume) {
   const db = await getDB()
   const tx = db.transaction('resumes', 'readwrite')
 

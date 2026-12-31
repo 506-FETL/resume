@@ -1,3 +1,4 @@
+import { useConversationList } from '../../hooks/conversation/conversation-reads'
 import { useShallow } from 'zustand/react/shallow'
 import { MessageSquare, Search } from 'lucide-react'
 import { useEffect } from 'react'
@@ -28,21 +29,18 @@ export default function ConversationSearch() {
 }
 
 function SearchDialog() {
-  const {
-    searchOpen,
-    setSearchOpen,
-    conversations,
-    loadingConversations,
-    conversationListError,
-  } = useAssistantStore(
+  const { searchOpen, setSearchOpen } = useAssistantStore(
     useShallow((state) => ({
       searchOpen: state.searchOpen,
       setSearchOpen: state.setSearchOpen,
-      conversations: state.conversations,
-      loadingConversations: state.loadingConversations || state.initializing,
-      conversationListError: state.conversationListError,
     })),
   )
+
+  const {
+    data: conversations = [],
+    isFetching: loadingConversations,
+    isError: conversationListError,
+  } = useConversationList()
 
   const { openConversation } = useAssistantNavigation()
 

@@ -7,7 +7,6 @@ import type {
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
 import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { sourceKey } from '@/modules/experience/store/pages'
 import { restoreFileVersions } from './follow-up-sources'
 
@@ -34,8 +33,7 @@ export function sourceScopeQuery({
   ownerId,
   conversationId,
 }: SourceScopeTarget) {
-  const { revision } = useExperienceSourcesStore.getState()
-  const root = [...sourceKey(ownerId), 'assistant', revision]
+  const root = [...sourceKey(ownerId), 'assistant']
 
   const library = queryOptions({
     queryKey: [...root, 'library'],

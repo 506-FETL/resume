@@ -1,4 +1,3 @@
-import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import type { StoreApi } from 'zustand'
 import type { ResumeListState } from '../types'
 import { removeLibraryRows, offlineOptionsQuery } from '../library/queries'
@@ -11,9 +10,7 @@ export interface ResumeChangesSlice {
   _localDeletingIds: Set<string>
   removedLocalIds: ReadonlySet<string>
   removeSyncedResumes: (successIds: string[], missingIds?: string[]) => void
-  deleteResumes: (
-    targets: ResumeDeletionTarget[],
-  ) => ReturnType<typeof deleteResumes>
+  deleteResumes: (targets: string[]) => ReturnType<typeof deleteResumes>
 }
 
 export function createResumeChangesSlice(

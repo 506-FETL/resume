@@ -8,7 +8,7 @@ import {
   DrawerDescription,
   DrawerTitle,
 } from '@/components/ui/drawer'
-import { useResumeCommentStore } from '../../context'
+import { useResumeCommentStore } from '../../comment-context'
 import { useCommentMobileLayout } from '../../hooks/use-comment-mobile-layout'
 
 const PanelBody = createDeferredComponent(

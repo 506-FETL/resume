@@ -15,20 +15,6 @@ export function deriveShareStatus(
   return share.is_active ? 'active' : 'inactive'
 }
 
-export function findShareById(
-  pageShares: ResumeShareRecord[],
-  dialogShares: ResumeShareRecord[],
-  shareId: string | null,
-) {
-  if (!shareId) return null
-
-  return (
-    pageShares.find((share) => share.id === shareId) ??
-    dialogShares.find((share) => share.id === shareId) ??
-    null
-  )
-}
-
 export function matchesManagementPage(
   filter: {
     resumeFilters: readonly string[]

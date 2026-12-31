@@ -156,11 +156,13 @@ test('等待额度时扫过刻度，读到数据后填到真实余量', async ({
   await expect(skeleton).toBeVisible()
   await expect(menu.getByRole('progressbar')).toHaveCount(0)
 
-  expect(
-    await skeleton.evaluate(
-      (node) => getComputedStyle(node, '::after').animationName,
-    ),
-  ).toBe('quota-sweep')
+  await expect
+    .poll(() =>
+      skeleton.evaluate(
+        (node) => getComputedStyle(node, '::after').animationName,
+      ),
+    )
+    .toBe('quota-sweep')
 
   await page.evaluate(() => {
     document.addEventListener('transitionrun', (event) => {

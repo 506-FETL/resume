@@ -14,24 +14,24 @@
 
 ## 2. 代码边界
 
-| 职责                 | 位置                                                                          | 维护原则                                    |
-| -------------------- | ----------------------------------------------------------------------------- | ------------------------------------------- |
-| 协议公开入口         | `src/modules/template/domain/definition-schema.ts`                            | 严格解析并输出统一错误                      |
-| 节点、样式与语义校验 | `src/modules/template/domain/declarative/`                                    | 白名单、绑定作用域、结构预算、样式解析      |
-| 模板定义             | Supabase `official_resume_template_versions`                                  | 按精确版本读取，不在前端保存定义副本        |
-| 目录元数据           | Supabase `official_resume_template_catalog`                                   | schema、契约、分类、示例与静态预览精确引用  |
-| 示例内容             | Supabase `official_resume_example_versions`                                   | 版本独立，使用现有正文 schema 与虚构信息    |
-| 图片资源             | Supabase `official_resume_assets`                                             | 内容哈希、真实类型、尺寸和体积必须一致      |
-| 数据源与缓存         | `src/modules/template/adapters/source/`                                       | 官方精确版本读取、完整性校验和有界缓存      |
-| 内容映射             | `src/modules/template/application/content/`                                   | 业务模块转为内容类型，保留字段身份          |
-| 通用解释器           | `src/modules/template/ui/runtime/`                                            | 只按节点类型分派，不按模板身份分派          |
-| 公共字段             | `src/modules/template/ui/fields/`                                             | 复用评论投影、富文本净化与安全链接          |
-| 测量与打印           | `src/modules/template/ui/pagination/`                                         | 四边页边距、统一布局签名与资源门禁          |
-| 加载状态             | `src/modules/template/store/`                                                 | 目录、定义和示例独立加载，活动资源保留      |
-| 绑定与分享           | `src/modules/template/domain/binding.ts`、`share.ts`                          | 精确引用校验；冻结新定义与精确素材清单      |
-| 创建操作             | `src/modules/resume/creation/template/`、`src/modules/resume/creation/store/` | 一次准备、完整插入、同一操作重试            |
-| 模板页面             | `src/pages/template/`                                                         | 页面 store 保存预览目标、筛选和示例选择     |
-| 发布与验证           | 受控云端维护通道及真实应用入口                                                | 临时生成目录已清理；新增验证仍放在 tests 下 |
+| 职责             | 位置                                                                          | 维护原则                                         |
+| ---------------- | ----------------------------------------------------------------------------- | ------------------------------------------------ |
+| 协议公开入口     | `src/modules/template/domain/definition-schema.ts`                            | 核对协议、精确版本和渲染能力                     |
+| 节点、样式与绑定 | `src/modules/template/domain/declarative/`                                    | 按字段作用域取值并解析样式                       |
+| 模板定义         | Supabase `official_resume_template_versions`                                  | 按精确版本读取，不在前端保存定义副本             |
+| 目录元数据       | Supabase `official_resume_template_catalog`                                   | schema、契约、分类、示例与静态预览精确引用       |
+| 示例内容         | Supabase `official_resume_example_versions`                                   | 版本独立，使用现有正文 schema 与虚构信息         |
+| 图片资源         | Supabase `official_resume_assets` 和 Storage 公开桶                           | 数据库保存发布原件。浏览器按内容哈希读取公开副本 |
+| 数据源           | `src/modules/template/adapters/source/`                                       | 按 ID、版本或目录筛选条件读取公开资源            |
+| 内容映射         | `src/modules/template/application/content/`                                   | 业务模块转为内容类型，保留字段身份               |
+| 通用解释器       | `src/modules/template/ui/runtime/`                                            | 只按节点类型分派，不按模板身份分派               |
+| 公共字段         | `src/modules/template/ui/fields/`                                             | 复用评论投影、富文本净化与安全链接               |
+| 测量与打印       | `src/modules/template/ui/pagination/`                                         | 四边页边距、统一布局签名与资源门禁               |
+| 加载状态         | `src/modules/template/store/`                                                 | TanStack Query 分别缓存目录、定义和示例          |
+| 绑定与分享       | `src/modules/template/domain/binding.ts`、`share.ts`                          | 精确引用校验；冻结新定义与精确素材清单           |
+| 创建操作         | `src/modules/resume/creation/template/`、`src/modules/resume/creation/store/` | 一次准备、完整插入、同一操作重试                 |
+| 模板页面         | `src/pages/template/`                                                         | 页面 store 保存预览目标、筛选和示例选择          |
+| 发布与验证       | 受控云端维护通道及真实应用入口                                                | 临时生成目录已清理；新增验证仍放在 tests 下      |
 
 模板定义、用户正文、目录和示例各自独立。教育、工作、实习等业务模块共用 `experience` 内容类型；解释器使用模板中的该类配方，不重复实现领域映射。增加经历只增加业务数据，不生成另一份设计。
 
@@ -41,16 +41,16 @@
 
 2026-10-24 的职责拆分保持现有协议和模板输出。新增公共语义时，应修改对应策略入口：
 
-| 变化         | 维护位置                                                       | 约束                                                                                        |
-| ------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 新增绑定     | `declarative/binding-registry.ts`                              | 同时声明读取函数和合法作用域，解析器与校验器共享；字段、列表和富文本分别限定返回类型        |
-| 新增节点约束 | `declarative/node-validation.ts`                               | 通用规则先执行，专用规则按判别联合分派；`repeat` 返回子作用域，由外层统一递归               |
-| 调整结构预算 | `declarative/validation-context.ts`、`declarative/validate.ts` | 常量与错误集中定义，遍历维护全局数量、深度和区域命名域；原 `validate.ts` 导出仍可使用       |
-| 新增样式属性 | `declarative/style-properties.ts`                              | 类型要求完整覆盖 `TemplateStyle`；显式选择数值单位、下界、颜色或专用转换，并同步严格 schema |
-| 新增内容类型 | `content/adapt-sections.ts`                                    | 业务映射保留字段身份；经历采用命名字段配置，空内容清理按 `ContentBlock.kind` 分派           |
-| 修改资源查询 | `source/remote.ts`                                             | 负责接口参数与精确资源解析；`resource-loader.ts` 独立管理缓存、请求合并、写入顺序和引用释放 |
+| 变化         | 维护位置                                         | 约束                                                         |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------ |
+| 新增绑定     | `domain/declarative/binding/binding-registry.ts` | 字段、列表和富文本各自声明读取函数和返回类型                 |
+| 新增节点     | `ui/runtime/declarative-renderer/`               | 在渲染器中处理节点，通过真实样例测试投影、布局和打印         |
+| 新增渲染能力 | `domain/definition-schema.ts`                    | 实现并测试新能力后，再更新支持的能力清单                     |
+| 新增样式属性 | `domain/declarative/styles/style-properties.ts`  | 为 `TemplateStyle` 指定数值单位、下界、颜色或专用转换        |
+| 新增内容类型 | `application/content/adapt-sections.ts`          | 业务映射保留字段身份，根据内容类型清理空值                   |
+| 修改资源查询 | `adapters/source/transport/remote.ts`            | 校验返回的数据和精确引用。请求复用和缓存时间由 `store/` 管理 |
 
-这些注册表是前端受控实现，不是远程可执行插件。安全校验、空值检查和预算限制继续使用清晰的条件分支；不以消除所有 `if` 或 `switch` 为目标。公共渲染器、分页与打印仍走原入口。
+模板只能引用前端实现的节点、绑定和样式。公共渲染器、分页和打印沿用原有入口。
 
 ## 3. 声明式定义如何工作
 
@@ -69,13 +69,13 @@
 
 可见模块先按简历顺序过滤隐藏、空内容和已由页头消费的模块，再计算相邻间距。默认模板不保留旧空槽。测量、展示与打印统一使用 `resolveTemplatePage` 计算 A4 和各区域几何。背景绝对定位，不占正文尺寸。每个区域分别记录内容高度与断点；打印前验证每一页的实际裁切矩形、内容位移和 overflow，随后严格比较布局签名。不得放宽签名容忍实际布局变化。
 
-定义预算为 256 KiB、512 个结构节点和 16 层深度；展开还有 30000 的渲染预算。超出时明确失败，不截断或缩小正文。具体预算与受支持能力以 `declarative/validate.ts` 为准。
+浏览器只接受官方发布的模板，读取时检查协议版本、渲染契约、支持的能力和精确引用。准备新定义时，用真实示例验证布局、绑定和图形路径。不要依赖浏览器重新编译整棵模板或为展开的节点计数。
 
 ## 4. 后续新增模板
 
 ### 4.1 只需发布资源的设计
 
-1. 从云端读取所需定义，准备具有新 ID 或新版本的 JSON，编写结构配方、样式、token 和素材清单，使用严格 parser 验证。发布输入不要求保存在前端仓库，不能增加模板 ID 分支或专属组件注册。
+1. 从云端读取所需定义，准备具有新 ID 或新版本的 JSON，编写结构配方、样式、token 和素材清单。用真实解释器验证效果，避免为单个模板添加前端分支。
 2. 选择云端已有示例的精确版本，或准备具有新 ID / 版本的独立示例。现有 `graduate@2` 与 `frontend@2` 可继续复用；模板升级不要求示例升级。
 3. 用真实解释器生成每个候选示例的首页静态图，记录模板 ID/版本、示例 ID/版本、完整外观、参考日期及素材引用。缺图只能显示占位，不能使用另一示例的图。
 4. 准备新的目录元数据，按第 8.3 节校验并通过受控维护通道发布资源，最后切换云端目录。
@@ -123,8 +123,8 @@
 - 正文继续使用既有 Zustand / Automerge / 富文本同步链路。只读映射不写回正文，不因切换预览重新创建协作文档。
 - 创建示例时生成新条目 ID；重试复用准备好的快照。读取、上传、历史恢复、派生和分享不得重新分配身份。
 - 历史预览、历史 PDF 与历史分享使用固定快照的外观和评论参考日期；当前分享读取云端已保存配置的外观与当前工作版本的评论参考日期，不能读取访问者编辑器的全局外观。
-- 分享只接受 schema3 信封，校验完整定义、精确版本和素材清单。历史分享使用发布时冻结的信封；当前分享根据云端配置的精确模板绑定解析已发布定义，无需重新发布。没有 definition 或清单不符即失败；没有旧信封回退。公开正文继续删除隐藏内容和数据库内部元数据。
-- 当前分享在可见时每 5 秒条件刷新，隐藏时暂停；相同内容版本复用现有预览。保存历史版本产生新工作版本时，current 链接自动跟随，history 链接保持固定。发布、换版、历史删除统一按 config → version → share 加锁；迟到的 current 发布不能重新绑定旧版本。
+- 历史分享按冻结的模板 ID 和版本读取官方定义。当前分享使用云端配置的精确绑定。两者都由 Edge 读取已发布版本，忽略客户端附带的定义正文。浏览器核对协议 3 的版本和素材清单。公开正文继续删除隐藏内容和数据库内部元数据。
+- 返回可见页面时，当前公开分享和支持评论的分享按需刷新，两次刷新至少间隔 30 秒。相同内容版本复用已有预览。保存历史版本后，current 链接跟随工作版本，history 链接保持固定。
 - PDF 必须等待模板、字体、必要图片解码、分页及打印副本布局签名一致。更新正文、定义或外观后，旧 ready 状态立即失效；失败时禁止错误导出。
 - 纸张装饰使用不占正文尺寸的内描边，公共打印规则统一设置 `print-color-adjust: exact` 和 `-webkit-print-color-adjust: exact`。
 - Word 仍为简化 HTML `.doc`，从受控样式生成，去除纯装饰 SVG/轨道并保留文本顺序、基本样式和章节配色；不能标为 DOCX。
@@ -148,9 +148,9 @@
 
 - `official_resume_template_catalog` 保存可变目录，精确引用已发布模板与示例。metadata 包含 schema3、`declarative-page@1`、分类、默认示例、候选示例及静态预览引用。
 - `official_resume_template_versions`、`official_resume_example_versions` 保存确定的 JSON 文本及 SHA-256。发布后由数据库触发器禁止更新和删除，下架目录不删除精确版本。
-- 首批图片使用 `official_resume_assets` 表，按 `content_hash` 寻址。字段为 `content_hash`、`mime_type`、`byte_size`、`width`、`height`、`content_base64`、`published_at`；只接受 PNG/WebP/JPEG 小图，每份不超过 512 KiB，宽高不超过 4096。数据库核对真实字节哈希，发布器核对图片头与清单，浏览器核对哈希及解码尺寸。
-- 静态预览使用公开 Storage 桶 `resume-template-previews` 的 CDN 副本，对象名是原图 SHA-256，字节、MIME 和尺寸保持一致，缓存一年。URL 仅由 Source 中的可信项目地址与已校验哈希生成，协议不加入任意 URL。完整渲染、打印和分享冻结仍通过原素材表核对哈希及解码尺寸。
-- `scripts/sync-template-previews.mjs` 只复制已发布图片；anon/authenticated 对预览桶及其对象的写入受 RESTRICTIVE 策略限制。目录的独立 CDN 门禁检查预览对象存在及元数据匹配，不替换原有精确资源校验。
+- `official_resume_assets` 保存按 SHA-256 寻址的原件。仅接受 PNG、WebP 和 JPEG，每张不超过 512 KiB，宽高不超过 4096。数据库核对字节哈希，发布前须确认实际格式和尺寸。
+- 目录预览、正文装饰、历史预览、分享与打印都从公开桶 `resume-template-previews` 加载图片。对象名为原图 SHA-256，URL 只使用项目地址与哈希。浏览器解码必需图片后才能开始分页，可选素材缺失时跳过该图。
+- `anon` 和 `authenticated` 无法写入预览桶。目录发布时还会检查预览对象和元数据。
 - 以上表启用 RLS，anon/authenticated 只读上架目录或已发布资源。草稿不可公开读取，已发布资源不可变；浏览器只使用公开配置，不持有维护写入凭据。旧私有模板表不作为官方源。
 
 模板目录和完整资源共用公开请求、缓存与在途去重。目录从卡片视图读取，详情、创建和分享冻结读取完整资源；已发布资源以云端记录为准，线上目录不依赖本地索引。
@@ -176,39 +176,26 @@ node --env-file=.env.local scripts/templates/sync-template-card-previews.mjs --p
 
 卡片及示例候选在鼠标/触笔悬停或键盘聚焦满 200ms 后，仅预取定义与示例。离开、失焦、取消手势、目标改变和卸载清理未触发任务；鼠标/触笔主按钮按下立即预取，触屏由点击后的真实预览加载，不因滑动触发预取。完整素材由打开后的真实预览按需加载，不因短暂划过下载。
 
-Source 合并相同 key 的在途请求，网络并发最多 4，单请求超时 10 秒。强制重试与 Zustand 加载状态使用代次隔离，旧响应不能覆盖新状态或缓存。必要资源用活动引用保留；卡片和渲染实例释放后回收 URL 与引用。
+精确版本的定义与示例使用浏览器 HTTP 缓存和 TanStack Query 的 `staleTime: Infinity`。目录、分类和名称可变，缓存 5 分钟。读取默认模板时直接查询 `template_id = default`。单次公开资源请求超时为 10 秒。
 
-模板资源按项目存入 `resume-public-templates-v3:<项目 URL>`。IndexedDB 第 3 版保留 `resources` 表和保存时间索引，移除用量表。磁盘保留最近写入的 128 条原始资源，内存保留最近使用的 128 条已校验结果。网络和磁盘首次读取时校验正文与素材，重复命中内存直接复用，调用方应按只读数据处理。缓存按条数淘汰，实际占用随素材大小变化。
+目录预览与正文图片复用内容寻址的公开 URL。浏览器管理 HTTP 缓存，应用不再将 Base64 图片写入 IndexedDB 或维护 Blob 地址。简历列表保留最近使用的 20 份纸页，正在展示和生成的纸页延后淘汰。预览缓存键包含账户、简历、修订、模板版本与参考日期。
 
-静态缩略图由浏览器 HTTP 缓存管理。图片 Store 对完整素材保留 64 张、64 MiB 的限制，正在使用的地址等释放后再回收。目录保留最近 16 组筛选结果，过期或主动刷新时重新获取。简历列表的纸页预览按最近使用顺序保留 40 份，展示中或生成中的预览等使用结束后再淘汰。
-
-精确版本不按时间失效；目录和分类缓存 5 分钟，过期访问会重取，网络失败可使用保存时间不超过 24 小时的旧目录。损坏记录删除并重取；哈希、schema、能力、精确引用、资源预算或图片解码失败均有明确错误，不写入成功缓存。离线暖缓存可以复用已验证精确资源，冷缓存明确报错并提供重试；不得回退默认模板或重新播种正文。目录刷新不改变已打开简历的绑定。
+离线时可复用仍在内存或浏览器 HTTP 缓存里的精确资源。首次打开、浏览器已清理缓存或资源无法解码时，显示失败原因并允许重试。不要替换默认模板或重新写入示例正文。目录刷新不会改变已打开简历的绑定。
 
 “我的简历”卡片标签从每份简历的实际绑定取模板 ID，在线列表读取 `template_binding`，离线列表读取快照内 `templateBinding`。名称通过 Source 的轻量投影查询读取，共用名称缓存与页面 store，不读取全部目录、定义或素材；名称加载不阻塞简历列表。查询失败显示 ID 并支持重试，目录下架后也保留 ID，不错误显示默认模板。
 
 ### 8.3 发布与迁移操作
 
-> 本节保留原有发布流程供核对。当前仓库没有下文的 `publish-template-release.mjs` 和 `sync-template-previews.mjs`。现存的 [卡片小图脚本](../scripts/templates/sync-template-card-previews.mjs) 只处理卡片预览，不能用于发布模板。
+[模板素材升级脚本](../scripts/templates/sync-template-assets.mjs)由正式数据库升级步骤和自托管初始化调用。已有自托管站点可[单独核对装饰图](self-hosting.md#1-链接项目并应用迁移)，无需初始化目录。它从已发布的协议 3 定义中找出装饰图，包含已下架版本。只上传缺失对象，上传前核对原件长度和哈希。每次运行都会匿名回读全部装饰图，核对 MIME 和字节。失败时先检查源数据、存储权限和公开地址，再重试升级。无需重发目录或复制用户数据。
 
-历史本地模板资源副本、`build-qm-templates.ts`、`build-template-seed.ts`、`build-template-release.ts` 和一次性验收工具已按用户要求清理。当前没有模板发布后台。2026-11-12 新增受控维护工具 `scripts/publish-template-release.mjs`；它接收临时发布清单，不在前端保存模板库，也不恢复上述旧命令。
-
-发布清单包含当前链接的 `projectRef`、`templates`（每项为完整 `definition`、`metadata`、`sortOrder`）和 `assets`（相对清单的图片 `path` 及完整 `ref`）。维护输入和验收产物放在 `tests/<本期任务>/`，验收后清理；版本化定义和素材以云端记录为准。
-
-```sh
-# 默认仅校验本地资源，不写云端。
-node scripts/publish-template-release.mjs tests/<本期任务>/release.json
-# 完成真实页面和 PDF 验收后，发布已经核验的清单。
-node scripts/publish-template-release.mjs tests/<本期任务>/release.json --publish
-```
-
-工具调用实际严格解析器，校验精确版本、预览外观、哈希、PNG 完整解码与尺寸，并在上传前检查远端 ID 冲突和示例参考日期。预览上传与匿名回读每组最多四路并行；该组全部核验成功后，合并为一条素材 INSERT 并等待完成。数据库命令保持串行，避免 CLI 同时刷新共用临时登录角色造成认证失败。全部素材就绪后，在一个事务内插入新版本和目录。仅支持无额外素材依赖的新模板，拒绝覆盖既有 ID；已有模板换版、独立示例发布仍须另行准备对应维护流程。凭据沿用已登录 Supabase CLI，不进入发布清单或前端。
+当前仓库没有模板发布后台。[卡片小图脚本](../scripts/templates/sync-template-card-previews.mjs) 只处理卡片预览。新增或升级模板须使用获授权的维护通道。
 
 维护发布必须遵守以下约束：
 
 1. 从云端读取现有精确版本；设计修改新增版本，禁止覆盖已发布定义、示例及素材。
 2. 校验协议、字段绑定、示例引用及完整预览集合。每个候选示例必须恰有一份预览；核对图片真实类型、尺寸、字节数与 SHA-256。
 3. 先在隔离环境验证。素材按哈希寻址，可分批上传；最终事务重新检查全部素材，原子发布示例、模板及目录，任何缺失或内容冲突必须回滚。
-   已发布的预览素材须先运行 `node scripts/sync-template-previews.mjs --hash <SHA-256>` 同步到 CDN，再切换目录。工具校验真实字节、图片头与权威记录；既存对象必须一致，禁止覆盖。无参数同步当前所有上架目录的候选预览，`--check-only` 只读验证。维护密钥从环境变量或已登录 Supabase CLI 内存读取，不输出或落盘。门禁阻止引用缺失或元数据不符对象的新上架/换版；不删除或重写原始发布资源。
+   切换目录前，确认预览和装饰图都已按 SHA-256 存入公开桶，并通过公开地址核对实际字节、格式和尺寸。
 4. 涉及 schema 时用 `supabase migration new <name>` 创建迁移，通过具备维护权限的通道部署，并核对迁移账本与原始文件。维护凭据不得写入前端、文档或发布输入。
 5. 发布后从公开 API 核对目录、精确资源、哈希、草稿隔离与只读权限，再通过真实应用预览、创建及 PDF 导出验证。
 

@@ -21,7 +21,6 @@ export type PreparedFreeze = Omit<
 
 export interface CreationContext {
   ownerId: string
-  pendingCreations: Map<string, string>
   invalidateVersions(): void
 }
 
@@ -37,7 +36,6 @@ interface CreateReleasePorts {
     input: CreateShareReleaseSource,
   ): Promise<ResolvedResumeShareRelease>
   issueToken(): string
-  issueOperationId(): string
   insert(
     resumeId: string,
     release: ResolvedResumeShareRelease | PreparedFreeze,
@@ -100,25 +98,12 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
     )
       throw new Error('分享版本已变化，请重新选择')
 
-    // 只有结果未知的请求需要重用操作号。重试时以服务端返回的原链接和设置为准。
-    const target =
-      selection.kind === 'history'
-        ? selection.versionId
-        : freeze
-          ? 'freeze'
-          : 'current'
-
-    const key = `${resumeId}:${options.jobId ?? ''}:${target}`
-    const { pendingCreations } = context
-    const operationId = pendingCreations.get(key) ?? ports.issueOperationId()
-    const token = ports.issueToken()
-
     try {
       const record = await ports.insert(resumeId, release, {
         ...settings,
-        token,
+        token: ports.issueToken(),
         ownerId,
-        operationId,
+        operationId: options.operationId ?? crypto.randomUUID(),
         jobId: options.jobId,
       })
 
@@ -129,15 +114,11 @@ export function bindReleaseCreation(ports: CreateReleasePorts) {
       )
         throw new Error('未确认分享链接和访问保护')
 
-      pendingCreations.delete(key)
-
       if (freeze) context.invalidateVersions()
 
       return record
     } catch (error) {
       if (error instanceof ShareInsertRejected) throw error
-
-      pendingCreations.set(key, operationId)
 
       throw new IncompleteShareCreation(error)
     }

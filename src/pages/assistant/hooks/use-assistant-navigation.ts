@@ -2,7 +2,12 @@ import type { AssistantRouteState, OpenConversationOptions } from '../types'
 import { useCallback, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import useUserStore from '@/modules/identity/store'
+import { accountIdentity } from '@/modules/identity/store/account'
+import {
+  getConversations,
+  getThread,
+  removeConversationLocal,
+} from '@/modules/assistant/application/conversation-history'
 import { useSidebar } from '@/components/ui/sidebar'
 import {
   forgetAssistantReturnPath,
@@ -12,8 +17,6 @@ import type { ConversationRemovalIntent } from '@/modules/assistant/contracts/hi
 import {
   deleteConversation,
   getHistoricalMessage,
-  readOlderMessages,
-  loadConversationSummary,
 } from '@/modules/assistant/application/conversations-service'
 import { CONVERSATION_BOTTOM_TARGET } from '../const'
 import { loadAssistantMessages } from './conversation/conversation-reads'
@@ -21,11 +24,21 @@ import { getErrorMessage } from '@/utils/error'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import useAssistantStore, {
   cancelActiveAssistantRun,
-} from '@/modules/assistant/store'
-import {
   clearLastConversationId,
   writeLastConversationId,
 } from '@/modules/assistant/store'
+
+function leaveConversation() {
+  cancelActiveAssistantRun()
+
+  const state = useAssistantStore.getState()
+  const last = getThread(state.activeConversationId).messages.at(-1)
+
+  // 导航后原请求不再替换临时气泡，空白会话还会复用同一份消息列表。
+  if (last?.id.startsWith('local-')) state.removeMessage(last.id)
+
+  useAssistantStore.setState({ abortController: null, runPhase: 'idle' })
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -73,61 +86,39 @@ export function useAssistantNavigation(bindShortcuts = false) {
       options: OpenConversationOptions = {},
     ): Promise<boolean> => {
       const state = useAssistantStore.getState()
-      const owner = useUserStore.getState().currentUser?.id
-
-      const hasPositionTarget = Object.prototype.hasOwnProperty.call(
-        options,
-        'targetMessageId',
-      )
+      const owner = accountIdentity.getState().userId
 
       if (!owner) return false
-      if (state.activeConversationId === id && !hasPositionTarget) {
-        if (state.pendingConversationId && state.pendingConversationId !== id)
-          useAssistantStore.setState({
-            pendingConversationId: null,
-            loadingMessages: false,
-          })
+      if (
+        state.activeConversationId === id &&
+        !('targetMessageId' in options)
+      ) {
+        useAssistantStore.setState({ pendingConversationId: null })
+
         if (options.closeOverlays !== false) closeOverlays()
 
         return true
       }
 
-      cancelActiveAssistantRun()
+      leaveConversation()
 
       useAssistantStore.setState({
-        streaming: false,
-        initializing: false,
         bootstrapError: null,
-        streamingParts: [],
-        composerSkillIds: [],
-        abortController: null,
-        runPhase: 'idle',
         pendingConversationId: id,
-        loadingOlder: false,
-        olderMessagesError: false,
-        conversationViewVersion: state.conversationViewVersion + 1,
-        loadingMessages: true,
       })
 
+      const ownView = () =>
+        useAssistantStore.getState().pendingConversationId === id
+
       try {
-        const known = state.conversations.find((item) => item.id === id)
         const sameConversation = state.activeConversationId === id
 
-        const ownView = () =>
-          useAssistantStore.getState().pendingConversationId === id
-
-        const [conversation, page] = await Promise.all([
-          known ?? loadConversationSummary(owner, id),
-          sameConversation
-            ? { messages: state.messages, hasMore: state.hasMoreMessages }
-            : loadAssistantMessages(id),
-        ])
+        const page = sameConversation
+          ? getThread(id)
+          : await loadAssistantMessages(owner, id)
 
         if (!ownView()) return false
-        if (!conversation) throw new Error('该对话已被删除')
-        if (!known) {
-          useAssistantStore.getState().upsertConversation(conversation)
-        }
+        if (!page) throw new Error('该对话已被删除')
 
         const target = options.targetMessageId
         let historicalMatch = null
@@ -144,20 +135,10 @@ export function useAssistantNavigation(bindShortcuts = false) {
             throw new Error('这条历史消息已被删除，请重新搜索')
         }
 
-        if (sameConversation) {
-          useAssistantStore.setState({
-            historicalMatch,
-            targetMessageId: target ?? null,
-            pendingConversationId: null,
-            loadingMessages: false,
-          })
-        } else {
-          useAssistantStore.getState().setConversationView(id, page.messages, {
-            targetMessageId: target,
-            hasMore: page.hasMore,
-            historicalMatch,
-          })
-        }
+        state.setConversationView(id, {
+          targetMessageId: target,
+          historicalMatch,
+        })
 
         writeLastConversationId(id)
 
@@ -168,8 +149,7 @@ export function useAssistantNavigation(bindShortcuts = false) {
         if (useAssistantStore.getState().pendingConversationId === id) {
           useAssistantStore.setState({
             pendingConversationId: null,
-            loadingMessages: false,
-            ...(state.initializing &&
+            ...(state.pendingConversationId !== null &&
               !state.activeConversationId && {
                 bootstrapError: {
                   message: getErrorMessage(error),
@@ -188,21 +168,9 @@ export function useAssistantNavigation(bindShortcuts = false) {
   )
 
   const startNewConversation = useCallback(() => {
-    if (useAssistantStore.getState().initializing) return
-
-    cancelActiveAssistantRun()
+    leaveConversation()
     clearLastConversationId()
-    // 新会话也是一次视图切换，统一重置分页状态并使旧分页请求失效。
-    useAssistantStore.getState().setConversationView(null, [], {})
-
-    useAssistantStore.setState({
-      streaming: false,
-      streamingParts: [],
-      abortController: null,
-      runPhase: 'idle',
-      searchOpen: false,
-    })
-
+    useAssistantStore.getState().setConversationView(null)
     closeOverlays()
   }, [closeOverlays])
 
@@ -210,8 +178,8 @@ export function useAssistantNavigation(bindShortcuts = false) {
     async (intent: ConversationRemovalIntent) => {
       const { id } = intent
 
-      const { conversations, activeConversationId } =
-        useAssistantStore.getState()
+      const conversations = getConversations()
+      const { activeConversationId } = useAssistantStore.getState()
 
       const deletedIndex = conversations.findIndex(
         (conversation) => conversation.id === id,
@@ -231,15 +199,16 @@ export function useAssistantNavigation(bindShortcuts = false) {
           useAssistantStore.getState().activeConversationId === id
 
         useExperienceSourcesStore.getState().invalidate()
-        useAssistantStore.getState().removeConversationLocal(id)
+        removeConversationLocal(id)
         toast.success('已删除会话')
 
         if (!stillSelected) return
 
         clearLastConversationId(id)
 
+        useAssistantStore.getState().setConversationView(null)
+
         if (candidate) await openConversation(candidate.id)
-        else useAssistantStore.getState().setConversationView(null, [], {})
       } catch (error) {
         useExperienceSourcesStore.getState().invalidate()
         toast.error('删除尚未完成', { description: getErrorMessage(error) })
@@ -256,55 +225,6 @@ export function useAssistantNavigation(bindShortcuts = false) {
 
     navigate(resolveAssistantReturnPath(routeState?.from, isPageReload()))
   }, [closeOverlays, location.state, navigate])
-
-  const loadOlderMessages = useCallback(async () => {
-    const s = useAssistantStore.getState()
-
-    if (
-      s.loadingOlder ||
-      !s.hasMoreMessages ||
-      !s.activeConversationId ||
-      !s.oldestMessageCursor ||
-      s.streaming
-    )
-      return
-
-    useAssistantStore.setState({
-      loadingOlder: true,
-      olderMessagesError: false,
-    })
-
-    const convId = s.activeConversationId
-
-    const ownsView = () => {
-      const current = useAssistantStore.getState()
-
-      return (
-        current.activeConversationId === convId &&
-        current.conversationViewVersion === s.conversationViewVersion
-      )
-    }
-
-    try {
-      const owner = useUserStore.getState().currentUser?.id
-
-      if (!owner) return
-
-      const { messages, hasMore } = await readOlderMessages(
-        owner,
-        convId,
-        s.oldestMessageCursor,
-      )
-
-      if (!ownsView()) return
-
-      useAssistantStore.getState().prependOlderMessages(messages, hasMore)
-    } catch {
-      if (ownsView()) useAssistantStore.setState({ olderMessagesError: true })
-    } finally {
-      if (ownsView()) useAssistantStore.getState().setLoadingOlder(false)
-    }
-  }, [])
 
   useEffect(() => {
     if (!bindShortcuts) return
@@ -343,6 +263,5 @@ export function useAssistantNavigation(bindShortcuts = false) {
     startNewConversation,
     deleteAndSelectConversation,
     returnToWorkspace,
-    loadOlderMessages,
   }
 }

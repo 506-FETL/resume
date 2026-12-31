@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { resumeChanges } from '@/modules/resume/application/changes'
 import { bindEditorDocumentSync } from '@/modules/review/application/working-document'
 import { usePrepareWorkingCommentWrite } from './prepare-write'
 import { registerWorkingDocumentSync } from '@/modules/review/flows/sync/subscriptions'
@@ -11,7 +12,7 @@ export function useWorkingDocumentCommentSync(
   resumeId: string,
   enabled = true,
 ) {
-  const { client, store } = useResumeCommentContext()
+  const { client, store, refreshThreads } = useResumeCommentContext()
   const scopeId = useResumeCommentStore((state) => state.scope?.id)
   const prepareWrite = usePrepareWorkingCommentWrite(resumeId)
 
@@ -32,11 +33,17 @@ export function useWorkingDocumentCommentSync(
 
     const unregister = registerWorkingDocumentSync(resumeId, sync)
 
+    const unsubscribe = resumeChanges.subscribe((owner, change) => {
+      if (change === 'version' && owner === client.getAuthenticatedUserId())
+        return refreshThreads()
+    })
+
     return () => {
       cancelled = true
       unregister()
+      unsubscribe()
     }
-  }, [client, enabled, resumeId, store])
+  }, [client, enabled, resumeId, store, refreshThreads])
 
   useEffect(() => {
     if (!enabled || !scopeId) return

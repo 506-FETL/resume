@@ -139,6 +139,7 @@ export interface ResumeHistoryVersionSummaryRecord {
 }
 
 export interface CreateResumeHistoryVersionInput {
+  operation_id?: string
   resume_id: string
   version_name?: string | null
   description?: string | null
@@ -165,20 +166,15 @@ export type RestoreResumeHistoryVersionInput = {
   ownerId: string
   operationId: string
   resumeId: string
-  targetVersion: Pick<
-    ResumeHistoryVersionListItem,
-    'id' | 'version_no' | 'updated_at'
-  >
+  targetVersion: Pick<ResumeHistoryVersionListItem, 'id'>
   currentUpdatedAt: string | null
 } & (
   | {
       strategy: 'with_backup'
       currentSnapshot: ResumeSnapshot
-      currentContentHash?: string
     }
   | {
       strategy: 'without_backup'
       currentSnapshot?: never
-      currentContentHash?: never
     }
 )

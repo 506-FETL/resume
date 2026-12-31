@@ -1,10 +1,4 @@
-import {
-  FileText,
-  PanelLeft,
-  PanelRight,
-  Search,
-  SquarePen,
-} from 'lucide-react'
+import { FileText, PanelRight, Search, SquarePen } from 'lucide-react'
 import { useState } from 'react'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
@@ -85,11 +79,7 @@ export function AssistantNavigationSkeleton() {
   )
 }
 
-export function AssistantPageSkeleton({
-  shellPending = false,
-}: {
-  shellPending?: boolean
-}) {
+export function AssistantPageSkeleton() {
   const [canvas] = useState(readAssistantCanvasPreferences)
   const [winter] = useState(() => isWinterSeason())
 
@@ -97,19 +87,7 @@ export function AssistantPageSkeleton({
     <div className='@container/assistant flex h-full min-h-0 w-full overflow-hidden bg-background'>
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         <header className='flex h-16 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-5'>
-          {shellPending ? (
-            <Button
-              disabled
-              variant='ghost'
-              size='icon'
-              className='size-7'
-              aria-label='切换侧边栏'
-            >
-              <PanelLeft />
-            </Button>
-          ) : (
-            <SidebarTrigger aria-label='切换侧边栏' />
-          )}
+          <SidebarTrigger aria-label='切换侧边栏' />
           <div className='min-w-0 flex-1'>
             <Skeleton className='h-6 w-24' />
           </div>

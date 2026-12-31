@@ -99,7 +99,7 @@ SELECT
   pg_catalog.now() - interval '2 days'
 FROM pg_catalog.generate_series(1, 2) AS series(value);
 
-INSERT INTO public.resume_comment_rate_limits (
+INSERT INTO private.resume_rate_limits (
   bucket_key,
   window_started_at,
   window_seconds,

@@ -76,7 +76,6 @@ export async function visit(
     pending: scenario !== 'mixed' ? 0 : 2,
     historicalApplied: 1,
     responded: 1,
-    unresolvedSubmissions: 0,
   }
 
   await page.route(api + 'get_tracker_job_counts', (r) =>

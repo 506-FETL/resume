@@ -1,18 +1,10 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-} from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateSwitchStore as picker } from '../../../template-switch/store'
 import { useResumeReviewStore as review } from '../../../review-store'
 import DialogBody from '../components/dialog-body'
-import { useTemplateSwitchSession } from '../../../hooks/templates/use-template-switch-session'
 
 const data = vi.hoisted(() => {
   const template = {
@@ -116,8 +108,6 @@ const form = useResumeStore.getState
 const state = picker.getState
 const write = vi.fn()
 
-const apply = () => state().applyTemplate(candidate)
-
 const button = (name: string) => screen.getByRole('button', { name })
 
 beforeEach(() => {
@@ -126,7 +116,6 @@ beforeEach(() => {
 
   write.mockImplementation((binding) => {
     useResumeStore.setState({ templateBinding: binding })
-    state().synchronizeSession()
   })
 
   useResumeStore.setState({
@@ -152,37 +141,6 @@ afterEach(() => {
   useResumeStore.setState(useResumeStore.getInitialState(), true)
   picker.setState(picker.getInitialState(), true)
   review.setState({ active: false })
-})
-
-test('模板弹窗关闭时不订阅编辑，打开时仅同步模板和文档切换', () => {
-  state().closeDialog()
-
-  const synchronize = vi.spyOn(state(), 'synchronizeSession')
-  const { unmount } = renderHook(useTemplateSwitchSession)
-
-  act(() =>
-    useResumeStore.setState({ basics: { ...form().basics, name: '输入' } }),
-  )
-
-  expect(synchronize).not.toHaveBeenCalled()
-
-  act(() => {
-    state().openDialog()
-  })
-
-  synchronize.mockClear()
-
-  act(() =>
-    useResumeStore.setState({ basics: { ...form().basics, name: '编辑' } }),
-  )
-
-  expect(synchronize).not.toHaveBeenCalled()
-  act(() => useResumeStore.setState({ templateBinding: candidate }))
-  expect(state().conflictBinding).toEqual(candidate)
-  act(() => useResumeStore.setState({ currentResumeId: 'another' }))
-  expect(state().open).toBe(false)
-  unmount()
-  synchronize.mockRestore()
 })
 
 test('新旧版本并列，排版失败可以重试，成功后允许放大、应用和撤销', () => {
@@ -222,40 +180,49 @@ test('列表请求失败时重试原筛选，取消不写当前模板', () => {
   expect(write).not.toHaveBeenCalled()
 })
 
-test('外部更换模板保留选择，应用模板保留协作时更新的正文', () => {
-  state().selectTemplate(candidate)
+test('外部更换模板时保留选择，应用和撤销都只更新模板', () => {
+  render(<DialogBody />)
+  fireEvent.click(button('预览经典新版'))
 
   const external = { ...original, templateId: 'modern' }
 
-  useResumeStore.setState({
-    templateBinding: external,
-    basics: { ...form().basics, name: '新内容' },
-  })
+  act(() =>
+    useResumeStore.setState({
+      templateBinding: external,
+      basics: { ...form().basics, name: '新内容' },
+    }),
+  )
 
-  state().synchronizeSession()
-  expect(state().conflictBinding).toEqual(external)
-  expect(state().selectedBinding).toEqual(candidate)
-  expect(apply()).toBe(true)
+  expect(
+    screen.getByRole('button', { name: /预览经典/, pressed: true }),
+  ).toBeTruthy()
+
+  fireEvent.click(screen.getByText('排版完成'))
+  fireEvent.click(button('应用模板'))
+  expect(form().templateBinding).toEqual(candidate)
   expect(form().basics.name).toBe('新内容')
-  expect(state().undoRecord?.previous).toEqual(external)
-  expect(state().undoTemplate({ ...state().undoRecord! })).toBe(false)
-  useResumeStore.setState({ currentResumeId: 'next' })
-  expect(state().undoTemplate()).toBe(false)
-  expect(state().undoRecord).toBeNull()
+  act(() => data.success.mock.calls[0][1].action.onClick())
+  expect(form().templateBinding).toEqual(external)
+  expect(form().basics.name).toBe('新内容')
 })
 
-test('写入失败后重试，撤销失败时保留原操作，切换到快照只读状态禁止打开', () => {
-  state().selectTemplate(candidate)
+test('模板写入失败可重试，撤销失败保留上次更换，快照只读时不能应用', () => {
+  render(<DialogBody />)
+  fireEvent.click(button('预览经典新版'))
+  fireEvent.click(screen.getByText('排版完成'))
 
   write.mockImplementationOnce(() => {
     throw Error()
   })
 
-  expect(apply()).toBe(false)
-  expect(state().open).toBe(true)
-  expect(apply()).toBe(true)
+  fireEvent.click(button('应用模板'))
+  expect(data.error).toHaveBeenCalledOnce()
+  expect(state().open).toBeTruthy()
+  fireEvent.click(button('应用模板'))
 
   const record = state().undoRecord
+
+  expect(record?.previous).toEqual(original)
 
   write.mockImplementationOnce(() => {
     throw Error()
@@ -263,21 +230,21 @@ test('写入失败后重试，撤销失败时保留原操作，切换到快照�
 
   expect(state().undoTemplate()).toBe(false)
   expect(state().undoRecord).toEqual(record)
-  expect(state().undoTemplate()).toBe(true)
+
+  act(() => {
+    expect(state().undoTemplate()).toBe(true)
+  })
+
   review.setState({ active: true })
   expect(state().openDialog()).toBe(false)
 })
 
-test('写入过程中换了简历或保存被忽略，不能记录成功操作', () => {
-  state().selectTemplate(candidate)
+test('没有实际应用时不显示成功，已切换简历不能用旧提示撤销', () => {
   write.mockImplementationOnce(() => undefined)
-  expect(apply()).toBe(false)
+  expect(state().applyTemplate(candidate)).toBe(false)
   expect(state().undoRecord).toBeNull()
-  expect(apply()).toBe(true)
-
-  write.mockImplementationOnce(() =>
-    useResumeStore.setState({ currentResumeId: 'next' }),
-  )
-
+  expect(state().applyTemplate(candidate)).toBe(true)
+  useResumeStore.setState({ documentSessionId: form().documentSessionId + 1 })
   expect(state().undoTemplate()).toBe(false)
+  expect(form().templateBinding).toEqual(candidate)
 })

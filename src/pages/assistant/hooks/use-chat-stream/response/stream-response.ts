@@ -1,5 +1,4 @@
 import type { AssistantSendTurn } from '@/modules/assistant/application/run/question'
-import useUserStore from '@/modules/identity/store'
 import type { AiMessagePart } from '@/modules/assistant/contracts/types'
 import { toast } from 'sonner'
 import type { AssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
@@ -39,18 +38,11 @@ export async function streamAssistantResponse(
       references,
     },
     {
-      currentOwner: () => useUserStore.getState().currentUser?.id === ownerId,
       onGenerating() {
         if (current()) useAssistantStore.setState({ runPhase: 'generating' })
       },
       onSaving() {
         if (current()) useAssistantStore.setState({ runPhase: 'saving' })
-      },
-      onCompaction(event) {
-        if (current())
-          useAssistantStore.setState({
-            runPhase: event.phase === 'start' ? 'compacting' : 'generating',
-          })
       },
       onParts(parts) {
         draft = parts
@@ -82,13 +74,14 @@ export async function streamAssistantResponse(
 
   if (message && finalUsage) state.setUsageForMessage(message.id, finalUsage)
 
-  useAssistantStore.setState((s) => ({
-    messages: message ? [...s.messages, message] : s.messages,
+  if (message) state.appendMessage(message)
+
+  useAssistantStore.setState({
     streaming: false,
     streamingParts: [],
     streamingUsage: null,
     ...(result.kind === 'paused' ? { queuePaused: true } : {}),
-  }))
+  })
 
   refetchAiQuota()
 

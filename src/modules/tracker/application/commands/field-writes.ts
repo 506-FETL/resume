@@ -5,12 +5,7 @@ import { sameValue } from '../workflow/values'
 import type { JobApplication } from '../../contracts/jobs'
 
 export function createFieldWrites(core: PersistenceRuntime) {
-  const {
-    companyJobsChanged,
-    updateCompany,
-    createTrackerAccountGuard,
-    getTrackerAccountScope,
-  } = core.ports
+  const { companyJobsChanged, updateCompany } = core.ports
 
   const { find, merge, isLive } = core
 
@@ -51,18 +46,6 @@ export function createFieldWrites(core: PersistenceRuntime) {
     const current = find(id)!
     const fields = Object.keys(patch) as (keyof JobFieldsPatch)[]
 
-    if (
-      fields.some((key) =>
-        [
-          'id',
-          'user_id',
-          'created_at',
-          'workflow_revision',
-          'workflowLoaded',
-        ].includes(key),
-      )
-    )
-      throw new Error('不能修改职位标识或归属信息')
     if (fields.every((key) => sameValue(patch[key], current[key])))
       return current
 
@@ -72,12 +55,7 @@ export function createFieldWrites(core: PersistenceRuntime) {
     if (patch.status) core.saveState(id, runtime, 'transitioning')
 
     try {
-      const saved = await updateCompany(
-        id,
-        patch,
-        createTrackerAccountGuard(getTrackerAccountScope()),
-        current,
-      )
+      const saved = await updateCompany(id, patch, current)
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 

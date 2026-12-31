@@ -1,3 +1,4 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
 import { useCompanyGroups } from '@/modules/tracker/flows/use-company-reads'
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { MoreJobs } from '../../../more-jobs'
@@ -22,10 +23,6 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { DURATION, EASE } from '@/lib/motion'
 import { APPLICATION_STATUS_CONFIG } from '@/pages/tracker/const'
-import {
-  captureJobDeletion,
-  isTrackerAccountScopeError,
-} from '@/modules/tracker/store/account-scope'
 import useTrackerStore, {
   getTrackerConflictAction,
 } from '@/pages/tracker/store'
@@ -41,14 +38,12 @@ interface JobTableProps {
 }
 
 export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
+  const { complete: scopeComplete, selectAll, loading } = useTrackerPages()
   const reduceMotion = useReducedMotion()
 
   const {
     isSelectMode,
     selectedIds,
-    scopeComplete,
-    loading,
-    selectAll,
     changeJobStatus,
     saveJobFields,
     deleteJobs,
@@ -59,9 +54,6 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
     useShallow((state) => ({
       isSelectMode: state.isSelectMode,
       selectedIds: state.selectedIds,
-      scopeComplete: state.scopeComplete,
-      loading: state.loading,
-      selectAll: state.selectAll,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
       deleteJobs: state.deleteJobs,
@@ -95,10 +87,8 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
   const commitStatus = useCallback(
     async (job: JobApplication, newStatus: JobApplication['status']) => {
       try {
-        await changeJobStatus(job.id, newStatus, {}, job.workflow_revision)
+        await changeJobStatus(job.id, newStatus)
       } catch (error) {
-        if (isTrackerAccountScopeError(error)) return
-
         toast.error('更新状态失败', {
           description: getTrackerErrorMessage(error),
           action: getTrackerConflictAction(error),
@@ -127,8 +117,6 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       await deleteJobs([job])
       toast.success('已删除')
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       console.error('Failed to delete job:', error)
 
       toast.error(
@@ -144,8 +132,6 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       try {
         await saveJobFields(job.id, { archived: next })
       } catch (error) {
-        if (isTrackerAccountScopeError(error)) return
-
         toast.error('操作失败', { description: getTrackerErrorMessage(error) })
       }
     },
@@ -166,8 +152,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                     disabled={loading}
                     onCheckedChange={() =>
                       selectAll().catch((error) => {
-                        if (!isTrackerAccountScopeError(error))
-                          toast.error(getTrackerErrorMessage(error))
+                        toast.error(getTrackerErrorMessage(error))
                       })
                     }
                   />
@@ -258,9 +243,7 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
                   layoutKey={layoutKey}
                   onStatusChange={handleStatusChange}
                   onArchive={handleArchive}
-                  onDelete={(job) =>
-                    setPendingDeleteJob(captureJobDeletion(job))
-                  }
+                  onDelete={(job) => setPendingDeleteJob(job)}
                 />,
               ])}
             </AnimatePresence>

@@ -8,6 +8,13 @@ export const JOB_PROFILE_LIMITS = {
 
 export type JobProfile = Record<keyof typeof JOB_PROFILE_LIMITS, string | null>
 
+function normalizeSalary(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[–—~～至]/g, '-')
+}
+
 export function validateJobProfile(value: unknown, text: string): JobProfile {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('识别结果无效')
@@ -19,8 +26,13 @@ export function validateJobProfile(value: unknown, text: string): JobProfile {
     const raw = record[key]
     const field = typeof raw === 'string' ? raw.trim() : ''
 
+    const match =
+      key === 'salary'
+        ? normalizeSalary(text).includes(normalizeSalary(field))
+        : text.includes(field)
+
     profile[key as keyof JobProfile] =
-      field && field.length <= limit && text.includes(field) ? field : null
+      field && field.length <= limit && match ? field : null
   }
 
   return profile

@@ -261,11 +261,11 @@ test('登录并开启在线辅助后，合法的 resume.JSON 仍只新增一份�
 
   // 保留同一个页面里的候选读取入口，避免重新进入简历库时顺带刷新缓存。
   const candidateIds = await page.evaluateHandle(async () => {
-    const path = '/src/modules/resume/library/store/index.ts'
+    const path = '/src/modules/identity/store/account.ts'
 
-    const { default: library } = (await import(
+    const { accountIdentity } = (await import(
       path
-    )) as typeof import('@/modules/resume/library/store')
+    )) as typeof import('@/modules/identity/store/account')
 
     const src = '/src/'
 
@@ -279,7 +279,7 @@ test('登录并开启在线辅助后，合法的 resume.JSON 仍只新增一份�
 
     return async () => {
       const result = await client.fetchInfiniteQuery(
-        libraryQuery(library.getState().libraryAccountId),
+        libraryQuery(accountIdentity.getState().userId),
       )
 
       return result.pages[0].items.map((item) => item.resume_id)
@@ -317,8 +317,8 @@ test('登录并开启在线辅助后，合法的 resume.JSON 仍只新增一份�
 })
 
 const interruptions = {
-  missing: '备份已写入但读回为空，关窗即可看到唯一的本地副本',
-  error: '备份已写入但读回抛错，关窗即可看到唯一的本地副本',
+  saved: '备份已写入但编辑器打开失败，关窗即可看到唯一的本地副本',
+  error: '备份文件读取失败，说明原因且不产生副本',
   cancel: '读取备份时取消，文件迟到也不新增副本',
   reopen: '备份写入后关窗重开，迟到回执只刷新列表，保留新弹窗',
 }
@@ -342,7 +342,6 @@ async function interruptRestore(page: Page, mode: Interruption) {
 
     const db = await getDB()
     const add = db.add.bind(db)
-    const get = db.get.bind(db)
     let savedId: string | undefined
     let release!: () => void
     let paused = false
@@ -357,11 +356,24 @@ async function interruptRestore(page: Page, mode: Interruption) {
 
     if (original) current.getState().setCurrentResume(original, 'default')
 
-    if (mode === 'cancel') {
+    if (mode === 'saved') {
+      const { setCurrentResume } = current.getState()
+
+      current.setState({
+        setCurrentResume() {
+          current.setState({ setCurrentResume })
+
+          throw Error('无法打开编辑器')
+        },
+      })
+    }
+    if (mode === 'cancel' || mode === 'error') {
       const text = File.prototype.text
 
       File.prototype.text = async function () {
         File.prototype.text = text
+
+        if (mode === 'error') throw Error('备份文件读取失败')
 
         const json = await text.call(this)
 
@@ -378,24 +390,12 @@ async function interruptRestore(page: Page, mode: Interruption) {
       savedId = id
       db.add = add
 
+      if (mode === 'reopen') {
+        paused = true
+        await gate
+      }
+
       return id
-    }
-
-    // 只控制新副本的第一次读回，保留列表和卡片预览的真实读取。
-    db.get = async (store, key) => {
-      if (key !== savedId) return get(store, key)
-
-      db.get = get
-
-      const row = await get(store, key)
-
-      if (mode === 'missing') return undefined
-      if (mode === 'error') throw Error('模拟读回异常')
-
-      paused = true
-      await gate
-
-      return row
     }
 
     return {
@@ -420,7 +420,9 @@ for (const mode of Object.keys(interruptions) as Interruption[]) {
       .locator('input[type=file]')
       .setInputFiles(await validBackup(page))
 
-    if (mode === 'missing' || mode === 'error') {
+    if (mode === 'error') {
+      await expect(dialog.getByRole('alert')).toContainText('备份文件读取失败')
+    } else if (mode === 'saved') {
       await expect(dialog.getByRole('alert')).toBeVisible()
       await expect(dialog.getByRole('alert')).toContainText(/已保存.*简历库/)
     } else {
@@ -449,11 +451,12 @@ for (const mode of Object.keys(interruptions) as Interruption[]) {
       s.summary(),
     )
 
-    const count = mode === 'cancel' ? 3 : 4
+    const saved = mode === 'saved' || mode === 'reopen'
+    const count = saved ? 4 : 3
 
     expect(original).toBeTruthy()
     expect(current).toBe(original)
-    expect(ids).toEqual(mode === 'cancel' ? [] : [savedId])
+    expect(ids).toEqual(saved ? [savedId] : [])
     await expect(page.locator('[data-resume-row]')).toHaveCount(count)
 
     await expect(page.getByRole('tab', { name: '全部' })).toHaveAttribute(
@@ -461,7 +464,7 @@ for (const mode of Object.keys(interruptions) as Interruption[]) {
       count + ' 份',
     )
 
-    if (mode !== 'cancel') {
+    if (saved) {
       expect(savedId).toMatch(/^local-/)
 
       await expect(
@@ -490,7 +493,7 @@ test('搜索期间还原失败会说明怎样找到已保存的副本，不擅�
   await opener.click()
   await dialog.getByText('导入旧简历').click()
 
-  const restore = await interruptRestore(page, 'missing')
+  const restore = await interruptRestore(page, 'saved')
 
   await dialog
     .locator('input[type=file]')
@@ -516,7 +519,7 @@ test('搜索期间还原失败会说明怎样找到已保存的副本，不擅�
   expect(current).toBe(original)
 })
 
-test('空库导入备份后读回失败，关窗后显示副本并回焦表头创建按钮', async ({
+test('空库导入备份后打开失败，关窗后显示副本并回焦表头创建按钮', async ({
   page,
   baseURL,
 }) => {
@@ -526,7 +529,7 @@ test('空库导入备份后读回失败，关窗后显示副本并回焦表头�
   await page.getByRole('button', { name: '导入旧简历' }).click()
 
   const dialog = page.getByRole('dialog', { name: '创建简历' })
-  const restore = await interruptRestore(page, 'missing')
+  const restore = await interruptRestore(page, 'saved')
 
   await dialog
     .locator('input[type=file]')

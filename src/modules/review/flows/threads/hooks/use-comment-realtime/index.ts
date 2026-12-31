@@ -4,7 +4,7 @@ import { workspaceQueryClient } from '@/lib/data/query-client'
 import { useUserStore } from '@/modules/identity/store/account'
 import { watchAccessRecovery } from '@/modules/identity/adapters/supabase/events'
 import { isCommentError } from '@/modules/review/contracts/errors'
-import { commentScopeSnapshot } from '@/modules/review/contracts/protocol'
+import { orderThreads } from '@/modules/review/ui/store/create-store/order-threads'
 import {
   accessChangedVersion,
   isReadOnlyAccess,
@@ -23,15 +23,25 @@ export function useCommentRealtime({
   const liveRef = useRef(false)
   const user = useUserStore((state) => state.currentUser?.id)
 
+  const queryKey = ['comments', user, accessIdentityKey]
+
   const { data, error, refetch, isPaused } = useQuery(
     {
-      queryKey: ['comments', user, accessIdentityKey],
+      queryKey,
       enabled,
-      queryFn: () => client.bootstrapScope(),
-      gcTime: 0,
-      staleTime: 0,
-      refetchOnWindowFocus: true,
-      refetchOnReconnect: true,
+      queryFn: async () => {
+        const response = await client.bootstrapScope()
+        const { scope, threads } = response.data
+
+        response.data.threads = orderThreads(threads, scope)
+
+        return response
+      },
+      // 分享链接可能收紧权限，离开后不复用访客正文。
+      gcTime: client.getAccessContext().kind === 'owner' ? undefined : 0,
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: 'always',
+      refetchOnReconnect: 'always',
       retry: (attempt, error) =>
         attempt < 1 && (!isCommentError(error) || error.code === 'unexpected'),
     },
@@ -77,7 +87,8 @@ export function useCommentRealtime({
       if (liveRef.current) state.setConnection('live')
 
       state.replaceScope({
-        ...commentScopeSnapshot(data.data),
+        ...data.data,
+        queryKey: ['comments', user, accessIdentityKey],
         eventSeq: data.eventSeq,
       })
 
@@ -85,7 +96,7 @@ export function useCommentRealtime({
         isReadOnlyAccess(client.getAccessContext()) ? 'read_only' : 'active',
       )
     }
-  }, [enabled, store, client, data, error, isPaused])
+  }, [enabled, store, client, data, error, isPaused, user, accessIdentityKey])
 
   const topic = data?.data.scopeRealtime.topic
 
@@ -109,6 +120,7 @@ export function useCommentRealtime({
 
     const realtime = createUpdates()
     let closed = false
+    let disconnected = false
 
     async function refreshPermissions() {
       if (refreshAccess) {
@@ -138,15 +150,14 @@ export function useCommentRealtime({
             refreshPermissions().catch(handleError)
           else if (event.eventSeq > store.getState().lastEventSeq) refetch()
         },
-        onProtocolMismatch: () => {
-          refetch()
-        },
         onStatusChange(status) {
           liveRef.current = status === 'live'
           store.getState().setConnection(status)
 
-          // 首次订阅和重连都要覆盖读快照到订阅成功之间的变化。
-          if (status === 'live') refetch({ cancelRefetch: false })
+          if (status === 'live' && disconnected)
+            refetch({ cancelRefetch: false })
+
+          disconnected = status === 'offline'
         },
       },
     )

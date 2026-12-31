@@ -6,7 +6,6 @@ import {
 } from '@tanstack/react-query'
 import {
   downloadExperienceSource,
-  listExperienceSources,
   readExperienceSource,
 } from '@/modules/experience/adapters/remote/api'
 import { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
@@ -33,12 +32,9 @@ export function sourcePageQuery(
     enabled: !!ownerId,
     retryOnMount: false,
     queryFn: async () => {
-      const owner = requireOwner(ownerId)
+      requireOwner(ownerId)
 
-      // 搜索词可能包含私有资料名称，继续放在 POST 正文中。
-      return query
-        ? listExperienceSources({ query, offset, limit: 10, kind })
-        : listArchivePage(owner, offset, kind)
+      return listArchivePage(query, offset, kind)
     },
   })
 }

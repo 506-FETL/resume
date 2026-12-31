@@ -1,19 +1,15 @@
 import type { TemplateDefinition } from '../../domain/definition-schema'
-import type {
-  ResourceOptions,
-  TemplateSource,
-} from '@/modules/template/contracts/source'
+import type { TemplateSource } from '@/modules/template/contracts/source'
 import { resolveTemplateReference } from '../../domain/binding'
 import { TemplateResolutionError } from '../../domain/definition-schema'
 
 export async function resolveTemplate(
   source: TemplateSource,
   binding: unknown,
-  options?: ResourceOptions,
 ): Promise<TemplateDefinition> {
   const ref = resolveTemplateReference(binding)
 
-  const definition = await source.getTemplateVersion(ref, options)
+  const definition = await source.getTemplateVersion(ref)
 
   if (
     definition.templateId !== ref.templateId ||

@@ -1,3 +1,4 @@
+import { useUserStore } from '@/modules/identity/store/account'
 import { expect, it } from 'vitest'
 import {
   db,
@@ -156,8 +157,11 @@ it('按编号打开和创建后读回使用同一组完整报告列', async () =
 })
 
 it('未登录不读报告，报告读取错误与非法编号均不能变成无报告', async () => {
-  db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+  const { currentUser, setCurrentUser } = useUserStore.getState()
+
+  setCurrentUser(null)
   await expect(readLatestAtsSelection(null)).rejects.toThrow('用户未登录')
+  setCurrentUser(currentUser)
   expect(db.from).not.toHaveBeenCalled()
 
   for (const id of [null, 'resume']) {

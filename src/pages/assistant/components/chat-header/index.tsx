@@ -1,3 +1,4 @@
+import { useConversationList } from '../../hooks/conversation/conversation-reads'
 import { useShallow } from 'zustand/react/shallow'
 import { PanelRight } from 'lucide-react'
 import { preloadNavUser } from '@/app/layout/workspace/account/load-nav-user'
@@ -8,12 +9,17 @@ import { SnowflakeIcon } from '@/components/ui/snowflake-icon'
 import { cn } from '@/lib/utils'
 import { useWinterScene } from '../../hooks/use-winter-scene'
 import useAssistantStore from '@/modules/assistant/store'
+import FeatureGuide from '@/components/onboarding'
 import ConversationNavigation from '../conversation-navigation'
 
-export default function ChatHeader() {
+export default function ChatHeader({
+  guideAccount,
+}: {
+  guideAccount: string | null
+}) {
   const {
     activeConversationId,
-    conversations,
+    previewResumeId,
     canvasOpen,
     setCanvasOpen,
     setCanvasMobileOpen,
@@ -22,7 +28,7 @@ export default function ChatHeader() {
   } = useAssistantStore(
     useShallow((state) => ({
       activeConversationId: state.activeConversationId,
-      conversations: state.conversations,
+      previewResumeId: state.previewResumeId,
       canvasOpen: state.canvasOpen,
       setCanvasOpen: state.setCanvasOpen,
       setCanvasMobileOpen: state.setCanvasMobileOpen,
@@ -31,13 +37,18 @@ export default function ChatHeader() {
     })),
   )
 
+  const { data: conversations = [] } = useConversationList()
   const winter = useWinterScene()
   const isMobile = layoutMode === 'drawer'
 
-  const title =
-    conversations.find(
-      (conversation) => conversation.id === activeConversationId,
-    )?.title ?? '新对话'
+  const active = conversations.find(
+    (conversation) => conversation.id === activeConversationId,
+  )
+
+  const title = active?.title ?? '新对话'
+
+  const canQuote =
+    (active?.resumeId || previewResumeId) && !(isMobile && canvasMobileOpen)
 
   return (
     <header className='flex h-16 shrink-0 items-center gap-2 border-b px-3 sm:px-5'>
@@ -63,19 +74,24 @@ export default function ChatHeader() {
         </Button>
       )}
       <AnimatedThemeToggler aria-label='切换主题' />
-      <Button
-        variant='ghost'
-        size='icon-sm'
-        className='ml-auto'
-        id='assistant-canvas-trigger'
-        aria-label={!isMobile && canvasOpen ? '收起画布' : '打开画布'}
-        aria-expanded={isMobile ? canvasMobileOpen : canvasOpen}
-        onClick={() =>
-          isMobile ? setCanvasMobileOpen(true) : setCanvasOpen(!canvasOpen)
-        }
+      <FeatureGuide
+        account={canQuote ? guideAccount : null}
+        id='assistant-quote'
       >
-        <PanelRight />
-      </Button>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          className='ml-auto'
+          id='assistant-canvas-trigger'
+          aria-label={!isMobile && canvasOpen ? '收起画布' : '打开画布'}
+          aria-expanded={isMobile ? canvasMobileOpen : canvasOpen}
+          onClick={() =>
+            isMobile ? setCanvasMobileOpen(true) : setCanvasOpen(!canvasOpen)
+          }
+        >
+          <PanelRight />
+        </Button>
+      </FeatureGuide>
     </header>
   )
 }

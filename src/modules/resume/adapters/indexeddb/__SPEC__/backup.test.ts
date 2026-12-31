@@ -108,21 +108,15 @@ it('读取文件时取消，不产生副本；超大文件不读取内容', asyn
   expect(changed).not.toHaveBeenCalled()
 })
 
-it('已导入但读回失败时明确提示检查简历库，不再创建第二份副本', async () => {
+it('返回实际提交的副本，不重复读回或创建第二份副本', async () => {
   const file = new File([await backup()], 'resume.json')
   const add = vi.spyOn(database, 'add')
-  const get = vi.spyOn(database, 'get').mockResolvedValueOnce(undefined)
+  const get = vi.spyOn(database, 'get')
+  const item = await restoreBackup(file, new AbortController().signal)
 
-  await expect(
-    restoreBackup(file, new AbortController().signal),
-  ).rejects.toThrow('无法读回')
-
-  expect(add).toHaveBeenCalledOnce()
-
-  const id = add.mock.calls[0][1].resume_id
-
-  expect(changed.mock.calls).toEqual([[id]])
-  expect(get.mock.calls).toEqual([['resumes', id]])
+  expect(add).toHaveBeenCalledExactlyOnceWith('resumes', item)
+  expect(changed.mock.calls).toEqual([[item.resume_id]])
+  expect(get).not.toHaveBeenCalled()
   expect(await database.count('resumes')).toBe(2)
 })
 
@@ -146,7 +140,7 @@ it('恰好 10 MiB 可读取，保留自定义顺序并为旧备份补齐外观�
   const restored = await restoreBackup(file, new AbortController().signal)
 
   expect(read).toHaveBeenCalledOnce()
-  expect(get.mock.calls).toEqual([['resumes', restored.resume_id]])
+  expect(get).not.toHaveBeenCalled()
   expect(restored.data).toEqual({ ...snapshot, order })
   expect(tx).not.toHaveBeenCalled()
   expect(await readStoredResume(restored.resume_id)).toEqual(restored)
@@ -173,23 +167,4 @@ it('写入未完成时不通知，写入被拒绝后不读回、不新增', asyn
   expect(get).not.toHaveBeenCalled()
   expect(changed).not.toHaveBeenCalled()
   expect(await database.count('resumes')).toBe(1)
-})
-
-it('写入后读回抛错时保留原异常和唯一的副本，只通知一次', async () => {
-  const file = new File([await backup()], 'resume.json')
-  const add = vi.spyOn(database, 'add')
-  const error = new Error('读回被拒绝')
-  const get = vi.spyOn(database, 'get').mockRejectedValueOnce(error)
-
-  await expect(restoreBackup(file, new AbortController().signal)).rejects.toBe(
-    error,
-  )
-
-  expect(add).toHaveBeenCalledOnce()
-
-  const id = add.mock.calls[0][1].resume_id
-
-  expect(changed.mock.calls).toEqual([[id]])
-  expect(get.mock.calls).toEqual([['resumes', id]])
-  expect(await database.count('resumes')).toBe(2)
 })

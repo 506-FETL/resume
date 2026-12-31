@@ -5,7 +5,6 @@ import {
   notify,
   resolveRequest,
   reject,
-  user,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { listHistoryVersionPage } from '../queries/timeline'
 import * as mutations from '../mutations'
@@ -85,28 +84,34 @@ it.each(['23505', 'PS409'])('快捷保存返回 %s 时提示刷新', async (code
 })
 
 it.each(['manual', 'ai_optimize'] as const)(
-  '保存 %s 只提交正文摘要和修订用于去重，不保留浏览器操作日志',
+  '保存 %s 以操作号去重，不保留浏览器操作日志',
   async (source_type) => {
-    const save = (name = '初稿') =>
+    const operation_id = crypto.randomUUID()
+
+    const save = (
+      name = '初稿',
+      idempotencyKey: string | undefined = undefined,
+    ) =>
       mutations.createResumeHistoryVersion({
         resume_id: id,
         source_type,
         version_name: name,
+        operation_id: idempotencyKey,
         snapshot: version.snapshot,
         base_updated_at: original.updated_at,
       })
 
     reject('断网')
-    await expect(save()).rejects.toThrow('未能确认')
+    await expect(save('初稿', operation_id)).rejects.toThrow('未能确认')
     reject('断网')
     await expect(save('终稿')).rejects.toThrow('未能确认')
 
-    expect(db.rpc.mock.calls[0][1].p_operation).toBeNull()
+    expect(db.rpc.mock.calls[0][1].p_operation).toBe(operation_id)
     expect(db.rpc.mock.calls[1][1].p_command.version_name).toBe('终稿')
 
     respond(true)
 
-    const saved = await save()
+    const saved = await save('初稿', operation_id)
 
     expect(saved.replayed).toBe(true)
     expect(saved.snapshot).toBe(version.snapshot)
@@ -115,7 +120,7 @@ it.each(['manual', 'ai_optimize'] as const)(
     respond(false)
     await save()
 
-    expect(db.rpc.mock.calls[3][1].p_operation).toBeNull()
+    expect(db.rpc.mock.calls[3][1].p_operation).not.toBe(operation_id)
     expect(db.from).not.toHaveBeenCalled()
   },
 )
@@ -141,7 +146,7 @@ it('版本时间线请求失败不能显示为空列表，重新读取不发已�
   ])
 })
 
-it('元数据只更新变化字段，只按版本编号删除并广播', async () => {
+it('元数据只更新变化字段，按版本编号删除并刷新历史查询', async () => {
   result({ ...original, version_name: '更新' })
 
   await mutations.updateResumeHistoryVersion(id, original, {
@@ -153,17 +158,6 @@ it('元数据只更新变化字段，只按版本编号删除并广播', async (
   expect(db.eq).toHaveBeenCalledWith('user_id', 'owner')
   expect(db.eq).toHaveBeenCalledWith('updated_at', original.updated_at)
 
-  const send = vi.fn(),
-    close = vi.fn()
-
-  vi.stubGlobal(
-    'BroadcastChannel',
-    class {
-      postMessage = send
-      close = close
-    },
-  )
-
   result(7)
   await mutations.deleteResumeHistoryVersion(deletion)
 
@@ -171,12 +165,7 @@ it('元数据只更新变化字段，只按版本编号删除并广播', async (
     p_version_id: 7,
   })
 
-  expect(send).toHaveBeenCalledWith({
-    type: 'history-version-deleted',
-    historyVersionId: 7,
-  })
-
-  expect(close).toHaveBeenCalledOnce()
+  expect(notify).toHaveBeenCalledExactlyOnceWith('owner', 'version')
 })
 
 it('版本信息已变化或回执指向另一版本时不接受保存结果', async () => {
@@ -213,8 +202,10 @@ it('助手删除前只取确认所需名称，不读取历史正文，分享占�
 it('删除前已换号不提交，回执错位不广播成功', async () => {
   const remove = () => mutations.deleteResumeHistoryVersion(deletion)
 
-  db.auth.getSession.mockResolvedValueOnce(user('other'))
-  await expect(remove()).rejects.toThrow('账号已切换')
+  await expect(
+    mutations.deleteResumeHistoryVersion({ ...deletion, ownerId: 'other' }),
+  ).rejects.toThrow('账号已切换')
+
   expect(db.rpc).not.toHaveBeenCalled()
 
   result(8)
@@ -286,8 +277,11 @@ it('普通保存拒绝无效的结果，浏览器不写入操作日志或正文'
     removeItem: (k: string) => storage.delete(k),
   })
 
+  const operation_id = crypto.randomUUID()
+
   const save = () =>
     mutations.createResumeHistoryVersion({
+      operation_id,
       resume_id: id,
       version_name: '待核实的备注',
       snapshot: { text: '个人正文' },

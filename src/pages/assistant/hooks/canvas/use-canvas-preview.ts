@@ -1,3 +1,4 @@
+import { useConversationList } from '../conversation/conversation-reads'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
@@ -19,15 +20,16 @@ export function useCanvasPreview() {
   )
 
   const waiting = useAssistantStore(
-    (s) => s.initializing && !s.pendingConversationId,
+    (s) => s.pendingConversationId === undefined,
   )
 
-  const bound = useAssistantStore(
-    (s) =>
-      s.conversations.find(
-        (row) => row.id === (s.pendingConversationId ?? s.activeConversationId),
-      )?.resumeId,
+  const targetId = useAssistantStore(
+    (s) => s.pendingConversationId ?? s.activeConversationId,
   )
+
+  const bound = useConversationList().data?.find(
+    (row) => row.id === targetId,
+  )?.resumeId
 
   const enabled = visible && !!owner && (!waiting || !!explicit)
 

@@ -56,7 +56,7 @@ const rows = Array.from(
 beforeEach(async () => {
   HTMLElement.prototype.scrollTo = vi.fn()
   user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
-  vi.spyOn(events, 'subscribeToResumeConfigUpdates').mockResolvedValue(vi.fn())
+  vi.spyOn(events, 'subscribeToResumeConfigUpdates').mockReturnValue(vi.fn())
 
   vi.spyOn(offline, 'readSearchIndex').mockResolvedValue({
     ids: [],

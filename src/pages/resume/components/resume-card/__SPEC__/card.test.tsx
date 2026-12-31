@@ -44,16 +44,6 @@ vi.mock('@/modules/resume/library/store', () => ({
   }),
 }))
 
-vi.mock('@/modules/tracker/store/account-scope', () => {
-  const scope = { userId: 'u', generation: 1 }
-
-  return {
-    getTrackerAccountScope: () => scope,
-    isTrackerAccountScopeCurrent: (current: unknown) => current === scope,
-    subscribeTrackerAccountScope: () => () => {},
-  }
-})
-
 vi.mock('@/modules/identity/store', () => ({
   default: (select: (s: typeof api) => unknown) => select(api),
 }))
@@ -198,7 +188,7 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
 
   expect(api.setCurrentResume).toHaveBeenCalledWith('r', 'default')
 
-  expect(api.bind).toHaveBeenCalledWith('j', 'r', expect.any(Function), 'old')
+  expect(api.bind).toHaveBeenCalledWith('j', 'r', 'old')
   expect(api.setContext).toHaveBeenCalledWith(saved)
 
   expect(api.prepare).toHaveBeenCalledWith(
@@ -213,7 +203,7 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
   expect(await screen.findByRole('dialog')).toHaveTextContent('放大预览')
 })
 
-test('普通编辑不发起岗位请求，生成中的云端稿只拦截编辑', async () => {
+test('普通编辑不发起岗位请求，单独设为准备简历不打开编辑器', async () => {
   const ordinary = renderCard()
 
   edit()
@@ -222,20 +212,12 @@ test('普通编辑不发起岗位请求，生成中的云端稿只拦截编辑',
   ordinary.unmount()
   api.setCurrentResume.mockClear()
   api.bind.mockResolvedValue({ ...api.context, resumeId: 'r' })
-  renderCard({ ...card, derived_status: 'generating' }, '/resume?jobId=j')
-  edit()
-  expect(toast.info).toHaveBeenCalledWith('岗位副本正在生成，请完成后再打开')
-  expect(api.bind).not.toHaveBeenCalled()
+  renderCard(card, '/resume?jobId=j')
   fireEvent.click(button('设为准备简历'))
 
   await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
 
-  expect(api.bind).toHaveBeenCalledExactlyOnceWith(
-    'j',
-    'r',
-    expect.any(Function),
-    'old',
-  )
+  expect(api.bind).toHaveBeenCalledExactlyOnceWith('j', 'r', 'old')
 
   expect(api.setCurrentResume).not.toHaveBeenCalled()
   expect(screen.getByTestId('path')).toHaveTextContent(/^\/resume\?jobId=j$/)
@@ -261,19 +243,14 @@ test.each(['标题', '菜单', '预览'])(
 
     expect(api.prepare).toHaveBeenCalledOnce()
 
-    expect(api.bind).toHaveBeenCalledExactlyOnceWith(
-      'j',
-      'r',
-      expect.any(Function),
-      'old',
-    )
+    expect(api.bind).toHaveBeenCalledExactlyOnceWith('j', 'r', 'old')
 
     expect(toast.success).not.toHaveBeenCalled()
   },
 )
 
 test.each(['设置后编辑', '编辑后设置'])(
-  '甲乙两卡交替%s，只有乙触发成功动作',
+  '甲卡%s期间禁用另一张卡的绑定，完成前不会跳页',
   async (order) => {
     const first = deferred<typeof api.context>()
 
@@ -302,49 +279,29 @@ test.each(['设置后编辑', '编辑后设置'])(
 
     fireEvent.click(editing ? setFirst : button('编辑前端简历'))
     await waitFor(() => expect(api.bind).toHaveBeenCalledOnce())
+    expect(button('编辑后端简历')).toBeDisabled()
+    expect(setLast).toBeDisabled()
     fireEvent.click(editing ? button('编辑后端简历') : setLast)
     expect(api.bind).toHaveBeenCalledOnce()
-
     await act(async () => first.resolve({ ...api.context, resumeId: 'r' }))
+    expect(api.bind).toHaveBeenCalledOnce()
+
+    expect(api.setContext).toHaveBeenCalledWith(
+      expect.objectContaining({ resumeId: 'r' }),
+    )
 
     if (editing) {
-      await waitForJobEditor()
-    } else {
-      await waitFor(() => expect(button('已用于此岗位')).toBeDisabled())
-    }
-
-    expect(api.setContext).toHaveBeenCalledTimes(2)
-
-    expect(api.bind).toHaveBeenLastCalledWith(
-      'j',
-      'second',
-      expect.any(Function),
-      'r',
-    )
-
-    expect(api.setContext).toHaveBeenLastCalledWith(
-      expect.objectContaining({ resumeId: 'second' }),
-    )
-
-    if (!editing) {
       expect(toast.success).toHaveBeenCalledOnce()
-      expect(api.prepare).not.toHaveBeenCalled()
+      expect(button('编辑后端简历')).toBeEnabled()
       expect(api.setCurrentResume).not.toHaveBeenCalled()
+    } else {
+      await waitForJobEditor()
 
-      expect(screen.getByTestId('path')).toHaveTextContent(
-        /^\/resume\?jobId=j$/,
+      expect(api.setCurrentResume).toHaveBeenCalledExactlyOnceWith(
+        'r',
+        'default',
       )
-
-      return
     }
-
-    expect(api.setCurrentResume).toHaveBeenCalledExactlyOnceWith(
-      'second',
-      'default',
-    )
-
-    expect(api.prepare).toHaveBeenCalledOnce()
-    expect(toast.success).not.toHaveBeenCalled()
   },
 )
 
@@ -551,19 +508,17 @@ test('菜单退出期间同一份稿的来源已变，不能再按旧来源下�
   }
 })
 
-test.each(['failed', 'generating'] as const)(
-  '状态为 %s 的稿件不能作为新岗位版本的原稿',
-  async (derived_status) => {
-    renderCard({ ...card, derived_status })
-    fireEvent.click(button('简历更多操作'))
+test('失败的稿件仍可见，不能作为新岗位版本的原稿', async () => {
+  renderCard({ ...card, derived_status: 'failed' })
+  expect(screen.getByText('生成失败')).toBeVisible()
+  fireEvent.click(button('简历更多操作'))
 
-    const action = await screen.findByRole('menuitem', { name: '创建岗位版本' })
+  const action = await screen.findByRole('menuitem', { name: '创建岗位版本' })
 
-    expect(action).toHaveAttribute('aria-disabled', 'true')
-    fireEvent.click(action)
-    expect(api.openDeriveFor).not.toHaveBeenCalled()
-  },
-)
+  expect(action).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(action)
+  expect(api.openDeriveFor).not.toHaveBeenCalled()
+})
 
 test('旧卡片在同步期间不能把当前稿改回正在清理的本地编号', () => {
   renderCard({ ...card, isOffline: true, resume_id: 'local-a' })

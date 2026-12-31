@@ -1,11 +1,9 @@
-import useUserStore from '@/modules/identity/store'
 import { useLayoutEffect, useState } from 'react'
 import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
 import { useCurrentShare } from '@/modules/share/store'
 
 // 在一次确认期间固定所见内容和修订。退出动效仍展示原记录，重开才取最新值。
 export function useShareDialogSnapshot(open: boolean, id: string | null) {
-  const ownerId = useUserStore((state) => state.currentUser?.id)
   const current = useCurrentShare(open ? id : null)
 
   const [snapshot, setSnapshot] = useState<{
@@ -14,7 +12,8 @@ export function useShareDialogSnapshot(open: boolean, id: string | null) {
   } | null>(null)
 
   const retained =
-    snapshot?.share.id === id && snapshot.share.user_id === ownerId
+    snapshot?.share.id === id &&
+    (!open || snapshot.share.user_id === current?.user_id)
       ? snapshot
       : null
 

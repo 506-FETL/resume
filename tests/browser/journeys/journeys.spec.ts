@@ -9,6 +9,9 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('https://p0.invalid/rest/v1/**', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop()
 
+    if (name === 'list_experience_sources')
+      return route.fulfill({ json: { items: [], total: 0 } })
+
     if (name === 'get_ai_quota')
       return route.fulfill({
         json: {

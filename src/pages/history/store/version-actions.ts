@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
 import type { ResumeHistoryVersionListItem } from '@/modules/resume/contracts/history'
 import type {
   RestoreSelection,
@@ -34,6 +35,7 @@ export function useVersionActions(
     null,
   )
 
+  const saveRequestRef = useRef<{ key: string; id: string } | null>(null)
   const [saveDialogOpen, setSaveDialogOpen] = useState(false)
 
   const [selected, setSelected] = useState<ResumeHistoryVersionListItem | null>(
@@ -117,9 +119,15 @@ export function useVersionActions(
           return null
         }
 
+        const key = JSON.stringify([resumeId, resume.updatedAt, draft])
+
+        if (saveRequestRef.current?.key !== key)
+          saveRequestRef.current = { key, id: crypto.randomUUID() }
+
         const { replayed, ...saved } = await createResumeHistoryVersion(
           {
             resume_id: resumeId,
+            operation_id: saveRequestRef.current.id,
             ...toVersionMutationPayload(draft),
             source_type: 'manual',
             snapshot: resume.snapshot,
@@ -129,6 +137,7 @@ export function useVersionActions(
           checkOwner,
         )
 
+        saveRequestRef.current = null
         setSaveDialogOpen(false)
 
         if (replayed) {
@@ -175,11 +184,7 @@ export function useVersionActions(
           resumeId,
           currentUpdatedAt: selection.revision,
           operationId: selection.operationId,
-          targetVersion: {
-            id: selection.versionId,
-            version_no: selection.targetNo,
-            updated_at: selection.targetRevision,
-          },
+          targetVersion: { id: selection.versionId },
         }
 
         const receipt = await restoreResumeHistoryVersion(
@@ -188,7 +193,6 @@ export function useVersionActions(
                 ...intent,
                 strategy,
                 currentSnapshot: resume.snapshot,
-                currentContentHash: resume.contentHash,
               }
             : { ...intent, strategy },
           checkOwner,
@@ -209,7 +213,9 @@ export function useVersionActions(
         client.setQueryData(current.queryKey, {
           ...buildHistoryResumeOption(receipt.current),
           snapshot: restored.snapshot,
-          contentHash: receipt.contentHash,
+          contentHash:
+            restored.content_hash ??
+            (await createResumeSnapshotHash(restored.snapshot)),
         })
 
         if (receipt.backup)

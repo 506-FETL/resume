@@ -3,16 +3,10 @@ export type {
   CatalogPage,
   CatalogQuery,
   ExampleRef,
-  ResourceOptions,
   ResumeExample,
   TemplateAssetRef,
   TemplateCatalogItem,
   TemplateSource,
 } from '../../contracts/source'
 
-export {
-  CATALOG_PAGE_SIZE,
-  templateKey,
-  exampleKey,
-  catalogQueryKey,
-} from '../../contracts/catalog-keys'
+export { CATALOG_PAGE_SIZE } from '../../contracts/catalog-keys'

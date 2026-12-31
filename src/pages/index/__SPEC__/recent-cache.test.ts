@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
-import { rememberDashboardCards } from '../recent-cards'
+import { readDashboardCards, rememberDashboardCards } from '../recent-cards'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
@@ -109,7 +109,7 @@ test('身份未知时不复用，确认本人后先展示摘要，不把摘要�
   expect(localStorage.getItem(key)).toContain('新标题')
 })
 
-test('只保存两张摘要，限制字段，五分钟后释放', async () => {
+test('只保存两张摘要，限制字段，读取时丢弃超过五分钟的摘要', async () => {
   vi.useFakeTimers()
 
   const extra = { ...card, description: '私人内容', linked_jd_text: '岗位原文' }
@@ -121,11 +121,13 @@ test('只保存两张摘要，限制字段，五分钟后释放', async () => {
   expect(raw).toContain('初版')
   expect(raw).not.toMatch(/私人内容|岗位原文|total|description/)
   expect(JSON.parse(raw!).items).toHaveLength(2)
+  expect(vi.getTimerCount()).toBe(0)
   vi.advanceTimersByTime(300000)
+  expect(readDashboardCards(owner)).toEqual([])
   expect(localStorage.getItem(key)).toBeNull()
 })
 
-test('跨页删除后不展示旧摘要，切号和退出清理本地缓存', async () => {
+test('跨页删除后不展示旧摘要，其他账号不能复用', async () => {
   setUser(user())
 
   const old = renderHook(useDashboard)
@@ -147,10 +149,7 @@ test('跨页删除后不展示旧摘要，切号和退出清理本地缓存', as
   expect(page.result.current.cloudState.total).toBe(0)
   page.unmount()
   seed()
-  setUser(user('other'))
-  expect(localStorage.getItem(key)).toBeNull()
-  seed()
-  setUser(null)
+  expect(readDashboardCards('other')).toEqual([])
   expect(localStorage.getItem(key)).toBeNull()
 })
 

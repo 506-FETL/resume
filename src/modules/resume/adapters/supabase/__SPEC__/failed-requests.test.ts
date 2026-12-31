@@ -1,3 +1,5 @@
+import { useUserStore } from '@/modules/identity/store/account'
+import { resumeChanges } from '@/modules/resume/application/changes'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   db,
@@ -16,7 +18,6 @@ import * as forms from '../form'
 import { deleteOwnedResumes } from '../deletion'
 import { DEFAULT_RESUME_APPEARANCE } from '../../../contracts/schema/config/appearance'
 import { deletionTarget, versionRow } from '../../history/__SPEC__/fixtures'
-import { getShareVersionOption } from '../catalog/share'
 import { readShareManagementPage } from '../../../../share/adapters/supabase/management'
 import { toReleaseSummary } from '../../../../share/adapters/supabase/records'
 import { saveResumeDocument } from '../document'
@@ -60,18 +61,21 @@ afterEach(() => {
 })
 
 it.each([
+  ['报告', () => ats.applyAtsSuggestions(report, [])],
+  ['清单', () => ats.setChecklistProgress(report, 'step', true)],
+] as const)(
+  '修改%s时由数据库核实权限，拒绝写入时不发布成功通知',
+  async (_, save) => {
+    reject('权限不足', { code: '42501' })
+    await expect(save()).rejects.toThrow()
+    expect(db.rpc).toHaveBeenCalledOnce()
+    expect(notify).not.toHaveBeenCalled()
+  },
+)
+
+it.each([
   ['加载报告', () => ats.getAtsFromUserId(id)],
-  [
-    '修改报告',
-    () => ats.applyAtsSuggestions(report, []),
-    '账号已切换，请重新读取报告',
-  ],
   ['创建报告', () => ats.createAtsConfig({ resume_id: id })],
-  [
-    '修改清单',
-    () => ats.setChecklistProgress(report, 'step', true),
-    '账号已切换，请重新读取报告',
-  ],
   ['创建历史', () => mutations.createResumeHistoryVersion(version)],
   [
     '更新历史',
@@ -87,17 +91,26 @@ it.each([
   ],
   ['读取快照', () => versions.readVersionSnapshot(1, id)],
   ['版本摘要', () => versions.listResumeHistoryVersionSummaries(id)],
-  ['读取谱系', () => fetchVariantTree(id)],
 ] as const)(
   '会话失效时在数据库访问前拒绝%s',
   async (_, request, expected?: string) => {
-    db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+    useUserStore.getState().setCurrentUser(null)
     await expect(request()).rejects.toThrow(expected ?? /用户未登[录陆]/)
     expect(db.from).not.toHaveBeenCalled()
     expect(db.rpc).not.toHaveBeenCalled()
     expect(notify).not.toHaveBeenCalled()
   },
 )
+
+it('谱系查询由 RLS 限制可见范围，拒绝时不把错误当成空数据', async () => {
+  reject('无权读取')
+
+  await expect(fetchVariantTree(id)).rejects.toMatchObject({
+    message: '无权读取',
+  })
+
+  expect(db.auth.getSession).not.toHaveBeenCalled()
+})
 
 it('不同账号不能完成上一账号的离线同步', async () => {
   const expectedOwner = 'previous'
@@ -134,9 +147,7 @@ it('读谱系失败要传回原错误，不发送记为成功的通知', async (
 it('简历列表与增删失败时保留原错误，拒绝无效云端编号', async () => {
   reject('读取失败')
 
-  await expect(
-    getResumeLibraryPage('owner', 'pending', 0),
-  ).rejects.toMatchObject({
+  await expect(getResumeLibraryPage('owner', 'all', 0)).rejects.toMatchObject({
     message: '读取失败',
   })
 
@@ -154,18 +165,14 @@ it('简历列表与增删失败时保留原错误，拒绝无效云端编号', a
     ),
   ).rejects.toMatchObject({ message: '新建失败' })
 
-  await expect(
-    deleteOwnedResumes('owner', [{ id: 'local-x', revision: 'r' }]),
-  ).rejects.toMatchObject({
+  await expect(deleteOwnedResumes(['local-x'])).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
   })
 
   expect(db.delete).not.toHaveBeenCalled()
   reject('删除失败')
 
-  await expect(
-    deleteOwnedResumes('owner', [{ id, revision: 'r' }]),
-  ).rejects.toMatchObject({
+  await expect(deleteOwnedResumes([id])).rejects.toMatchObject({
     message: '删除失败',
   })
 
@@ -195,11 +202,9 @@ it('权限问题与回执丢失给出不同的保存提示', async () => {
   expect(changed).not.toHaveBeenCalled()
 })
 
-it('删除历史版本确实成功后才向当前窗口广播', async () => {
-  const dispatchEvent = vi.fn()
+it('删除历史版本确实成功后才通知版本列表', async () => {
+  const publish = vi.spyOn(resumeChanges, 'publish')
 
-  vi.stubGlobal('window', { dispatchEvent })
-  vi.stubGlobal('BroadcastChannel', undefined)
   reject('更新失败')
 
   await expect(
@@ -216,33 +221,15 @@ it('删除历史版本确实成功后才向当前窗口广播', async () => {
     message: '未能确认版本已删除，请刷新后核对',
   })
 
-  expect(dispatchEvent).not.toHaveBeenCalled()
+  expect(publish).not.toHaveBeenCalled()
   result(7)
   await mutations.deleteResumeHistoryVersion(deletion)
 
-  expect(dispatchEvent.mock.calls[0][0]).toMatchObject({
-    type: 'resume-history-version-deleted',
-    detail: { historyVersionId: 7 },
-  })
+  expect(publish).toHaveBeenCalledWith('owner', 'version')
+  publish.mockRestore()
 })
 
-it('分享选项限制为指定账号和简历的冻结版本，缺少批次或分页信息单独报错', async () => {
-  result({ id: 7 })
-  expect(await getShareVersionOption('owner', id, 7)).toEqual({ id: 7 })
-
-  expect(db.eq.mock.calls).toEqual([
-    ['user_id', 'owner'],
-    ['resume_id', id],
-    ['id', 7],
-    ['status', 'frozen'],
-  ])
-
-  reject('读取失败')
-
-  await expect(getShareVersionOption('owner', id, 8)).rejects.toMatchObject({
-    message: '读取失败',
-  })
-
+it('分享缺少批次或分页信息单独报错', async () => {
   expect(() => toReleaseSummary([{ id: 'missing' }])).toThrow(
     '缺少当前发布批次',
   )
@@ -289,7 +276,7 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
 
   db.functions.invoke.mockRejectedValueOnce(Error('删除失败'))
 
-  await expect(deleteCompany([id], vi.fn())).rejects.toMatchObject({
+  await expect(deleteCompany([id])).rejects.toMatchObject({
     name: 'TrackerProcessError',
     message: '无法确认删除结果，请刷新后核对。',
   })
@@ -299,7 +286,7 @@ it('岗位记录创建与删除失败不标记工作台刷新', async () => {
 
 it('配置订阅限制为当前账号，取消时释放该频道，退出异常不被吞掉', async () => {
   const receive = vi.fn()
-  const stop = await subscribeToResumeConfigUpdates(receive)
+  const stop = subscribeToResumeConfigUpdates('owner', receive)
   const [, filter, onChange] = db.on.mock.calls[0]
 
   expect(filter).toMatchObject({

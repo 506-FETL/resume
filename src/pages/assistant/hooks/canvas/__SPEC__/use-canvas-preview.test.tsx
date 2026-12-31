@@ -27,7 +27,7 @@ beforeEach(() => {
   user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
 
   assistant.setState({
-    initializing: false,
+    pendingConversationId: null,
     canvasActiveTab: 'resume',
     canvasMobileOpen: false,
     layoutMode: 'drawer',

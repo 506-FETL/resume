@@ -262,7 +262,6 @@ it('历史版本不读当前正文，标签回退里程碑，设置拒绝时没�
 
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
     op: 'create_release',
-    ownerId: 'owner',
     password: 'sample',
     command: {
       p_source_kind: 'history',
@@ -421,6 +420,19 @@ it('分享列表成功响应缺少设置修订时拒绝整页，重新读取后�
   })
 })
 
+it('发布前选中的历史版本已删除，提示重新选择', async () => {
+  result(null, { code: 'PGRST116' })
+
+  await expect(
+    resolveResumeShareRelease({
+      resumeId: id,
+      selection: { kind: 'history', versionId: 7 },
+      displayName: null,
+      getCurrentSource: vi.fn(),
+    }),
+  ).rejects.toThrow('所选历史版本已删除')
+})
+
 it('批次、版本和记录一致，归档和停用独立执行，编辑未设置新密码时不传密码', async () => {
   expect(() =>
     records.toRecord({ ...share, current_release_id: 'other' }),
@@ -437,7 +449,7 @@ it('批次、版本和记录一致，归档和停用独立执行，编辑未设�
   ])
 
   result({ is_active: false, settings_revision: 4 })
-  await owner.setResumeShareActive('s', false, 3)
+  await owner.setResumeShareActive(records.toRecord(share), false)
 
   result({
     id: 's',
@@ -479,14 +491,10 @@ it('批次、版本和记录一致，归档和停用独立执行，编辑未设�
   vi.stubGlobal('fetch', fetch)
 
   await expect(
-    owner.updateResumeShareSettings(
-      's',
-      {
-        expectedRevision: 5,
-        changes: { label: null, expiresAt: null, allowComments: true },
-      },
-      'owner',
-    ),
+    owner.updateResumeShareSettings('s', {
+      expectedRevision: 5,
+      changes: { label: null, expiresAt: null, allowComments: true },
+    }),
   ).resolves.toMatchObject({ settings_revision: 6 })
 
   expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({

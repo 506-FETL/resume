@@ -1,6 +1,5 @@
 import type { AtsAssessmentInput } from '../domain/ats/types.ts'
 import type { ResumeSchema } from '../../resume/contracts/schema/form'
-import type { RewriteRequestArgs } from '@/modules/optimization/contracts/rewrite-request'
 import type { EditableResumeView } from '@/modules/optimization/domain/variant/types'
 import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-value'
 import type {
@@ -16,7 +15,6 @@ import {
 } from './prompts/jd-variant'
 import { createJobDescriptionAnalysisPrompt } from './prompts/job-description'
 import { buildOptimizePrompt } from './prompts/optimize'
-import { buildRewritePrompt, REWRITE_TEMPERATURE } from './prompts/rewrite'
 
 export function createStructuredRequests(
   streamStructuredJson: StreamStructuredJson,
@@ -42,33 +40,6 @@ export function createStructuredRequests(
       // 显式使用 low 保留判断过程，避免默认 high 的长推理耗尽代理运行时间。
       maxTokens: 16384,
       reasoning: 'low',
-      // 标记本次调用为 ATS 用途（服务端据系统提示词权威判定 cost，此字段仅作辅助/日志）。
-      action: 'ats',
-    }
-
-    return await streamStructuredJson(req, onUpdate, {
-      ...options,
-      requireComplete: true,
-    })
-  }
-
-  async function runBulletRewrite(
-    args: RewriteRequestArgs,
-    onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number; abortController?: AbortController },
-  ) {
-    const promptText = buildRewritePrompt(args)
-
-    const req: StructuredModelRequest = {
-      messages: [
-        {
-          role: 'system',
-          content:
-            '你是一个简历内容改写引擎。你只输出严格符合契约的 JSON，禁止输出任何额外文本。',
-        },
-        { role: 'user', content: promptText },
-      ],
-      temperature: REWRITE_TEMPERATURE,
     }
 
     return await streamStructuredJson(req, onUpdate, {
@@ -110,7 +81,7 @@ export function createStructuredRequests(
   async function runJdVariantParse(
     jdText: string,
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number; abortController?: AbortController },
+    options?: { throttleMs?: number; signal?: AbortSignal },
   ) {
     const { system, user } = buildJdParsePrompt(jdText)
 
@@ -135,7 +106,7 @@ export function createStructuredRequests(
       keywords: readonly string[]
     },
     onUpdate?: (data: StreamUpdate) => void,
-    options?: { throttleMs?: number; abortController?: AbortController },
+    options?: { throttleMs?: number; signal?: AbortSignal },
   ) {
     const { system, user } = buildJdRewritePrompt(args)
 
@@ -155,7 +126,6 @@ export function createStructuredRequests(
 
   return {
     runAtsStructured,
-    runBulletRewrite,
     runJobDescriptionStructured,
     runJdVariantParse,
     runJdVariantRewrite,

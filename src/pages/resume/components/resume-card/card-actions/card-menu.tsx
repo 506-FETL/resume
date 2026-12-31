@@ -80,7 +80,7 @@ export default function CardMenu({
         }}
       >
         {/* 选择时即登记编辑，避免菜单退出期间上一笔岗位绑定先跳转。 */}
-        <DropdownMenuItem onSelect={edit.run}>
+        <DropdownMenuItem disabled={edit.disabled} onSelect={edit.run}>
           <PencilLine />
           {edit.label}
         </DropdownMenuItem>

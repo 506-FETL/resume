@@ -1,109 +1,148 @@
-import { backgroundFailure } from '@/lib/diagnostics'
-import { preloadTrackerView } from '../lib/preload-view'
-import { useCallback, useEffect } from 'react'
+import { createContext, use, useEffect, useMemo, useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useShallow } from 'zustand/react/shallow'
-import type { ViewMode } from '@/modules/tracker/contracts/jobs'
-import { toast } from 'sonner'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { trackerQuery } from '@/modules/tracker/application/queries/job-query'
 import {
-  getTrackerAccountScope,
-  finishTrackerVisit,
-  isTrackerAccountScopeCurrent,
-} from '@/modules/tracker/store/account-scope'
+  followUpPeriod,
+  type FollowUpPeriod,
+} from '@/modules/tracker/contracts/follow-up'
+import type { ViewMode } from '@/modules/tracker/contracts/jobs'
+import type { TrackerLane } from '@/modules/tracker/contracts/reads'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import useUserStore from '@/modules/identity/store'
 import useTrackerStore from '../store'
-import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
+
+function useLane(lane: TrackerLane, period: FollowUpPeriod, enabled: boolean) {
+  const mode = lane === 'list' ? 'list' : 'board'
+  const options = useTrackerStore.getState().jobPages(mode, lane, period)
+
+  return useInfiniteQuery({ ...options, enabled }, workspaceQueryClient)
+}
 
 export function useTrackerJobs(mode: ViewMode) {
-  const scope = useTrackerStore((state) => state.accountScope)
+  const owner = useUserStore((s) => s.currentUser?.id)
 
-  const query = useTrackerStore(
-    useShallow((state) => [
-      state.showArchived,
-      state.searchKeyword.trim(),
-      state.filterStatus,
-      mode === 'list' ? state.metricFilter : null,
-      state.filterCompanyId,
-      state.focusedOnly,
-      state.groupByCompany,
-      state.sortBy,
-      state.sortDir,
-    ]),
+  const [refreshed, setRefreshed] = useState(Date.now)
+
+  const view = useTrackerStore(
+    useShallow((state) => {
+      const { key, localOrder } = trackerQuery(state, mode)
+
+      return { mode, archived: state.showArchived, key, localOrder, refreshed }
+    }),
   )
 
+  // 同一批分页、统计和跟进提示使用相同的日期，筛选或刷新后重新取时。
+  const { period, localOrder } = useMemo(
+    () => ({
+      period: followUpPeriod(new Date()),
+      localOrder: view.localOrder,
+    }),
+    [view],
+  )
+
+  const board = mode === 'board' && !!owner
+  const list = useLane('list', period, mode === 'list' && !!owner)
+
+  const lanes = {
+    list,
+    saved: useLane('saved', period, board),
+    applied: useLane('applied', period, board),
+    assessment: useLane('assessment', period, board),
+    screen: useLane('screen', period, board),
+    written: useLane('written', period, board),
+    interview: useLane('interview', period, board),
+    offer: useLane('offer', period, board),
+    rejected: useLane('rejected', period, board),
+  }
+
+  const active = board ? Object.values(lanes).slice(1) : [list]
+
+  const jobs = active.flatMap(
+    (lane) => lane.data?.pages.flatMap((page) => page.rows) ?? [],
+  )
+
+  const error = active.find(
+    (lane) => lane.isError && !lane.isFetchNextPageError,
+  )?.error
+
   useEffect(() => {
-    if (!scope.userId) return
+    if (mode === 'board' && useTrackerStore.getState().metricFilter)
+      useTrackerStore
+        .getState()
+        .locateBoard(useTrackerStore.getState().metricFilter)
+  }, [mode])
 
-    preloadTrackerView(mode).catch(backgroundFailure.script)
-  }, [mode, scope])
-
-  useEffect(() => {
-    if (!scope.userId) return
-
-    const store = useTrackerStore.getState()
-
-    // 手机列表切回桌面看板也走这里，定位目标不参与分页查询。
-    if (mode === 'board' && store.metricFilter)
-      store.locateBoard(store.metricFilter)
-
-    store.ensureJobsView(mode).catch(backgroundFailure.request)
-  }, [mode, query, scope])
-
-  const reload = useCallback(async () => {
-    const requestScope = getTrackerAccountScope()
-
-    if (useTrackerStore.getState().loading) return
-
-    try {
-      await useTrackerStore.getState().reloadJobs()
-    } catch (error) {
-      if (!isTrackerAccountScopeCurrent(requestScope)) return
-
-      const { message, description } = getTrackerLoadErrorMeta(error)
-
-      toast.error(message, { description })
-    }
-  }, [])
+  const { hasNextPage, isFetching, isError, fetchNextPage } = list
 
   useEffect(() => {
-    const flush = () => {
-      if (isTrackerAccountScopeCurrent(scope))
-        useTrackerStore
-          .getState()
-          .flushPendingWorkflows()
-          .catch(backgroundFailure.request)
-    }
+    if (localOrder && hasNextPage && !isFetching && !isError) fetchNextPage()
+  }, [localOrder, list.data, hasNextPage, isFetching, isError, fetchNextPage])
 
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') flush()
-    }
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!useTrackerStore.getState().hasPendingWorkflow()) return
 
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (
-        !isTrackerAccountScopeCurrent(scope) ||
-        !useTrackerStore.getState().hasPendingWorkflow()
-      )
-        return
-
-      flush()
       event.preventDefault()
       event.returnValue = ''
     }
 
-    document.addEventListener('visibilitychange', handleVisibility)
-    window.addEventListener('pagehide', flush)
-    window.addEventListener('beforeunload', handleBeforeUnload)
+    window.addEventListener('beforeunload', warn)
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibility)
-      window.removeEventListener('pagehide', flush)
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-
-      if (isTrackerAccountScopeCurrent(scope)) {
-        finishTrackerVisit()
-      }
-
-      flush()
+      window.removeEventListener('beforeunload', warn)
+      useTrackerStore.getState().flushPendingWorkflows()
     }
-  }, [scope])
+  }, [])
 
-  return { reload }
+  async function selectAll() {
+    let page = list
+
+    while (page.hasNextPage)
+      page = await page.fetchNextPage({
+        throwOnError: true,
+        cancelRefetch: false,
+      })
+
+    const { selectedIds, isSelectMode } = useTrackerStore.getState()
+
+    if (!isSelectMode) return
+
+    const ids =
+      page.data?.pages.flatMap((page) => page.rows.map((job) => job.id)) ?? []
+
+    useTrackerStore.setState({
+      selectedIds: ids.every((id) => selectedIds.has(id))
+        ? new Set()
+        : new Set(ids),
+    })
+  }
+
+  const reload = async () => {
+    setRefreshed(Date.now())
+
+    const store = useTrackerStore.getState()
+
+    await Promise.all([store.refreshJobPages(), store.refreshJobCounts()])
+  }
+
+  return {
+    jobs,
+    lanes,
+    mode,
+    period,
+    reload,
+    selectAll,
+    complete: active.every((lane) => !lane.hasNextPage),
+    loading: active.some((lane) => lane.isFetching && !lane.isFetchingNextPage),
+    isInitialized: active.some((lane) => !!lane.data),
+    error: error ? getTrackerErrorMessage(error) : null,
+  }
 }
+
+export const TrackerPagesContext = createContext<ReturnType<
+  typeof useTrackerJobs
+> | null>(null)
+
+export const useTrackerPages = () => use(TrackerPagesContext)!

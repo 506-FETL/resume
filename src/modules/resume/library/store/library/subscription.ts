@@ -3,12 +3,12 @@ import { subscribeToResumeConfigUpdates } from '@/modules/resume/adapters/supaba
 import { resumeVersion } from '../listing/queries'
 import library from '..'
 import { cachedResume, invalidateLibrary } from './queries'
-import { backgroundFailure } from '@/lib/diagnostics'
 
 export function subscribeToLibrary(owner: string) {
   let connected = false
 
-  const subscription = subscribeToResumeConfigUpdates(
+  return subscribeToResumeConfigUpdates(
+    owner,
     (event) => {
       const state = library.getState()
 
@@ -43,10 +43,5 @@ export function subscribeToLibrary(owner: string) {
 
       connected = true
     },
-    owner,
-  ).catch(backgroundFailure.request)
-
-  return () => {
-    subscription.then((stop) => stop?.()).catch(backgroundFailure.request)
-  }
+  )
 }

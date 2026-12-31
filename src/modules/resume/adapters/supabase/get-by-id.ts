@@ -6,7 +6,7 @@ import {
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
 import { readOwnedResumeRow } from './read-owned-row'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 export async function readProjection<T = Record<string, unknown>>(
   id: string,
@@ -14,11 +14,11 @@ export async function readProjection<T = Record<string, unknown>>(
 ) {
   if (!isCloudResumeId(id)) throw new ResumeNotFoundError()
 
-  const user = await readSessionOwner()
+  const { userId } = accountIdentity.getState()
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登陆')
 
-  return (await readOwnedResumeRow(id, user.id, selector)) as T
+  return (await readOwnedResumeRow(id, userId, selector)) as T
 }
 
 export function readCloudResume(id: string) {

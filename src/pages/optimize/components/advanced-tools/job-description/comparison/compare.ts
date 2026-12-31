@@ -11,14 +11,11 @@ export async function compareJobDescription(
   sessionKey: string,
   resume: ResumeSchema,
   jobDescription: string,
-  isCurrent: () => boolean,
 ) {
   const { content } = await runJobDescriptionStructured(
     comparisonSections(resume),
     jobDescription,
     ({ content }) => {
-      if (!isCurrent()) return
-
       const store = useJobDescriptionToolStore.getState()
       const state = store.sessions[sessionKey]?.analysisState
       const status = content ? 'generating' : 'thinking'
@@ -32,8 +29,6 @@ export async function compareJobDescription(
       )
     },
   )
-
-  if (!isCurrent()) return
 
   return normalizeJobDescriptionComparisonResult(parseLlmJsonObject(content))
 }

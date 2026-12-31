@@ -27,7 +27,7 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
       initialTab='paste'
       onOpenChange={change}
       sourceId={sourceId}
-      sourceRevision='初始修订'
+      currentVersionId='初始修订'
     />
   )
 
@@ -60,7 +60,7 @@ test('关闭后重开同一档案保留待确认操作，切换目标不沿用�
     sourceId: 'archive',
     operationId: persist.mock.calls[0][0].operationId,
     target: 'replace',
-    expectedRevision: '初始修订',
+    expectedVersionId: '初始修订',
   })
 
   rerender(dialog(true, 'other'))
@@ -75,7 +75,7 @@ test('换版冲突后在原弹窗移除失败项，重选文件按新修订提�
       onOpenChange={vi.fn()}
       sourceId='archive'
       sourceName='作品集'
-      sourceRevision={revision}
+      currentVersionId={revision}
     />
   )
 
@@ -112,7 +112,7 @@ test('换版冲突后在原弹窗移除失败项，重选文件按新修订提�
   await upload('新稿.txt')
   await screen.findByText('已保存')
 
-  expect(persist.mock.calls.map(([job]) => job.expectedRevision)).toEqual([
+  expect(persist.mock.calls.map(([job]) => job.expectedVersionId)).toEqual([
     '旧修订',
     '新修订',
   ])

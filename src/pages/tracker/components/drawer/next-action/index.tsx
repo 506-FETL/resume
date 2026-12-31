@@ -17,7 +17,6 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { useTrackerRules } from '../../../utils/current'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
@@ -27,7 +26,6 @@ interface NextActionSectionProps {
 }
 
 interface FollowUpDraft {
-  expectedRevision: number | undefined
   action: string
   date: string | null
 }
@@ -46,10 +44,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const titleId = useId()
   const inputId = useId()
   const reduce = useReducedMotion()
-
-  const expectedRevision = draft
-    ? draft.expectedRevision
-    : job.workflow_revision
 
   const action = draft?.action ?? job.next_action ?? ''
   const date = draft ? draft.date : (job.next_action_date ?? null)
@@ -84,7 +78,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   }
 
   const chooseDate = (value: string | null) => {
-    setDraft({ expectedRevision, action, date: value })
+    setDraft({ action, date: value })
     handleDateOpenChange(false)
   }
 
@@ -94,20 +88,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(
-        job.id,
-        {
-          next_action: action.trim() || null,
-          next_action_date: date,
-        },
-        expectedRevision,
-      )
+      await saveJobFields(job.id, {
+        next_action: action.trim() || null,
+        next_action_date: date,
+      })
 
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('保存失败', { description: getTrackerErrorMessage(error) })
     } finally {
       setSaving(false)
@@ -127,17 +115,11 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(
-        job.id,
-        { next_action: null, next_action_date: null },
-        expectedRevision,
-      )
+      await saveJobFields(job.id, { next_action: null, next_action_date: null })
 
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('清除失败', { description: getTrackerErrorMessage(error) })
     } finally {
       setSaving(false)
@@ -228,7 +210,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
-                setDraft({ expectedRevision, action: event.target.value, date })
+                setDraft({ action: event.target.value, date })
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

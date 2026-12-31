@@ -22,14 +22,14 @@ export function resolveField(
   binding: FieldBinding,
   scope: RenderScope,
 ): ContentField | undefined {
-  return fieldBindings[binding].read(scope)
+  return fieldBindings[binding](scope)
 }
 
 export function resolveRichText(
   binding: RichTextBinding,
   scope: RenderScope,
 ): { field: ContentField; html: string } | undefined {
-  return richTextBindings[binding].read(scope)
+  return richTextBindings[binding](scope)
 }
 
 export function resolveList(
@@ -38,7 +38,7 @@ export function resolveList(
   fieldOrder?: string[],
   fieldKeys?: string[],
 ): NonNullable<RenderScope['item']>[] {
-  const values = listBindings[binding].read(scope)
+  const values = listBindings[binding](scope)
 
   const visible = values.filter((item) => {
     if (
@@ -73,7 +73,7 @@ export function resolveBinding(binding: Binding, scope: RenderScope): unknown {
   if (Object.hasOwn(listBindings, binding))
     return resolveList(binding as ListBinding, scope)
 
-  return bindingRegistry[binding].read(scope)
+  return bindingRegistry[binding](scope)
 }
 
 export function resolveText(

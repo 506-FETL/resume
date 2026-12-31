@@ -2,7 +2,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { ImportError, readBoundedJson } from '../shared/http/bounded-json.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
-import { verifiedUserId } from '../shared/auth/supabase-auth.ts'
+import { authenticateSupabaseUser } from '../shared/auth/supabase-auth.ts'
 import { cacheRecognition } from '../shared/recognition-cache.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { modelProfile } from '../shared/model-profile.ts'
@@ -37,7 +37,11 @@ Deno.serve(async (request: Request) => {
   )
 
   try {
-    const userId = await verifiedUserId(request, admin)
+    const { userId } = await authenticateSupabaseUser({
+      request,
+      client: admin,
+      requireConfirmed: true,
+    })
 
     if (!userId) return respond({ error: '请先登录并完成账号验证' }, 401)
 

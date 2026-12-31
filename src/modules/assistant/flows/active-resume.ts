@@ -1,3 +1,7 @@
+import {
+  upsertConversation,
+  getConversations,
+} from '@/modules/assistant/application/conversation-history'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { updateConversation } from '@/modules/assistant/application/conversations-service'
 import { createActiveResume } from '@/modules/assistant/application/active-resume'
@@ -9,11 +13,9 @@ export const {
   resolveActiveResumeId,
 } = createActiveResume({
   activeId: () => useAssistantStore.getState().activeConversationId,
-  find: (id) =>
-    useAssistantStore.getState().conversations.find((item) => item.id === id),
+  find: (id) => getConversations().find((item) => item.id === id),
   isOffline: isOfflineResumeId,
   bind: (id, expected, resumeId) =>
     updateConversation(id, { kind: 'bind', expected, resumeId }),
-  persistBinding: (conversation) =>
-    useAssistantStore.getState().upsertConversation(conversation, 'binding'),
+  persistBinding: (conversation) => upsertConversation(conversation, 'binding'),
 })

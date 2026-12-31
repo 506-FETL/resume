@@ -66,12 +66,6 @@ function ResponseRate() {
         <p className='text-muted-foreground'>
           包含已结束和已归档岗位，不随搜索或公司筛选变化。后续进展按阶段记录计算，不代表实际回复次数。
         </p>
-        {stats.unresolvedSubmissions > 0 && (
-          <p className='text-muted-foreground'>
-            还有 {stats.unresolvedSubmissions}{' '}
-            个岗位的历史投递待确认，暂未计入。
-          </p>
-        )}
       </PopoverContent>
     </Popover>
   )

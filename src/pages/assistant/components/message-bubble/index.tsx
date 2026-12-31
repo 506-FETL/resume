@@ -1,3 +1,4 @@
+import { getThread } from '@/modules/assistant/application/conversation-history'
 import type { ReactNode } from 'react'
 import type {
   AiMessage,
@@ -286,8 +287,10 @@ export const MessageBubble = memo(function MessageBubble({
                             })
 
                             setEditing(
-                              useAssistantStore.getState().messages.at(-1)
-                                ?.id ?? message.id,
+                              getThread(
+                                useAssistantStore.getState()
+                                  .activeConversationId,
+                              ).messages.at(-1)?.id ?? message.id,
                             )
                           }
                         : undefined

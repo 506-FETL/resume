@@ -89,11 +89,7 @@ export function createSessionCallbacks(
     },
 
     onControlMessage: ({ type }) => {
-      if (
-        isCurrentSession() &&
-        type === 'share-ended' &&
-        getState().role !== 'host'
-      ) {
+      if (isCurrentSession() && type === 'share-ended') {
         getState().handleRemoteShareEnd()
       }
     },

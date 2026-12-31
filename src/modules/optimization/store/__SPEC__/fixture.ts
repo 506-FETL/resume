@@ -15,7 +15,6 @@ const io = vi.hoisted(() => ({
 
 vi.mock('@/modules/resume/library/store', () => {
   const state = {
-    libraryAccountId: 'owner',
     invalidateLibrary: io.refreshDraft,
   }
 

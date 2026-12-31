@@ -11,10 +11,10 @@ export type CheckFilter = 'all' | CheckSeverity | 'resolved'
 export type ProofreadStatus = 'idle' | 'running' | 'ready' | 'stale' | 'error'
 
 interface ResumeCheckState {
-  identity: string | null
+  sessionId: number | null
   resumeId: string | null
   ownerId: string | null
-  snapshotSignature: string
+  snapshotRevision: number | null
   issues: ResumeCheckIssue[]
   aiEvidence: CheckTarget[]
   record: PreparationRecord | null
@@ -24,10 +24,10 @@ interface ResumeCheckState {
   sourceError: string | null
   proofreadStatus: ProofreadStatus
   proofreadError: string | null
-  proofreadSignature: string
+  proofreadRevision: number | null
   proofreadIssues: ResumeCheckIssue[]
   layoutIssues: ResumeCheckIssue[]
-  layoutSnapshotSignature: string
+  layoutRevision: number | null
   canUndo: boolean
   busy: boolean
   revision: number
@@ -38,7 +38,7 @@ interface ResumeCheckState {
   locationMessage: string | null
   locationVersion: number
   requestVersion: number
-  reset: (identity: string, resumeId: string, ownerId: string | null) => void
+  reset: (sessionId: number, resumeId: string, ownerId: string | null) => void
   requestChecks: (filter?: CheckFilter, issueId?: string) => void
   setTab: (tab: 'edit' | 'layout' | 'checks') => void
   setFilter: (filter: CheckFilter) => void
@@ -46,10 +46,10 @@ interface ResumeCheckState {
 }
 
 const initial = {
-  identity: null,
+  sessionId: null,
   resumeId: null,
   ownerId: null,
-  snapshotSignature: '',
+  snapshotRevision: null,
   issues: [],
   aiEvidence: [],
   record: null,
@@ -59,10 +59,10 @@ const initial = {
   sourceError: null,
   proofreadStatus: 'idle' as const,
   proofreadError: null,
-  proofreadSignature: '',
+  proofreadRevision: null,
   proofreadIssues: [],
   layoutIssues: [],
-  layoutSnapshotSignature: '',
+  layoutRevision: null,
   canUndo: false,
   busy: false,
   revision: 0,
@@ -87,8 +87,8 @@ function focusTab(tab: 'edit' | 'layout' | 'checks') {
 
 export const useResumeCheckStore = create<ResumeCheckState>((set) => ({
   ...initial,
-  reset: (identity, resumeId, ownerId) =>
-    set({ ...initial, identity, resumeId, ownerId }),
+  reset: (sessionId, resumeId, ownerId) =>
+    set({ ...initial, sessionId, resumeId, ownerId }),
   requestChecks: (filter = 'all', issueId) => {
     focusTab('checks')
 

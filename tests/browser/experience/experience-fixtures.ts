@@ -103,6 +103,8 @@ export async function openArchive(
   let upload: File | undefined
 
   await page.route('https://p0.invalid/rest/v1/**', async (route) => {
+    if (route.request().url().includes('/rpc/list_experience_sources'))
+      return route.fulfill({ json: { items: sources, total: sources.length } })
     if (!route.request().url().includes('/experience_sources'))
       return route.fulfill({ json: [] })
 
@@ -120,12 +122,17 @@ export async function openArchive(
     async (route) => {
       const request = route.request()
 
-      const form = await new Response(
-        new Uint8Array(request.postDataBuffer()!),
-        { headers: { 'content-type': request.headers()['content-type'] } },
-      ).formData()
+      const form = request
+        .headers()
+        ['content-type']?.startsWith('multipart/form-data')
+        ? await new Response(new Uint8Array(request.postDataBuffer()!), {
+            headers: { 'content-type': request.headers()['content-type'] },
+          }).formData()
+        : null
 
-      const input = JSON.parse(String(form.get('input')))
+      const input = form
+        ? JSON.parse(String(form.get('input')))
+        : request.postDataJSON()
 
       requests.push(input.action)
 
@@ -135,7 +142,7 @@ export async function openArchive(
       ) {
         writes.push(input)
 
-        const file = form.get('file')
+        const file = form?.get('file')
 
         if (!(file instanceof File)) return route.fulfill({ status: 400 })
 

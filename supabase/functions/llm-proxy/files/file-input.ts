@@ -1,4 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
+import { UPSTREAM_TIMEOUT_MS } from '../../shared/model-timeout.ts'
 import { FileInputError, type ExperienceFiles } from './file-request.ts'
 import { loadFileScope, type OriginalFile } from './file-scope.ts'
 import { filePurpose, uploadOriginal } from './file-upload.ts'
@@ -18,7 +19,7 @@ async function preparedFile(
     .select('file_id')
     .eq('version_id', file.id)
     .eq('purpose', purpose)
-    .gt('expires_at', new Date(Date.now() + 120_000).toISOString())
+    .gt('expires_at', new Date(Date.now() + UPSTREAM_TIMEOUT_MS).toISOString())
     .maybeSingle()
 
   if (data?.file_id) return data.file_id as string
@@ -28,7 +29,7 @@ async function preparedFile(
     file,
     purpose,
     apiKey,
-    AbortSignal.any([signal, AbortSignal.timeout(125_000)]),
+    signal,
     uploadUrl,
   )
 

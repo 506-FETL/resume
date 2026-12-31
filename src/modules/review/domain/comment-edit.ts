@@ -4,7 +4,7 @@ export interface CommentEditTarget {
   scopeId: string
   threadId: string
   commentId: string
-  revision: number
+  updatedAt: string
   originalBody: string
 }
 
@@ -26,7 +26,7 @@ export function captureCommentEdit(
     scopeId: thread.scopeId,
     threadId: thread.id,
     commentId,
-    revision: thread.revision,
+    updatedAt: comment.updatedAt,
     originalBody: comment.body,
   }
 }
@@ -42,7 +42,6 @@ export function commentEditConflict(
 
   if (!current) return 'unavailable'
   if (current.originalBody !== target.originalBody) return 'comment'
-  if (current.revision !== target.revision) return 'thread'
 
   return null
 }

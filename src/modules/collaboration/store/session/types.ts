@@ -11,12 +11,6 @@ export interface CleanupSessionOptions {
   error?: string
 }
 
-export interface ActiveStopOperation {
-  generation: number
-  sessionId: string
-  promise: Promise<void>
-}
-
 export interface SessionDocument {
   docManager: SessionDocumentPort | null
   currentResumeId: string | null
@@ -37,6 +31,7 @@ export interface SessionDocument {
 export interface SessionRuntime {
   readDocument: () => SessionDocument
   generation: number
+  expiryTimer?: ReturnType<typeof setTimeout>
   richTextStore: RichTextSessionStore | null
   unregisterRichTextExternalHook?: (() => void) | null
 }

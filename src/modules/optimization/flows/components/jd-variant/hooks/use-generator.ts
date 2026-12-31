@@ -1,12 +1,6 @@
-import type { DerivedStatus, GenerateVariantArgs } from '../types'
+import type { GenerateVariantArgs } from '../types'
 import { useCallback } from 'react'
 import useJdVariantStore, { makeIdleTask } from '@/modules/optimization/store'
-
-export function isVariantSource(resume: {
-  derived_status?: DerivedStatus | null
-}) {
-  return !resume.derived_status || resume.derived_status === 'ready'
-}
 
 export function prepareVariantInput(parentResumeId: string) {
   const { tasks, clearTask } = useJdVariantStore.getState()

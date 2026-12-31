@@ -1,3 +1,4 @@
+import { useConversationMessages } from './hooks/conversation/conversation-reads'
 import { AnimatePresence, motion } from 'motion/react'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
@@ -15,13 +16,8 @@ import { useAssistantLayout } from './hooks/use-assistant-layout'
 import { useAssistantNavigation } from './hooks/use-assistant-navigation'
 import { useWinterScene } from './hooks/use-winter-scene'
 import { useWriteConfirmBridge } from './hooks/use-write-confirm-bridge'
-import { lazy, Suspense, useState } from 'react'
 import useAssistantStore from '@/modules/assistant/store'
 import useUserStore from '@/modules/identity/store'
-import { useFeatureGuidesStore } from '@/store/feature-guides'
-import { ErrorBoundary } from 'react-error-boundary'
-
-const AssistantGuide = lazy(() => import('@/modules/assistant/flows/guide'))
 
 export default function Assistant() {
   const owner = useUserStore((state) => state.currentUser?.id)
@@ -33,27 +29,14 @@ function AssistantWorkspace({ owner }: { owner: string }) {
   const reduceMotion = useReducedMotion()
   const { active: winter } = useWinterScene()
 
-  const empty = useAssistantStore(
+  const hasMessages = !!useConversationMessages().data?.messages.length
+
+  const ready = useAssistantStore(
     (s) =>
-      !s.initializing &&
-      !s.loadingMessages &&
-      !s.bootstrapError &&
-      !s.streaming &&
-      !s.messages.length,
+      s.pendingConversationId === null && !s.bootstrapError && !s.streaming,
   )
 
-  const hasPreview = useAssistantStore(
-    (s) => Boolean(s.previewResumeId) && s.messages.length > 0,
-  )
-
-  const [showGuide] = useState(
-    () =>
-      !useFeatureGuidesStore
-        .getState()
-        .dismissed[owner]?.includes('assistant-quote'),
-  )
-
-  const [canvas, setCanvas] = useState<HTMLElement | null>(null)
+  const empty = ready && !hasMessages
 
   const rootRef = useAssistantLayout()
 
@@ -74,7 +57,7 @@ function AssistantWorkspace({ owner }: { owner: string }) {
         <AnimatePresence initial={false}>
           {winter && <Snowfall key='snowfall' />}
         </AnimatePresence>
-        <ChatHeader />
+        <ChatHeader guideAccount={ready && hasMessages ? owner : null} />
         <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           {!empty && (
             <div className='min-h-0 flex-1 overflow-hidden'>
@@ -108,16 +91,9 @@ function AssistantWorkspace({ owner }: { owner: string }) {
           </motion.div>
         </div>
       </div>
-      <AssistantCanvas ref={showGuide ? setCanvas : undefined} />
+      <AssistantCanvas />
       <ConversationSearch />
       <SourceViewer />
-      {showGuide && hasPreview && (
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <AssistantGuide canvas={canvas} />
-          </Suspense>
-        </ErrorBoundary>
-      )}
     </div>
   )
 }

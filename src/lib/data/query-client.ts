@@ -1,4 +1,3 @@
-import { accountIdentity } from '@/modules/identity/store/account'
 import { QueryClient, type QueryFilters } from '@tanstack/react-query'
 
 export const WORKSPACE_STALE_TIME = 30_000
@@ -18,11 +17,6 @@ export const workspaceQueryClient = new QueryClient({
 
 // 简历库和工作台也在未登录时使用同一个客户端。
 workspaceQueryClient.mount()
-
-accountIdentity.subscribe(({ userId }, previous) => {
-  if (previous.userId && previous.userId !== userId)
-    workspaceQueryClient.clear()
-})
 
 // 首次请求还没有 data，单独 invalidateQueries 会复用写入前的在途请求。
 export function refreshQueries(filters: QueryFilters) {

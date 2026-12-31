@@ -6,7 +6,7 @@ import type {
 import type { suggestionChanges } from '@/modules/optimization/domain/ats/result/persisted-findings'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-import { decode, resumeId, serveCloudResume } from '../fixtures/cloud'
+import { resumeId, serveCloudResume } from '../fixtures/cloud'
 import { openAssistant } from '../fixtures/assistant/actions'
 import { ownerId, signIn } from '../../support/playwright/auth'
 
@@ -221,18 +221,10 @@ export async function openTools(
     report,
     reads: () => reads,
     expectRolledBack() {
-      // 首次打开的旧简历先初始化 Automerge 文档，再提交正文和报告。
+      // 旧简历只在内存中预演，报告失败时也不留下半份文档。
       expect(failedSaves).toBe(1)
-      expect(cloud.calls).toHaveLength(1)
-
-      const [seed] = cloud.calls
-
-      expect(seed.p_config).toEqual({})
-
-      const document = decode(seed)
-
-      expect(document.job_intent).toEqual(original.job_intent)
-      expect(document.work_experience).toEqual(original.work_experience)
+      expect(cloud.calls).toHaveLength(0)
+      expect(cloud.document).toBeNull()
       expect(cloud.config).toEqual(original)
       expect(cloud.summary.updated_at).toBe(updatedAt)
     },

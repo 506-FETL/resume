@@ -6,7 +6,6 @@ export { parseLlmJsonObject } from '@/modules/model/contracts/parse-json'
 
 export const {
   runAtsStructured,
-  runBulletRewrite,
   runJobDescriptionStructured,
   runJdVariantParse,
   runJdVariantRewrite,

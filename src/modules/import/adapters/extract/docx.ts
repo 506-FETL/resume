@@ -1,6 +1,6 @@
 import { splitSourceText } from '../../../../../supabase/functions/shared/text-blocks'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
-import { MAX_DOCX_EXPANDED_BYTES, MAX_DOCX_XML_BYTES } from '../../domain/const'
+import { MAX_DOCX_XML_BYTES } from '../../domain/const'
 import type { ExtractedResumeFile } from '../../domain/types'
 import { ResumeImportError } from '../../domain/types'
 import { checkAbort, validateText } from './file-input'
@@ -23,7 +23,7 @@ function docxXmlToText(chunks: Uint8Array[]) {
   }
 }
 
-/** 先检查 ZIP 目录，不解压图片；正文再以 1 KB 输入分块解压并检查真实输出。 */
+/** 只解压正文、页眉和页脚，以实际解压后的总字节数为准。 */
 export async function extractDocx(
   data: ArrayBuffer,
   signal?: AbortSignal,
@@ -33,81 +33,6 @@ export async function extractDocx(
   checkAbort(signal)
 
   const bytes = new Uint8Array(data)
-  const view = new DataView(data)
-  let end = bytes.length - 22
-
-  while (
-    end >= Math.max(0, bytes.length - 65557) &&
-    view.getUint32(end, true) !== 0x06054b50
-  )
-    end--
-
-  if (end < 0 || end < bytes.length - 65557)
-    throw new ResumeImportError(
-      'corrupt',
-      'DOCX 文件已损坏，请重新保存后再导入。',
-    )
-
-  const entries = view.getUint16(end + 10, true)
-  let cursor = view.getUint32(end + 16, true)
-  let expanded = 0
-  let found = false
-
-  if (entries > 2048 || cursor >= end)
-    throw new ResumeImportError(
-      'corrupt',
-      'DOCX 文件结构异常，请重新保存后再导入。',
-    )
-
-  for (let index = 0; index < entries; index++) {
-    if (cursor + 46 > end || view.getUint32(cursor, true) !== 0x02014b50)
-      throw new ResumeImportError('corrupt', 'DOCX 文件目录已损坏。')
-
-    const flags = view.getUint16(cursor + 8, true)
-    const size = view.getUint32(cursor + 24, true)
-    const nameLength = view.getUint16(cursor + 28, true)
-
-    const next =
-      cursor +
-      46 +
-      nameLength +
-      view.getUint16(cursor + 30, true) +
-      view.getUint16(cursor + 32, true)
-
-    const name = new TextDecoder().decode(
-      bytes.subarray(cursor + 46, cursor + 46 + nameLength),
-    )
-
-    if (flags & 1)
-      throw new ResumeImportError(
-        'encrypted',
-        '暂不支持加密 DOCX，请解除密码后再导入。',
-      )
-    if (next > end)
-      throw new ResumeImportError('corrupt', 'DOCX 文件目录已损坏。')
-
-    expanded += size
-
-    if (
-      expanded > MAX_DOCX_EXPANDED_BYTES ||
-      (/^word\/(?:document|header\d+|footer\d+)\.xml$/.test(name) &&
-        size > MAX_DOCX_XML_BYTES)
-    )
-      throw new ResumeImportError(
-        'too-large',
-        'DOCX 解压后的内容过大，请删减图片或内容后再导入。',
-      )
-    if (name === 'word/document.xml') found = true
-
-    cursor = next
-  }
-
-  if (!found)
-    throw new ResumeImportError(
-      'corrupt',
-      '文件不是有效的 DOCX，请使用 Word 重新保存。',
-    )
-
   const parts = new Map<string, { chunks: Uint8Array[]; complete: boolean }>()
   let actualBytes = 0
   let failure: Error | null = null

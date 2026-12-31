@@ -91,14 +91,16 @@ export async function importOfflineResume(json: string, signal?: AbortSignal) {
   const now = new Date().toISOString()
   const resume_id = generateResumeId()
 
-  await db.add('resumes', {
+  const item: OfflineResumeRecord = {
     ...backup,
     resume_id,
     created_at: now,
     updated_at: now,
-  })
+  }
+
+  await db.add('resumes', item)
 
   notifyResumeReadChanged(resume_id)
 
-  return resume_id
+  return item
 }

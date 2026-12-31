@@ -133,9 +133,7 @@ export default function ReferenceTags({
                   ? '资料状态读取失败'
                   : sourceState.source.status === 'ready'
                     ? undefined
-                    : sourceState.source.status === 'deleting'
-                      ? '正在删除'
-                      : '资料暂不可用'
+                    : '资料暂不可用'
 
           const label = `${referenceLabel(reference)}${sourceState?.status === 'missing' ? ' · 已删除' : ''}`
 

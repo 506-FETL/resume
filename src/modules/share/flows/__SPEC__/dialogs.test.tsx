@@ -26,20 +26,15 @@ import ArchiveDialog from '../components/archive-dialog'
 import DeleteDialog from '../components/delete-dialog'
 import SettingsDialog from '../components/settings-dialog'
 import VersionDialog from '../components/version-dialog'
-import {
-  checkShareVersionOption,
-  getDeletedSelection,
-} from '../components/version-dialog/source-option'
 import QuickDialog from '../components/quick-dialog'
 import { LinkRow } from '../components/quick-dialog/link-row'
 import {
   buildShareUrl,
   formatShareUrlForDisplay,
-  toVersionDialogSelection,
 } from '@/modules/share/flows/presentation'
 import { fixed, share, version } from './fixtures'
 
-const { state, toast, check, list, resolve } = vi.hoisted(() => ({
+const { state, toast, list, resolve } = vi.hoisted(() => ({
   state: {
     archive: vi.fn(),
     remove: vi.fn(),
@@ -72,7 +67,6 @@ const { state, toast, check, list, resolve } = vi.hoisted(() => ({
     dialogError: '暂时读取失败',
   },
   toast: { error: vi.fn(), success: vi.fn() },
-  check: vi.fn(),
   list: vi.fn(),
   resolve: vi.fn(),
 }))
@@ -99,7 +93,6 @@ vi.mock('@/modules/resume/contracts/catalog-options', () => ({
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
-  getShareVersionOption: check,
   listShareVersionOptions: list,
 }))
 
@@ -131,7 +124,6 @@ beforeEach(() => {
   state.deleteDialogOpen = false
   state.settingsDialogOpen = false
   state.pendingShareIds = []
-  check.mockResolvedValue(version)
   list.mockResolvedValue([version])
   resolve.mockResolvedValue('saved-current')
 })
@@ -214,6 +206,7 @@ test('快速分享已有链接读取失败可重试，正式投递切换固定�
       password: '本地样例',
       expiresAt: null,
       jobId: 'job',
+      operationId: expect.any(String),
       label: '校招',
     },
   )
@@ -414,9 +407,9 @@ test.each([new ShareChangeUnconfirmed(), new SharePublishTimeout()])(
   },
 )
 
-test('检查原版本失败可重试，确认已删除后禁用发布，重新选择其他版本后可发布', async () => {
+test('老链接标记原版本已删除时禁用发布，重新选择其他版本后可发布', async () => {
   state.versionDialogOpen = true
-  check.mockRejectedValueOnce(new Error('未确认')).mockResolvedValueOnce(null)
+  state.shares = [{ ...share, source: { ...fixed, versionId: null } }]
 
   list.mockResolvedValueOnce([
     { ...version, id: 13, version_no: 5, version_name: '新投递版' },
@@ -426,7 +419,6 @@ test('检查原版本失败可重试，确认已删除后禁用发布，重新�
     wrapper: QueryProvider,
   })
 
-  await click('重试')
   await screen.findByText(/原历史版本已删除/)
   expect(screen.getByRole('button', { name: '发布所选版本' })).toBeDisabled()
   await click(/分享版本/, 'combobox')
@@ -434,7 +426,10 @@ test('检查原版本失败可重试，确认已删除后禁用发布，重新�
   await click('发布所选版本')
 
   await waitFor(() =>
-    expect(state.publishRelease).toHaveBeenCalledWith(share, 'saved-current'),
+    expect(state.publishRelease).toHaveBeenCalledWith(
+      state.shares[0],
+      'saved-current',
+    ),
   )
 
   expect(resolve).toHaveBeenCalledWith(
@@ -444,40 +439,21 @@ test('检查原版本失败可重试，确认已删除后禁用发布，重新�
   expect(state.closeVersionDialog).toHaveBeenCalledOnce()
 })
 
-test('提交时版本刚被删除，重新核对后保留对话框并停止重复提交', async () => {
+test('打开版本弹窗直接使用现有版本，发布失败不会额外探测版本状态', async () => {
   state.versionDialogOpen = true
-  check.mockResolvedValueOnce(version).mockResolvedValueOnce(null)
-  state.publishRelease.mockRejectedValueOnce(new Error('已删除'))
+  state.publishRelease.mockRejectedValueOnce(new Error('网络失败'))
 
   render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
     wrapper: QueryProvider,
   })
 
   await click('发布所选版本')
-
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('所选历史版本已删除，请重新选择'),
-  )
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('网络失败'))
 
   expect(state.closeVersionDialog).not.toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: '发布所选版本' })).toBeDisabled()
-})
-
-test('版本检查只合并相同账户同目标的在途请求，删除后可用里程碑回退标签', async () => {
-  const first = checkShareVersionOption('user', 'resume', 12)
-
-  const second = checkShareVersionOption('user', 'resume', 12)
-
-  await checkShareVersionOption('other', 'resume', 12)
-  await Promise.all([first, second])
-  await checkShareVersionOption('user', 'resume', 12)
-  expect(check).toHaveBeenCalledTimes(3)
-
-  expect(getDeletedSelection(12, version, share)).toEqual(
-    toVersionDialogSelection({ ...fixed, versionId: null }),
-  )
-
-  expect(getDeletedSelection(99, null, share)).toBeNull()
+  expect(list).not.toHaveBeenCalled()
+  expect(resolve).toHaveBeenCalledOnce()
+  expect(screen.getByRole('button', { name: '发布所选版本' })).toBeEnabled()
 })
 
 test('快速分享超时后重试会准备最新快照，沿用操作号避免重复创建', async () => {

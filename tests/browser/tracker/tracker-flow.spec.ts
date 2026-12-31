@@ -17,7 +17,6 @@ const counts = {
   pending: 0,
   historicalApplied: 0,
   responded: 0,
-  unresolvedSubmissions: 0,
 }
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -36,6 +35,7 @@ for (const width of [390, 1240]) {
     })
 
     const writes: unknown[] = []
+    const created: { position: string }[] = []
     const errors: string[] = []
 
     page.on('pageerror', (error) => errors.push(error.message))
@@ -46,9 +46,15 @@ for (const width of [390, 1240]) {
       }),
     )
 
-    await page.route(api + '/rpc/get_tracker_job_page', (route) =>
-      route.fulfill({ json: [] }),
-    )
+    await page.route(api + '/rpc/get_tracker_job_page', (route) => {
+      const { p_filters } = route.request().postDataJSON()
+
+      return route.fulfill({
+        json: created.filter((job) =>
+          job.position.includes(p_filters.keyword ?? ''),
+        ),
+      })
+    })
 
     await page.route(api + '/tracker_companies?*', (route) => {
       const fields = new URL(route.request().url()).searchParams.get('select')
@@ -69,17 +75,19 @@ for (const width of [390, 1240]) {
 
       writes.push(p_job)
 
-      return route.fulfill({
-        json: {
-          ...p_job,
-          id: crypto.randomUUID(),
-          user_id: ownerId,
-          workflow_revision: 0,
-          tracker_company_id: crypto.randomUUID(),
-          created_at: now,
-          updated_at: now,
-        },
-      })
+      const row = {
+        ...p_job,
+        id: crypto.randomUUID(),
+        user_id: ownerId,
+        workflow_revision: 0,
+        tracker_company_id: crypto.randomUUID(),
+        created_at: now,
+        updated_at: now,
+      }
+
+      created.push(row)
+
+      return route.fulfill({ json: row })
     })
 
     await page.goto('/tracker')

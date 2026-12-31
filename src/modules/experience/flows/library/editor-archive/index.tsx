@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import { BookmarkPlus } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button as ToolbarButton } from '@/components/rich-text/ui-primitive/button'
@@ -20,24 +20,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import {
-  ExperienceSourceError,
-  type ExtractedExperienceFile,
-} from '@/modules/experience/contracts/types'
+import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { persistExperienceUpload } from '@/modules/experience/flows/upload/persist'
 import { DURATION, EASE } from '@/lib/motion'
 import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { experienceError } from '../utils'
-
-type ArchiveJob = {
-  operationId: string
-  fieldLabel: string
-  name: string
-  text: string
-  extracted?: ExtractedExperienceFile
-  status: 'queued' | 'uploading' | 'error' | 'done'
-  error?: { title: string; message: string }
-}
 
 interface EditorArchiveProps {
   editor: Editor
@@ -46,165 +33,91 @@ interface EditorArchiveProps {
 
 export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<ArchiveJob | null>(null)
-  const jobRef = useRef<ArchiveJob | null>(null)
-  const mountedRef = useRef(true)
-  const openRef = useRef(open)
+
+  const [draft, setDraft] = useState<{
+    operationId: string
+    name: string
+    text: string
+    fieldLabel: string
+  } | null>(null)
+
+  const [saving, setSaving] = useState(false)
+
+  const [error, setError] = useState<{ title: string; message: string } | null>(
+    null,
+  )
+
   const nameId = useId()
   const reduced = useReducedMotion()
   const navigate = useNavigate()
-  const saving = draft?.status === 'uploading'
 
-  openRef.current = open
+  function changeOpen(next: boolean) {
+    if (saving) return
+    if (next) {
+      if (!useExperienceSourcesStore.getState().ownerId) {
+        toast.error('请先登录后使用职业档案。')
 
-  useEffect(() => {
-    mountedRef.current = true
+        return
+      }
 
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
+      const text = editor.getText({ blockSeparator: '\n' }).trim()
 
-  function changeOpen(nextOpen: boolean) {
-    if (!nextOpen) {
-      setOpen(false)
+      if (!text) {
+        toast.info('请先填写当前字段的内容。')
 
-      return
-    }
+        return
+      }
+      if (draft?.text !== text || draft.fieldLabel !== fieldLabel) {
+        setDraft({
+          operationId: crypto.randomUUID(),
+          fieldLabel,
+          name: fieldLabel.slice(0, 160),
+          text,
+        })
 
-    const state = useExperienceSourcesStore.getState()
-
-    if (!state.ownerId) {
-      toast.error('请先登录后使用职业档案。')
-
-      return
-    }
-
-    const previous = jobRef.current
-
-    if (previous?.status === 'uploading') {
-      setOpen(true)
-
-      return
+        setError(null)
+      }
     }
 
-    const text = editor.getText({ blockSeparator: '\n' }).trim()
-
-    if (
-      previous?.status === 'error' &&
-      previous.text === text &&
-      previous.fieldLabel === fieldLabel
-    ) {
-      setOpen(true)
-
-      return
-    }
-
-    if (!text) {
-      toast.info('请先填写当前字段的内容。')
-
-      return
-    }
-
-    const job: ArchiveJob = {
-      operationId: crypto.randomUUID(),
-      fieldLabel,
-      name: fieldLabel.slice(0, 160),
-      text,
-      status: 'queued',
-    }
-
-    jobRef.current = job
-    setDraft({ ...job })
-    setOpen(true)
+    setOpen(next)
   }
 
-  function changeName(name: string) {
-    const job = jobRef.current
+  async function save() {
+    if (!draft?.name.trim() || saving) return
 
-    if (!job) return
-
-    if (job.status === 'error') {
-      toast.dismiss(job.operationId)
-
-      job.operationId = crypto.randomUUID()
-      job.extracted = undefined
-      job.status = 'queued'
-      job.error = undefined
-    }
-
-    job.name = name
-    setDraft({ ...job })
-  }
-
-  async function save(job: ArchiveJob) {
-    if (job.status === 'uploading' || job.status === 'done') return
-    if (!job.name.trim()) return
-
-    const update = (patch: Partial<ArchiveJob>) => {
-      Object.assign(job, patch)
-
-      if (mountedRef.current && jobRef.current === job) setDraft({ ...job })
-    }
-
-    update({
-      name: job.name.trim(),
-      status: 'uploading',
-      error: undefined,
-    })
+    setSaving(true)
+    setError(null)
 
     try {
       const result = await persistExperienceUpload({
-        operationId: job.operationId,
+        operationId: draft.operationId,
         target: 'create',
-        name: job.name,
-        text: job.text,
-        extracted: job.extracted,
-        onExtracted: (extracted) => {
-          job.extracted = extracted
-        },
+        name: draft.name.trim(),
+        text: draft.text,
       })
 
-      update({ status: 'done' })
+      setOpen(false)
+      setDraft(null)
       useExperienceSourcesStore.getState().invalidate(result.source.id)
 
-      if (mountedRef.current && jobRef.current === job) setOpen(false)
-
       toast.success('已存入职业档案', {
-        id: job.operationId,
         action: {
           label: '查看',
-          onClick: () => {
+          onClick: () =>
             navigate(
               `/experience?sourceId=${result.source.id}&versionId=${result.versionId}`,
-            )
-          },
+            ),
         },
       })
-    } catch (error) {
+    } catch (cause) {
       const title =
-        error instanceof ExperienceSourceError && error.outcome === 'unknown'
+        cause instanceof ExperienceSourceError && cause.outcome === 'unknown'
           ? '保存结果尚未确认'
           : '未能存入职业档案'
 
-      const message = experienceError(error)
-
-      update({ status: 'error', error: { title, message } })
-
-      if (mountedRef.current && jobRef.current === job && openRef.current)
-        return
-
-      toast.error(title, {
-        id: job.operationId,
-        description: message,
-        duration: Infinity,
-        action: {
-          label: '重试',
-          onClick: () => {
-            if (jobRef.current === job) save(job)
-          },
-        },
-      })
+      setError({ title, message: experienceError(cause) })
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -240,7 +153,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
           onSubmit={(event) => {
             event.preventDefault()
 
-            if (jobRef.current) save(jobRef.current)
+            save()
           }}
         >
           <div className='min-h-0 space-y-4 overflow-y-auto'>
@@ -253,7 +166,16 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
                 maxLength={160}
                 value={draft?.name ?? ''}
                 disabled={saving}
-                onChange={(event) => changeName(event.target.value)}
+                onChange={(event) => {
+                  if (draft)
+                    setDraft({
+                      ...draft,
+                      name: event.target.value,
+                      operationId: crypto.randomUUID(),
+                    })
+
+                  setError(null)
+                }}
               />
             </div>
             <section aria-label='本次保存内容' className='space-y-2'>
@@ -266,7 +188,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
               </p>
             </section>
             <AnimatePresence initial={false}>
-              {draft?.error && (
+              {error && (
                 <motion.div
                   key='archive-error'
                   initial={{
@@ -291,8 +213,8 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
                   }}
                 >
                   <Alert variant='destructive'>
-                    <AlertTitle>{draft.error.title}</AlertTitle>
-                    <AlertDescription>{draft.error.message}</AlertDescription>
+                    <AlertTitle>{error.title}</AlertTitle>
+                    <AlertDescription>{error.message}</AlertDescription>
                   </Alert>
                 </motion.div>
               )}
@@ -305,11 +227,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
               aria-busy={saving}
             >
               {saving && <Spinner />}
-              {saving
-                ? '正在保存'
-                : draft?.status === 'error'
-                  ? '重试保存'
-                  : '保存'}
+              {saving ? '正在保存' : error ? '重试保存' : '保存'}
             </Button>
           </DialogFooter>
         </form>

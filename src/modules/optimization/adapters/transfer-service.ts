@@ -7,9 +7,10 @@ import {
   isOfflineResumeId,
   isResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
-import { readCloudResume } from '@/modules/resume/adapters/supabase/get-by-id'
+import { readProjection } from '@/modules/resume/adapters/supabase/get-by-id'
+import { RENDER_FIELDS } from '@/modules/resume/contracts/persisted-fields'
 import isEqual from 'es-toolkit/compat/isEqual'
-import { derivedEvidence, flushPendingEvidence } from './evidence-service'
+import { derivedEvidence } from './evidence-service'
 import { loadPreparation, updatePreparation } from './preparation/storage'
 
 export async function prepareTransferTarget(
@@ -34,27 +35,35 @@ export async function prepareTransferTarget(
 
   // 只有旧版映射缺少修订时间。首次重试核对一次，避免重复建稿或丢掉本地修改。
   if (previous?.targetId && !previous.revision) {
-    const cloud = await readCloudResume(previous.targetId).catch((error) => {
-      if (!isResumeNotFoundError(error)) throw error
-
-      return null
-    })
-
     const { templateBinding, ...content } = resume.data
 
-    const fields = {
+    const fields: Record<string, unknown> = {
       ...content,
-      template_binding: templateBinding,
+      ...(templateBinding && { template_binding: templateBinding }),
       display_name: resume.display_name,
       description: resume.description,
       linked_jd_text: resume.linked_jd_text,
     }
 
+    const columns = [
+      ...RENDER_FIELDS.filter((field) => field in fields),
+      'display_name',
+      'description',
+      'linked_jd_text',
+    ]
+
+    const cloud = await readProjection(
+      previous.targetId,
+      columns.join(','),
+    ).catch((error) => {
+      if (!isResumeNotFoundError(error)) throw error
+
+      return null
+    })
+
     if (
       !cloud ||
-      Object.entries(fields).every(([key, value]) =>
-        isEqual(value ?? null, cloud[key] ?? null),
-      )
+      columns.every((key) => isEqual(fields[key] ?? null, cloud[key] ?? null))
     )
       targetId = previous.targetId
   }
@@ -73,11 +82,6 @@ export async function prepareTransferTarget(
     targetId,
     parentTargetId,
     async copyPreparation() {
-      await Promise.all([
-        flushPendingEvidence(id, owner),
-        flushPendingEvidence(id, null),
-      ])
-
       const [guest, owned] = await Promise.all([
         loadPreparation(id, null),
         loadPreparation(id, owner),

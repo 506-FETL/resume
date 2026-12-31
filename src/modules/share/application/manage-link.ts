@@ -4,9 +4,8 @@ import { decideLinkChange, type LinkCommand } from '../domain/link'
 
 export interface OwnerActions {
   setResumeShareActive(
-    id: string,
+    share: ResumeShareRecord,
     active: boolean,
-    revision: number,
   ): Promise<
     Pick<
       ResumeShareRecord,
@@ -21,7 +20,6 @@ export interface OwnerActions {
   updateResumeShareSettings(
     id: string,
     settings: ShareSettingsWrite,
-    ownerId: string,
   ): Promise<
     Pick<
       ResumeShareRecord,
@@ -68,14 +66,13 @@ export async function changeShareLink(
 
   const patch =
     plan.kind === 'set-active'
-      ? await ports.setResumeShareActive(id, plan.active, revision)
+      ? await ports.setResumeShareActive(record, plan.active)
       : plan.kind === 'archive'
         ? await ports.archiveResumeShare(id, revision)
-        : await ports.updateResumeShareSettings(
-            id,
-            { expectedRevision: revision, changes: plan.changes },
-            record.user_id,
-          )
+        : await ports.updateResumeShareSettings(id, {
+            expectedRevision: revision,
+            changes: plan.changes,
+          })
 
   return { ...record, ...patch }
 }

@@ -3,14 +3,14 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { toast } from 'sonner'
 import { useResumeCheckStore as checks } from '../../../store/checks'
 import ExportDialog from '..'
 
 const api = vi.hoisted(() => ({
   isInitialized: true,
   currentResumeId: 'r',
-  currentUser: { id: 'owner' },
+  documentSessionId: 1,
+  documentChangeRevision: 0,
   basics: { name: '测试' },
   documentState: { status: 'ready', error: null },
   sourceRef: { current: {} },
@@ -29,12 +29,6 @@ vi.mock('@/modules/resume/store/form', () => ({
 }))
 
 vi.mock('@/modules/resume/store/export', () => ({
-  default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
-    getState: () => api,
-  }),
-}))
-
-vi.mock('@/modules/identity/store', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),
@@ -72,21 +66,21 @@ const button = (name: string) => screen.getByRole('button', { name })
 beforeEach(() => {
   vi.resetAllMocks()
   api.getPersistedSnapshot.mockReturnValue({ name: '最新稿' })
-  api.currentUser.id = 'owner'
   api.documentState.status = 'ready'
   api.isSourceCurrent.mockReturnValue(true)
   api.check.mockReturnValue({ issues: [] })
 
   checks.setState({
     ...checks.getInitialState(),
-    identity: 'owner:r',
-    snapshotSignature: JSON.stringify({ name: '原稿' }),
+    sessionId: 1,
+    resumeId: 'r',
+    snapshotRevision: 0,
     sourceStatus: 'ready',
     ruleStatus: 'ready',
   })
 })
 
-test('从工作台进入只消费检查参数，提交时重新检查最新快照，检查报错仍可导出 PDF', async () => {
+test('从工作台进入只消费检查参数，导出时复用已有检查，不读取和重算整份快照', async () => {
   open()
 
   await waitFor(() => expect(button('导出 PDF')).toBeEnabled(), {
@@ -96,31 +90,23 @@ test('从工作台进入只消费检查参数，提交时重新检查最新快�
   expect(screen.getByTestId('query').textContent).toBe('?jobId=j')
   expect(api.check).not.toHaveBeenCalled()
 
-  api.check.mockImplementationOnce(() => {
-    throw Error()
-  })
-
   fireEvent.click(button('导出 PDF'))
   await waitFor(() => expect(api.exportToPdf).toHaveBeenCalledOnce())
-  expect(api.check).toHaveBeenCalledWith({ name: '最新稿' }, expect.anything())
-
-  expect(toast.warning).toHaveBeenCalledWith(
-    expect.stringContaining('仍会继续导出'),
-  )
-
+  expect(api.check).not.toHaveBeenCalled()
+  expect(api.getPersistedSnapshot).not.toHaveBeenCalled()
   expect(api.exportToDoc).not.toHaveBeenCalled()
 })
 
-test('切换 Word 时只导出当前账户的文档，重开恢复 PDF', async () => {
+test('切换 Word 时只导出当前编辑会话的文档，重开恢复 PDF', async () => {
   const user = userEvent.setup()
 
   open()
   await waitFor(() => expect(button('导出 PDF')).toBeEnabled())
   await user.click(screen.getByRole('tab', { name: 'Word' }))
-  api.currentUser.id = 'other'
+  api.documentSessionId = 2
   fireEvent.click(button('导出 Word'))
   expect(api.exportToDoc).not.toHaveBeenCalled()
-  api.currentUser.id = 'owner'
+  api.documentSessionId = 1
   fireEvent.click(button('导出 Word'))
   expect(api.exportToDoc).toHaveBeenCalledOnce()
   fireEvent.click(await screen.findByRole('button', { name: '导出' }))
@@ -138,7 +124,7 @@ test('分页未准备好时保留格式选择，禁止提交', async () => {
 })
 
 test('退出弹窗后定位本轮未核实的第一处示例', async () => {
-  checks.setState({ snapshotSignature: 'older' })
+  checks.setState({ snapshotRevision: -1 })
 
   api.check.mockReturnValue({
     issues: [
@@ -165,4 +151,13 @@ test('退出弹窗后定位本轮未核实的第一处示例', async () => {
       requestVersion: 1,
     }),
   )
+})
+
+test('检查失败时不阻止导出，也不执行第二次检查', async () => {
+  checks.setState({ ruleStatus: 'error' })
+  open()
+  await waitFor(() => expect(button('导出 PDF')).toBeEnabled())
+  fireEvent.click(button('导出 PDF'))
+  await waitFor(() => expect(api.exportToPdf).toHaveBeenCalledOnce())
+  expect(api.check).not.toHaveBeenCalled()
 })

@@ -3,7 +3,6 @@ export interface StructuredModelRequest {
   temperature?: number
   maxTokens?: number
   reasoning?: 'low'
-  action?: string
 }
 
 export interface ModelDelta {
@@ -14,7 +13,7 @@ export interface ModelDelta {
 
 export type CallModel = (
   request: StructuredModelRequest,
-  controller?: AbortController,
+  signal?: AbortSignal,
 ) => Promise<AsyncIterable<ModelDelta>>
 
 export interface StreamUpdate {
@@ -24,7 +23,7 @@ export interface StreamUpdate {
 
 export interface StructuredStreamOptions {
   throttleMs?: number
-  abortController?: AbortController
+  signal?: AbortSignal
   requireComplete?: boolean
 }
 

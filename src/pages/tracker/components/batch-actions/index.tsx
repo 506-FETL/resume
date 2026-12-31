@@ -1,3 +1,4 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { useBatchWrites } from './use-batch-writes'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
@@ -31,10 +32,6 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import {
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -43,16 +40,15 @@ export default function BatchActions({
 }: {
   selectableCount: number
 }) {
-  const { isSelectMode, selectedIds, selectAll, exitSelectMode } =
-    useTrackerStore(
-      useShallow((state) => ({
-        isSelectMode: state.isSelectMode,
-        selectedIds: state.selectedIds,
-        selectAll: state.selectAll,
-        exitSelectMode: state.exitSelectMode,
-      })),
-    )
+  const { isSelectMode, selectedIds, exitSelectMode } = useTrackerStore(
+    useShallow((state) => ({
+      isSelectMode: state.isSelectMode,
+      selectedIds: state.selectedIds,
+      exitSelectMode: state.exitSelectMode,
+    })),
+  )
 
+  const { selectAll } = useTrackerPages()
   const reduce = useReducedMotion()
   const statusTriggerRef = useRef<HTMLButtonElement>(null)
   const deleteTriggerRef = useRef<HTMLButtonElement>(null)
@@ -67,15 +63,12 @@ export default function BatchActions({
   const selectedCount = selectedIds.size
 
   const handleSelectAll = async () => {
-    const scope = getTrackerAccountScope()
-
     setSelectingAll(true)
 
     try {
       await selectAll()
     } catch (error) {
-      if (isTrackerAccountScopeCurrent(scope))
-        toast.error(getTrackerErrorMessage(error))
+      toast.error(getTrackerErrorMessage(error))
     } finally {
       setSelectingAll(false)
     }

@@ -1,8 +1,4 @@
-import type {
-  AiMessage,
-  AiMessagePart,
-  AiUserReference,
-} from '../../contracts/types'
+import type { AiMessage, AiMessagePart } from '../../contracts/types'
 import type {
   ListMessagesResult,
   MessagePageOptions,
@@ -33,11 +29,6 @@ interface RewritePorts {
     conversationId: string,
     options: MessagePageOptions,
   ): Promise<ListMessagesResult>
-  checkSources(
-    references: AiUserReference[],
-    conversationId: string,
-    signal: AbortSignal,
-  ): Promise<void>
   replace(
     conversationId: string,
     message: {
@@ -91,9 +82,7 @@ export async function rewriteHistory(input: RewriteInput, ports: RewritePorts) {
   if (!turn.trimmed && !turn.references.length)
     throw new Error('用户消息为空，无法重新生成')
 
-  // 替换会删除后续消息，先确认模型能读取本次选择的文件。
-  await ports.checkSources(turn.references, conversationId, signal)
-
+  // 替换事务在删除后文前核对所选资料版本。
   if (!current()) return null
 
   // 未确认保存的回答只在页面展示，不能作为数据库的末条消息。

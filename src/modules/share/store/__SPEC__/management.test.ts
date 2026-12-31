@@ -139,11 +139,7 @@ test('同一分享一次只允许一个写操作，服务端状态同步到列�
 
   await save
 
-  expect(api.setResumeShareActive).toHaveBeenCalledExactlyOnceWith(
-    id,
-    false,
-    share.settings_revision,
-  )
+  expect(api.setResumeShareActive).toHaveBeenCalledExactlyOnceWith(share, false)
 
   for (const rows of [state().pageShares, state().shares])
     expect(rows[0]).toMatchObject({ is_active: false, updated_at: 'next' })
@@ -171,19 +167,15 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
   api.updateResumeShareSettings.mockResolvedValueOnce(secured)
   await state().updateSettings(share, { ...settings, password: 'example' })
 
-  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(
-    id,
-    {
-      expectedRevision: 1,
-      changes: {
-        label: settings.label,
-        allowComments: false,
-        showEmail: false,
-        password: 'example',
-      },
+  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(id, {
+    expectedRevision: 1,
+    changes: {
+      label: settings.label,
+      allowComments: false,
+      showEmail: false,
+      password: 'example',
     },
-    'owner',
-  )
+  })
 
   await state().updateSettings(state().shares[0], settings)
   expect(api.updateResumeShareSettings).toHaveBeenCalledTimes(2)
@@ -206,11 +198,10 @@ test('密码未变沿用旧状态，显式清空时撤销密码，设置失败�
     password: null,
   })
 
-  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(
-    id,
-    { expectedRevision: 2, changes: { password: null } },
-    'owner',
-  )
+  expect(api.updateResumeShareSettings).toHaveBeenLastCalledWith(id, {
+    expectedRevision: 2,
+    changes: { password: null },
+  })
 
   expect(state().pageShares[0].has_password).toBe(false)
 })

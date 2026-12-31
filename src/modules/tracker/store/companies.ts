@@ -1,3 +1,4 @@
+import { accountIdentity } from '@/modules/identity/store/account'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type { CompanyProcessPolicy } from '@/modules/tracker/contracts/jobs'
@@ -6,11 +7,6 @@ import {
   readCompanyPositionHints,
   updateTrackerCompanyPolicy,
 } from '@/modules/tracker/adapters/jobs-service'
-import {
-  assertTrackerAccountScope,
-  getTrackerAccountScope,
-  type TrackerAccountScope,
-} from './account-scope'
 import { acceptCompanyPolicy } from './company-reads'
 
 export const COMPANY_POLICY_LABELS: Record<CompanyProcessPolicy, string> = {
@@ -19,22 +15,21 @@ export const COMPANY_POLICY_LABELS: Record<CompanyProcessPolicy, string> = {
   multiple_active: '允许多个流程',
 }
 
-const optionKey = (scope: TrackerAccountScope) =>
-  ['tracker-company', scope, 'options'] as const
+const optionKey = (owner: string | null) =>
+  ['tracker-company', owner, 'options'] as const
 
 const pageSize = 30
 
-export function companyOptionsQuery(scope: TrackerAccountScope) {
+export function companyOptionsQuery(owner: string | null, keyword = '') {
   return infiniteQueryOptions({
-    queryKey: optionKey(scope),
+    queryKey: [...optionKey(owner), keyword],
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
-      assertTrackerAccountScope(scope)
-
       const rows = await listTrackerCompanies(
-        scope.userId!,
+        owner!,
         pageParam,
         pageSize,
+        keyword,
       )
 
       return {
@@ -47,25 +42,22 @@ export function companyOptionsQuery(scope: TrackerAccountScope) {
   })
 }
 
-export function companyHintQuery(scope: TrackerAccountScope, ids: string[]) {
+export function companyHintQuery(owner: string | null, ids: string[]) {
   return queryOptions({
-    queryKey: [...optionKey(scope), 'hint', ids],
-    queryFn: () => readCompanyPositionHints(scope.userId!, ids),
+    queryKey: [...optionKey(owner), 'hint', ids],
+    queryFn: () => readCompanyPositionHints(owner!, ids),
   })
 }
 
 export const trackerCompanyActions = {
   resetCompanyOptions() {
-    client.resetQueries({ queryKey: optionKey(getTrackerAccountScope()) })
+    client.resetQueries({
+      queryKey: optionKey(accountIdentity.getState().userId),
+    })
   },
   async updateCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
-    const scope = getTrackerAccountScope()
-
-    assertTrackerAccountScope(scope)
-
     const company = await updateTrackerCompanyPolicy(id, policy)
 
-    assertTrackerAccountScope(scope)
     acceptCompanyPolicy(id, company.process_policy)
 
     return company

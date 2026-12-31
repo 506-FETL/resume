@@ -1,21 +1,11 @@
 import { createJobContext } from '@/modules/tracker/application/job-context'
-import { jobContextRepository } from '@/modules/tracker/adapters/context-service'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
-import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
-import {
-  assertTrackerAccountScope,
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
+import { jobContextQueries } from '@/modules/tracker/adapters/job-context'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { jobChanges } from '@/modules/tracker/application/changes'
 
 export const { readJobContext, readJobContextDescription, bindJobResume } =
   createJobContext({
-    jobs: jobContextRepository,
-    currentUser: getCurrentUser,
-    account: {
-      assertTrackerAccountScope,
-      createTrackerAccountGuard,
-      getTrackerAccountScope,
-    },
-    jobsChanged: notifyWorkspaceChanges,
+    jobs: jobContextQueries,
+    currentOwner: () => accountIdentity.getState().userId,
+    jobsChanged: jobChanges.publish,
   })

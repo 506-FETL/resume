@@ -9,12 +9,6 @@ vi.mock('@/modules/resume/adapters/supabase/deletion', () => ({
   readResumeDeletionImpact: read,
 }))
 
-vi.mock('@/modules/resume/library/store', () => ({
-  default: {
-    getState: () => ({ libraryAccountId: 'owner', libraryGeneration: 1 }),
-  },
-}))
-
 vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: vi.fn() },
 }))
@@ -37,7 +31,7 @@ const impact = {
 
 const button = () => screen.getByRole('button', { name: '删除' })
 
-it('待核对时禁用删除，切换简历后旧响应无效，重试按新简历修订和关联影响确认', async () => {
+it('待核对时禁用删除，切换简历后旧响应无效，重试按新简历编号和关联影响确认', async () => {
   let resolve!: (value: Map<string, typeof impact>) => void
 
   const first = new Promise<Map<string, typeof impact>>((done) => {
@@ -63,7 +57,7 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
 
   const { rerender } = render(dialog(row))
 
-  await waitFor(() => expect(read).toHaveBeenCalledWith('owner', ['first']))
+  await waitFor(() => expect(read).toHaveBeenCalledWith(['first']))
   expect(button()).toBeDisabled()
   fireEvent.click(button())
   expect(confirm).not.toHaveBeenCalled()
@@ -77,11 +71,9 @@ it('待核对时禁用删除，切换简历后旧响应无效，重试按新简�
 
   fireEvent.click(screen.getByRole('button', { name: '重新核对' }))
   await screen.findByText(/2 个历史版本、1 个分享链接/)
-  expect(read).toHaveBeenLastCalledWith('owner', ['second'])
+  expect(read).toHaveBeenLastCalledWith(['second'])
   expect(confirm).not.toHaveBeenCalled()
   fireEvent.click(button())
 
-  expect(confirm).toHaveBeenCalledExactlyOnceWith([
-    { id: 'second', revision: 'v2' },
-  ])
+  expect(confirm).toHaveBeenCalledExactlyOnceWith(['second'])
 })

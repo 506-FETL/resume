@@ -1,7 +1,5 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 import { mergeCompletedTools } from './completed-tools'
-import { sourceFingerprint } from './reported-usage'
-import type { ContextMessage } from '@/modules/assistant/contracts/model-messages'
 import { getSkillReferences } from '@/modules/assistant/skills/references'
 import {
   buildSkillCatalogContext,
@@ -13,12 +11,10 @@ import type {
 } from '@/modules/assistant/contracts/types'
 import {
   ASSISTANT_MODEL,
-  createContextTokenCounter,
   estimateContextTokens,
   MODEL_CONTEXT_LIMITS,
 } from '../context/context-budget'
 import { createToolReadBudgetTracker } from '../reading/tool-read-budget'
-import { createStepContextCompactor } from '../context/step-context'
 import { getToolResultState } from '../messages/to-message-parts'
 import { toModelMessages } from '../messages/to-model-messages'
 import { getTools } from '../tool-registry'
@@ -52,10 +48,7 @@ export async function runAgent(
     ports.fileTurn(options.conversationId ?? lastUser?.conversationId ?? '')
 
   const usage: AgentUsage = { input: 0, output: 0, total: 0 }
-  const counter = createContextTokenCounter()
   const readBudget = createToolReadBudgetTracker()
-  let lastStepMessages: ContextMessage[] = []
-  let lastRequestInput: unknown
   let contextUsage: AiContextUsage | undefined
 
   const reportContext = (
@@ -72,7 +65,6 @@ export async function runAgent(
       reasoningTokens,
       estimated,
       model: fileTurn.model ?? ASSISTANT_MODEL,
-      sourceFingerprint: sourceFingerprint(options.sources),
     }
 
     callbacks.onContextUsage?.(contextUsage)
@@ -134,17 +126,6 @@ export async function runAgent(
 
       const request = dependencies.request ?? ports.request
 
-      const compactStep = createStepContextCompactor(
-        request,
-        signal,
-        ports.now,
-        {
-          onCompaction: callbacks.onCompaction,
-          skipCompaction: options.skipCompaction,
-        },
-        counter,
-      )
-
       return {
         tools,
         messages: toModelMessages(
@@ -159,7 +140,6 @@ export async function runAgent(
               .join('\n\n'),
             data: context?.data,
           },
-          options.summary,
           options.sources ?? [],
           options.target?.resumeId,
         ),
@@ -222,7 +202,7 @@ export async function runAgent(
                 '本轮完整请求超过处理范围，请缩小材料范围。原记录已保留。',
               )
 
-            lastRequestInput = {
+            const lastRequestInput = {
               messages: payload.messages,
               tools: payload.tools,
             }
@@ -244,20 +224,9 @@ export async function runAgent(
             throw error
           }
         },
-        prepareStep: async (stepOptions) => {
-          const prepared = await compactStep(stepOptions)
-
-          lastStepMessages = prepared.messages
-
-          return prepared
-        },
-
         onUsage(stepUsage) {
           const { inputTokens, outputTokens, reasoningTokens } =
             stepUsage.reported
-
-          if (inputTokens != null && !fileTurn.model)
-            counter.observe(lastStepMessages, inputTokens, lastRequestInput)
 
           const reportedInput = inputTokens ?? contextUsage?.inputTokens
 

@@ -10,26 +10,21 @@ import type { JobApplication } from '../../contracts/jobs'
 import { normalizeJobWorkflow } from '../../domain/process/workflow'
 
 export function createJobLifecycle(core: PersistenceRuntime) {
-  const {
-    deleteCompany,
-    readJobWorkflow,
-    assertTrackerAccountScope,
-    createTrackerAccountGuard,
-    getTrackerAccountScope,
-  } = core.ports
+  const { deleteCompany, readJobWorkflow } = core.ports
 
   const { get, set, runtimes, runtimeFor, clearTimer } = core
 
   function jobDetailQuery(id: string) {
-    const scope = getTrackerAccountScope()
-
     return queryOptions({
-      queryKey: ['tracker-detail', scope, id, core.find(id)?.updated_at],
+      queryKey: [
+        'tracker-detail',
+        core.ports.owner(),
+        id,
+        core.find(id)?.updated_at,
+      ],
       retryOnMount: false,
       queryFn: async () => {
-        const job = await readJobWorkflow(id, createTrackerAccountGuard(scope))
-
-        assertTrackerAccountScope(scope)
+        const job = await readJobWorkflow(id)
 
         if (!job) throw new Error('该职位已删除或不可用')
 
@@ -49,14 +44,10 @@ export function createJobLifecycle(core: PersistenceRuntime) {
   }
 
   return {
+    findJob: core.find,
     jobDetailQuery,
     acceptJobDetail,
     saveStates: {} as Record<string, WorkflowSaveState>,
-    resetPersistence: () => {
-      runtimes.forEach(clearTimer)
-      runtimes.clear()
-      client.removeQueries({ queryKey: ['tracker-detail'] })
-    },
     ensureJobLoaded: async (id: string) => {
       const job = core.find(id)
 
@@ -69,15 +60,7 @@ export function createJobLifecycle(core: PersistenceRuntime) {
     deleteJobs: async (targets: JobDeletionTarget[]) => {
       if (!targets.length) return
 
-      const { scope } = targets[0]
-      const guard = createTrackerAccountGuard(scope)
-
-      const ids = targets.map((target) => {
-        guard(target.user_id)
-
-        return target.id
-      })
-
+      const ids = targets.map((target) => target.id)
       const pending = ids.map(runtimeFor)
 
       if (pending.some((job) => job.deleting)) throw new Error('该职位正在删除')
@@ -87,8 +70,11 @@ export function createJobLifecycle(core: PersistenceRuntime) {
       for (const job of pending) job.deleting = true
 
       try {
-        await deleteCompany(ids, guard)
-        assertTrackerAccountScope(scope)
+        await deleteCompany(ids)
+
+        for (const job of targets)
+          core.ports.companyJobsChanged(job.tracker_company_id, job.status)
+
         get().removeJobs(ids)
       } finally {
         for (const job of pending) job.deleting = false
@@ -103,7 +89,7 @@ export function createJobLifecycle(core: PersistenceRuntime) {
         runtimes.delete(id)
 
         client.removeQueries({
-          queryKey: ['tracker-detail', getTrackerAccountScope(), id],
+          queryKey: ['tracker-detail', core.ports.owner(), id],
         })
       }
     },

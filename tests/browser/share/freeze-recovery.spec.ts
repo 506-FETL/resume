@@ -6,7 +6,7 @@ import { rest } from '../fixtures/mobile-account'
 
 for (const width of [390, 1366]) {
   test(
-    '正式投递超时后重开窗口，重试用相同操作号找回原链接 ' + width,
+    '正式投递超时后在同一草稿重试，用相同操作号找回原链接 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 844 })
 
@@ -95,9 +95,7 @@ for (const width of [390, 1366]) {
       await open()
       await expect(form.getByRole('alert')).toContainText('尚未确认创建结果')
       expect(requests).toHaveLength(1)
-      await page.keyboard.press('Escape')
-      await expect(form).toHaveCount(0)
-      await open()
+      await submit.click()
       await expect(form).toHaveCount(0)
 
       await expect(

@@ -12,18 +12,6 @@ const HIGHLIGHT_MAX_STAGGER_WINDOW_SECONDS = 0.42
 const HIGHLIGHT_HIDDEN_CLIP_PATH = 'inset(0 100% 0 0)'
 const HIGHLIGHT_VISIBLE_CLIP_PATH = 'inset(0 0% 0 0)'
 
-interface TimedHighlightRect {
-  threadIds: string[]
-  pageIndex: number
-  x: number
-  y: number
-  width: number
-  height: number
-  key: string
-  enterDelay: number
-  exitDelay: number
-}
-
 function flattenHighlightRects(geometry: CommentThreadGeometry[]) {
   return geometry
     .flatMap((item) =>
@@ -41,10 +29,8 @@ function flattenHighlightRects(geometry: CommentThreadGeometry[]) {
     )
 }
 
-function orderHighlightRects(
-  geometry: CommentThreadGeometry[],
-): TimedHighlightRect[] {
-  const ordered = mergeHighlightVisualRects(flattenHighlightRects(geometry))
+function orderHighlightRects(rects: ReturnType<typeof flattenHighlightRects>) {
+  const ordered = mergeHighlightVisualRects(rects)
 
   const stagger =
     ordered.length <= 1
@@ -89,8 +75,8 @@ export function HighlightOverlay({
     ).map((page) => [Number(page.dataset.resumePageIndex), page]),
   )
 
-  const orderedGeometry = orderHighlightRects(geometry)
   const hitGeometry = flattenHighlightRects(geometry)
+  const orderedGeometry = orderHighlightRects(hitGeometry)
 
   return Array.from(pages).flatMap(([pageIndex, page]) => {
     const overlayRoot = page.querySelector<HTMLElement>(

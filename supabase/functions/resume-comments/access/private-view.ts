@@ -9,7 +9,6 @@ import {
   needsPrivateCommentView,
   type SharePrivacyPolicy,
 } from '../../shared/privacy/resume-share-privacy.ts'
-import { isUuidValue } from '../threads/validation.ts'
 import { commentProfileIds } from '../threads/profiles.ts'
 
 type Row = Record<string, unknown>
@@ -29,33 +28,6 @@ function pick(row: Row, fields: string[]) {
       )
       .map((key) => [key, row[key]]),
   )
-}
-
-function projectEvent(event: Row, visibleIds: Set<unknown>) {
-  // 移除访客失去访问权限的旧线程，同时保留事件游标。
-  if (event.thread_id && !visibleIds.has(event.thread_id))
-    return {
-      ...pick(event, ['event_seq', 'thread_id', 'created_at']),
-      type: 'thread_deleted',
-    }
-
-  const payload = isRecord(event.sanitized_payload)
-    ? event.sanitized_payload
-    : {}
-
-  const commentId = event.commentId ?? payload.commentId
-
-  return {
-    ...pick(event, [
-      'event_seq',
-      'thread_id',
-      'type',
-      'created_at',
-      'is_own',
-      'clientRequestId',
-    ]),
-    ...(isUuidValue(commentId) ? { commentId } : {}),
-  }
 }
 
 function maskLinks(text: string) {
@@ -88,12 +60,12 @@ export function createShareCommentView(
   )
 
   const clean = (text: string) => (restricted ? redact(maskLinks(text)) : text)
-  const visible = new Map<string, { text: string; hash: string }>()
+  const visible = new Map<string, { text?: string; hash: string }>()
 
   for (const { nodeKey, text, nodeTextHash } of nodes) {
     if (
       typeof nodeKey !== 'string' ||
-      typeof text !== 'string' ||
+      (restricted && typeof text !== 'string') ||
       typeof nodeTextHash !== 'string'
     )
       continue
@@ -102,9 +74,16 @@ export function createShareCommentView(
       (nodeKey === emailKey && !policy.show_email)
     )
       continue
-    if (clean(text) !== text || clean(nodeKey) !== nodeKey) continue
+    if (
+      (typeof text === 'string' && clean(text) !== text) ||
+      clean(nodeKey) !== nodeKey
+    )
+      continue
 
-    visible.set(nodeKey, { text, hash: nodeTextHash })
+    visible.set(nodeKey, {
+      text: typeof text === 'string' ? text : undefined,
+      hash: nodeTextHash,
+    })
   }
 
   // 片段本身可能只有号码后四位。按服务端版本的原节点、位置和内容核验，绝不单独匹配片段。
@@ -124,6 +103,10 @@ export function createShareCommentView(
     const node = visible.get(anchor.nodeKey)
 
     if (!node || node.hash !== anchor.nodeTextHash) return null
+
+    if (!restricted && node.text === undefined)
+      return { ...anchor, prefix: '', suffix: '' }
+    if (node.text === undefined) return null
 
     const quote = splitCommentGraphemes(node.text)
       .slice(anchor.startGraphemeOffset, anchor.endGraphemeOffset)
@@ -218,14 +201,8 @@ export function createShareCommentView(
 
     const result = pick(value, [
       'eventSeq',
-      'throughEventSeq',
-      'hasMore',
       'lastReadEventSeq',
       'scopeLastReadEventSeq',
-      'threadId',
-      'commentId',
-      'removedCommentId',
-      'revision',
       'anonymousId',
     ])
 
@@ -241,9 +218,6 @@ export function createShareCommentView(
 
     if ('threads' in value) result.threads = threads
     if ('thread' in value) result.thread = single
-    if ('comment' in value)
-      result.comment =
-        single && isRecord(value.comment) ? comment(value.comment) : null
     if ('profiles' in value)
       result.profiles = rows(value.profiles)
         .filter((row) => typeof row.id === 'string' && profileIds.has(row.id))
@@ -267,18 +241,7 @@ export function createShareCommentView(
             'unread',
           ]),
         )
-    if (isRecord(value.scope)) {
-      result.scope = scope(value.scope)
-      result.accessibleScopes = rows(value.accessibleScopes).map(scope)
-
-      const resolved = threads.filter((item) => item.resolved_at).length
-
-      result.counts = {
-        resolved,
-        unresolved: threads.length - resolved,
-        detached: 0,
-      }
-    }
+    if (isRecord(value.scope)) result.scope = scope(value.scope)
     if (isRecord(value.version)) {
       const version = value.version
 
@@ -302,11 +265,6 @@ export function createShareCommentView(
             : null,
       }
     }
-    if (isRecord(value.event)) result.event = projectEvent(value.event, ids)
-    if ('events' in value)
-      result.events = rows(value.events).map((event) =>
-        projectEvent(event, ids),
-      )
 
     return result
   }

@@ -1,10 +1,10 @@
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionUser } from '@/lib/transport/supabase/session'
+import { useUserStore } from '../../store/account'
 
 export async function getUserProfile() {
-  const user = await readSessionUser()
+  const user = useUserStore.getState().currentUser
 
-  if (!user) throw new Error('未登陆用户')
+  if (!user) throw new Error('请先登录')
 
   const { data, error } = await supabase
     .from('profiles')
@@ -40,7 +40,7 @@ function ownedAvatarPath(owner: string, value: unknown, base: URL) {
 }
 
 export async function changeAvatar(file: File) {
-  const user = await readSessionUser()
+  const user = useUserStore.getState().currentUser
 
   if (!user) throw new Error('请先登录')
 
@@ -62,10 +62,7 @@ export async function changeAvatar(file: File) {
   const result = await supabase.auth.updateUser({ data: { avatar_url: url } })
 
   if (result.error) throw result.error
-  if (
-    result.data.user?.id !== user.id ||
-    result.data.user.user_metadata?.avatar_url !== url
-  )
+  if (result.data.user?.user_metadata?.avatar_url !== url)
     throw new Error('未能确认头像更新，请刷新后核对')
 
   // 新头像已生效，旧对象清理失败不影响本次更新。

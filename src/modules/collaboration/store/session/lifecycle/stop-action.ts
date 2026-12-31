@@ -1,18 +1,30 @@
 import { toast } from 'sonner'
-import { stopSession } from '@/modules/collaboration/application/stop-session'
 import { leaveCollaborationCommentSession } from '@/modules/collaboration/adapters/connections'
-import { createStoppedSessionState } from '@/modules/collaboration/domain/session'
 import type {
   CollaborationSessionSetState,
   CollaborationSessionStore,
 } from '@/modules/collaboration/contracts/session'
-import { getErrorMessage } from './guards'
+import { getErrorMessage } from '@/utils/error'
 import { cleanupSession, setPhase } from './lifecycle'
-import type { ActiveStopOperation, SessionRuntime } from '../types'
+import type { SessionRuntime } from '../types'
 
-const exitWarnings = {
-  host: '[collaboration] best-effort leave failed:',
-  guest: '[collaboration] failed to release guest membership:',
+export function releaseSession(
+  sessionId: string,
+  resumeId: string,
+  memberLeaseId?: string,
+) {
+  leaveCollaborationCommentSession({
+    sessionId,
+    resumeId,
+    ...(memberLeaseId && { memberLeaseId }),
+  }).catch((error) => {
+    console.warn(
+      memberLeaseId
+        ? '[collaboration] failed to release guest membership:'
+        : '[collaboration] best-effort leave failed:',
+      error,
+    )
+  })
 }
 
 export function createStopAction(
@@ -20,92 +32,52 @@ export function createStopAction(
   set: CollaborationSessionSetState,
   get: () => CollaborationSessionStore,
 ): Pick<CollaborationSessionStore, 'stopSharing'> {
-  let activeStopOperation: ActiveStopOperation | null = null
+  let stopping: Promise<void> | undefined
 
   return {
-    stopSharing: async ({ silent, bestEffort } = {}) => {
-      const state = get()
+    async stopSharing({ silent, bestEffort } = {}) {
+      const { role, sessionId, resumeId, phase, commentAccess, isSharing } =
+        get()
 
-      if (!state.role || !state.sessionId || !state.resumeId) {
-        // 邀请在鉴权未完成时离开编辑器，不应把全局 store
-        // 永久留在 authenticating，否则后续普通简历会被误禁用协作入口。
-        if (state.phase === 'authenticating') {
-          set(createStoppedSessionState())
-        }
-
-        return
-      }
+      if (phase === 'stopping') return stopping
 
       const generation = runtime.generation
 
-      if (
-        activeStopOperation?.generation === generation &&
-        activeStopOperation.sessionId === state.sessionId
-      ) {
-        return activeStopOperation.promise
-      }
+      if (sessionId && resumeId) {
+        if (commentAccess)
+          releaseSession(sessionId, resumeId, commentAccess.memberLeaseId)
+        if (role === 'host' && phase !== 'connecting') {
+          if (bestEffort) releaseSession(sessionId, resumeId)
+          else {
+            setPhase(set, 'stopping')
 
-      const sessionId = state.sessionId
-
-      const isCurrentStop = () => {
-        const current = get()
-
-        return (
-          runtime.generation === generation && current.sessionId === sessionId
-        )
-      }
-
-      setPhase(set, 'stopping', { error: null })
-
-      const stopPromise = stopSession(
-        {
-          mode: bestEffort ? 'best-effort' : 'confirmed',
-          sessionId,
-          resumeId: state.resumeId,
-          role: state.role,
-          connected: state.isSharing,
-          leaseId:
-            state.role === 'host'
-              ? state.commentHostLeaseId
-              : state.commentAccess?.memberLeaseId,
-        },
-        {
-          current: isCurrentStop,
-          revoke: leaveCollaborationCommentSession,
-          warn: (step, error) => console.warn(exitWarnings[step], error),
-          finish(result) {
-            if (result.status === 'unconfirmed') {
-              setPhase(set, result.phase, {
-                error: getErrorMessage(result.error, '关闭协作失败'),
-              })
-
-              return
-            }
-
-            const cleaned = cleanupSession(runtime, set, get, {
-              generation,
-              remote: false,
+            stopping = leaveCollaborationCommentSession({
+              sessionId,
+              resumeId,
+            }).then(({ revoked }) => {
+              if (!revoked) throw new Error('服务端未确认关闭协作，请重试')
             })
 
-            if (result.status === 'revoked' && cleaned && !silent)
-              toast.success(
-                state.role === 'host' ? '已关闭实时协作' : '已退出实时协作',
-              )
-          },
-        },
-      )
+            try {
+              await stopping
+            } catch (error) {
+              if (generation !== runtime.generation) return
 
-      const operation = { generation, sessionId, promise: stopPromise }
+              setPhase(set, isSharing ? 'connected' : 'error', {
+                error: getErrorMessage(error, '关闭协作失败'),
+              })
 
-      activeStopOperation = operation
-
-      try {
-        await stopPromise
-      } finally {
-        if (activeStopOperation === operation) {
-          activeStopOperation = null
+              throw error
+            }
+          }
         }
       }
+      if (
+        cleanupSession(runtime, set, get, { generation, remote: false }) &&
+        isSharing &&
+        !silent
+      )
+        toast.success(role === 'host' ? '已关闭实时协作' : '已退出实时协作')
     },
   }
 }

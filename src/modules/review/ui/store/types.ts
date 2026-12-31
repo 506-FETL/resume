@@ -4,11 +4,8 @@ import type { CommentEditTarget } from '../../domain/comment-edit'
 import type {
   CommentErrorCode,
   CommentScopeSummary,
-  AccessibleCommentScopeSummary,
-  CommentThreadCounts,
   CommentThreadReadState,
   CommentVersionReference,
-  ResumeCommentEvent,
   ResumeCommentThread,
 } from '@/modules/review/contracts/threads.ts'
 
@@ -38,8 +35,6 @@ export type CommentAccessState = 'active' | 'read_only' | 'unavailable'
 
 interface ThreadMutation {
   thread: ResumeCommentThread | null
-  counts: CommentThreadCounts
-  event: ResumeCommentEvent
   eventSeq: number
 }
 
@@ -52,10 +47,8 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   scope: CommentScopeSummary | null
   scopeEpoch: number
   version: CommentVersionReference | null
-  counts: CommentThreadCounts
-  accessibleScopes: AccessibleCommentScopeSummary[]
-  threadsById: Record<string, ResumeCommentThread>
-  orderedThreadIds: string[]
+  queryKey: readonly unknown[]
+  threads: () => ResumeCommentThread[]
   activeThreadId: string | null
   hoveredThreadId: string | null
   selection: PendingCommentSelection | null
@@ -77,23 +70,19 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   replaceScope: (input: {
     scope: CommentScopeSummary
     version: CommentVersionReference
-    counts: CommentThreadCounts
-    accessibleScopes: AccessibleCommentScopeSummary[]
     threads: ResumeCommentThread[]
     eventSeq: number
     lastReadEventSeq: number
     threadReadStates?: CommentThreadReadState[]
+    queryKey?: readonly unknown[]
   }) => void
   applyMutation: (input: ThreadMutation) => void
   removeComment: (threadId: string, commentId?: string) => void
-  applyDocumentSync: (input: {
-    documentHash: string
-    documentRevision: number
-    threads: ResumeCommentThread[]
-    counts: CommentThreadCounts
-    event: ResumeCommentEvent
-    eventSeq: number
-  }) => void
+  applyDocumentSync: (
+    input: import('../../contracts/protocol').CommentDocumentSyncResult & {
+      eventSeq: number
+    },
+  ) => void
   beginPending: (entityKey: string) => void
   finishPending: (entityKey: string) => void
   failPending: (entityKey: string, message: string) => void
@@ -121,7 +110,6 @@ export interface ResumeCommentStoreState extends CommentDrafts {
   ) => void
   markReadLocally: (eventSeq: number) => void
   markThreadReadLocally: (threadId: string, eventSeq: number) => void
-  markAllReadLocally: (eventSeq: number) => void
 }
 
 export type ResumeCommentStore = StoreApi<ResumeCommentStoreState>

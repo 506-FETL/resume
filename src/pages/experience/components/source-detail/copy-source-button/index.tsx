@@ -7,7 +7,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { readExperienceSourceText } from '@/modules/experience/adapters/remote/api'
 import { DURATION, EASE } from '@/lib/motion'
-import { useExperiencePageStore } from '../../../store'
 
 type CopySourceButtonProps = { sourceId: string; versionId: string }
 
@@ -33,19 +32,9 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
 
     const controller = new AbortController()
     const signal = controller.signal
-    const selection = useExperiencePageStore.getState()
 
     controllerRef.current = controller
     setBusy(true)
-
-    const stopSelection = useExperiencePageStore.subscribe((state) => {
-      if (
-        state.sourceId !== selection.sourceId ||
-        state.versionId !== selection.versionId ||
-        state.navigationGeneration !== selection.navigationGeneration
-      )
-        controller.abort()
-    })
 
     try {
       const clipboard = navigator.clipboard
@@ -81,7 +70,6 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
     } catch {
       if (!signal.aborted) toast.error('复制失败，请重试或手动选择文字复制。')
     } finally {
-      stopSelection()
       controllerRef.current = null
       setBusy(false)
     }

@@ -9,13 +9,9 @@ export function createStructuredStream(
   callLLM: CallModel,
 ): StreamStructuredJson {
   return async function streamStructuredJson(req, onUpdate, options) {
-    const {
-      throttleMs = 100,
-      abortController,
-      requireComplete = false,
-    } = options || {}
+    const { throttleMs = 100, signal, requireComplete = false } = options || {}
 
-    const stream = await callLLM(req, abortController)
+    const stream = await callLLM(req, signal)
 
     let fullContent = ''
     let fullReasoning = ''
@@ -23,7 +19,7 @@ export function createStructuredStream(
 
     const throttledUpdate = onUpdate
       ? throttle((data: StreamUpdate) => {
-          if (!abortController?.signal.aborted) onUpdate(data)
+          if (!signal?.aborted) onUpdate(data)
         }, throttleMs)
       : null
 

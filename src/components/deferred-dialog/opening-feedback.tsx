@@ -1,4 +1,8 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  useCallback,
+  useEffect,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -16,9 +20,7 @@ export function OpeningFeedback({
   onClose: () => void
   failed?: boolean
 }) {
-  const feedbackRef = useRef<HTMLDivElement>(null)
   const showPending = useDelayedBusy(!failed)
-  const cancel = useEffectEvent(onClose)
 
   const parentDialog = opener?.closest<HTMLElement>(
     '[role="dialog"], [role="alertdialog"]',
@@ -26,46 +28,27 @@ export function OpeningFeedback({
 
   const label = failed ? `暂时无法打开「${title}」` : `正在打开「${title}」`
 
-  function close() {
-    if (opener?.isConnected) opener.focus({ preventScroll: true })
-
+  const close = useCallback(() => {
+    opener?.focus({ preventScroll: true })
     onClose()
-  }
+  }, [opener, onClose])
 
-  const escape = useEffectEvent(close)
+  const onEscape = useCallback(
+    (event: KeyboardEvent | ReactKeyboardEvent) => {
+      if (event.key !== 'Escape') return
+
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+    },
+    [close],
+  )
 
   useEffect(() => {
-    function handleInteraction(event: KeyboardEvent | PointerEvent) {
-      if (event instanceof KeyboardEvent) {
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          escape()
+    opener?.addEventListener('keydown', onEscape)
 
-          return
-        }
-        if (event.key !== 'Enter' && event.key !== ' ') return
-      }
-
-      // 用户开始另一项操作后，迟到的浮层不能再抢走焦点。
-      const target = event.target
-
-      if (
-        target instanceof Node &&
-        !opener?.contains(target) &&
-        !feedbackRef.current?.contains(target)
-      )
-        cancel()
-    }
-
-    window.addEventListener('keydown', handleInteraction, true)
-    window.addEventListener('pointerdown', handleInteraction, true)
-
-    return () => {
-      window.removeEventListener('keydown', handleInteraction, true)
-      window.removeEventListener('pointerdown', handleInteraction, true)
-    }
-  }, [opener])
+    return () => opener?.removeEventListener('keydown', onEscape)
+  }, [opener, onEscape])
 
   if (!showPending && !failed)
     return (
@@ -76,7 +59,7 @@ export function OpeningFeedback({
 
   return createPortal(
     <Alert
-      ref={feedbackRef}
+      onKeyDown={onEscape}
       role={failed ? 'alert' : 'status'}
       className={cn(
         'inset-x-3 bottom-3 z-50 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2 px-3 py-2 shadow-sm',

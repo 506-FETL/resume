@@ -1,4 +1,5 @@
-import { useTemplateSwitchSession } from '../../hooks/templates/use-template-switch-session'
+import { useEffect } from 'react'
+import { useTemplateSwitchStore } from '../../template-switch/store'
 import { FileDown, ListChecks } from 'lucide-react'
 import {
   editorToolbarLayout,
@@ -27,7 +28,7 @@ import { SpacingSettings } from './spacing-settings'
 import TemplateSettings from './template-settings'
 
 export function ResumeConfigToolbar() {
-  useTemplateSwitchSession()
+  const session = useResumeStore((s) => s.documentSessionId)
 
   const isMobile = useIsMobile()
   const reduced = useReducedMotion()
@@ -35,6 +36,14 @@ export function ResumeConfigToolbar() {
   const panelOpen = usePreparationUiStore((state) => state.panelOpen)
   const setSlot = usePreparationUiStore((state) => state.setToolbarSlot)
   const reviewActive = useResumeReviewStore((state) => state.active)
+
+  useEffect(
+    () => () => {
+      useTemplateSwitchStore.setState(useTemplateSwitchStore.getInitialState())
+    },
+    [session, reviewActive],
+  )
+
   const editingDisabled = isToolbarLoading || reviewActive
   const requestChecks = useResumeCheckStore((state) => state.requestChecks)
 

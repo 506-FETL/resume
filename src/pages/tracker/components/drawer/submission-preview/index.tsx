@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { createDeferredComponent } from '@/components/deferred-content'
-import useTrackerStore from '../../../store'
+import useUserStore from '@/modules/identity/store'
 import { useQuery } from '@tanstack/react-query'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { submissionMaterialQuery } from '@/modules/tracker/store/submissions'
@@ -43,13 +43,13 @@ export default function MaterialPreview({
   const returnFocusRef = useRef(opener ?? document.activeElement)
   const [open, setOpen] = useState(true)
 
-  const account = useTrackerStore((s) => s.accountScope)
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
   const {
     data: material,
     error: cause,
     refetch,
-  } = useQuery(submissionMaterialQuery(account, record.id, revisionId))
+  } = useQuery(submissionMaterialQuery(owner, record.id, revisionId))
 
   const error = cause ? getTrackerErrorMessage(cause) : null
   const [url, setUrl] = useState<string | null>(null)

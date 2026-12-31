@@ -9,57 +9,16 @@ import {
 } from '../../shared/privacy/resume-share-privacy.ts'
 import { createShareCommentView } from './private-view.ts'
 import type { AdminClient } from '../types.ts'
-import type { BootstrapAccessEnvelope } from '../bootstrap/bootstrap-types.ts'
-
-type VerifiedShare = Pick<
-  BootstrapAccessEnvelope,
-  'shareId' | 'releaseId' | 'scopeId' | 'versionId'
->
 
 // 只使用鉴权 RPC 已确认的版本和发布记录。旧凭据不能沿用签发时的可见范围。
 export async function loadShareCommentView(
   admin: AdminClient,
-  access: VerifiedShare,
+  scopeId: string,
   op: CommentApiOp,
   body: Record<string, unknown>,
+  policy?: SharePrivacyPolicy,
+  document?: unknown,
 ) {
-  const needsDocument = ![
-    'create_anonymous_identity',
-    'mark_read',
-    'mark_thread_read',
-  ].includes(op)
-
-  // 分享设置和可见正文一次取回。已解决的评论不会跟随正文重新定位。
-  const fields = 'purpose,show_phone,show_email,allow_comments'
-
-  const query = admin
-    .from('resume_shares')
-    .select(
-      needsDocument
-        ? `${fields},
-            version:resume_config_versions!resume_shares_version_id_fkey(
-              scopes:resume_comment_scopes!resume_comment_scopes_version_id_fkey(anchor_document)
-            )`
-        : fields,
-    )
-    .eq('id', access.shareId)
-    .eq('current_release_id', access.releaseId)
-    .eq('version_id', access.versionId)
-    .eq('is_active', true)
-    .is('archived_at', null)
-
-  if (needsDocument)
-    query
-      .eq('version.scopes.id', access.scopeId)
-      .is('version.scopes.archived_at', null)
-
-  const { data: policy, error } = await query.maybeSingle<
-    SharePrivacyPolicy & {
-      version?: { scopes: { anchor_document: unknown }[] }
-    }
-  >()
-
-  if (error) throw error
   if (
     !policy ||
     typeof policy.show_phone !== 'boolean' ||
@@ -74,10 +33,12 @@ export async function loadShareCommentView(
   )
     throw new CommentApiError('comments_disabled', '当前分享已关闭评论', 403)
 
-  const view = createShareCommentView(
-    policy,
-    needsDocument ? policy.version?.scopes[0]?.anchor_document : { nodes: [] },
+  if (
+    ['create_anonymous_identity', 'mark_read', 'mark_thread_read'].includes(op)
   )
+    return null
+
+  const view = createShareCommentView(policy, document)
 
   if (op === 'create_thread' || op === 'relink_anchor') {
     const anchor = view.publicAnchor(body.anchor)
@@ -106,7 +67,7 @@ export async function loadShareCommentView(
       .from('resume_comment_threads')
       .select('anchor,anchor_status')
       .eq('id', readUuid(body, 'threadId'))
-      .eq('scope_id', access.scopeId)
+      .eq('scope_id', scopeId)
       .is('deleted_at', null)
       .maybeSingle()
 

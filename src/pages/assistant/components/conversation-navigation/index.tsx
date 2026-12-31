@@ -25,7 +25,11 @@ export default function ConversationNavigation({ title }: { title: string }) {
   const [query, setQuery] = useState('')
   const isMobile = useIsMobile()
   const { startNewConversation, openSearch } = useAssistantNavigation()
-  const initializing = useAssistantStore((state) => state.initializing)
+
+  const choosing = useAssistantStore(
+    (state) => state.pendingConversationId === undefined,
+  )
+
   const reduceMotion = useReducedMotion()
 
   const trigger = (
@@ -70,7 +74,7 @@ export default function ConversationNavigation({ title }: { title: string }) {
           variant='ghost'
           className='justify-start'
           data-assistant-new-conversation=''
-          disabled={initializing}
+          disabled={choosing}
           onClick={() => {
             startNewConversation()
             setOpen(false)

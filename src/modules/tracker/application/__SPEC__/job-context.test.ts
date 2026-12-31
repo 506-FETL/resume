@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
 import { createJobContext } from '../job-context'
-import type { TrackerAccountScope } from '../../contracts/account'
 import type { JobContext } from '../../contracts/job-reference'
 
 const job: JobContext = {
@@ -14,86 +13,36 @@ const job: JobContext = {
 }
 
 function setup() {
-  let scope: TrackerAccountScope = { userId: job.userId }
-
-  const assertTrackerAccountScope = (request: TrackerAccountScope) => {
-    if (request !== scope) throw new Error('账号已切换')
-  }
-
-  const switchTo = (userId: string) => {
-    scope = { userId }
-  }
-
   const jobs = {
     read: vi.fn(async () => job),
-    ownsResume: vi.fn(async () => true),
     bind: vi.fn(async (): Promise<JobContext | null> => job),
     description: vi.fn(async () => '文本'),
   }
 
   const jobsChanged = vi.fn()
 
-  const currentUser = vi
-    .fn<() => Promise<{ id: string } | null>>()
-    .mockResolvedValue({ id: job.userId })
+  const currentOwner = vi.fn<() => string | null>(() => job.userId)
+  const context = createJobContext({ currentOwner, jobs, jobsChanged })
 
-  const context = createJobContext({
-    account: {
-      getTrackerAccountScope: () => scope,
-      assertTrackerAccountScope,
-      createTrackerAccountGuard: (request) => (userId) => {
-        assertTrackerAccountScope(request)
-
-        if (!userId || request.userId !== userId) throw new Error('身份无效')
-      },
-    },
-    currentUser,
-    jobs,
-    jobsChanged,
-  })
-
-  return { context, jobs, jobsChanged, currentUser, switchTo }
+  return { context, jobs, jobsChanged, currentOwner }
 }
 
-it('A 切换到 B 再返回 A，旧的归属确认不能触发绑定', async () => {
-  const { context, jobs, jobsChanged, switchTo } = setup()
+it('未登录不发起请求，登录后一次绑定并发布本账号的变更', async () => {
+  const { context, jobs, jobsChanged, currentOwner } = setup()
 
-  jobs.ownsResume.mockImplementationOnce(async () => {
-    switchTo('other')
-    switchTo('owner')
-
-    return true
-  })
-
-  await expect(
-    context.bindJobResume(job.id, 'resume', () => true, null),
-  ).rejects.toThrow('账号已切换')
-
-  expect(jobs.bind).not.toHaveBeenCalled()
-  expect(jobsChanged).not.toHaveBeenCalled()
-  await context.bindJobResume(job.id, 'resume', () => true, null)
-  expect(jobs.bind).toHaveBeenCalledWith('owner', job.id, 'resume', null)
-  expect(jobsChanged).toHaveBeenCalledTimes(1)
-})
-
-it('未登录不发起岗位请求，绑定后账号变化不向新账号发布通知', async () => {
-  const { context, jobs, jobsChanged, currentUser, switchTo } = setup()
-
-  currentUser.mockResolvedValueOnce(null)
-  await expect(context.readJobContext(job.id)).rejects.toThrow('身份无效')
+  currentOwner.mockReturnValueOnce(null)
+  await expect(context.readJobContext(job.id)).rejects.toThrow('请先登录')
   expect(jobs.read).not.toHaveBeenCalled()
+  await context.bindJobResume(job.id, 'resume', null)
 
-  jobs.bind.mockImplementationOnce(async () => {
-    switchTo('other')
+  expect(jobs.bind).toHaveBeenCalledExactlyOnceWith(
+    'owner',
+    job.id,
+    'resume',
+    null,
+  )
 
-    return job
-  })
-
-  await expect(
-    context.bindJobResume(job.id, 'resume', () => true, null),
-  ).rejects.toThrow('账号已切换')
-
-  expect(jobsChanged).not.toHaveBeenCalled()
+  expect(jobsChanged).toHaveBeenCalledExactlyOnceWith('owner')
 })
 
 it('岗位已带描述就直接显示，否则只读取对应岗位和简历', async () => {
@@ -113,22 +62,22 @@ it('岗位已带描述就直接显示，否则只读取对应岗位和简历', a
   )
 })
 
-it('绑定条件不匹配时核实同一条结果，拒绝覆盖后来换上的简历', async () => {
+it('原值不匹配时不重试写入，不发布变更', async () => {
   const { context, jobs, jobsChanged } = setup()
 
-  jobs.bind.mockResolvedValueOnce(null).mockResolvedValueOnce(null)
+  jobs.bind.mockResolvedValueOnce(null)
 
-  await expect(
-    context.bindJobResume(job.id, 'resume', () => true, 'old'),
-  ).resolves.toEqual(job)
+  await expect(context.bindJobResume(job.id, 'resume', 'old')).rejects.toThrow(
+    '已更换',
+  )
 
-  expect(jobs.bind).toHaveBeenCalledWith('owner', job.id, 'resume', 'old')
+  expect(jobs.bind).toHaveBeenCalledExactlyOnceWith(
+    'owner',
+    job.id,
+    'resume',
+    'old',
+  )
 
-  jobs.read.mockResolvedValueOnce({ ...job, resumeId: 'other' })
-
-  await expect(
-    context.bindJobResume(job.id, 'resume', () => true, 'old'),
-  ).rejects.toThrow('已更换')
-
-  expect(jobsChanged).toHaveBeenCalledTimes(1)
+  expect(jobs.read).not.toHaveBeenCalled()
+  expect(jobsChanged).not.toHaveBeenCalled()
 })

@@ -110,16 +110,12 @@ export function useShareView(
       load(undefined, true).catch(backgroundFailure.request)
     }
 
-    window.addEventListener('focus', onReturn)
-    window.addEventListener('online', onReturn)
     document.addEventListener('visibilitychange', onReturn)
 
     return () => {
       disposed = true
       controllerRef.current?.abort()
       pendingRef.current = null
-      window.removeEventListener('focus', onReturn)
-      window.removeEventListener('online', onReturn)
       document.removeEventListener('visibilitychange', onReturn)
     }
   }, [load, store])

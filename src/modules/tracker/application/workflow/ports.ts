@@ -1,11 +1,6 @@
 import type { JobFieldsPatch } from '../../contracts/commands'
 import type { FollowUpPeriod } from '../../contracts/follow-up'
 import type {
-  AccountGuard,
-  TrackerAccountScope,
-  TrackerRequestGuard,
-} from '../../contracts/account'
-import type {
   JobApplication,
   ApplicationStatus,
   ReopenProcessInput,
@@ -21,9 +16,8 @@ import type {
   JobApplicationProgress,
 } from '../../contracts/reads'
 
-export interface WorkflowPorts
-  extends AccountGuard, WorkflowReads, WorkflowCommands {
-  isTrackerAccountScopeCurrent(scope: TrackerAccountScope): boolean
+export interface WorkflowPorts extends WorkflowReads, WorkflowCommands {
+  owner(): string | null
   companyJobsChanged(
     id: string,
     before?: ApplicationStatus,
@@ -36,14 +30,8 @@ export interface WorkflowPorts
 }
 
 export interface WorkflowReads {
-  readJobWorkflow(
-    id: string,
-    guard: TrackerRequestGuard,
-  ): Promise<JobApplication | null>
-  getCompanyProgressById(
-    id: string,
-    guard: TrackerRequestGuard,
-  ): Promise<JobApplicationProgress | null>
+  readJobWorkflow(id: string): Promise<JobApplication | null>
+  getCompanyProgressById(id: string): Promise<JobApplicationProgress | null>
   getTrackerJobCounts(
     filters: TrackerFilters,
     includeHistory: boolean,
@@ -63,13 +51,11 @@ export interface WorkflowCommands {
   updateCompany(
     id: string,
     patch: JobFieldsPatch,
-    guard: TrackerRequestGuard,
     current: JobApplication,
   ): Promise<JobApplication>
-  deleteCompany(ids: string[], guard: TrackerRequestGuard): Promise<void>
+  deleteCompany(ids: string[]): Promise<void>
   reopenTrackerProcess(
     input: ReopenProcessInput,
-    guard: TrackerRequestGuard,
   ): Promise<
     Pick<
       JobApplication,
@@ -84,8 +70,5 @@ export interface WorkflowCommands {
       | 'updated_at'
     >
   >
-  recordJobSubmission(
-    input: SubmissionInput,
-    guard: TrackerRequestGuard,
-  ): Promise<JobSubmission>
+  recordJobSubmission(input: SubmissionInput): Promise<JobSubmission>
 }

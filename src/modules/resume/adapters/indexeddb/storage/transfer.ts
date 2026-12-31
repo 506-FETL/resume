@@ -4,7 +4,7 @@ import {
   LEGACY_KEY_MAP,
   migrateOrder,
 } from '../../../contracts/schema/legacy-fields'
-import { conflictingValues, documentAliases } from './legacy-fields'
+import { documentAliases } from './legacy-fields'
 
 function renameFields(
   fields: Record<string, unknown>,
@@ -12,9 +12,6 @@ function renameFields(
 ) {
   for (const [legacy, key] of Object.entries(names)) {
     if (!Object.hasOwn(fields, legacy)) continue
-
-    if (conflictingValues(fields[legacy], fields[key]))
-      throw new Error('新旧字段内容不同，已保留本地简历，请先核对')
 
     if (fields[key] === undefined) fields[key] = fields[legacy]
 

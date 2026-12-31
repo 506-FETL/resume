@@ -1,15 +1,19 @@
 import { backgroundFailure } from '@/lib/diagnostics'
 
 export async function preloadTracker(owner: string) {
-  const [{ default: tracker, showFocusedTrackerJobs }, { preloadTrackerView }] =
-    await Promise.all([
-      import('@/modules/tracker/store'),
-      import('@/pages/tracker/lib/preload-view'),
-    ])
+  if (!owner) return
+
+  const [
+    { default: tracker, showFocusedTrackerJobs },
+    { preloadTrackerView },
+    { workspaceQueryClient },
+  ] = await Promise.all([
+    import('@/modules/tracker/store'),
+    import('@/pages/tracker/lib/preload-view'),
+    import('@/lib/data/query-client'),
+  ])
 
   const state = tracker.getState()
-
-  if (state.accountScope.userId !== owner) return
 
   const mode = window.matchMedia('(max-width: 767px)').matches
     ? 'list'
@@ -20,5 +24,7 @@ export async function preloadTracker(owner: string) {
   if (new URLSearchParams(window.location.search).get('focus') === '1')
     showFocusedTrackerJobs()
 
-  return tracker.getState().ensureJobsView(mode)
+  return workspaceQueryClient.prefetchInfiniteQuery(
+    state.jobPages(mode, mode === 'board' ? 'saved' : 'list'),
+  )
 }

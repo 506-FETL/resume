@@ -14,7 +14,6 @@ export interface ResumePreviewPaper {
   html: string
   width: number
   height: number
-  objectUrls: string[]
 }
 
 export type ResumePreviewEntry = {
@@ -65,8 +64,4 @@ export function resumePreviewVersion(request: ResumePreviewRequest): string {
     binding?.templateVersion,
     request.referenceDate ?? resumeReferenceDate(new Date()),
   ])
-}
-
-export function releasePreviewPaper(paper: ResumePreviewPaper) {
-  paper.objectUrls.forEach((url) => URL.revokeObjectURL(url))
 }

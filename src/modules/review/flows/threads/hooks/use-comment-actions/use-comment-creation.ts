@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { PendingCommentCreationSnapshot } from '@/modules/review/ui/store/types'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import { useResumeCommentContext } from '../../context'
+import { useResumeCommentContext } from '../../comment-context'
 import type { useCommentMutation } from './use-comment-mutation'
 
 export function useCommentCreation(
@@ -62,7 +62,10 @@ export function useCommentCreation(
       state.setSelection(null)
       state.clearDraft('new-thread')
 
-      if (response.data.thread) state.setActiveThread(response.data.thread.id)
+      if (response.data.thread) {
+        state.setActiveThread(response.data.thread.id)
+        state.markThreadReadLocally(response.data.thread.id, response.eventSeq)
+      }
     }
 
     return response
@@ -100,6 +103,9 @@ export function useCommentCreation(
     if (response) {
       attemptRef.current = null
       state.clearDraft(key)
+
+      if (response.data.thread)
+        state.markThreadReadLocally(thread.id, response.eventSeq)
     }
 
     return response

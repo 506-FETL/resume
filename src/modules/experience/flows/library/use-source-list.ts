@@ -18,7 +18,6 @@ export function useSourceList(
 
   return {
     page: result.data,
-    stale: result.data !== undefined && (result.isFetching || result.isError),
     error: result.error ? experienceError(result.error) : null,
     loading: result.isFetching,
     retry: () => result.refetch(),

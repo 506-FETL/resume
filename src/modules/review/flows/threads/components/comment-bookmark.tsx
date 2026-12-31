@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import { MessageSquareText } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -7,11 +8,13 @@ import { cn } from '@/lib/utils'
 import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const'
 
 export function CommentBookmark({
+  ref,
   unread = false,
   disabled = false,
   className,
   onOpen,
 }: {
+  ref?: Ref<HTMLButtonElement>
   unread?: boolean
   disabled?: boolean
   className?: string
@@ -42,6 +45,7 @@ export function CommentBookmark({
       )}
     >
       <Button
+        ref={ref}
         variant='secondary'
         size='icon'
         disabled={disabled}

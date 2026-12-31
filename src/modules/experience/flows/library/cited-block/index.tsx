@@ -5,7 +5,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
 import { readExperienceContent } from '@/modules/experience/flows/read-content'
 import { experienceError } from '../utils'
 
@@ -26,7 +25,6 @@ export default function ExperienceCitedBlock({
   const [highlighted, setHighlighted] = useState(false)
   const targetRef = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
-  const revision = useExperienceSourcesStore((state) => state.revision)
   const block = result?.blocks.find((item) => item.id === blockId)
 
   useEffect(() => {
@@ -56,7 +54,7 @@ export default function ExperienceCitedBlock({
       active = false
       controller.abort()
     }
-  }, [sourceId, versionId, blockId, attempt, revision, onLoaded])
+  }, [sourceId, versionId, blockId, attempt, onLoaded])
 
   useLayoutEffect(() => {
     if (!block || !targetRef.current) return

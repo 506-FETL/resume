@@ -5,13 +5,10 @@ export type { ExperienceContentResult } from '@/modules/experience/application/r
 
 export const readExperienceContent = createContentReader({
   snapshot: () => useExperienceSourcesStore.getState(),
-  subscribe: (listener) => useExperienceSourcesStore.subscribe(listener),
-  async parse(blob, fileName, signal) {
+  async parse(blob, fileName) {
     const { readExperienceFile } =
       await import('@/modules/experience/adapters/read-file')
 
-    signal.throwIfAborted()
-
-    return readExperienceFile(blob, fileName, signal)
+    return readExperienceFile(blob, fileName)
   },
 })

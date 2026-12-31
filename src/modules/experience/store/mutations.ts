@@ -12,7 +12,7 @@ import { metadataKey, sourceKey, listsKey } from './pages'
 
 export const createMutationsSlice: ExperienceSlice<
   'invalidate' | 'rename' | 'remove'
-> = (set, get) => ({
+> = (_set, get) => ({
   invalidate(sourceId) {
     const { ownerId } = get()
 
@@ -21,8 +21,6 @@ export const createMutationsSlice: ExperienceSlice<
       predicate: ({ queryKey }) =>
         queryKey[2] === 'list' || !sourceId || queryKey[3] === sourceId,
     })
-
-    set((state) => ({ revision: state.revision + 1 }))
   },
 
   async rename(sourceId, name, expectedName, signal) {
@@ -45,16 +43,15 @@ export const createMutationsSlice: ExperienceSlice<
     )
 
     refreshQueries({ queryKey: listsKey(ownerId) })
-    set((state) => ({ revision: state.revision + 1 }))
 
     return source
   },
-  async remove(sourceId, revision, signal) {
+  async remove(sourceId, versionId, signal) {
     const { ownerId } = get()
 
     if (!ownerId) throw new Error('请先登录后使用职业档案。')
 
-    await deleteExperienceSource(ownerId, sourceId, revision, signal)
+    await deleteExperienceSource(sourceId, versionId, signal)
 
     for (const kind of ['read', 'original'])
       client.removeQueries({
@@ -62,6 +59,5 @@ export const createMutationsSlice: ExperienceSlice<
       })
     client.setQueryData(metadataKey(ownerId, sourceId), null)
     refreshQueries({ queryKey: listsKey(ownerId) })
-    set((state) => ({ revision: state.revision + 1 }))
   },
 })

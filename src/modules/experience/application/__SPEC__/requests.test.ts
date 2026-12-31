@@ -29,16 +29,21 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession }, from: () => query },
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionOwner: getCurrentUser,
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: getCurrentUser()?.id }) },
 }))
 
 const request = vi.fn()
-const input = (i = 0) => JSON.parse(request.mock.calls[i][1].body.get('input'))
+
+const input = (i = 0) =>
+  JSON.parse(
+    typeof request.mock.calls[i][1].body === 'string'
+      ? request.mock.calls[i][1].body
+      : request.mock.calls[i][1].body.get('input'),
+  )
 
 const options = {
   target: 'create' as const,
-  ownerId: 'u',
   operationId: 'op',
   name: '简历',
   extracted: extractExperienceText('经历'),
@@ -52,7 +57,7 @@ beforeEach(() => {
     data: { session: { access_token: 'session', user: { id: 'u' } } },
   })
 
-  getCurrentUser.mockResolvedValue({ id: 'u' })
+  getCurrentUser.mockReturnValue({ id: 'u' })
   query.error = null
 })
 
@@ -99,7 +104,7 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
   })
 
   expect(getCurrentUser).not.toHaveBeenCalled()
-  getCurrentUser.mockResolvedValueOnce(null)
+  getCurrentUser.mockReturnValueOnce(null)
 
   await expect(readExperienceSourceMetadata(['bad'])).rejects.toMatchObject({
     code: 'unauthorized',
@@ -111,7 +116,9 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
 
   getSession.mockResolvedValueOnce({ data: { session: null } })
 
-  await expect(api.listExperienceSources()).rejects.toMatchObject({
+  await expect(
+    api.readExperienceSource({ sourceId: 's' }),
+  ).rejects.toMatchObject({
     code: 'unauthorized',
   })
 
@@ -119,7 +126,7 @@ it('空列表无需请求，未登录和非法编号均在请求前拦截', asyn
   expect(request).not.toHaveBeenCalled()
 })
 
-it('原件提交只需一次请求，回执丢失时按操作号回查一次，不在浏览器重新读取文件', async () => {
+it('原件按字节上传一次，断线保留操作号供重试，不额外回查', async () => {
   const file = new File(['原件'], '原件.txt')
   const read = vi.spyOn(file, 'arrayBuffer')
   const result = { versionId: 'v', source: { id: 's' }, reused: false }
@@ -134,26 +141,23 @@ it('原件提交只需一次请求，回执丢失时按操作号回查一次，�
   expect(input()).toMatchObject({ action: 'save-archive', operationId: 'op' })
   expect(request.mock.calls[0][1].body.get('file').name).toBe('原件.txt')
 
-  request
-    .mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce(Response.json(result))
+  expect(await request.mock.calls[0][1].body.get('file').text()).toBe('原件')
+  request.mockRejectedValueOnce(new Error('offline'))
 
-  await expect(saveExperienceSource({ ...options, file })).resolves.toEqual(
-    result,
-  )
+  await expect(
+    saveExperienceSource({ ...options, file }),
+  ).rejects.toMatchObject({ outcome: 'unknown' })
 
-  expect(request).toHaveBeenCalledTimes(3)
-  expect(input(2)).toEqual({ action: 'operation', operationId: 'op' })
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(input(1).operationId).toBe('op')
   expect(read).not.toHaveBeenCalled()
 })
 
 it('结果仍未知时保留错误分类，明确拒绝的写入不回查', async () => {
-  request
-    .mockResolvedValueOnce(new Response('oops', { status: 500 }))
-    .mockResolvedValueOnce(Response.json(null))
+  request.mockResolvedValueOnce(new Response('oops', { status: 500 }))
 
   await expect(saveExperienceSource(options)).rejects.toMatchObject({
-    code: 'save_unknown',
+    code: 'unavailable',
     outcome: 'unknown',
   })
 
@@ -169,18 +173,16 @@ it('结果仍未知时保留错误分类，明确拒绝的写入不回查', asyn
     outcome: 'rejected',
   })
 
-  expect(request).toHaveBeenCalledTimes(3)
+  expect(request).toHaveBeenCalledTimes(2)
 })
 
 it('不接受其他会话的资料作为保存结果', async () => {
-  request
-    .mockResolvedValueOnce(
-      Response.json({
-        source: { id: 's', conversationId: 'c' },
-        versionId: 'v',
-      }),
-    )
-    .mockResolvedValueOnce(Response.json(null))
+  request.mockResolvedValueOnce(
+    Response.json({
+      source: { id: 's', conversationId: 'c' },
+      versionId: 'v',
+    }),
+  )
 
   await expect(saveExperienceSource(options)).rejects.toMatchObject({
     code: 'save_unknown',
@@ -199,7 +201,7 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
     ],
     ['read', () => api.readExperienceSource(source)],
     ['text', () => api.readExperienceSourceText(source)],
-    ['metadata', () => api.getExperienceSourceMetadata(['s'])],
+
     ['rename', () => api.renameExperienceSource('s', '私有关键词', '原名')],
     ['relations', () => api.getExperienceRelations(target)],
     [
@@ -210,15 +212,20 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
           changes: [{ sourceId: 's', versionId: 'v' }],
         }),
     ],
-    ['delete-archive', () => api.deleteExperienceSource('u', 's', 'revision')],
+    ['delete-archive', () => api.deleteExperienceSource('s', 'revision')],
     [
       'remove-confirmed-conversation',
-      () => api.deleteConversationExperienceSources('c', 'u'),
+      () => api.deleteConversationExperienceSources('c'),
     ],
   ] as const
 
   request.mockResolvedValueOnce(new Response('原件'))
   expect(await (await api.downloadExperienceSource(source)).text()).toBe('原件')
+
+  expect(request.mock.calls[0][1].headers['Content-Type']).toBe(
+    'application/json',
+  )
+
   expect(input()).toEqual({ action: 'download', ...source })
 
   for (const [action, run] of actions) {
@@ -239,13 +246,17 @@ it('原件按版本下载，搜索和关联参数只进请求体，取消与解�
 
   request.mockRejectedValueOnce(new DOMException('取消', 'AbortError'))
 
-  await expect(api.listExperienceSources()).rejects.toMatchObject({
+  await expect(
+    api.readExperienceSource({ sourceId: 's' }),
+  ).rejects.toMatchObject({
     name: 'AbortError',
   })
 
   request.mockResolvedValueOnce(new Response('bad json'))
 
-  await expect(api.listExperienceSources()).rejects.toMatchObject({
+  await expect(
+    api.readExperienceSource({ sourceId: 's' }),
+  ).rejects.toMatchObject({
     code: 'network',
     outcome: 'unknown',
   })
@@ -293,9 +304,7 @@ it('改名冲突提示刷新，删除回执指向其他资料时保留未确认�
     outcome: 'rejected',
   })
 
-  await expect(
-    api.deleteExperienceSource('u', 's', 'rev'),
-  ).rejects.toMatchObject({
+  await expect(api.deleteExperienceSource('s', 'rev')).rejects.toMatchObject({
     code: 'removal_unknown',
     outcome: 'unknown',
   })
@@ -303,13 +312,13 @@ it('改名冲突提示刷新，删除回执指向其他资料时保留未确认�
   expect(input(1)).toEqual({
     action: 'delete-archive',
     sourceId: 's',
-    revision: 'rev',
+    versionId: 'rev',
   })
 
   expect(request).toHaveBeenCalledTimes(2)
 })
 
-it('响应体读取时中断会直接上报取消，上传和回查同时失败时保持结果未知', async () => {
+it('响应体读取时中断会直接上报取消，上传断线时保持结果未知', async () => {
   request.mockResolvedValueOnce({
     ok: true,
     json: async () => {
@@ -317,17 +326,17 @@ it('响应体读取时中断会直接上报取消，上传和回查同时失败�
     },
   })
 
-  await expect(api.listExperienceSources()).rejects.toMatchObject({
+  await expect(
+    api.readExperienceSource({ sourceId: 's' }),
+  ).rejects.toMatchObject({
     name: 'AbortError',
   })
 
-  request
-    .mockRejectedValueOnce(new Error('断开'))
-    .mockRejectedValueOnce(new Error('仍未恢复'))
+  request.mockRejectedValueOnce(new Error('断开'))
 
   await expect(saveExperienceSource(options)).rejects.toMatchObject({
     outcome: 'unknown',
   })
 
-  expect(request).toHaveBeenCalledTimes(3)
+  expect(request).toHaveBeenCalledTimes(2)
 })

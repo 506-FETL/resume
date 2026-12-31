@@ -1,6 +1,6 @@
 import type { ResumeSchema } from '../form'
 
-export type DerivedStatus = 'generating' | 'ready' | 'failed'
+export type DerivedStatus = 'ready' | 'failed'
 
 export interface VariantChange {
   section: keyof ResumeSchema

@@ -1,3 +1,4 @@
+import { getThread } from '@/modules/assistant/application/conversation-history'
 import {
   replayRecordedEdits,
   type RecordedEdit,
@@ -26,12 +27,11 @@ export function replayChanges(
 
       if (
         run.controller.signal.aborted ||
-        useUserStore.getState().currentUser?.id !== ownerId ||
         state.activeConversationId !== conversationId
       )
         throw new Error('会话已切换或操作已停止，请核对变更记录。')
 
-      return state.messages.filter(
+      return getThread(conversationId).messages.filter(
         (message) =>
           message.userId === ownerId &&
           message.conversationId === conversationId,

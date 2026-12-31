@@ -15,7 +15,6 @@ import { createWorkflowActions } from '../workflow-actions'
 
 const id = 'job'
 const now = new Date('2026-02-10T00:15:00')
-const scope = { userId: 'me' }
 
 function setup(initial: Partial<JobApplication> = {}) {
   const current = normalizeJobWorkflow(
@@ -26,18 +25,14 @@ function setup(initial: Partial<JobApplication> = {}) {
     jobs: [current],
     selectedJob: current,
     saveStates: {},
-    rememberJob: vi.fn(),
+    refreshJobPages: vi.fn(),
+    findCard: vi.fn(),
     refreshJobCounts: vi.fn(),
     resetCompanyOptions: vi.fn(),
     removeJobs: vi.fn(),
   }
 
-  const save: WorkflowPorts['updateCompany'] = async (
-    _,
-    patch,
-    _guard,
-    original,
-  ) => ({
+  const save: WorkflowPorts['updateCompany'] = async (_, patch, original) => ({
     ...original,
     ...patch,
     workflow_revision: original.workflow_revision! + 1,
@@ -59,16 +54,13 @@ function setup(initial: Partial<JobApplication> = {}) {
     saveDelay: 500,
     schedule: () => vi.fn(),
     createId: () => 'event-id',
-    getTrackerAccountScope: () => scope,
-    assertTrackerAccountScope: vi.fn(),
-    createTrackerAccountGuard: () => vi.fn(),
+    owner: () => current.user_id,
     companyJobsChanged: vi.fn(),
     readJobWorkflow: vi.fn(),
     getTrackerJobCounts: vi.fn(),
     getTrackerJobPage: vi.fn(),
     reopenTrackerProcess: vi.fn(),
     recordJobSubmission: vi.fn(),
-    isTrackerAccountScopeCurrent: vi.fn(),
   } satisfies WorkflowPorts
 
   const get = () => state as PersistenceState
@@ -135,8 +127,8 @@ test('草稿保存与推进共用一次写入，下一步使用回执修订、�
   expect(actions.updateCompany).toHaveBeenCalledOnce()
   expect(actions.hasPendingWorkflow()).toBe(false)
 
-  await actions.changeJobStatus(id, 'interview', {}, snapshot.revision)
-  expect(actions.updateCompany.mock.calls[1][3].workflow_revision).toBe(5)
+  await actions.changeJobStatus(id, 'interview')
+  expect(actions.updateCompany.mock.calls[1][2].workflow_revision).toBe(5)
 
   expect(actions.current().stage_details).toEqual(
     expect.arrayContaining([
@@ -207,23 +199,8 @@ test('草稿冲突保留输入并停止自动重试', async () => {
   expect(actions.updateCompany).toHaveBeenCalledOnce()
 })
 
-test('受保护的流程字段、缺少投递留档的状态跳转均不能绕过专用命令', async () => {
+test('未记录投递不能跳过留档流程', async () => {
   const actions = setup({ status: 'saved', has_submission: false })
-
-  // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-  await expect(actions.saveJobFields(id, { activities: [] })).rejects.toThrow(
-    '必须使用流程保存动作',
-  )
-
-  await expect(
-    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-    actions.saveJobFields(id, { workflow_revision: 5 }),
-  ).rejects.toThrow('不能修改职位标识')
-
-  await expect(
-    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-    actions.changeJobStatus(id, 'applied', { stage_details: [] }),
-  ).rejects.toThrow('附加字段不能覆盖')
 
   await expect(actions.changeJobStatus(id, 'applied')).rejects.toThrow(
     '重新选择下一步',
@@ -329,7 +306,7 @@ test('刷新投递后保留面试笔记草稿', async () => {
 
 test('删除前要求先保存，正在删除时拒绝重复删除和新的流程操作', async () => {
   const actions = setup()
-  const target = { ...actions.current(), scope }
+  const target = actions.current()
 
   actions.editStageContent(id, 'applied', { notes: '未保存' })
   await expect(actions.deleteJobs([target])).rejects.toThrow('未保存')

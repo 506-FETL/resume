@@ -81,7 +81,7 @@ async function rehearse(files, count) {
 
     const interrupted = files
       .slice(count)
-      .includes('20261231020000_finish_interrupted_variants.sql')
+      .includes('20261231061500_derived_resumes.sql')
 
     if (interrupted) {
       await client.query(
@@ -173,14 +173,13 @@ async function rehearse(files, count) {
       '历史时间线返回结构不符',
     )
 
-    const rights = await client.query(
-      "select has_function_privilege('public.open_resume_editor_inbox(text,uuid,text,smallint,uuid,jsonb)','execute') as inbox, to_regprocedure('public.open_automerge_peer(text,uuid,text,smallint,uuid,jsonb)') is null as retired, to_regclass('public.resume_yjs_states') is null as removed",
+    await client.query(
+      'select public.get_workspace_job_summary($1,current_date,now(),current_date),public.get_tracker_job_counts(current_date,now())',
+      [user],
     )
 
-    assert.deepEqual(
-      rights.rows,
-      [{ inbox: true, retired: true, removed: true }],
-      '升级后的协作入口或旧快照清理不符',
+    await client.query(
+      "select * from public.list_experience_sources('',null,0)",
     )
 
     await client.query('select revision from public.ai_messages limit 1')

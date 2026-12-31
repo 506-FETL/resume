@@ -16,7 +16,7 @@ interface AnalysisRequest {
   id: string
   owner: string
   offline: boolean
-  isCurrent: () => boolean
+
   selectUploaded: (label: AtsResumeLabel) => void
   progress: (status: AnalysisStatus) => void
 }
@@ -25,7 +25,7 @@ export async function analyzeResume({
   id,
   owner,
   offline,
-  isCurrent,
+
   selectUploaded,
   progress,
 }: AnalysisRequest) {
@@ -41,7 +41,6 @@ export async function analyzeResume({
 
     const local = await getOfflineResumeById(id)
 
-    if (!isCurrent()) return
     if (!local) throw new Error('本地简历不存在')
 
     const cloud = await uploadOfflineResumeToCloud(
@@ -53,8 +52,6 @@ export async function analyzeResume({
       'default',
       { forAnalysis: true, expectedOwner: owner },
     )
-
-    if (!isCurrent()) return
 
     resumeId = cloud.resume_id
     resume = normalizeResumeFormData(cloud)
@@ -70,8 +67,6 @@ export async function analyzeResume({
     resume = await fetchResumeDataForAnalysis(id, false)
   }
 
-  if (!isCurrent()) return
-
   const assessment = buildAtsAssessmentInput(resume)
 
   progress('sending')
@@ -81,13 +76,11 @@ export async function analyzeResume({
   const { content } = await runAtsStructured(assessment, ({ content }) => {
     const next = content ? 'generating' : 'thinking'
 
-    if (!isCurrent() || next === stage) return
+    if (next === stage) return
 
     stage = next
     progress(next)
   })
-
-  if (!isCurrent()) return
 
   const result = normalizeAtsEvaluationResult(
     parseLlmJsonObject<AtsLlmDraft>(content),

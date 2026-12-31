@@ -15,7 +15,7 @@ import { FollowModeToggle } from './follow-mode-toggle'
 import { OnlineCollaborators } from './online-collaborators'
 
 interface CollaborationUISyncProps {
-  roomName: string
+  room: import('@/modules/collaboration/contracts/ui').CollaborationRoom
   identity: CollaborationIdentity
   drawerOpen: boolean
   setDrawerOpen: (open: boolean) => void
@@ -25,7 +25,7 @@ interface CollaborationUISyncProps {
 }
 
 export function CollaborationUISync({
-  roomName,
+  room,
   identity,
   drawerOpen,
   setDrawerOpen,
@@ -61,7 +61,7 @@ export function CollaborationUISync({
   })
 
   const { broadcastUIAction, remoteUsers } = useRealtimeCollaborationUI({
-    roomName,
+    room,
     userName: identity.userName,
     color: identity.color,
     actionBroadcastEnabled: followMode,

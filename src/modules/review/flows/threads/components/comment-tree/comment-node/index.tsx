@@ -42,8 +42,7 @@ export function CommentNode({
   const reduceMotion = useReducedMotion()
   const feedbackRef = useRef<HTMLDivElement>(null)
 
-  const [deleteRevision, setDeleteRevision] = useState<number | null>(null)
-  const confirmingDelete = deleteRevision === thread.revision
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const comment = node.comment
@@ -60,7 +59,12 @@ export function CommentNode({
     target?.threadId === thread.id && target.scopeId === thread.scopeId
 
   const conflict = useResumeCommentStore((state) =>
-    editing ? commentEditConflict(target, state.threadsById[thread.id]) : null,
+    editing
+      ? commentEditConflict(
+          target,
+          state.threads().find((item) => item.id === thread.id),
+        )
+      : null,
   )
 
   const canManage =
@@ -171,14 +175,8 @@ export function CommentNode({
                     <p>原评论已不可用。你仍可复制草稿。</p>
                   ) : (
                     <>
-                      {conflict === 'comment' ? (
-                        <>
-                          <p>这条评论已在别处改为以下内容。</p>
-                          <CommentBody body={comment.body} />
-                        </>
-                      ) : (
-                        <p>讨论有新动态，这条评论的正文未变。</p>
-                      )}
+                      <p>这条评论已在别处改为以下内容。</p>
+                      <CommentBody body={comment.body} />
                       <Button
                         type='button'
                         size='xs'
@@ -261,7 +259,7 @@ export function CommentNode({
                       size='icon-xs'
                       variant='ghost'
                       aria-label='删除评论'
-                      onClick={() => setDeleteRevision(thread.revision)}
+                      onClick={() => setConfirmingDelete(true)}
                     >
                       <Trash2 />
                     </Button>
@@ -280,7 +278,7 @@ export function CommentNode({
                     <Button
                       size='xs'
                       variant='ghost'
-                      onClick={() => setDeleteRevision(null)}
+                      onClick={() => setConfirmingDelete(false)}
                     >
                       取消
                     </Button>

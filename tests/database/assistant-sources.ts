@@ -33,6 +33,8 @@ const migrations = [
   '20261231014000_model_files',
   '20261230040000_assistant_delete',
   '20261231017000_assistant_messages',
+  '20261231040000_experience',
+  '20261231050000_retire_context_checkpoints',
 ]
 
 interface Upload {
@@ -43,7 +45,7 @@ interface Upload {
   hash: string
   fileSize?: number
   conversationId?: string
-  target?: { id: string; updated_at: string }
+  target?: { id: string; current_version_id: string }
 }
 
 function upload(fields: Partial<Upload> = {}): Upload {
@@ -67,7 +69,7 @@ async function save(client: Client, input: Upload) {
       {
         objectKey: input.objectKey,
         sourceId: input.target?.id,
-        expectedRevision: input.target?.updated_at,
+        expectedVersionId: input.target?.current_version_id,
         name: input.name,
         conversationId: input.conversationId,
         kind: 'file',
@@ -178,7 +180,7 @@ async function checkUploads(
   )
 
   // 文字换版与改名一起提交，不上传原件。正文块写入失败时版本和名称一起回滚。
-  const paste = async (expectedName: string, end: number) => {
+  const paste = async (end: number) => {
     const { rows } = await first.query(
       'select public.save_experience_source($1,$2,$3) as receipt',
       [
@@ -186,8 +188,8 @@ async function checkUploads(
         randomUUID(),
         {
           sourceId: reused.source.id,
-          expectedRevision: reused.source.updated_at,
-          expectedName,
+          expectedVersionId: reused.versionId,
+          rename: true,
           name: '项目经历',
           sourceName: '项目经历',
           kind: 'paste',
@@ -203,9 +205,9 @@ async function checkUploads(
     return rows[0].receipt
   }
 
-  await assert.rejects(paste(file.name, 0), { code: '23514' })
+  await assert.rejects(paste(0), { code: '23514' })
 
-  const changed = await paste(file.name, 2)
+  const changed = await paste(2)
 
   assert.equal(changed.source.name, '项目经历')
   assert.equal(changed.source.preview_text, '经历')
@@ -215,7 +217,7 @@ async function checkUploads(
 }
 
 interface SourceReceipt {
-  source: { id: string; updated_at: string }
+  source: { id: string; current_version_id: string }
   versionId: string
 }
 
@@ -308,16 +310,14 @@ async function checkRewrite(
     { code: 'PS409' },
   )
 
-  const checkpoint = () =>
-    second.query(
-      `insert into public.ai_context_checkpoints(conversation_id,user_id,boundary_message_id,boundary_created_at,summary,source_fingerprint,estimated_tokens)
-    select conversation_id,user_id,id,created_at,'摘要','v1',8 from public.ai_messages where id=$1
-    on conflict(conversation_id) do update set summary=excluded.summary`,
-      [answer],
-    )
-
-  await checkpoint()
-  await checkpoint()
+  assert.equal(
+    (
+      await admin.query(
+        "select to_regclass('public.ai_context_checkpoints') as cache",
+      )
+    ).rows[0].cache,
+    null,
+  )
 
   const edit = (id: string) =>
     second.query(
@@ -328,16 +328,6 @@ async function checkRewrite(
   assert.equal((await edit(question)).rowCount, 0)
   assert.equal((await edit(answer)).rowCount, 1)
   assert.equal((await edit(answer)).rowCount, 0)
-
-  assert.equal(
-    (
-      await second.query(
-        'select from public.ai_context_checkpoints where conversation_id=$1',
-        [conversationId],
-      )
-    ).rowCount,
-    0,
-  )
 
   // 用对话列表与消息页的真实投影读取，并验证另一个账号看不到会话。
   const readConversation = () =>
@@ -449,9 +439,18 @@ async function checkRewrite(
   assert.deepEqual(replaced.parts, parts)
 
   // 原操作的回执不受资料后来删除的影响，但上传重试不能复活资料。
+  await assert.rejects(
+    first.query('select public.begin_delete_experience_source($1,$2,null,$3)', [
+      owner,
+      saved.source.id,
+      saved.versionId,
+    ]),
+    /source_changed/,
+  )
+
   const paths = await first.query(
-    'select public.begin_delete_archived_source($1,$2,$3) as keys',
-    [owner, saved.source.id, latest.source.updated_at],
+    'select public.begin_delete_experience_source($1,$2,null,$3) as keys',
+    [owner, saved.source.id, latest.versionId],
   )
 
   assert.equal(paths.rows[0].keys.length, 2)
@@ -466,7 +465,7 @@ async function checkRewrite(
   assert.equal(
     (
       await admin.query(
-        'select 1 from public.experience_source_operations where operation_id=$1',
+        'select 1 from public.experience_sources where creation_operation_id=$1',
         [file.operation],
       )
     ).rowCount,
@@ -492,10 +491,16 @@ export async function checkAssistantSources(
     CREATE TABLE IF NOT EXISTS storage.objects(bucket_id text, name text);
   `)
 
+  const completed = upload()
+  let beforeUpgrade: SourceReceipt | undefined
   const abandoned = randomUUID()
   const oldPath = owner + '/' + randomUUID()
 
   for (const name of migrations) {
+    if (name === '20261231040000_experience') {
+      beforeUpgrade = await save(admin, completed)
+    }
+
     if (name === '20261230030000_experience_upload') {
       await admin.query(
         `insert into public.experience_sources(id,owner_id,name,kind,status)
@@ -545,9 +550,17 @@ export async function checkAssistantSources(
     const secondPid = (await second.query('select pg_backend_pid() as pid'))
       .rows[0].pid
 
+    // 升级前已写入但回包丢失，重试仍指向原资料和原件。
+    const replay = await save(first, completed)
+
+    assert.equal(replay.source.id, beforeUpgrade?.source.id)
+    assert.equal(replay.versionId, beforeUpgrade?.versionId)
+    assert.equal(replay.unusedObjectKey, null)
+    assert.equal(replay.source.legacy_object_keys, null)
+
     // 旧预约保留原件清理路径，不能再阻止用户删除未完成的资料。
     const legacy = await first.query(
-      `select status,public.begin_delete_archived_source(owner_id,id,updated_at) as paths
+      `select status,public.begin_delete_experience_source(owner_id,id,null,current_version_id) as paths
        from public.experience_sources where id=$1`,
       [abandoned],
     )
@@ -575,6 +588,46 @@ export async function checkAssistantSources(
       secondPid,
       conversationId,
     )
+
+    // 列表与搜索共用 RLS，搜索词按字面量匹配，切到空页也保留总数。
+    const name = '经历%_Project'
+    const match = await save(first, upload({ name }))
+
+    await save(first, upload({ name, ownerId: other }))
+    await save(first, upload({ name, conversationId }))
+    await save(first, upload({ name: '经历ABProject' }))
+    await admin.query('SET ROLE authenticated')
+
+    try {
+      await admin.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+        owner,
+      ])
+
+      const search = async (offset: number, kind: string | null) =>
+        (
+          await admin.query(
+            'select * from public.list_experience_sources($1,$2,$3)',
+            ['%_project', kind, offset],
+          )
+        ).rows[0]
+
+      const { items, total } = await search(0, null)
+
+      assert.equal(Number(total), 1)
+      assert.equal(items[0].id, match.source.id)
+      assert.equal(items[0].currentVersionId, match.versionId)
+      assert.equal('objectKey' in items[0], false)
+      assert.deepEqual(await search(10, 'files'), { items: [], total: '1' })
+      assert.deepEqual(await search(0, 'paste'), { items: [], total: '0' })
+
+      await assert.rejects(
+        admin.query('select legacy_object_keys from public.experience_sources'),
+        { code: '42501' },
+      )
+    } finally {
+      await admin.query('RESET ROLE')
+      await admin.query('RESET "request.jwt.claim.sub"')
+    }
 
     await checkRewrite(
       admin,

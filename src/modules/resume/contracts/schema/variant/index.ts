@@ -31,5 +31,3 @@ export const variantMetadataSchema = z.object({
   generatedAt: z.string().datetime(),
   matchRate: z.number().min(0).max(1),
 })
-
-export const derivedStatusSchema = z.enum(['generating', 'ready', 'failed'])

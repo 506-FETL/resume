@@ -1,67 +1,29 @@
-import type {
-  CommentThreadReadState,
-  ResumeCommentEvent,
-} from '@/modules/review/contracts/threads.ts'
+import type { CommentThreadReadState } from '@/modules/review/contracts/threads.ts'
 
-export function indexCommentThreadReadStates(
-  states: CommentThreadReadState[] = [],
+export function mergeThreadReads(
+  live: Set<string>,
+  incoming: CommentThreadReadState[] = [],
+  previous: Record<string, CommentThreadReadState> = {},
 ) {
-  return Object.fromEntries(states.map((state) => [state.threadId, state]))
-}
+  const next: Record<string, CommentThreadReadState> = {}
 
-export function mergeCommentThreadReadStateMaps(
-  current: Record<string, CommentThreadReadState>,
-  incoming: Record<string, CommentThreadReadState>,
-) {
-  const merged = { ...current }
+  for (const id of live) if (previous[id]) next[id] = previous[id]
 
-  for (const [threadId, state] of Object.entries(incoming)) {
-    const existing = merged[threadId]
+  for (const item of incoming) {
+    if (!live.has(item.threadId)) continue
 
-    merged[threadId] = {
-      threadId,
+    const before = next[item.threadId]
+
+    next[item.threadId] = {
+      threadId: item.threadId,
       latestCommentEventSeq: Math.max(
-        existing?.latestCommentEventSeq ?? 0,
-        state.latestCommentEventSeq,
+        before?.latestCommentEventSeq ?? 0,
+        item.latestCommentEventSeq,
       ),
       lastReadEventSeq: Math.max(
-        existing?.lastReadEventSeq ?? 0,
-        state.lastReadEventSeq,
+        before?.lastReadEventSeq ?? 0,
+        item.lastReadEventSeq,
       ),
-    }
-  }
-
-  return merged
-}
-
-export function applyCommentEventsToThreadReadStates(
-  current: Record<string, CommentThreadReadState>,
-  events: ResumeCommentEvent[],
-) {
-  const next = { ...current }
-
-  for (const event of events) {
-    if (!event.threadId) continue
-    if (event.type === 'thread_deleted') {
-      delete next[event.threadId]
-      continue
-    }
-    if (event.type !== 'thread_created' && event.type !== 'comment_replied')
-      continue
-
-    const existing = next[event.threadId]
-
-    const latestCommentEventSeq = Math.max(
-      existing?.latestCommentEventSeq ?? 0,
-      event.eventSeq,
-    )
-
-    next[event.threadId] = {
-      threadId: event.threadId,
-      latestCommentEventSeq,
-      lastReadEventSeq: event.isOwn
-        ? Math.max(existing?.lastReadEventSeq ?? 0, event.eventSeq)
-        : (existing?.lastReadEventSeq ?? 0),
     }
   }
 

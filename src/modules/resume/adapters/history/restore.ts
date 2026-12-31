@@ -1,16 +1,13 @@
 import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
-import { z } from 'zod'
 import { backgroundFailure } from '@/lib/diagnostics'
 import supabase from '@/lib/transport/supabase/client'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
-import { confirmResumeSave } from '../../application/save-receipt'
 import type { ResumeSnapshot } from '../../contracts/history'
 import type {
   RestoreCommit,
   RestoreReceipt,
 } from '../../application/restore-version'
-import { frozenVersion } from './frozen-version'
 
 export async function readFrozenVersion(
   ownerId: string,
@@ -19,7 +16,7 @@ export async function readFrozenVersion(
 ) {
   const { data, error } = await supabase
     .from('resume_config_versions')
-    .select('id,version_no,updated_at,snapshot')
+    .select('snapshot')
     .eq('user_id', ownerId)
     .eq('resume_id', resumeId)
     .eq('id', versionId)
@@ -28,16 +25,7 @@ export async function readFrozenVersion(
 
   if (error) throw error
 
-  if (!data) return null
-
-  return z
-    .object({
-      id: z.number().int().positive(),
-      version_no: z.number().int().positive(),
-      updated_at: z.iso.datetime({ offset: true }),
-      snapshot: z.unknown(),
-    })
-    .parse(data)
+  return data as { snapshot: unknown } | null
 }
 
 // 产生候选文档和提交它是同一次恢复。绑定账号、简历和协作基线，调用方只能提交这份候选。
@@ -67,25 +55,20 @@ async function commitRestore(
   prepared: PreparedDocument,
   command: RestoreCommit,
 ): Promise<RestoreReceipt> {
-  const { operationId, target } = command
+  const { operationId, targetId, withBackup } = command
 
   // 协作文档已包含照片。恢复投影直接复用锁定版本的照片，避免重复上传。
   const { photo: _photo, ...basics } = prepared.snapshot.basics
 
   const { data, error } = await supabase.rpc('restore_resume_version', {
-    p_owner: ownerId,
     p_resume_id: resumeId,
     p_operation: operationId,
-    p_target_id: target.id,
-    p_target_revision: target.updated_at,
-    p_target_no: target.version_no,
+    p_target_id: targetId,
     p_expected_revision: command.currentUpdatedAt,
-    p_with_backup: command.backupHash !== null,
+    p_with_backup: withBackup,
     p_document: prepared.document,
     p_expected_heads: prepared.expectedHeads,
     p_snapshot: { ...prepared.snapshot, basics },
-    p_content_hash: command.contentHash,
-    p_backup_hash: command.backupHash,
   })
 
   if (error?.code === 'PS409' || error?.code === '40001')
@@ -113,8 +96,13 @@ async function commitRestore(
     error ||
     data?.operation_id !== operationId ||
     data?.resume_id !== resumeId ||
-    data?.target_id !== target.id ||
-    data?.target_no !== target.version_no
+    (data.replayed !== true &&
+      (data.replayed !== false ||
+        !data.restored?.id ||
+        data.restored.user_id !== ownerId ||
+        data.current?.resume_id !== resumeId ||
+        !data.current.updated_at ||
+        (withBackup && !data.backup?.id)))
   )
     return {
       status: 'unconfirmed',
@@ -126,40 +114,14 @@ async function commitRestore(
 
   if (data.replayed === true) return { status: 'replayed' }
 
-  const receipt = z
-    .object({
-      replayed: z.literal(false),
-      restored: frozenVersion,
-      backup: command.backupHash ? frozenVersion : z.null(),
-    })
-    .safeParse(data)
+  await currentRichTextSession(resumeId)
+    ?.end(true)
+    .catch(backgroundFailure.request)
 
-  if (
-    !receipt.success ||
-    receipt.data.restored.user_id !== ownerId ||
-    receipt.data.restored.resume_id !== resumeId ||
-    receipt.data.restored.content_hash !== command.contentHash ||
-    (receipt.data.backup?.content_hash ?? null) !== command.backupHash
-  )
-    return { status: 'unconfirmed', error: new Error(unknown) }
-
-  try {
-    const current = confirmResumeSave(data.current, resumeId, true)
-
-    await currentRichTextSession(resumeId)
-      ?.end(true)
-      .catch(backgroundFailure.request)
-
-    return {
-      status: 'committed',
-      current,
-      restored: receipt.data.restored,
-      backup: receipt.data.backup,
-    }
-  } catch (cause) {
-    return {
-      status: 'unconfirmed',
-      error: cause instanceof Error ? cause : new Error(unknown, { cause }),
-    }
+  return {
+    status: 'committed',
+    current: data.current,
+    restored: data.restored,
+    backup: data.backup,
   }
 }

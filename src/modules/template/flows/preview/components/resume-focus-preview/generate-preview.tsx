@@ -3,7 +3,6 @@ import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/
 import { ResumeThumbnailContext } from '@/modules/template/ui/runtime/thumbnail-context'
 import { createRoot } from 'react-dom/client'
 import { ErrorBoundary } from 'react-error-boundary'
-import { releasePreviewPaper } from '../../preview-types'
 import PreviewGenerator from './preview-generator'
 
 export async function generateResumePreview(
@@ -40,12 +39,8 @@ export async function generateResumePreview(
             <PreviewGenerator
               snapshot={snapshot}
               projectionReferenceDate={projectionReferenceDate}
-              signal={signal}
               retry={retry}
-              onReady={(paper) => {
-                if (signal.aborted) releasePreviewPaper(paper)
-                else resolve(paper)
-              }}
+              onReady={resolve}
               onError={reject}
             />
           </ResumeThumbnailContext>

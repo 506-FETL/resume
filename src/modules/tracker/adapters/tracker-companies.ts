@@ -10,11 +10,17 @@ export async function listTrackerCompanies(
   owner: string,
   from: number,
   size: number,
+  keyword = '',
 ): Promise<TrackerCompanyOption[]> {
-  const { data, error, status } = await supabase
+  const query = supabase
     .from('tracker_companies')
     .select('id,name')
     .eq('user_id', owner)
+
+  if (keyword)
+    query.ilike('name', '%' + keyword.replace(/[\\_%]/g, '\\$&') + '%')
+
+  const { data, error, status } = await query
     .order('name')
     .order('id')
     .range(from, from + size)

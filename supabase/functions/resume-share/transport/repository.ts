@@ -1,6 +1,8 @@
 import type { CurrentReleaseRow, AdminClient } from '../types.ts'
-import type { SharedVersionRow } from '../reader/live-source.ts'
-import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
+import {
+  loadTemplateManifest,
+  type SharedVersionRow,
+} from '../reader/live-source.ts'
 import { redactHiddenResumeSections } from '../../shared/resume-share-redaction.ts'
 
 export const sharePolicyFields =
@@ -12,21 +14,6 @@ export function readCurrentRelease(value: unknown): CurrentReleaseRow | null {
   ) as CurrentReleaseRow | null
 
   return release?.id && Number.isInteger(release.release_no) ? release : null
-}
-
-export async function verifyShareOwnership(
-  admin: AdminClient,
-  shareId: string,
-  userId: string,
-) {
-  const { data, error } = await admin
-    .from('resume_shares')
-    .select('id')
-    .eq('id', shareId)
-    .eq('user_id', userId)
-    .maybeSingle()
-
-  return !error && Boolean(data)
 }
 
 export async function consumeOwnerWriteLimit(
@@ -43,80 +30,6 @@ export async function consumeOwnerWriteLimit(
   return !error && Boolean(data)
 }
 
-export async function ensureShareCommentScope(
-  admin: AdminClient,
-  version: SharedVersionRow,
-) {
-  const { data: existing, error: existingError } = await admin
-    .from('resume_comment_scopes')
-    .select('id,projection_reference_date,document_hash,document_revision')
-    .eq('kind', 'version')
-    .eq('version_id', version.id)
-    .is('archived_at', null)
-    .maybeSingle()
-
-  if (existingError) {
-    throw existingError
-  }
-  if (existing?.id) {
-    return {
-      id: existing.id as string,
-      projectionReferenceDate: String(existing.projection_reference_date),
-      documentHash: existing.document_hash as string,
-      documentRevision: existing.document_revision as number,
-    }
-  }
-
-  const referenceDate = version.projection_reference_date
-
-  const { data: savedVersion, error: versionError } = await admin
-    .from('resume_config_versions')
-    .select('snapshot')
-    .eq('id', version.id)
-    .eq('user_id', version.user_id)
-    .eq('resume_id', version.resume_id)
-    .single()
-
-  if (versionError || !savedVersion)
-    throw versionError ?? new Error('Shared version unavailable')
-
-  const { document, documentHash } = buildCommentAnchorDocument(
-    savedVersion.snapshot,
-    referenceDate,
-  )
-
-  const { data, error } = await admin.rpc(
-    'ensure_resume_version_comment_scope',
-    {
-      p_owner_user_id: version.user_id,
-      p_version_id: version.id,
-      p_anchor_document: document,
-      p_document_hash: documentHash,
-      p_projection_reference_date: referenceDate,
-      p_expected_document_revision: version.document_revision,
-    },
-  )
-
-  if (error || typeof data !== 'string')
-    throw error ?? new Error('Unable to ensure version comment scope')
-
-  const { data: scope, error: scopeError } = await admin
-    .from('resume_comment_scopes')
-    .select('id,projection_reference_date,document_hash,document_revision')
-    .eq('id', data)
-    .single()
-
-  if (scopeError || !scope)
-    throw scopeError ?? new Error('Comment scope unavailable')
-
-  return {
-    id: scope.id as string,
-    projectionReferenceDate: String(scope.projection_reference_date),
-    documentHash: scope.document_hash as string,
-    documentRevision: scope.document_revision as number,
-  }
-}
-
 export async function loadReleasedShareSource(
   admin: AdminClient,
   release: CurrentReleaseRow,
@@ -124,7 +37,9 @@ export async function loadReleasedShareSource(
 ) {
   const { data, error } = await admin
     .from('resume_share_releases')
-    .select('snapshot,template_manifest')
+    .select(
+      'snapshot,templateId:template_manifest->>templateId,templateVersion:template_manifest->templateVersion',
+    )
     .eq('id', release.id)
     .maybeSingle()
 
@@ -133,7 +48,8 @@ export async function loadReleasedShareSource(
 
   return {
     snapshot: redactHiddenResumeSections(data.snapshot),
-    templateManifest: data.template_manifest,
+    // 旧批次的快照由发布端传入。只认精确引用，展示时使用官方不可变定义。
+    templateManifest: await loadTemplateManifest(admin, data),
     displayName: release.display_name,
     version,
   }

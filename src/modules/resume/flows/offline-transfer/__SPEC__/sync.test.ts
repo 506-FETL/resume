@@ -50,7 +50,6 @@ beforeEach(() => {
 
   store.setState({
     invalidateLibrary: refresh,
-    libraryAccountId: 'owner',
   })
 })
 
@@ -123,28 +122,11 @@ test('仅确认上传但本地清理未完成时刷新云端，保留原件与�
   expect(toast.success).not.toHaveBeenCalled()
 })
 
-test('派生稿仍在生成时保留同步入口，告知用户生成完成后再试', async () => {
-  store.setState({ showSyncDialog: true })
-
-  api.sync.mockResolvedValueOnce([{ id: 'local-a', status: 'deferred' }])
-
-  await syncResumes(['local-a'])
-  expect(client.getQueryData(offlineOptionsQuery.queryKey)!).toHaveLength(1)
-  expect(state().showSyncDialog).toBe(true)
-
-  expect(toast.warning).toHaveBeenCalledWith(
-    expect.stringContaining('仍在生成'),
-  )
-
-  expect(toast.success).not.toHaveBeenCalled()
-  expect(refresh).not.toHaveBeenCalled()
-})
-
 test('多份简历同步时部分失败，只有确认成功项移除并合并为一次分页刷新', async () => {
   const items = [
     ...synced,
     { id: 'local-b', status: 'failed', message: '未完成' },
-    { id: 'local-c', status: 'deferred' },
+    { id: 'local-c', status: 'cleanup-pending', message: '清理失败' },
     { id: 'local-d', status: 'missing' },
     {
       id: 'local-e',
@@ -169,7 +151,7 @@ test('多份简历同步时部分失败，只有确认成功项移除并合并�
   expect(issues).toEqual(
     new Map([
       ['local-b', expect.stringContaining('未能上传')],
-      ['local-c', expect.stringContaining('仍在生成')],
+      ['local-c', expect.stringContaining('已上传')],
       ['local-e', expect.stringContaining('已上传')],
     ]),
   )
@@ -183,8 +165,8 @@ test('多份简历同步时部分失败，只有确认成功项移除并合并�
   expect(refresh).toHaveBeenCalledOnce()
   expect(toast.success).toHaveBeenCalledExactlyOnceWith('已同步 1 个简历到云端')
   expect(toast.error).toHaveBeenCalledExactlyOnceWith('1 份简历未能上传')
-  expect(toast.warning).toHaveBeenCalledTimes(2)
 
-  for (const text of ['仍在生成', '已上传'])
-    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining(text))
+  expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining('2 份已上传'),
+  )
 })

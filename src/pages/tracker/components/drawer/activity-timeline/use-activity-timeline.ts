@@ -10,7 +10,6 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -71,8 +70,7 @@ export function useActivityTimeline(job: JobApplication) {
 
       return true
     } catch (error) {
-      if (!isTrackerAccountScopeError(error))
-        toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+      toast.error('操作失败', { description: getTrackerErrorMessage(error) })
 
       return false
     } finally {

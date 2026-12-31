@@ -1,9 +1,8 @@
-import { backgroundFailure } from '@/lib/diagnostics'
 import { loadTemplateDefaults } from '@/modules/template/application/lazy-defaults'
 import { createNewResume } from '@/modules/resume/adapters/supabase/form'
-import { findPreparedCloudResume } from '@/modules/resume/adapters/supabase/create-snapshot'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
-import { captureResumeAccount, openDocument } from '../../document-actions'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { openDocument } from '../../document-actions'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import { parseAssistantSection } from '@/modules/resume/contracts/schema/assistant-section'
@@ -35,7 +34,8 @@ registerTool({
     if (args.description !== undefined && typeof args.description !== 'string')
       return { error: '请用文字填写简历描述。' }
 
-    const { ownerId, current: sameAccount } = captureResumeAccount()
+    const ownerId =
+      context?.target?.ownerId ?? accountIdentity.getState().userId
 
     const bind = captureResumeBinding(context?.target)
 
@@ -86,51 +86,19 @@ registerTool({
           summary,
         },
         apply: async () => {
-          if (!sameAccount())
-            throw new Error('登录账号已改变，请重新确认创建简历')
+          const created = await createNewResume(
+            loadTemplateDefaults,
+            {
+              display_name: displayName,
+              description: args.description
+                ? String(args.description)
+                : undefined,
+            },
+            type,
+            { expectedOwner: ownerId, sections: sectionColumns, operationId },
+          )
 
-          let resumeId: string
-
-          try {
-            const created = await createNewResume(
-              loadTemplateDefaults,
-              {
-                display_name: displayName,
-                description: args.description
-                  ? String(args.description)
-                  : undefined,
-              },
-              type,
-              { expectedOwner: ownerId, sections: sectionColumns, operationId },
-            )
-
-            resumeId = created.resume_id
-          } catch (cause) {
-            const existing = await findPreparedCloudResume({
-              mode: 'cloud',
-              ownerId,
-              resumeId: operationId,
-              operationId,
-            }).catch(backgroundFailure.request)
-
-            if (existing?.resume_id !== operationId) {
-              throw new Error('无法确认简历是否已创建，请先核对简历库。', {
-                cause,
-              })
-            }
-
-            resumeId = existing.resume_id
-          }
-
-          if (!sameAccount())
-            return {
-              ok: true,
-              resumeId,
-              opened: false,
-              before: '',
-              after: `名称：${displayName}`,
-              message: '简历已在原账户创建。登录状态已改变，未切换当前简历。',
-            }
+          const resumeId = created.resume_id
 
           let opened = false
 

@@ -5,24 +5,15 @@ import type {
   ResumePreviewRequest,
 } from './preview-types'
 import { create } from 'zustand'
-import {
-  capturePreviewDate,
-  releasePreviewPaper,
-  resumePreviewKey,
-} from './preview-types'
+import { capturePreviewDate, resumePreviewKey } from './preview-types'
 
 interface ResumePreviewStore {
-  accountId: string | null
   entries: Record<string, ResumePreviewEntry>
   acquire: (request: ResumePreviewRequest) => () => void
   retry: (key: string) => void
-  resetAccount: (accountId: string | null) => void
 }
 
-export function createResumePreviewStore(
-  prepare: PrepareResumePreview,
-  accountId: string | null = null,
-) {
+export function createResumePreviewStore(prepare: PrepareResumePreview) {
   let active: AbortController | undefined
 
   return create<ResumePreviewStore>((set, get) => {
@@ -38,7 +29,6 @@ export function createResumePreviewStore(
 
         if (entry.users || entry.status !== 'ready') continue
 
-        releasePreviewPaper(entry.paper)
         delete entries[key]
         excess--
       }
@@ -84,12 +74,12 @@ export function createResumePreviewStore(
 
         const paper = await render(!!request.thumbnail, signal, entry.retry)
 
-        if (signal.aborted) releasePreviewPaper(paper)
-        else
-          save({
-            ...get().entries,
-            [key]: { ...get().entries[key], status: 'ready', paper, render },
-          })
+        signal.throwIfAborted()
+
+        save({
+          ...get().entries,
+          [key]: { ...get().entries[key], status: 'ready', paper, render },
+        })
       } catch (error) {
         if (signal.aborted) return
 
@@ -111,11 +101,8 @@ export function createResumePreviewStore(
     }
 
     return {
-      accountId,
       entries: {},
       acquire(input) {
-        if (input.accountId !== get().accountId) return () => undefined
-
         const request = capturePreviewDate(input)
         const key = resumePreviewKey(request)
         const entries = { ...get().entries }
@@ -136,12 +123,21 @@ export function createResumePreviewStore(
 
           if (!entry) return
 
-          if (
-            entry.users === 1 &&
-            (entry.status === 'queued' || entry.status === 'error')
-          )
+          if (entry.users > 1 || entry.status === 'ready')
+            entries[key] = { ...entry, users: entry.users - 1 }
+          else if (
+            entry.status === 'generating' &&
+            entries[
+              resumePreviewKey({ ...request, thumbnail: !request.thumbnail })
+            ]?.users
+          ) {
+            // 缩略图退场时，放大预览仍会复用这次正文和模板读取。
+            entries[key] = { ...entry, users: 0 }
+          } else {
+            if (entry.status === 'generating') active?.abort()
+
             delete entries[key]
-          else entries[key] = { ...entry, users: entry.users - 1 }
+          }
 
           save(entries)
         }
@@ -159,17 +155,6 @@ export function createResumePreviewStore(
         })
 
         next()
-      },
-      resetAccount(nextId) {
-        if (get().accountId === nextId) return
-
-        active?.abort()
-
-        for (const entry of Object.values(get().entries)) {
-          if (entry.status === 'ready') releasePreviewPaper(entry.paper)
-        }
-
-        set({ accountId: nextId, entries: {} })
       },
     }
   })

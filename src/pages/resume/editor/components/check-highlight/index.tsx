@@ -25,7 +25,7 @@ export default function CheckHighlight({
     useShallow((source) => ({
       tab: source.tab,
       filter: source.filter,
-      identity: source.identity,
+      sessionId: source.sessionId,
       locationVersion: source.locationVersion,
       selectedTargetIndex: source.selectedTargetIndex,
       issue:
@@ -57,7 +57,7 @@ export default function CheckHighlight({
 
   const target = visible ? issue?.targets[state.selectedTargetIndex] : undefined
   const targetKey = JSON.stringify(target)
-  const locationKey = `${state.identity}:${state.locationVersion}:${issue?.severity}:${targetKey}`
+  const locationKey = `${state.sessionId}:${state.locationVersion}:${issue?.severity}:${targetKey}`
 
   useEffect(() => {
     const root = rootRef.current

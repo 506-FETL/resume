@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { readReferralPosition } from '@/modules/tracker/adapters/job-options'
 import { COMMON_CITIES, COMMON_POSITIONS } from '../../const'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { TrackerCombobox } from './tracker-combobox'
@@ -36,9 +35,7 @@ export default function DrawerEditForm({
     useShallow((state) => ({
       selectedJob: state.selectedJob,
       saveJobFields: state.saveJobFields,
-      referralSource: state.jobs.find(
-        (job) => job.id === state.selectedJob?.referred_from_job_id,
-      ),
+      referralSource: state.findJob(state.selectedJob?.referred_from_job_id),
     })),
   )
 
@@ -135,8 +132,6 @@ export default function DrawerEditForm({
 
       onSaved()
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       console.error('Failed to update job:', error)
 
       toast.error('更新失败', {

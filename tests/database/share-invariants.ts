@@ -193,78 +193,78 @@ export async function checkPublication(
       checkAssistantSources(admin, { ...options, database }),
     )
 
-    await t.test('删除时只核对归属和简历修订，关联数量仅用于展示', async () => {
-      await migrate(admin, [
-        '20261223070000_confirmed_resume_deletion',
-        '20261229131000_confirmed_removal_scope',
-        '20261231007000_library_deletion',
-      ])
+    await t.test(
+      '只删除当前账号已确认的编号，实际返回已删项，预览不因时间戳精度失效',
+      async () => {
+        await migrate(admin, [
+          '20261223070000_confirmed_resume_deletion',
+          '20261229131000_confirmed_removal_scope',
+          '20261231007000_library_deletion',
+          '20261231060000_resume_deletion',
+        ])
 
-      const id = randomUUID()
+        const id = randomUUID()
 
-      const {
-        rows: [{ revision }],
-      } = await admin.query(
-        'insert into public.resume_config(user_id,resume_id) values ($1,$2) returning updated_at::text as revision',
-        [owner, id],
-      )
+        await admin.query(
+          'insert into public.resume_config(user_id,resume_id) values ($1,$2)',
+          [owner, id],
+        )
 
-      await admin.query(
-        'insert into public.ats(user_id,resume_id) values ($1,$2)',
-        [owner, id],
-      )
+        await admin.query(
+          'insert into public.ats(user_id,resume_id) values ($1,$2)',
+          [owner, id],
+        )
 
-      await signIn(first, owner)
+        await signIn(first, owner)
 
-      const read = async () =>
-        (
-          await first.query(
-            'select public.prepare_resume_deletion($1,array[$2::uuid]) as preview',
-            [owner, id],
-          )
-        ).rows[0].preview[id]
+        const read = async () =>
+          (
+            await first.query(
+              'select public.prepare_resume_deletion(array[$1::uuid]) as preview',
+              [id],
+            )
+          ).rows[0].preview[id]
 
-      const remove = async (expected = revision) =>
-        (
-          await first.query(
-            'select public.delete_confirmed_resumes($1,$2) as receipt',
-            [owner, JSON.stringify([{ id, revision: expected }])],
-          )
-        ).rows[0].receipt
+        const remove = async () =>
+          (
+            await first.query(
+              'select public.delete_confirmed_resumes($1::uuid[]) as ids',
+              [[id, randomUUID()]],
+            )
+          ).rows[0].ids
 
-      const original = await read()
+        const original = await read()
 
-      assert.deepEqual(original, {
-        jobs: 0,
-        versions: 0,
-        comments: 0,
-        shares: 0,
-      })
+        assert.deepEqual(original, {
+          jobs: 0,
+          versions: 0,
+          comments: 0,
+          shares: 0,
+        })
 
-      await admin.query(
-        "insert into public.company(user_id,resume_id,company,position,location) values ($1,$2,'公司','岗位','北京')",
-        [owner, id],
-      )
+        await admin.query(
+          "insert into public.company(user_id,resume_id,company,position,location) values ($1,$2,'公司','岗位','北京')",
+          [owner, id],
+        )
 
-      assert.deepEqual(await remove('2000-01-01'), [{ id, status: 'changed' }])
+        const confirmed = await read()
 
-      const confirmed = await read()
+        assert.equal(confirmed.jobs, 1)
+        await signIn(first, other)
+        assert.equal(await read(), undefined)
+        assert.deepEqual(await remove(), [])
+        await signIn(first, owner)
 
-      assert.equal(confirmed.jobs, 1)
-      await signIn(first, other)
-      assert.equal(await read(), undefined)
-      await assert.rejects(remove(), { code: '42501' })
-      await signIn(first, owner)
+        await admin.query(
+          "update public.ats set summary='{}'::jsonb where resume_id=$1",
+          [id],
+        )
 
-      await admin.query(
-        "update public.ats set summary='{}'::jsonb where resume_id=$1",
-        [id],
-      )
+        assert.deepEqual(await remove(), [id])
 
-      assert.deepEqual(await remove(), [{ id, status: 'removed' }])
-
-      assert.deepEqual(await remove(), [{ id, status: 'unavailable' }])
-    })
+        assert.deepEqual(await remove(), [])
+      },
+    )
   } finally {
     await Promise.allSettled([first.end(), second.end(), admin.end()])
     await source.query('DROP DATABASE ' + database)
@@ -406,12 +406,11 @@ async function checkActivation(
     id: string,
     revision: number,
     action: string,
-    requirePassword = false,
   ) =>
     (
       await client.query(
-        'select public.change_share_state($1,$2,$3,$4) as result',
-        [id, revision, action, requirePassword],
+        'select public.change_share_state($1,$2,$3) as result',
+        [id, revision, action],
       )
     ).rows[0].result
 
@@ -485,55 +484,48 @@ async function checkActivation(
     },
   )
 
-  await t.test('停用链接选择先设密后，另一端不能绕过待设密状态', async () => {
-    const { record } = await publish(first, current())
+  await t.test(
+    '停用后设置密码，另一端不能按旧修订启用链接或直接清空密码',
+    async () => {
+      const { record } = await publish(first, current())
 
-    const disabled = await change(
-      first,
-      record.id,
-      record.settings_revision,
-      'disable',
-    )
+      const disabled = await change(
+        first,
+        record.id,
+        record.settings_revision,
+        'disable',
+      )
 
-    const pending = await change(
-      first,
-      record.id,
-      disabled.settings_revision,
-      'enable',
-      true,
-    )
+      const updated = await savePassword(
+        record.id,
+        disabled.settings_revision,
+        'fixture',
+      )
 
-    assert.equal(pending.password_pending, true)
+      await assert.rejects(
+        change(second, record.id, disabled.settings_revision, 'enable'),
+        { code: 'PS409' },
+      )
 
-    await assert.rejects(
-      change(second, record.id, pending.settings_revision, 'enable'),
-      { code: 'PS401' },
-    )
+      await assert.rejects(
+        second.query(
+          'UPDATE public.resume_shares SET password_hash=null WHERE id=$1',
+          [record.id],
+        ),
+        { code: '42501' },
+      )
 
-    await assert.rejects(
-      second.query(
-        'UPDATE public.resume_shares SET password_pending=false WHERE id=$1',
-        [record.id],
-      ),
-      { code: '42501' },
-    )
+      const enabled = await change(
+        second,
+        record.id,
+        updated.settings_revision,
+        'enable',
+      )
 
-    const updated = await savePassword(
-      record.id,
-      pending.settings_revision,
-      'fixture',
-    )
-
-    const enabled = await change(
-      second,
-      record.id,
-      updated.settings_revision,
-      'enable',
-    )
-
-    assert.equal(enabled.has_password, true)
-    assert.equal(enabled.is_active, true)
-  })
+      assert.equal(enabled.has_password, true)
+      assert.equal(enabled.is_active, true)
+    },
+  )
 }
 
 async function checkFreeze(

@@ -112,22 +112,19 @@ export async function handleExperienceFileView(request, response, env) {
 
     if (region !== 'auto') url.searchParams.set('forceFunctionRegion', region)
 
-    const form = new FormData()
-
-    form.set(
-      'input',
-      JSON.stringify({
+    const source = await fetch(url, {
+      method: 'POST',
+      redirect: 'error',
+      headers: {
+        Authorization: token,
+        apikey: key,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
         action: 'download',
         sourceId: target.sourceId,
         versionId: target.versionId,
       }),
-    )
-
-    const source = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      headers: { Authorization: token, apikey: key },
-      body: form,
       signal: controller.signal,
     })
 

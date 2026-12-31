@@ -46,7 +46,7 @@ vi.mock('@/modules/resume/store/current', () => ({
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
-const targets = ['a', 'b'].map((id) => ({ id, revision: '2026-12-01' }))
+const targets = ['a', 'b']
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -84,7 +84,7 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   const { result, results } = selected()
 
   expect(result.current.rows.map((row) => row.resume_id)).toEqual(['a', 'b'])
-  remove.mockResolvedValueOnce({ removed: ['a'], unknown: ['b'], busy: [] })
+  remove.mockResolvedValueOnce(['a'])
   await act(() => result.current.confirm(targets))
   expect(remove).toHaveBeenCalledWith(targets)
   expect(Array.from(result.current.selection!.keys())).toEqual(['b'])

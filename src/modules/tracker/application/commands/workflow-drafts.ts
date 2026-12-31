@@ -13,8 +13,7 @@ import {
 } from '@/modules/tracker/contracts/errors'
 
 export function createWorkflowDrafts(core: PersistenceRuntime) {
-  const { updateCompany, createTrackerAccountGuard, getTrackerAccountScope } =
-    core.ports
+  const { updateCompany } = core.ports
 
   const {
     runtimes,
@@ -39,12 +38,7 @@ export function createWorkflowDrafts(core: PersistenceRuntime) {
     saveState(id, runtime, 'saving')
 
     try {
-      const saved = await updateCompany(
-        id,
-        draft,
-        createTrackerAccountGuard(getTrackerAccountScope()),
-        find(id)!,
-      )
+      const saved = await updateCompany(id, draft, find(id)!)
 
       if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 

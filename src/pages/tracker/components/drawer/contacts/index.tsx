@@ -20,7 +20,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -61,8 +60,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
 
       toast.success(deleting ? '已删除联系人' : '已保存联系人')
     } catch (error) {
-      if (!isTrackerAccountScopeError(error))
-        toast.error('操作失败', { description: getTrackerErrorMessage(error) })
+      toast.error('操作失败', { description: getTrackerErrorMessage(error) })
     } finally {
       setSavingId(null)
     }

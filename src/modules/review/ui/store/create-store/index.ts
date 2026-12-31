@@ -1,3 +1,8 @@
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import type {
+  CommentApiSuccess,
+  CommentScopeSnapshot,
+} from '../../../contracts/protocol'
 import { createStore } from 'zustand/vanilla'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types'
 import { createInteractionActions } from './interaction-actions'
@@ -9,10 +14,19 @@ export function createResumeCommentStore(): ResumeCommentStore {
     scope: null,
     scopeEpoch: 0,
     version: null,
-    counts: { unresolved: 0, resolved: 0, detached: 0 },
-    accessibleScopes: [],
-    threadsById: {},
-    orderedThreadIds: [],
+    queryKey: [],
+    threads: () => {
+      const { scope, queryKey } = get()
+
+      if (!scope) return []
+
+      const data =
+        workspaceQueryClient.getQueryData<
+          CommentApiSuccess<CommentScopeSnapshot>
+        >(queryKey)?.data
+
+      return data?.scope.id === scope.id ? data.threads : []
+    },
     activeThreadId: null,
     hoveredThreadId: null,
     selection: null,

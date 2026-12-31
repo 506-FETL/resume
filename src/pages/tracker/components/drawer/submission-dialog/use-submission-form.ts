@@ -37,9 +37,7 @@ export function useSubmissionForm({ onClose, ...target }: SubmissionFormProps) {
     return () => clearTimeout(timer)
   }, [open, onClose, reduce])
 
-  const job = useTrackerStore((state) =>
-    state.jobs.find((row) => row.id === jobId),
-  )
+  const job = useTrackerStore((state) => state.findJob(jobId))
 
   const [draft, setDraft] = useState<FormDraft>(() => ({
     kind: correcting ? 'platform' : 'pending',

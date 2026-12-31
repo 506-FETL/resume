@@ -17,7 +17,6 @@ import { useCreationDraftStore as drafts } from '../draft-store'
 const { session, service, catalog, organize, setCurrentResume } = vi.hoisted(
   () => {
     const library = {
-      libraryAccountId: 'user',
       libraryOptions: [
         {
           resume_id: 'r',
@@ -258,12 +257,7 @@ test('从示例创建云端简历，准备失败后可重试，成功后再绑�
     expect.any(String),
   )
 
-  expect(service.bindJobResume).toHaveBeenCalledWith(
-    'job',
-    id,
-    expect.any(Function),
-    null,
-  )
+  expect(service.bindJobResume).toHaveBeenCalledWith('job', id, null)
 
   expect(service.useJobContextStore.getState().setContext).toHaveBeenCalledWith(
     { id: 'job' },

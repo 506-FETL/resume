@@ -1,24 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSyncExternalStore } from 'react'
+import useUserStore from '@/modules/identity/store'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { readOfflineResumeJobDescription } from '@/modules/resume/adapters/indexeddb/queries'
-import {
-  getTrackerAccountScope,
-  subscribeTrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
 
 export function useDeriveJd(resumeId: string | null) {
   const id = resumeId ?? ''
 
-  const scope = useSyncExternalStore(
-    subscribeTrackerAccountScope,
-    getTrackerAccountScope,
-  )
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
   const { data, error, isLoading, refetch } = useQuery(
     {
-      queryKey: ['derive-jd', scope, resumeId],
+      queryKey: ['derive-jd', owner, resumeId],
       enabled: !!resumeId,
       networkMode: 'always',
       gcTime: 0,

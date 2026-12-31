@@ -28,7 +28,6 @@ export default function Composer() {
     references,
     pendingConfirm,
     runPhase,
-    draftStorageFailed,
     deepThinking,
     setDeepThinking,
     stopStreaming,
@@ -85,15 +84,6 @@ export default function Composer() {
           </InputGroupButton>
         </div>
       )}
-      <AnimatedContent
-        animationKey={runPhase === 'compacting' ? 'compacting' : 'none'}
-      >
-        {runPhase === 'compacting' && (
-          <p className='mb-2 text-xs text-muted-foreground' role='status'>
-            正在整理较早的对话
-          </p>
-        )}
-      </AnimatedContent>
       {runPhase === 'settling' && (
         <p className='mb-2 text-xs text-muted-foreground' role='status'>
           正在完成已确认的修改，随后继续
@@ -322,11 +312,6 @@ export default function Composer() {
           />
         </Popover>
       </form>
-      {draftStorageFailed && (
-        <p className='mt-2 text-xs text-muted-foreground' role='status'>
-          草稿暂未保存到本机，刷新后可能丢失
-        </p>
-      )}
       <div className='mt-1.5 flex min-h-6 flex-wrap items-center justify-center gap-x-3 text-xs'>
         <SourceScopeFeedback scope={sourceScope} />
         <QuotaMeter />

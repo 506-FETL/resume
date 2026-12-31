@@ -8,7 +8,4 @@ export {
   readCloudVariantMetadata,
 } from '@/modules/resume/adapters/supabase/get-by-id'
 
-export {
-  ownsCloudResume,
-  readCloudResumeOverview,
-} from '@/modules/resume/adapters/supabase/scope-reads'
+export { readCloudResumeOverview } from '@/modules/resume/adapters/supabase/scope-reads'

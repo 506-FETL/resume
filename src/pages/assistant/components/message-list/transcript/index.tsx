@@ -1,3 +1,4 @@
+import useAssistantStore from '@/modules/assistant/store'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import { AnimatePresence, useIsPresent } from 'motion/react'
 import { useEffect, useRef } from 'react'
@@ -14,14 +15,12 @@ import { CONVERSATION_BOTTOM_TARGET } from '../../../const'
 import { MessageScrollerItem } from '@/components/ui/message-scroller'
 import { TextPart } from '../../message-bubble/text-part'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAssistantNavigation } from '../../../hooks/use-assistant-navigation'
 import { useChatStream } from '../../../hooks/use-chat-stream'
 import { useMessageRowKeys } from '../../../hooks/conversation/use-message-row-keys'
 import {
   isCurrentMessageView,
   useMessageTarget,
 } from '../../../hooks/conversation/use-message-target'
-import useAssistantStore from '@/modules/assistant/store'
 import type { MessageViewSnapshot } from '../types'
 import { MessageRow } from '../message-row'
 
@@ -47,7 +46,8 @@ function MessageTranscript({ snapshot }: { snapshot: MessageViewSnapshot }) {
     streaming,
     streamingParts,
     pendingConfirm,
-    conversationViewVersion,
+    loadOlderMessages,
+    hasMoreMessages,
     targetMessageId,
     setTargetMessageId,
     loadingOlder,
@@ -56,7 +56,6 @@ function MessageTranscript({ snapshot }: { snapshot: MessageViewSnapshot }) {
   } = snapshot
 
   const { regenerateFrom, editUserMessageAndRerun } = useChatStream()
-  const { loadOlderMessages } = useAssistantNavigation()
   const isPresent = useIsPresent()
   const { scrollToEnd } = useMessageScroller()
   const rowKeys = useMessageRowKeys(messages)
@@ -104,66 +103,41 @@ function MessageTranscript({ snapshot }: { snapshot: MessageViewSnapshot }) {
   useEffect(() => {
     const sentinel = topSentinelRef.current
 
-    if (!sentinel || !isPresent) return
-
-    const root = viewportRef.current
-    let cancelled = false
-    let observationFrame: number | undefined
+    if (
+      !sentinel ||
+      !isPresent ||
+      streaming ||
+      loadingOlder ||
+      olderMessagesError ||
+      !hasMoreMessages ||
+      detachedMatch
+    )
+      return
 
     const io = new IntersectionObserver(
-      async (entries) => {
-        const current = useAssistantStore.getState()
-
+      (entries) => {
         if (
-          cancelled ||
-          !entries[0]?.isIntersecting ||
-          current.loadingOlder ||
-          current.olderMessagesError ||
-          current.historicalMatch ||
-          !current.hasMoreMessages ||
-          !isCurrentMessageView(conversationViewVersion, activeConversationId)
-        ) {
-          return
-        }
-
-        await loadOlderMessages()
-
-        if (
-          cancelled ||
-          !isCurrentMessageView(conversationViewVersion, activeConversationId)
+          entries[0]?.isIntersecting &&
+          isCurrentMessageView(activeConversationId)
         )
-          return
-
-        observationFrame = requestAnimationFrame(() => {
-          if (
-            root?.isConnected &&
-            !cancelled &&
-            isCurrentMessageView(conversationViewVersion, activeConversationId)
-          ) {
-            // 内容仍未填满视口时继续读取更早消息。
-            io.unobserve(sentinel)
-            io.observe(sentinel)
-          }
-        })
+          loadOlderMessages()
       },
-      { root, threshold: 0.1 },
+      { root: viewportRef.current, threshold: 0.1 },
     )
 
     io.observe(sentinel)
 
-    return () => {
-      cancelled = true
-      io.disconnect()
-
-      if (observationFrame !== undefined) cancelAnimationFrame(observationFrame)
-    }
+    return () => io.disconnect()
   }, [
     activeConversationId,
-    conversationViewVersion,
     isPresent,
-    loadOlderMessages,
-    historicalMatch,
+    streaming,
+    loadingOlder,
     olderMessagesError,
+    hasMoreMessages,
+    loadOlderMessages,
+    detachedMatch,
+    messages,
   ])
 
   return (

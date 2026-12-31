@@ -80,7 +80,7 @@ test('未登录或字段为空时不创建档案，输入法确认键不触发�
   expect(save).not.toHaveBeenCalled()
 })
 
-test('归档时锁定当前字段正文，未知结果核对复用原请求和提取内容，成功后定位已存版本', async () => {
+test('归档时锁定当前字段正文，未知结果核对复用原请求，成功后定位已存版本', async () => {
   const { button, editor } = editorEntry()
 
   fireEvent.keyDown(button, { key: 'Enter' })
@@ -91,13 +91,7 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求和�
   fireEvent.change(name, { target: { value: ' 项目复盘 ' } })
   editor.getText.mockReturnValue('之后的修改')
 
-  save
-    .mockImplementationOnce(async ({ onExtracted }) => {
-      onExtracted({ text: '已提取' })
-
-      throw unknown
-    })
-    .mockResolvedValueOnce(saved)
+  save.mockRejectedValueOnce(unknown).mockResolvedValueOnce(saved)
 
   await click('保存')
   await screen.findByText('保存结果尚未确认')
@@ -109,7 +103,6 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求和�
     name: '项目复盘',
     operationId: save.mock.calls[0][0].operationId,
     text: '项目经历\n开发功能',
-    extracted: { text: '已提取' },
   })
 
   expect(state.invalidate).toHaveBeenCalledWith('archive')
@@ -120,8 +113,8 @@ test('归档时锁定当前字段正文，未知结果核对复用原请求和�
   ).toBeInTheDocument()
 })
 
-test('明确失败后修改名称产生新请求，卸载后失败仍可从提示重试', async () => {
-  const { button, unmount } = editorEntry()
+test('明确失败后修改名称产生新请求，提交后读取正确名称', async () => {
+  const { button } = editorEntry()
 
   fireEvent.click(button)
   save.mockRejectedValueOnce(new Error('保存失败'))
@@ -134,29 +127,10 @@ test('明确失败后修改名称产生新请求，卸载后失败仍可从提�
     target: { value: '第二份' },
   })
 
-  expect(toast.dismiss).toHaveBeenCalledWith(previous)
-
-  let reject!: (error: Error) => void
-
-  save
-    .mockReturnValueOnce(
-      new Promise((_, fail) => {
-        reject = fail
-      }),
-    )
-    .mockResolvedValueOnce(saved)
-
+  save.mockResolvedValueOnce(saved)
   await click('保存')
   expect(save.mock.calls[1][0].operationId).not.toBe(previous)
-  unmount()
-  reject(unknown)
-  await waitFor(() => expect(toast.error).toHaveBeenCalledOnce())
-  toast.error.mock.calls[0][1].action.onClick()
-  await waitFor(() => expect(save).toHaveBeenCalledTimes(3))
-
-  expect(save.mock.calls[2][0].operationId).toBe(
-    save.mock.calls[1][0].operationId,
-  )
+  expect(save.mock.calls[1][0].name).toBe('第二份')
 })
 
 test('粘贴资料保存结果不明时按原操作重试，成功后清空已提交正文并返回版本', async () => {
@@ -217,10 +191,14 @@ test('多文件只重试失败项，按原选择顺序回传已成功的引用',
     target: { files },
   })
 
-  save.mockImplementation(async ({ file, extracted, onExtracted }) => {
-    onExtracted({ name: file.name })
+  let failed = false
 
-    if (file.name === '乙.txt' && !extracted) throw new Error('无法读取')
+  save.mockImplementation(async ({ file }) => {
+    if (file.name === '乙.txt' && !failed) {
+      failed = true
+
+      throw new Error('无法读取')
+    }
 
     return { source: { id: file.name, name: file.name }, versionId: 'v1' }
   })
@@ -240,6 +218,6 @@ test('多文件只重试失败项，按原选择顺序回传已成功的引用',
   expect(save.mock.calls[3][0]).toMatchObject({
     name: '乙.txt',
     target: 'create',
-    extracted: { name: '乙.txt' },
+    operationId: save.mock.calls[1][0].operationId,
   })
 })

@@ -76,11 +76,12 @@ export async function handleShareRequest(req: Request) {
         req,
         admin,
         supabaseUrl,
-        serviceRoleKey,
         context,
         json,
         input,
       })
+
+    if (input.op) return json({ error: 'invalid_operation' }, 400)
 
     return await readPublicShare({
       req,

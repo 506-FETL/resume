@@ -8,7 +8,6 @@ import type {
   StageDetail,
 } from '@/modules/tracker/contracts/jobs'
 import {
-  assertWorkflowRevision,
   type EditableJobFields,
   type TimelineNoteCommand,
 } from '../../contracts/commands'
@@ -49,24 +48,8 @@ export function createWorkflowActions(
 
         return writePatch(id, runtime, { activities })
       }),
-    saveJobFields: (
-      id: string,
-      changes: EditableJobFields,
-      expected?: number,
-    ) =>
+    saveJobFields: (id: string, changes: EditableJobFields) =>
       enqueue(id, (runtime) => {
-        const job = find(id)!
-
-        if (typeof expected === 'number') assertWorkflowRevision(job, expected)
-
-        if (
-          'status' in changes ||
-          'activities' in changes ||
-          'stage_details' in changes ||
-          'interview_sub_stages' in changes
-        )
-          throw new Error('流程状态和内容必须使用流程保存动作')
-
         return writePatch(id, runtime, changes)
       }),
     prepareWorkflowCommand: async (id: string) => {
@@ -98,26 +81,14 @@ export function createWorkflowActions(
       id: string,
       target: ApplicationStatus,
       fields: EditableJobFields = {},
-      expectedRevision?: number,
     ) =>
       enqueue(id, async (runtime) => {
-        if (
-          'status' in fields ||
-          'stage_details' in fields ||
-          'interview_sub_stages' in fields ||
-          'activities' in fields
-        )
-          throw new Error('附加字段不能覆盖流程状态、内容或活动')
-
         // 在同一串行任务内刷新，不能 enqueue 后再 await 自己后面的队列。
         await persistDirty(id, runtime)
 
         if (!core.isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
         const job = find(id)!
-
-        if (expectedRevision !== undefined)
-          assertWorkflowRevision(job, expectedRevision)
 
         if (job.status === target) {
           if (Object.keys(fields).length) await writePatch(id, runtime, fields)

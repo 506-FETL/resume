@@ -1,4 +1,3 @@
-import useUserStore from '@/modules/identity/store'
 import useAssistantStore from '@/modules/assistant/store'
 import { executeSend } from '../send/execute-send'
 
@@ -11,8 +10,7 @@ export async function drainQueue() {
       !next ||
       state.queuePaused ||
       state.abortController ||
-      state.loadingMessages ||
-      next.ownerId !== useUserStore.getState().currentUser?.id ||
+      state.pendingConversationId !== null ||
       next.conversationId !== state.activeConversationId
     )
       return

@@ -1,3 +1,4 @@
+import { useUserStore } from '@/modules/identity/store/account'
 import { expect, it, vi } from 'vitest'
 import {
   db,
@@ -10,7 +11,6 @@ import { followUpPeriod } from '../../contracts/follow-up'
 import * as mutations from '../company/mutations'
 import { getCompanyProgressById, readJobWorkflow } from '../company/queries'
 import {
-  getCompanyById,
   getCompanySummaryById,
   listAssistantJobs,
   listAssistantJobOverviews,
@@ -53,13 +53,16 @@ const job = {
   stage_details: [],
   interview_sub_stages: [],
   activities: [],
-  job_submissions: [{ is_primary: false }],
+  job_submissions: null,
 }
 
 const edge = db.functions.invoke
 
-const payload = (index: number) =>
-  JSON.parse(edge.mock.calls[index][1].body.get('input'))
+const payload = (index: number) => {
+  const { body } = edge.mock.calls[index][1]
+
+  return body instanceof FormData ? JSON.parse(String(body.get('input'))) : body
+}
 
 it('当前稿投递直接发送简历编号，不预查时间戳', async () => {
   const fields = {
@@ -75,20 +78,20 @@ it('当前稿投递直接发送简历编号，不预查时间戳', async () => {
   edge.mockResolvedValueOnce({ data: { id: 's' } })
   await commands.recordJobSubmission(fields)
 
+  expect(db.auth.getSession).not.toHaveBeenCalled()
+  expect(edge.mock.calls[0][1].body).not.toBeInstanceOf(FormData)
+
   expect(payload(0)).toEqual({
     ...fields,
     action: 'record',
   })
 })
 
-it('列表与单条详情明确区分主投递和未解决的旧记录，详情一次取齐岗位说明与联系人', async () => {
-  const guard = vi.fn()
-
+it('列表与详情按岗位读取唯一一条投递，详情一次取齐岗位说明与联系人', async () => {
   result([job])
 
-  expect(await readJobWorkflow('job', guard)).toMatchObject({
+  expect(await readJobWorkflow('job')).toMatchObject({
     has_submission: false,
-    unresolved_submissions: true,
   })
 
   expect(db.eq.mock.calls).toEqual([
@@ -96,29 +99,33 @@ it('列表与单条详情明确区分主投递和未解决的旧记录，详情�
     ['id', 'job'],
   ])
 
-  expect(guard.mock.calls).toEqual([['owner'], ['owner']])
   expect(db.select.mock.calls[0][0]).toContain('jd_text')
   expect(db.select.mock.calls[0][0]).toContain('contacts')
 
   expect(db.limit).toHaveBeenCalledWith(1)
-  result({ ...job, job_submissions: [{ is_primary: true }] })
+  result([{ ...job, job_submissions: { id: 's', supplemented_at: null } }])
 
-  expect(await getCompanyById('job')).toMatchObject({
+  expect(await readJobWorkflow('job')).toMatchObject({
     has_submission: true,
-    unresolved_submissions: false,
   })
 
   result({ ...job, interview_sub_stages: null })
 
-  expect(await getCompanyProgressById('job', guard)).toMatchObject({
+  expect(await getCompanyProgressById('job')).toMatchObject({
     interview_sub_stages: [],
     has_submission: false,
-    unresolved_submissions: true,
   })
 
   result(null)
   expect(await getCompanySummaryById('job')).toBeNull()
-  expect(guard).toHaveBeenCalledWith('owner')
+
+  const summary = db.select.mock.calls.at(-1)?.[0].split(',')
+
+  expect(summary).toEqual(
+    expect.arrayContaining(['tracker_company_id', 'status']),
+  )
+
+  expect(summary).not.toContain('jd_text')
 })
 
 it('选项和摘要不拉取 JD 正文，列表根据排序游标多取一行', async () => {
@@ -208,12 +215,10 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     }),
   )
 
-  const guard = vi.fn()
-
   result({ jd_text: '已保存', source: 'manual' })
 
   expect(
-    await mutations.updateCompany('job', { jd_text: '原始' }, guard, created),
+    await mutations.updateCompany('job', { jd_text: '原始' }, created),
   ).toMatchObject({ jd_text: '已保存', company: '公司' })
 
   expect(db.select).toHaveBeenCalledWith(
@@ -221,6 +226,16 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   )
 
   expect(db.update).toHaveBeenLastCalledWith({ jd_text: '原始' })
+
+  const followUp = { next_action: '确认地点', next_action_date: null }
+
+  result(followUp)
+  await mutations.updateCompany('job', followUp, created)
+  expect(db.update).toHaveBeenLastCalledWith(followUp)
+
+  expect(db.select).toHaveBeenLastCalledWith(
+    'next_action,next_action_date,updated_at',
+  )
 
   const patch = {
     status: 'applied' as const,
@@ -230,7 +245,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   }
 
   result({ ...job, ...patch })
-  await mutations.updateCompany('job', patch, guard, created)
+  await mutations.updateCompany('job', patch, created)
 
   expect(db.rpc).toHaveBeenLastCalledWith('write_tracker_workflow', {
     p_expected_revision: 3,
@@ -239,7 +254,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   })
 
   result(job)
-  await mutations.updateCompany('job', { archived: true }, guard, created)
+  await mutations.updateCompany('job', { archived: true }, created)
 
   expect(db.update).toHaveBeenLastCalledWith({ archived: true })
 
@@ -255,7 +270,6 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   const saved = await mutations.updateCompany(
     'job',
     { activities: [activity] },
-    guard,
     created,
   )
 
@@ -268,22 +282,20 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   edge.mockResolvedValueOnce({ data: { deleted: 2 }, error: null })
 
   await expect(
-    mutations.deleteCompany([saved.id, 'other'], guard),
+    mutations.deleteCompany([saved.id, 'other']),
   ).resolves.toBeUndefined()
 
-  const input = edge.mock.calls.at(-1)![1].body.get('input')
+  const input = edge.mock.calls.at(-1)![1].body
 
-  expect(JSON.parse(input)).toEqual({
+  expect(input).toEqual({
     action: 'delete-jobs',
     ids: ['job', 'other'],
   })
 
-  expect(notify).toHaveBeenCalledTimes(6)
+  expect(notify).toHaveBeenCalledTimes(7)
 })
 
 it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', async () => {
-  const guard = vi.fn()
-
   const current = {
     ...job,
     tracker_company_id: 'before',
@@ -300,7 +312,7 @@ it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', asyn
   }
 
   const move = () =>
-    mutations.updateCompany('job', { tracker_company_id: 'c' }, guard, current)
+    mutations.updateCompany('job', { tracker_company_id: 'c' }, current)
 
   reject('active_process_conflict', { details: 'other' })
   await expect(move()).rejects.toMatchObject({ conflictJobId: 'other' })
@@ -332,7 +344,8 @@ it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', asyn
   )
 
   result([{ id: 'c', name: '公司' }])
-  await listTrackerCompanies('owner', 10, 5)
+  await listTrackerCompanies('owner', 10, 5, '甲_乙%')
+  expect(db.ilike).toHaveBeenCalledWith('name', '%甲\\_乙\\%%')
   expect(db.range).toHaveBeenLastCalledWith(10, 15)
 
   result([
@@ -352,29 +365,14 @@ it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', asyn
   })
 })
 
-it('投递状态区分未投递、待选择、已确认和服务不可用', async () => {
-  const legacy = { id: 1, is_primary: false },
-    primary = { id: 2, is_primary: true }
-
-  result([])
-  expect(await records.getJobSubmissionState('j')).toEqual({ kind: 'none' })
-  result([legacy])
-
-  expect(await records.getJobSubmissionState('j')).toEqual({
-    kind: 'needs-resolution',
-    legacy: [legacy],
-  })
-
-  result([legacy, primary])
-
-  expect(await records.getJobSubmissionState('j')).toEqual({
-    kind: 'ready',
-    primary,
-    legacy: [legacy],
-  })
-
+it('未投递与服务不可用分别展示，已投递读取唯一留档', async () => {
+  result(null)
+  expect(await records.getJobSubmission('j')).toBeNull()
+  result({ id: 's' })
+  expect(await records.getJobSubmission('j')).toEqual({ id: 's' })
+  expect(db.maybeSingle).toHaveBeenCalledTimes(2)
   reject('missing', { code: 'PGRST205' })
-  await expect(records.listJobSubmissions('j')).rejects.toThrow('暂时不可用')
+  await expect(records.getJobSubmission('j')).rejects.toThrow('暂时不可用')
   result({ jd_text: '原文', jd_updated_at: null })
 
   expect(await records.getJobSubmissionJd('x')).toEqual({
@@ -405,7 +403,16 @@ it('投递失败保留服务端返回的冲突岗位', async () => {
     },
   })
 
-  await expect(commands.resolveJobSubmission('j', 's')).rejects.toMatchObject({
+  await expect(
+    commands.recordJobSubmission({
+      jobId: 'j',
+      id: 's',
+      materialKind: 'pending',
+      submittedOn: null,
+      channel: null,
+      note: null,
+    }),
+  ).rejects.toMatchObject({
     message: '冲突',
     conflictJobId: 'other',
   })
@@ -425,7 +432,6 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     submitted_on: null,
     channel: null,
     note: null,
-    is_primary: true,
   }
 
   edge
@@ -466,7 +472,7 @@ it('保存与更正使用不同动作，文件独立上传，下载保留历史�
     })
     .mockResolvedValueOnce({ data: file })
 
-  const data = await getJobSubmissionMaterial('s', undefined, 'revision')
+  const data = await getJobSubmissionMaterial('s', 'revision')
 
   expect(data.kind).toBe('file')
 
@@ -531,13 +537,13 @@ it('分页与岗位详情把接口的拒绝状态带到读取错误，保留冲�
     data: null,
   })
 
-  await expect(getCompanyById('test')).rejects.toMatchObject({
+  await expect(readJobWorkflow('test')).rejects.toMatchObject({
     reason: 'authentication',
   })
 })
 
 it('未登录的助手岗位选项保留既有提示并携带身份错误，无需请求数据', async () => {
-  db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
+  useUserStore.getState().setCurrentUser(null)
 
   await expect(listAssistantJobs()).rejects.toMatchObject({
     reason: 'authentication',

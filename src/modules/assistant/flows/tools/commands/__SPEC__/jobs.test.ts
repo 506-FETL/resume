@@ -13,14 +13,14 @@ import '../crud/job-actions'
 
 const api = vi.hoisted(() => ({
   createCompany: vi.fn(),
-  getCompanyById: vi.fn(),
+  workflowReads: { readJobWorkflow: vi.fn() },
   getCompanySummaryById: vi.fn(),
   listAssistantJobs: vi.fn(),
 }))
 
 const store = vi.hoisted(() => ({
   prependJob: vi.fn(),
-  ensureJobLoaded: vi.fn(),
+  acceptJobDetail: vi.fn(),
   deleteJobs: vi.fn(),
   saveJobFields: vi.fn(),
   changeJobStatus: vi.fn(),
@@ -54,7 +54,12 @@ const notify = vi.fn()
 beforeEach(() => {
   vi.resetAllMocks()
   login('owner')
-  api.getCompanyById.mockResolvedValue({ ...job, workflow_revision: 7 })
+
+  api.workflowReads.readJobWorkflow.mockResolvedValue({
+    ...job,
+    workflow_revision: 7,
+  })
+
   api.getCompanySummaryById.mockResolvedValue({ ...job, workflow_revision: 7 })
   api.createCompany.mockResolvedValue(job)
   api.listAssistantJobs.mockResolvedValue([job])
@@ -124,7 +129,6 @@ test('确认后创建职位，终态不臆测来源，删除返回删除前字�
   expect(store.deleteJobs).toHaveBeenCalledWith([
     expect.objectContaining({
       id: 'a',
-      scope: expect.objectContaining({ userId: 'owner' }),
       user_id: 'owner',
     }),
   ])
@@ -145,21 +149,20 @@ test('状态变化与普通字段写入分别走流程和保存队列', async ()
     patch: { status: 'interview', next_action: '预约' },
   })
 
-  expect(store.changeJobStatus).toHaveBeenCalledWith(
-    'a',
-    'interview',
-    {
-      next_action: '预约',
-    },
-    7,
+  expect(store.acceptJobDetail).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'a', workflow_revision: 7 }),
   )
+
+  expect(store.changeJobStatus).toHaveBeenCalledWith('a', 'interview', {
+    next_action: '预约',
+  })
 
   expect(result).toMatchObject({
     ok: true,
     after: expect.stringContaining('预约'),
   })
 
-  const fields = { salary: null, location: '杭州' }
+  const fields = { salary: null, location: '杭州', next_action: '更新' }
 
   expect(await run('update_job', { jobId: 'a', patch: fields })).toMatchObject({
     ok: true,
@@ -167,7 +170,7 @@ test('状态变化与普通字段写入分别走流程和保存队列', async ()
     after: expect.stringContaining('杭州'),
   })
 
-  expect(store.saveJobFields).toHaveBeenCalledWith('a', fields, undefined)
+  expect(store.saveJobFields).toHaveBeenCalledWith('a', fields)
 
   expect(notify.mock.calls.map(([, s]) => s)).toEqual([
     'applying',
@@ -199,7 +202,7 @@ test('缺字段、非法状态和手写流程数据均不能落库', async () =>
   expect(api.createCompany).not.toHaveBeenCalled()
 })
 
-test('取消、要求修订和确认期间换号均不会提交旧账号修改', async () => {
+test('取消、要求修订和确认期间停止均不会提交修改', async () => {
   const data = { data: job }
 
   setConfirmHandler(null)
@@ -230,13 +233,6 @@ test('取消、要求修订和确认期间换号均不会提交旧账号修改',
 
   expect(notify).toHaveBeenCalledWith(expect.any(String), 'cancelled')
 
-  setConfirmHandler(async () => {
-    login('other')
-
-    return { kind: 'accept' }
-  })
-
-  await expect(run('create_job', data)).rejects.toThrow(/登录状态/)
   expect(api.createCompany).not.toHaveBeenCalled()
 })
 

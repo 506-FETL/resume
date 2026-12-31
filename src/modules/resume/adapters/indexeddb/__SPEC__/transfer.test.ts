@@ -4,7 +4,7 @@ import {
   binding,
   cloud,
   database,
-  session,
+  setUser,
   toast,
   upload,
   seed,
@@ -17,15 +17,11 @@ import * as access from '@/modules/resume/flows/access'
 import * as storage from '@/modules/optimization/adapters/preparation/storage'
 import {
   evidencePath,
-  flushPendingEvidence,
-  getEvidenceRevision,
   recordAppliedAiEvidence,
-  subscribeEvidence,
 } from '@/modules/optimization/adapters/evidence-service'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { mapSourceToPersistedSnapshot } from '../../../domain/snapshot'
 import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
-import { resumeDeletionTarget } from '../../../contracts/deletion'
 import * as edits from '../mutations'
 import * as variants from '../variants'
 import { getDashboardOfflineResumes } from '../dashboard'
@@ -37,12 +33,8 @@ import { LEGACY_STORAGE_KEY, readLegacyLocalAppearance } from '../appearance'
 
 const id = 'local-test'
 
-async function removeLocal(id: string) {
-  const row = await getOfflineResumeById(id)
-
-  if (!row) throw Error('本地简历不存在')
-
-  return edits.deleteOfflineResumes([resumeDeletionTarget(row)])
+function removeLocal(id: string) {
+  return edits.deleteOfflineResumes([id])
 }
 
 const snapshot = buildResumeSnapshot({
@@ -107,14 +99,19 @@ it('旧稿直接同步保留正文、条目身份、空值、顺序、可见性�
   expect(await database.get('resumes', id)).toBeUndefined()
 })
 
-it.each([
-  { selfEvaluation: { content: '旧文字' } },
-  { visibility: { selfEvaluation: true, self_evaluation: false } },
-  { template_binding: { ...binding, templateVersion: 1 } },
-])('两套键的内容冲突时原稿不改动，也不提交上传 %#', async (difference) => {
-  const data = { ...snapshot, ...difference }
-
-  seed(id, { data: data as typeof snapshot })
+it('正文、可见性、模板新旧键不一致时按当前稿同步，旧别名不上传', async () => {
+  seed(id, {
+    data: {
+      ...snapshot,
+      selfEvaluation: { content: '旧文字' },
+      visibility: {
+        ...snapshot.visibility,
+        self_evaluation: false,
+        selfEvaluation: true,
+      },
+      template_binding: { ...binding, templateVersion: 1 },
+    } as typeof snapshot,
+  })
 
   const result = await syncOfflineResumesToCloud(
     getOfflineResumeById,
@@ -122,9 +119,19 @@ it.each([
     [id],
   )
 
-  expect(upload).not.toHaveBeenCalled()
-  expect(result[0]).toMatchObject({ id, status: 'failed' })
-  expect(await database.get('resumes', id)).toMatchObject({ data })
+  expect(result[0]).toMatchObject({ id, status: 'synced' })
+
+  const [body] = upload.mock.calls[0]
+
+  expect(body).toMatchObject({
+    self_evaluation: snapshot.self_evaluation,
+    visibility: { self_evaluation: false },
+    templateBinding: binding,
+  })
+
+  expect(body).not.toHaveProperty('selfEvaluation')
+  expect(body.visibility).not.toHaveProperty('selfEvaluation')
+  expect(body).not.toHaveProperty('template_binding')
 })
 
 it('旧模板键保留精确版本，相同的两套正文只上传一次，未选旧稿不补写', async () => {
@@ -162,7 +169,7 @@ it('旧模板键保留精确版本，相同的两套正文只上传一次，未�
   ).toEqual(original)
 })
 
-it('更新模板和栏目可见性只替换对应旧键，其他栏目已有的分歧仍保留', async () => {
+it('保存完整快照优先保留新键，移除原来重复的正文、模板和可见性字段', async () => {
   const visibility = {
     ...snapshot.visibility,
     selfEvaluation: true,
@@ -195,22 +202,22 @@ it('更新模板和栏目可见性只替换对应旧键，其他栏目已有的�
   const stored = (await getOfflineResumeById(id))!.data
 
   expect(stored).toMatchObject({
-    selfEvaluation: data.selfEvaluation,
     self_evaluation: snapshot.self_evaluation,
     visibility: {
-      selfEvaluation: true,
       self_evaluation: false,
       job_intent: true,
     },
     templateBinding: next.templateBinding,
   })
 
+  expect(stored).not.toHaveProperty('selfEvaluation')
+  expect(stored.visibility).not.toHaveProperty('selfEvaluation')
   expect(stored).not.toHaveProperty('template_binding')
   expect(stored.visibility).not.toHaveProperty('jobIntent')
 })
 
 it.each([true, false])(
-  '两个可见性键冲突时不能报告修改成功，原值和版本保留（旧键在前 %s）',
+  '可见性新键优先且允许重新编辑保存（旧键在前 %s）',
   async (legacyFirst) => {
     const aliases = legacyFirst
       ? { selfEvaluation: true, self_evaluation: false }
@@ -218,7 +225,7 @@ it.each([true, false])(
 
     const data = {
       ...snapshot,
-      visibility: { ...aliases, ...snapshot.visibility },
+      visibility: { ...snapshot.visibility, ...aliases },
     }
 
     seed(id, { data })
@@ -234,14 +241,17 @@ it.each([true, false])(
       },
     }
 
-    await expect(
-      edits.updateOfflineResume(id, {
-        expectedUpdatedAt: before.updated_at,
-        snapshot: edited,
-      }),
-    ).rejects.toThrow('栏目显示设置')
+    expect(base.visibility.self_evaluation).toBe(false)
 
-    expect(await getOfflineResumeById(id)).toEqual(before)
+    await edits.updateOfflineResume(id, {
+      expectedUpdatedAt: before.updated_at,
+      snapshot: edited,
+    })
+
+    const stored = (await getOfflineResumeById(id))!
+
+    expect(stored.data.visibility).toEqual(edited.visibility)
+    expect(stored.updated_at).not.toEqual(before.updated_at)
   },
 )
 
@@ -369,11 +379,11 @@ it('只传父稿保留未选子稿，换号后不能沿用父稿，原账号能�
 
   await expect(sync(id)).resolves.toMatchObject([{ id: id, status: 'synced' }])
   expect(await database.get('resumes', child)).toEqual(original)
-  session.mockResolvedValue({ id: 'other' })
+  setUser('other')
   await expect(sync(child)).resolves.toMatchObject([{ status: 'failed' }])
   expect(upload).toHaveBeenCalledOnce()
   expect(await database.get('resumes', child)).toEqual(original)
-  session.mockResolvedValue({ id: 'u' })
+  setUser('u')
 
   await expect(sync(child)).resolves.toMatchObject([
     { id: child, status: 'synced' },
@@ -471,6 +481,20 @@ it('旧版上传后未清理的本地稿复用原编号，本地已改过的另�
   expect((await prepareTransferTarget(row, 'u')).targetId).toBe(targetId)
   expect((await prepareTransferTarget(row, 'u')).targetId).toBe(targetId)
   expect(cloud.getResumeById).toHaveBeenCalledOnce()
+
+  const [target, selector] = cloud.getResumeById.mock.calls[0]
+
+  expect(target).toBe(targetId)
+
+  expect(selector.split(',').sort()).toEqual(
+    [
+      ...Object.keys(content),
+      'template_binding',
+      'display_name',
+      'description',
+      'linked_jd_text',
+    ].sort(),
+  )
 
   await db.put('drafts', targetId, key)
 
@@ -593,7 +617,7 @@ it('删除本地父稿后子稿可以单独同步，撤销删除会恢复关联'
     parent_resume_id: null,
   })
 
-  await edits.undoOfflineDeletion(removed.backup!)
+  await edits.undoOfflineDeletion(removed)
   expect((await getOfflineResumeById('local-child'))?.parent_resume_id).toBe(id)
 
   await removeLocal(id)
@@ -661,7 +685,7 @@ it('未选择简历时不上传，登录过期时也不改动本地副本', asyn
     [],
   )
 
-  session.mockResolvedValueOnce(null)
+  setUser(null)
 
   await expect(
     syncOfflineResumesToCloud(getOfflineResumeById, prepareTransferTarget, [
@@ -675,13 +699,15 @@ it('未选择简历时不上传，登录过期时也不改动本地副本', asyn
 
 it('本地和云端读写分流，游客列表跳过云端，按字段读取不丢简历身份', async () => {
   seed(id, { data: snapshot })
-  session.mockResolvedValueOnce(null)
+  setUser(null)
 
   expect(await access.listAccessibleResumes()).toMatchObject([
     { storage: 'local' },
   ])
 
   expect(cloud.getResumeSummaries).not.toHaveBeenCalled()
+
+  setUser('u')
 
   expect(await access.listAccessibleResumes(1)).toMatchObject([
     { storage: 'cloud' },
@@ -821,7 +847,7 @@ it('旧稿派生只替换改写栏目的同值旧键，原稿不变，父子同�
 
   const [removed] = await removeLocal(id)
 
-  await edits.undoOfflineDeletion(removed.backup!)
+  await edits.undoOfflineDeletion(removed)
 
   const restored = await getOfflineResumeById(id)
 
@@ -844,7 +870,7 @@ it('旧稿派生只替换改写栏目的同值旧键，原稿不变，父子同�
   ])
 })
 
-it('派生前已分歧的自我评价保留旧文，副本仍需核对后才能同步', async () => {
+it('新旧字段有差异时，父稿和副本分别同步各自的新值', async () => {
   const original = { ...snapshot, selfEvaluation: { content: '另一份原文' } }
 
   seed(id, { data: original })
@@ -854,26 +880,23 @@ it('派生前已分歧的自我评价保留旧文，副本仍需核对后才能�
   const result = await syncOfflineResumesToCloud(
     getOfflineResumeById,
     prepareTransferTarget,
-    [draft.draftId],
+    [id, draft.draftId],
   )
 
-  expect(result[0]).toMatchObject({
-    status: 'failed',
-    message: expect.stringContaining('新旧字段内容不同'),
+  expect(result).toMatchObject([{ status: 'synced' }, { status: 'synced' }])
+
+  expect(upload.mock.calls[0][0]).toMatchObject({
+    self_evaluation: { content: '原文' },
   })
 
-  expect(upload).not.toHaveBeenCalled()
-
-  expect((await getOfflineResumeById(draft.draftId))?.data).toEqual({
-    ...original,
+  expect(upload.mock.calls.at(-1)?.[0]).toMatchObject({
     self_evaluation: { content: '更新' },
   })
+
+  expect(upload.mock.calls.at(-1)?.[0]).not.toHaveProperty('selfEvaluation')
 })
 
-it('来源写失败可重试，按条目而非顺序匹配，清理过期确认', async () => {
-  const listener = vi.fn()
-  const unsub = subscribeEvidence(listener)
-  const revision = getEvidenceRevision()
+it('单次来源写失败不影响正文，下次只更新对应条目的提示并清理过期确认', async () => {
   const key = 'ai:work_experience:' + encodeURIComponent('/items/@a/workInfo')
 
   await storage.updatePreparation(id, 'u', (record) => ({
@@ -890,10 +913,11 @@ it('来源写失败可重试，按条目而非顺序匹配，清理过期确认'
   })
 
   expect(toast.error).toHaveBeenCalledOnce()
-  expect(getEvidenceRevision()).toBe(revision + 2)
-  expect(listener).toHaveBeenCalledTimes(2)
-  unsub()
-  await flushPendingEvidence(id, 'u')
+  expect((await storage.loadPreparation(id, 'u')).evidence).toEqual([])
+
+  await recordAppliedAiEvidence(id, 'u', 'work_experience', {
+    items: [{ entryId: 'a', workInfo: '最终正文' }],
+  })
 
   const record = await storage.loadPreparation(id, 'u')
 
@@ -926,7 +950,7 @@ it('旧记录用创建时间回退，缺日期记录排在后面，摘要可分�
 })
 
 it.each([true, false])(
-  '删除时子稿已变化，只跳过子稿，子稿在前 %s',
+  '批量删除父子稿仅返回实际备份，撤销保留父子关系，子稿在前 %s',
   async (childFirst) => {
     const child = 'local-child'
     const spare = 'local-spare'
@@ -943,28 +967,14 @@ it.each([true, false])(
 
     const ids = childFirst ? [child, id, spare] : [id, child, spare]
 
-    const targets = await Promise.all(
-      ids.map(async (key) =>
-        resumeDeletionTarget((await getOfflineResumeById(key))!),
-      ),
-    )
+    const backups = await edits.deleteOfflineResumes([...ids, 'local-missing'])
 
-    seed(child, {
-      data: snapshot,
-      parent_resume_id: id,
-      derived_status: 'generating',
-      updated_at: '2026-10-01',
-    })
-
-    const receipts = await edits.deleteOfflineResumes(targets)
-
-    expect(receipts.map((item) => item.status)).toEqual(
-      ids.map((key) => (key === child ? 'changed' : 'removed')),
-    )
-
+    expect(backups.map((item) => item.resume_id)).toEqual(ids)
     expect(await getOfflineResumeById(id)).toBeUndefined()
-    expect(await getOfflineResumeById(child)).toBeDefined()
+    expect(await getOfflineResumeById(child)).toBeUndefined()
     expect(await getOfflineResumeById(spare)).toBeUndefined()
+    await Promise.all(backups.map(edits.undoOfflineDeletion))
+    expect((await getOfflineResumeById(child))?.parent_resume_id).toBe(id)
   },
 )
 

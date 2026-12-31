@@ -18,14 +18,13 @@ import {
   submissionJdQuery,
   submissionHistoryQuery,
 } from '../submissions'
-import { deferred } from '../../../../../tests/support/vitest/deferred'
 import store from '..'
 import { job, date } from './jobs'
 
 const api = vi.hoisted(() => ({
   getJobSubmissionJd: vi.fn(),
   getJobSubmissionMaterial: vi.fn(),
-  getJobSubmissionState: vi.fn(),
+  getJobSubmission: vi.fn(),
   listJobSubmissionRevisions: vi.fn(),
   recordJobSubmission: vi.fn(),
   readJobWorkflow: vi.fn(),
@@ -55,7 +54,6 @@ const record: JobSubmission = {
   job_id: 'a',
   user_id: 'account',
   created_at: date,
-  is_primary: true,
   submitted_on: null,
   channel: null,
   note: null,
@@ -98,6 +96,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  state().invalidateJobs(state().jobs.map((j) => j.id))
+  client.clear()
   user.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
 })
@@ -139,13 +139,13 @@ test('联系人保存后切换筛选再返回，新增联系人保留刚保存�
       (saved = { ...saved, ...patch, updated_at: '2026-11-12T00:00:00Z' }),
   )
 
-  await state().ensureJobsView('list')
+  await client.fetchInfiniteQuery(state().jobPages('list', 'list'))
   await state().ensureJobLoaded('a')
   await state().saveJobFields('a', { contacts: [edited] })
 
   for (const keyword of ['工程师', '']) {
     state().setSearchKeyword(keyword)
-    await state().ensureJobsView('list')
+    await client.fetchInfiniteQuery(state().jobPages('list', 'list'))
   }
 
   await state().ensureJobLoaded('a')
@@ -192,11 +192,11 @@ test('保存草稿失败时不提交投递记录', async () => {
 })
 
 test('确认投递后使当前材料和历史失效，迟到读取不能还原旧记录', async () => {
-  api.getJobSubmissionState.mockResolvedValue({ kind: 'none' })
+  api.getJobSubmission.mockResolvedValue(null)
   api.getJobSubmissionMaterial.mockResolvedValue({ fileName: '材料' })
   api.listJobSubmissionRevisions.mockResolvedValue([{ id: 'v' }])
 
-  const scope = state().accountScope
+  const scope = record.user_id
   const list = submissionsQuery(scope, 'a')
   const material = submissionMaterialQuery(scope, 's')
   const history = submissionHistoryQuery(scope, 's')
@@ -212,13 +212,9 @@ test('确认投递后使当前材料和历史失效，迟到读取不能还原�
 
   state().notifySubmissionChanged(record)
   await pending
-  expect(api.getJobSubmissionState).toHaveBeenCalledOnce()
+  expect(api.getJobSubmission).toHaveBeenCalledOnce()
 
-  expect(client.getQueryData(list.queryKey)).toEqual({
-    kind: 'ready',
-    primary: record,
-    legacy: [],
-  })
+  expect(client.getQueryData(list.queryKey)).toEqual(record)
 
   expect(client.getQueryData(material.queryKey)).toBeUndefined()
 
@@ -228,22 +224,10 @@ test('确认投递后使当前材料和历史失效，迟到读取不能还原�
 
   expect(client.getQueryData(history.queryKey)).toBeUndefined()
 
-  const legacy = { ...record, id: 'b', is_primary: false }
+  const changed = { ...record, note: '更新' }
 
-  state().notifySubmissionChanged(legacy, [legacy])
-
-  expect(client.getQueryData(list.queryKey)).toEqual({
-    kind: 'needs-resolution',
-    legacy: [legacy],
-  })
-
-  state().notifySubmissionChanged(record)
-
-  expect(client.getQueryData(list.queryKey)).toEqual({
-    kind: 'ready',
-    primary: record,
-    legacy: [legacy],
-  })
+  state().notifySubmissionChanged(changed)
+  expect(client.getQueryData(list.queryKey)).toEqual(changed)
 })
 
 test('岗位说明失败可重试，命中后复用', async () => {
@@ -251,7 +235,7 @@ test('岗位说明失败可重试，命中后复用', async () => {
     .mockRejectedValueOnce(Error('断线'))
     .mockResolvedValue({ jdText: '内容' })
 
-  const jd = submissionJdQuery(state().accountScope, 's')
+  const jd = submissionJdQuery(record.user_id, 's')
 
   await expect(client.fetchQuery(jd)).rejects.toThrow('断线')
   await client.fetchQuery(jd)
@@ -277,7 +261,6 @@ test('重新分配公司和恢复流程只合并返回字段，卡片仍需加�
   expect(api.updateCompany).toHaveBeenCalledWith(
     'a',
     { tracker_company_id: 'new' },
-    expect.any(Function),
     expect.objectContaining({ tracker_company_id: 'company' }),
   )
 
@@ -336,10 +319,7 @@ test('按 ID 加载页外职位，不会重复读取', async () => {
 
   await Promise.all([pending, state().ensureJobLoaded('b')])
 
-  expect(api.readJobWorkflow).toHaveBeenCalledExactlyOnceWith(
-    'b',
-    expect.any(Function),
-  )
+  expect(api.readJobWorkflow).toHaveBeenCalledExactlyOnceWith('b')
 
   await state().ensureJobLoaded('b')
   expect(api.readJobWorkflow).toHaveBeenCalledOnce()
@@ -455,34 +435,31 @@ test('公司候选分页去重、提示失败重试，规则更新只使用当�
   )
 })
 
-test('公司候选重取从首页开始，切号再返回不接收第一次登录的迟到结果', async () => {
-  const stale = deferred<Array<{ id: string; name: string }>>()
-  const latest = [{ id: 'latest', name: '更新后的公司' }]
+test('公司搜索按关键词分页，清空搜索复用首屏，重置从第一页开始', async () => {
+  const company = { id: 'a', name: '甲公司' }
 
   api.listTrackerCompanies
-    .mockResolvedValueOnce([{ id: 'old', name: '原公司' }])
-    .mockReturnValueOnce(stale.promise)
-    .mockResolvedValueOnce([{ id: 'other', name: '其他账号公司' }])
-    .mockResolvedValueOnce(latest)
+    .mockResolvedValueOnce([company])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([company])
 
-  const { result } = renderHook(() => useCompanyOptions(true), {
-    wrapper: QueryProvider,
-  })
+  const { result, rerender } = renderHook(
+    (term: string) => useCompanyOptions(true, term),
+    { wrapper: QueryProvider, initialProps: '' },
+  )
 
-  await waitFor(() => expect(result.current.companies[0]?.id).toBe('old'))
+  await waitFor(() => expect(result.current.companies).toEqual([company]))
+  rerender('乙')
+  await waitFor(() => expect(result.current.complete).toBe(true))
+  expect(result.current.companies).toEqual([])
+  rerender('')
+  expect(result.current.companies).toEqual([company])
   act(() => state().resetCompanyOptions())
-  await waitFor(() => expect(api.listTrackerCompanies).toHaveBeenCalledTimes(2))
-  act(() => user.getState().setCurrentUser({ id: 'other' } as SupabaseUser))
-  await waitFor(() => expect(result.current.companies[0]?.id).toBe('other'))
-  act(() => user.getState().setCurrentUser({ id: 'account' } as SupabaseUser))
-  await waitFor(() => expect(result.current.companies).toEqual(latest))
-  await act(async () => stale.resolve([{ id: 'stale', name: '过期公司' }]))
-  expect(result.current.companies).toEqual(latest)
+  await waitFor(() => expect(api.listTrackerCompanies).toHaveBeenCalledTimes(3))
 
   expect(api.listTrackerCompanies.mock.calls).toEqual([
-    ['account', 0, 30],
-    ['account', 0, 30],
-    ['other', 0, 30],
-    ['account', 0, 30],
+    ['account', 0, 30, ''],
+    ['account', 0, 30, '乙'],
+    ['account', 0, 30, ''],
   ])
 })

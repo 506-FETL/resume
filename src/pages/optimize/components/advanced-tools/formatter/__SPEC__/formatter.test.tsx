@@ -112,7 +112,7 @@ afterEach(() => {
 
 it('手动修改后离线简历已写而报告失败，重试只同步报告，保留实际写入内容', async () => {
   api.sync.mockImplementationOnce(async () => ({
-    basics: { ...resume.basics, name: '林澄' },
+    patch: { basics: { ...resume.basics, name: '林澄' } },
   }))
 
   api.update.mockRejectedValueOnce(new Error('报告暂不可用'))
@@ -291,9 +291,11 @@ it('云端经历保存先更新版本时，仍用本次保存结果更新预览�
     })
 
     return {
-      work_experience: {
-        ...original.work_experience,
-        items: [{ ...original.work_experience.items[0], workInfo: '新内容' }],
+      patch: {
+        work_experience: {
+          ...original.work_experience,
+          items: [{ ...original.work_experience.items[0], workInfo: '新内容' }],
+        },
       },
     }
   })

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { parseTemplateDefinition } from '@/modules/template/domain/definition-schema'
+import { readPublishedDefinition } from '@/modules/template/domain/definition-schema'
 import {
   catalogItemSchema,
   exampleSchema,
@@ -19,7 +19,12 @@ it('随库发布的两个目录、定义和示例全部使用真实解析器核�
   ])
 
   for (const { definition, metadata } of releases) {
-    expect(parseTemplateDefinition(definition)).toMatchObject({
+    expect(
+      readPublishedDefinition(definition, {
+        templateId: metadata.templateId,
+        templateVersion: metadata.currentVersion,
+      }),
+    ).toMatchObject({
       schemaVersion: 3,
       templateId: metadata.templateId,
       version: metadata.currentVersion,

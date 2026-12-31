@@ -52,19 +52,21 @@ it('联合保存完整返回文档回执，核实报告后只通知一次', asyn
 
   result(data)
 
-  await expect(
-    saveWithProgress(document, report, changes, () => true),
-  ).resolves.toEqual({ data, error: null, progress })
+  await expect(saveWithProgress(document, report, changes)).resolves.toEqual({
+    data,
+    error: null,
+    progress: findings,
+  })
 
   expect(db.rpc).toHaveBeenCalledOnce()
   expect(notify).toHaveBeenCalledExactlyOnceWith('owner', 'findings')
 })
 
 it('回执缺失、非 saved 状态或报告结构缺失均拒绝当作成功', async () => {
-  const save = () => saveWithProgress(document, report, changes, () => true)
+  const save = () => saveWithProgress(document, report, changes)
 
   result({ resume_id: report.resume_id })
-  await expect(save()).rejects.toThrow('未收到')
+  await expect(save()).rejects.toThrow('未能确认报告进度')
   result({ resume_id: report.resume_id, ats: { status: 'pending' } })
   await expect(save()).rejects.toThrow('未能确认报告进度')
 
@@ -84,9 +86,11 @@ it.each(['PS409', '40001', '42501', '55P03'])(
 
     result(null, error)
 
-    await expect(
-      saveWithProgress(document, report, changes, () => true),
-    ).resolves.toEqual({ data: null, error, progress: undefined })
+    await expect(saveWithProgress(document, report, changes)).resolves.toEqual({
+      data: null,
+      error,
+      progress: undefined,
+    })
 
     expect(notify).not.toHaveBeenCalled()
 
@@ -97,18 +101,9 @@ it.each(['PS409', '40001', '42501', '55P03'])(
   },
 )
 
-it('目标变化和切号不发送正文', async () => {
+it('目标变化时不发送正文', async () => {
   await expect(
-    saveWithProgress(
-      { ...document, p_resume_id: 'other' },
-      report,
-      changes,
-      () => true,
-    ),
-  ).rejects.toThrow('已切换')
-
-  await expect(
-    saveWithProgress(document, report, changes, () => false),
+    saveWithProgress(document, { ...report, resume_id: 'other' }, changes),
   ).rejects.toThrow('已切换')
 
   expect(db.rpc).not.toHaveBeenCalled()

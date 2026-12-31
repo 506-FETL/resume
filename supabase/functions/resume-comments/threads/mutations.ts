@@ -17,7 +17,7 @@ import {
   getClientAddress,
 } from '../access/write-access.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
-import { notifyWrite, resolveCommentEventType } from '../transport/events.ts'
+import { broadcastCommentInvalidation } from '../../shared/review/resume-comment-events.ts'
 
 export async function executeCommentMutation({
   req,
@@ -26,7 +26,6 @@ export async function executeCommentMutation({
   access,
   op,
   anonymousPepper,
-  realtimeSecret,
   success,
 }: {
   req: Request
@@ -35,7 +34,6 @@ export async function executeCommentMutation({
   access: ResolvedAccess
   op: CommentApiOp
   anonymousPepper: string
-  realtimeSecret: string
   success: (data: unknown, eventSeq: number) => Response
 }): Promise<Response> {
   requireActor(access)
@@ -77,7 +75,6 @@ export async function executeCommentMutation({
 
   const payload: Record<string, unknown> = {
     manageAll: access.canManageAll,
-    legacyAnonymousId: access.legacyAnonymousId,
   }
 
   if (['create_thread', 'relink_anchor'].includes(op)) {
@@ -99,20 +96,15 @@ export async function executeCommentMutation({
       403,
     )
   }
-  if (
-    [
-      'create_reply',
-      'edit_comment',
-      'delete_comment',
-      'delete_thread',
-      'resolve_thread',
-      'reopen_thread',
-      'relink_anchor',
-    ].includes(op)
-  ) {
-    payload.threadId = readUuid(body, 'threadId')
+  if (op !== 'create_thread') payload.threadId = readUuid(body, 'threadId')
+  if (op === 'relink_anchor')
     payload.expectedRevision = readNonNegativeInteger(body, 'expectedRevision')
-  }
+  if (op === 'edit_comment')
+    payload.expectedUpdatedAt = readRequiredString(
+      body,
+      'expectedUpdatedAt',
+      64,
+    )
   if (['edit_comment', 'delete_comment'].includes(op))
     payload.commentId = readUuid(body, 'commentId')
 
@@ -156,12 +148,11 @@ export async function executeCommentMutation({
 
   if (mutationResult.data.replayed !== true) {
     scheduleBackground(
-      notifyWrite({
+      broadcastCommentInvalidation({
         admin,
-        access,
-        realtimeSecret,
+        scopeId: access.scope.id,
         eventSeq,
-        type: resolveCommentEventType(op),
+        type: op,
       }),
     )
   }

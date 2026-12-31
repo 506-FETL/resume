@@ -18,7 +18,16 @@ import {
   CANVAS_MAX_WIDTH,
   CANVAS_MIN_WIDTH,
 } from '../preferences/preferences'
-import { executeAssistantRun } from '../../flows/tools/assistant-run'
+import { clearAssistantDrafts } from '../sessions/draft-storage'
+
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import {
+  upsertConversation,
+  removeConversationLocal,
+  getConversations,
+  getThread,
+  saveThread,
+} from '../../application/conversation-history'
 
 const state = store.getState
 const ownerId = crypto.randomUUID()
@@ -56,51 +65,38 @@ beforeEach(() => {
 afterEach(() => {
   user.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
+  client.clear()
   localStorage.clear()
   sessionStorage.clear()
 })
 
 test('会话列表保留亚毫秒精度，合并重复项，删除非当前会话不清空消息', () => {
-  state().setConversations([conversation])
+  upsertConversation(conversation)
 
-  state().upsertConversation({
+  upsertConversation({
     ...conversation,
     id: 'other',
     updatedAt: '2026-10-01T00:00:00.000901Z',
   })
 
-  state().upsertConversation({
+  upsertConversation({
     ...conversation,
     title: '改名',
     updatedAt: '2026-10-01T00:00:00.000902Z',
   })
 
-  expect(state().conversations.map((c) => c.title)).toEqual(['改名', '历史'])
-  state().setConversationView(id, [first])
-  state().removeConversationLocal('other')
-  expect(state().messages).toEqual([first])
-  state().removeConversationLocal(id)
-  expect(state()).toMatchObject({ messages: [], activeConversationId: null })
+  expect(getConversations().map((c) => c.title)).toEqual(['改名', '历史'])
+  state().setConversationView(id)
+  saveThread(id, { messages: [first], hasMore: false })
+  removeConversationLocal('other')
+  expect(getThread(id).messages).toEqual([first])
+  removeConversationLocal(id)
+  expect(getThread(id).messages).toEqual([])
 })
 
-test('从检索结果加载更早消息后清除重复定位，维护最早游标和会话草稿', () => {
-  state().setConversationView(id, [second], {
-    historicalMatch: first,
-    hasMore: true,
-    targetMessageId: 'first',
-  })
-
-  state().setLoadingOlder(true)
-  state().prependOlderMessages([first], false)
-
-  expect(state()).toMatchObject({
-    messages: [first, second],
-    loadingOlder: false,
-    historicalMatch: null,
-    oldestMessageCursor: { id: 'first' },
-    hasMoreMessages: false,
-  })
-
+test('更新本地消息后读取同一份会话记录', () => {
+  state().setConversationView(id)
+  saveThread(id, { messages: [first, second], hasMore: false })
   state().removeMessage(first.id)
   state().appendMessage(first)
 
@@ -109,18 +105,15 @@ test('从检索结果加载更早消息后清除重复定位，维护最早游�
     parts: [{ type: 'text', text: '更正' }],
   })
 
-  expect(state().messages[0].parts).toEqual([{ type: 'text', text: '更正' }])
+  expect(getThread(id).messages[0].parts).toEqual([
+    { type: 'text', text: '更正' },
+  ])
 })
 
-test('最后一次会话按账号存储，旧版本迁移和条件清除不会覆盖其他会话', () => {
+test('最后一次会话按账号存储，忽略全局旧键，条件清除不会覆盖其他会话', () => {
   localStorage.setItem(ASSISTANT_LAST_CONVERSATION_STORAGE_KEY, id)
   expect(readLastConversationId()).toBeNull()
-  expect(readLastConversationId(true)).toBe(id)
   writeLastConversationId(id)
-
-  expect(
-    localStorage.getItem(ASSISTANT_LAST_CONVERSATION_STORAGE_KEY),
-  ).toBeNull()
 
   clearLastConversationId('old')
   expect(readLastConversationId()).toBe(id)
@@ -165,103 +158,59 @@ test('停止生成清空临时输出并暂停队列，中止当前请求', () =>
   })
 })
 
-test('切换账号会中止当前运行，下一次发送获得独立信号', async () => {
-  const identity = {
-    ownerId,
-    conversationId: id,
-    submissionId: 'input',
-    targetResumeId: null,
-  }
+test('退出只清理该账户的草稿', () => {
+  state().setConversationView(id)
+  state().setComposerDraft('待发送')
 
-  await executeAssistantRun(identity, async ({ controller }) => {
-    store.setState({ abortController: controller })
-    user.getState().setCurrentUser(null)
-    expect(controller.signal.aborted).toBe(true)
-    expect(state().abortController).toBeNull()
-  })
+  const other = 'assistant-draft-v1:other:' + id
 
-  user.getState().setCurrentUser({ id: ownerId } as SupabaseUser)
+  sessionStorage.setItem(other, 'other')
+  clearAssistantDrafts(ownerId)
 
-  await executeAssistantRun(identity, async ({ controller }) => {
-    expect(controller.signal.aborted).toBe(false)
-  })
+  expect(
+    sessionStorage.getItem('assistant-draft-v1:' + ownerId + ':' + id),
+  ).toBeNull()
+
+  expect(sessionStorage.getItem(other)).toBe('other')
 })
 
 test('分配会话后保留正在输入的下一条草稿，切回空白会话时隔离', () => {
   state().setComposerDraft('下一条')
   state().setActiveConversationId(id)
   expect(state().composerDraft).toBe('下一条')
-  state().setConversationView(null, [])
+  state().setConversationView(null)
   expect(state().composerDraft).toBe('')
-  state().setConversationView(id, [])
+  state().setConversationView(id)
   expect(state().composerDraft).toBe('下一条')
 })
 
-test('连续输入合并写入，页面隐藏前落盘，只存文本和引用', () => {
-  vi.useFakeTimers()
+test('输入保存文字和引用，存储空间不足时仍可在当前会话继续输入', () => {
+  state().setConversationView(id)
 
-  const write = vi.spyOn(Storage.prototype, 'setItem')
+  const key = 'assistant-draft-v1:' + ownerId + ':' + id
 
-  try {
-    state().setConversationView(id, [])
-    state().setComposerDraft('简')
-    state().setComposerDraft('简历')
-    expect(write).not.toHaveBeenCalled()
-    window.dispatchEvent(new Event('pagehide'))
-    expect(write).toHaveBeenCalledOnce()
+  state().setComposerDraft('简历')
 
-    const saved = JSON.parse(write.mock.calls[0][1])
-
-    expect(saved).toEqual({ composerDraft: '简历', composerReferences: [] })
-    state().setConversationView(null, [])
-    state().setConversationView(id, [])
-    state().setComposerDraft('简历更新')
-    vi.advanceTimersByTime(500)
-    expect(write).toHaveBeenCalledTimes(2)
-  } finally {
-    write.mockRestore()
-    vi.useRealTimers()
-  }
-})
-
-test('本会话存储失败时保留内存草稿，恢复写入后清除失败提示，其他账号看不到内容', () => {
-  const target = crypto.randomUUID()
-
-  state().setConversationView(target, [])
+  expect(JSON.parse(sessionStorage.getItem(key)!)).toEqual({
+    composerDraft: '简历',
+    composerReferences: [],
+  })
 
   const write = vi
     .spyOn(Storage.prototype, 'setItem')
-    .mockImplementation(() => {
+    .mockImplementationOnce(() => {
       throw new DOMException('已满', 'QuotaExceededError')
     })
 
-  try {
-    state().setComposerDraft('本地待发')
-    window.dispatchEvent(new Event('pagehide'))
-    expect(state().draftStorageFailed).toBe(true)
-    login(crypto.randomUUID())
-    state().setConversationView(target, [])
-    expect(state().composerDraft).toBe('')
-  } finally {
-    write.mockRestore()
-  }
-
-  login(ownerId)
-  state().setConversationView(target, [])
-  expect(state().composerDraft).toBe('本地待发')
-  state().setComposerDraft('恢复后待发')
-  window.dispatchEvent(new Event('pagehide'))
-  expect(state().draftStorageFailed).toBe(false)
-
-  expect(
-    JSON.parse(
-      sessionStorage.getItem(`assistant-draft-v1:${ownerId}:${target}`)!,
-    ),
-  ).toMatchObject({ composerDraft: '恢复后待发' })
+  state().setComposerDraft('第二稿')
+  expect(state().composerDraft).toEqual('第二稿')
+  write.mockRestore()
+  state().setComposerDraft('')
+  expect(sessionStorage.getItem(key)).toBeNull()
 })
 
 test('切换画布或更新流式正文不重写输入框，切换会话保留未发送的草稿', () => {
-  state().setConversationView(id, [])
+  state().setConversationView(id)
 
   const writes = vi.spyOn(Storage.prototype, 'setItem')
   const key = `assistant-draft-v1:${ownerId}:${id}`
@@ -270,8 +219,8 @@ test('切换画布或更新流式正文不重写输入框，切换会话保留�
     state().setComposerDraft('未发送')
     store.setState({ streamingParts: [{ type: 'text', text: '输出中' }] })
     store.setState({ canvasOpen: true })
-    state().setConversationView(crypto.randomUUID(), [])
-    state().setConversationView(id, [])
+    state().setConversationView(crypto.randomUUID())
+    state().setConversationView(id)
     expect(state().composerDraft).toBe('未发送')
     expect(writes.mock.calls.filter(([k]) => k === key)).toHaveLength(1)
   } finally {

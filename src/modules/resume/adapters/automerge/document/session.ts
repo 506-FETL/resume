@@ -16,8 +16,8 @@ export interface DocumentSession {
   enable(
     sessionId: string,
     callbacks: CollaborationCallbacks,
-  ): Promise<{ adapter: Connection; activationId: number }>
-  disable(expectedActivationId?: number): boolean
+  ): Promise<{ adapter: Connection }>
+  disable(expected?: CollaborationCallbacks): boolean
   getChannelName(): string | null
   getSessionId(): string | null
   syncHandle(handle: Handle): void

@@ -98,7 +98,7 @@ export async function serveCloudResume(page: Page) {
         cloud.response === 'error' ||
         (call.p_expected_updated_at !== undefined &&
           call.p_expected_updated_at !== summary.updated_at) ||
-        !isDeepStrictEqual(cloud.document?.heads, call.p_expected_heads)
+        !isDeepStrictEqual(cloud.document?.heads ?? null, call.p_expected_heads)
       )
         return {
           status: 409,

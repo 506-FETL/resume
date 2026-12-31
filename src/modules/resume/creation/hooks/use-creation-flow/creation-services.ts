@@ -99,12 +99,7 @@ async function submitDraft({
 
   if (jobId && job && mode === 'cloud' && isCurrent()) {
     try {
-      const context = await bindJobResume(
-        jobId,
-        result.resumeId,
-        isCurrent,
-        job.resumeId,
-      )
+      const context = await bindJobResume(jobId, result.resumeId, job.resumeId)
 
       if (isCurrent()) useJobContextStore.getState().setContext(context)
 

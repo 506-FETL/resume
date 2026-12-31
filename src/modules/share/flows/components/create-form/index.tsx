@@ -43,7 +43,7 @@ export function CreateForm({
   const [password, setPassword] = useState('')
   const [passwordEnabled, setPasswordEnabled] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [creationError, setCreationError] = useState<string>()
+  const [retry, setRetry] = useState<{ operationId: string; message: string }>()
   const [expiresAt, setExpiresAt] = useState<Date>()
 
   function reset() {
@@ -51,7 +51,6 @@ export function CreateForm({
     setPassword('')
     setPasswordEnabled(false)
     setError(null)
-    setCreationError(undefined)
     setExpiresAt(undefined)
     setPolicy(sharePurposeDefaults('review'))
     setSelection({ kind: 'current' })
@@ -64,14 +63,26 @@ export function CreateForm({
   useLayoutEffect(() => {
     setSelection({ kind: 'current' })
     setError(null)
-    setCreationError(undefined)
   }, [resumeId])
+
+  // 只在这次表单未改动且上次结果未知时复用操作号。
+  useLayoutEffect(() => {
+    setRetry(undefined)
+  }, [
+    open,
+    resumeId,
+    selection,
+    policy,
+    label,
+    password,
+    passwordEnabled,
+    expiresAt,
+  ])
 
   const handleCreate = async () => {
     if (!open || !resumeId || submitting) return
 
     setError(null)
-    setCreationError(undefined)
 
     if (passwordEnabled && !password.trim()) {
       setError('请输入访问密码')
@@ -81,8 +92,11 @@ export function CreateForm({
 
     onSubmittingChange(true)
 
+    const operationId = retry?.operationId ?? crypto.randomUUID()
+
     try {
       const created = await onCreate(selection, {
+        operationId,
         label: label.trim() || null,
         password: passwordEnabled ? password.trim() : null,
         expiresAt: dateToExpiryIso(expiresAt),
@@ -93,7 +107,7 @@ export function CreateForm({
     } catch (error) {
       if (!(error instanceof IncompleteShareCreation)) throw error
 
-      setCreationError(error.message)
+      setRetry({ operationId, message: error.message })
     } finally {
       onSubmittingChange(false)
     }
@@ -128,14 +142,13 @@ export function CreateForm({
               setError(null)
 
               setSelection(value)
-              setCreationError(undefined)
             }}
           />
         </Field>
       </FieldGroup>
-      {creationError && (
+      {retry && (
         <p role='alert' className='text-sm text-destructive'>
-          {creationError}
+          {retry.message}
         </p>
       )}
       <PurposePicker
@@ -143,7 +156,6 @@ export function CreateForm({
         onPurposeChange={(purpose) => {
           if (purpose !== policy.purpose) {
             setError(null)
-            setCreationError(undefined)
           }
 
           setPolicy(sharePurposeDefaults(purpose))

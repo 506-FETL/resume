@@ -219,15 +219,18 @@ it('同会话重新激活后旧连接的清理不能断开新连接', async () =
   result(record)
   await manager.initialize(null)
 
+  const previous = {}
+  const current = {}
+
   const old = await manager.enableCollaboration(
     's',
-    {},
+    previous,
     CollaborationSessionManager,
   )
 
   const active = await manager.enableCollaboration(
     's',
-    {},
+    current,
     CollaborationSessionManager,
   )
 
@@ -235,8 +238,8 @@ it('同会话重新激活后旧连接的清理不能断开新连接', async () =
   expect(active.adapter).toBe(old.adapter)
   expect(manager.getCollaborationSessionId()).toBe('s')
   expect(manager.getCollaborationChannelName()).toBe('channel')
-  expect(manager.disableCollaboration(old.activationId)).toBe(false)
-  expect(manager.disableCollaboration(active.activationId)).toBe(true)
+  expect(manager.disableCollaboration(previous)).toBe(false)
+  expect(manager.disableCollaboration(current)).toBe(true)
   expect(remove).toHaveBeenCalledOnce()
   manager.destroy()
   expect(manager.getDoc()).toBeNull()
@@ -248,9 +251,9 @@ it('无记录、出错、空字节和损坏文档分别处理，不覆盖已有�
   })
 
   result(undefined)
-  await expect(manager.readPersistedSnapshot()).rejects.toThrow('明确结果')
+  await expect(persistence.fetchSnapshotRow()).rejects.toThrow('明确结果')
   reject('offline')
-  await expect(manager.readPersistedSnapshot()).rejects.toThrow('文档失败')
+  await expect(persistence.fetchSnapshotRow()).rejects.toThrow('文档失败')
 
   expect(
     await persistence.loadPersistedHandle(repository, { document_data: null }),
@@ -304,20 +307,9 @@ it('同时加载共享同一模块，按真实文档标记区分旧版字节、�
   expect(target).toEqual({ entries: [{ name: '文段' }] })
 })
 
-it('生成中不落盘空白编辑文档，完成后以最新正文和真实修订建档', async () => {
-  const row = {
-    template_binding: binding,
-    derived_status: 'generating',
-    updated_at: 'r1',
-    self_evaluation: { content: '旧' },
-  }
-
-  result(row)
-  await expect(manager.initialize(null)).rejects.toThrow('正在生成')
-  expect(db.rpc).not.toHaveBeenCalled()
-
+it('岗位副本以最新正文和真实修订建档', async () => {
   result({
-    ...row,
+    template_binding: binding,
     derived_status: 'ready',
     updated_at: 'r2',
     self_evaluation: { content: '新' },

@@ -1,4 +1,3 @@
-import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { deleteLibraryResumes } from '@/modules/resume/flows/delete-library-resumes'
 import {
   useCallback,
@@ -110,16 +109,14 @@ export function useLibrarySelection(
     })
   }, [])
 
-  async function confirm(targets: ResumeDeletionTarget[]) {
+  async function confirm(targets: string[]) {
     if (!open || !rows.length || busy) return
 
     setBusy(true)
 
     try {
-      const { unknown, busy: blocked } = await deleteLibraryResumes(targets)
-
-      // 已变化的版本需要重新选择，未知结果只允许带原修订核对。
-      const pending = new Set([...unknown, ...blocked])
+      const removed = await deleteLibraryResumes(targets)
+      const pending = new Set(targets.filter((id) => !removed.includes(id)))
 
       const retry = new Map(
         rows

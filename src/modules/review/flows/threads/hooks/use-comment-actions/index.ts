@@ -1,25 +1,29 @@
-import { useCallback, useState } from 'react'
-import { useResumeCommentContext } from '../../context'
+import { createContext, use, useCallback, useState } from 'react'
+import { useResumeCommentContext } from '../../comment-context'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
 import { commentEditConflict } from '@/modules/review/domain/comment-edit'
-import { useCommentReadContext } from './use-comment-access'
 import { useCommentCreation } from './use-comment-creation'
 import { useCommentMutation } from './use-comment-mutation'
 import { useCommentReadActions } from './use-comment-read-actions'
 
+export const CommentActionsContext = createContext<ReturnType<
+  typeof useSessionActions
+> | null>(null)
+
 export function useCommentActions() {
+  return use(CommentActionsContext)!
+}
+
+export function useSessionActions() {
   const { client, store, refreshThreads } = useResumeCommentContext()
 
   const [pendingAction, setPendingAction] = useState<string | null>(null)
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const resolveReadContext = useCommentReadContext()
-
   const { markThreadRead, markAllRead } = useCommentReadActions(
     setPendingAction,
     setErrorMessage,
-    resolveReadContext,
   )
 
   const { execute } = useCommentMutation(setPendingAction, setErrorMessage)
@@ -36,10 +40,14 @@ export function useCommentActions() {
       const state = store.getState()
 
       const target = state.editTargetsByKey[key]
-      const latest = state.threadsById[thread.id]
+      const latest = state.threads().find((item) => item.id === thread.id)
 
-      if (target && commentEditConflict(target, latest)) {
-        const message = '这条讨论已更新，请核对后再保存。'
+      const updatedAt =
+        target?.updatedAt ??
+        thread.comments.find((item) => item.id === commentId)?.updatedAt
+
+      if (!updatedAt || (target && commentEditConflict(target, latest))) {
+        const message = '这条评论已更新，请核对后再保存。'
 
         state.failPending(entityKey, message)
         setErrorMessage(message)
@@ -48,11 +56,7 @@ export function useCommentActions() {
       }
 
       const response = await execute(entityKey, () =>
-        client.editComment(
-          { id: thread.id, revision: target?.revision ?? thread.revision },
-          commentId,
-          body,
-        ),
+        client.editComment(thread, commentId, body, updatedAt),
       )
 
       const current = store.getState()

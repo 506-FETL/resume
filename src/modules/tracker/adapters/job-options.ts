@@ -1,7 +1,7 @@
 import type { JobOptionSummary } from '../contracts/reads'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { trackerLoginRequired, trackerProcessError } from './process-error'
+import { trackerOwner } from './owner'
+import { trackerProcessError } from './process-error'
 
 export async function listJobOptionPage(
   owner: string,
@@ -42,9 +42,7 @@ export async function readReferralPosition(
 export async function listJobOptions(
   jobId: string,
 ): Promise<JobOptionSummary[]> {
-  const user = await readSessionOwner()
-
-  if (!user) throw trackerLoginRequired()
+  const owner = trackerOwner()
 
   const {
     data,
@@ -53,7 +51,7 @@ export async function listJobOptions(
   } = await supabase
     .from('company')
     .select('id,company,position')
-    .eq('user_id', user.id)
+    .eq('user_id', owner)
     .eq('id', jobId)
     .order('updated_at', { ascending: false })
     .order('id', { ascending: false })

@@ -1,12 +1,10 @@
 import { next as Automerge } from '@automerge/automerge'
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { db, result } from '@/lib/transport/supabase/__SPEC__/query-client'
 import { buildResumeSnapshot } from '../../../../domain/history/build-snapshot'
 import { decodeBase64ToBytes } from '../../shared/utils'
 import { prepareRestoreDocument } from '../sync'
 import type { AutomergeResumeDocument } from '../schema'
-
-vi.mock('../manager', () => ({ DocumentManager: vi.fn() }))
 
 const original = buildResumeSnapshot({
   templateBinding: {
@@ -95,3 +93,58 @@ it.each([null, '', []])(
     ).rejects.toThrow('无法读取当前协作文档')
   },
 )
+
+it('恢复旧字段只写标准栏目，移除当前简历中历史版本没有的内容并切回指定模板', async () => {
+  const before = {
+    ...original,
+    basics: { ...original.basics, extra: '当前内容' },
+    work_experience: { items: [{ companyName: '现公司' }] },
+    hobbies: { hobbies: [{ name: '当前爱好' }] },
+  }
+
+  result(null)
+
+  const { document: prior } = await prepareRestoreDocument(
+    'resume',
+    'user',
+    buildResumeSnapshot(before),
+  )
+
+  const legacy = {
+    ...saved,
+    workExperience: { items: [{ companyName: '原公司' }] },
+    templateBinding: { ...saved.templateBinding, templateId: 'minimal' },
+    ignored: '不得写入',
+  }
+
+  Reflect.deleteProperty(legacy, 'work_experience')
+  Reflect.deleteProperty(legacy, 'hobbies')
+  result(prior)
+
+  const { document, snapshot } = await prepareRestoreDocument(
+    'resume',
+    'user',
+    legacy,
+  )
+
+  const restored = Automerge.load<AutomergeResumeDocument>(
+    decodeBase64ToBytes(document.document_data),
+  )
+
+  try {
+    expect(restored.basics).not.toHaveProperty('extra')
+    expect(restored.templateBinding).toEqual(legacy.templateBinding)
+    expect(restored.work_experience.items[0].companyName).toBe('原公司')
+
+    expect(
+      restored.hobbies.hobbies.some((item) => item.name === '当前爱好'),
+    ).toBe(false)
+
+    for (const target of [snapshot, restored]) {
+      expect(target).not.toHaveProperty('workExperience')
+      expect(target).not.toHaveProperty('ignored')
+    }
+  } finally {
+    Automerge.free(restored)
+  }
+})

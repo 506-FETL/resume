@@ -51,7 +51,7 @@ export async function submitResume({
       DEFAULT_ORDER.flatMap((section) =>
         collectSectionEvidence(section, prepared.snapshot[section], 'example'),
       ),
-      '简历已创建，示例检查记录保存失败，请在导出前重试',
+      '简历已创建，示例检查记录保存失败，导出前请核对示例内容',
     ).catch(backgroundFailure.save)
   }
 

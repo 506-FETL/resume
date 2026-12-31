@@ -1,3 +1,4 @@
+import { accountIdentity } from '@/modules/identity/store/account'
 import { queryOptions } from '@tanstack/react-query'
 import { workspaceQueryClient, refreshQueries } from '@/lib/data/query-client'
 import {
@@ -9,27 +10,15 @@ import type {
   CompanyProcessPolicy,
 } from '@/modules/tracker/contracts/jobs'
 import { ACTIVE_COMPANY_STATUSES } from '@/modules/tracker/domain/process/status'
-import {
-  assertTrackerAccountScope,
-  getTrackerAccountScope,
-  type TrackerAccountScope,
-  onTrackerVisitEnd,
-  subscribeTrackerAccountScope,
-} from './account-scope'
 
-const key = (
-  scope: TrackerAccountScope,
-  resource: 'facts' | 'members',
-  id: string,
-) => ['tracker-company', scope, resource, id] as const
+const key = (owner: string | null, resource: 'facts' | 'members', id: string) =>
+  ['tracker-company', owner, resource, id] as const
 
-export function companyFactsQuery(scope: TrackerAccountScope, id: string) {
+export function companyFactsQuery(owner: string | null, id: string) {
   return queryOptions({
-    queryKey: key(scope, 'facts', id),
+    queryKey: key(owner, 'facts', id),
     queryFn: async () => {
-      assertTrackerAccountScope(scope)
-
-      const result = (await readCompanyFacts(scope.userId!, [id])).get(id)
+      const result = (await readCompanyFacts(owner!, [id])).get(id)
 
       if (!result?.data) throw new Error(result?.error ?? '未找到公司档案')
 
@@ -38,51 +27,40 @@ export function companyFactsQuery(scope: TrackerAccountScope, id: string) {
   })
 }
 
-export function groupFactsQuery(scope: TrackerAccountScope, ids: string[]) {
+export function groupFactsQuery(owner: string | null, ids: string[]) {
   return queryOptions({
-    queryKey: ['tracker-company', scope, 'groups', ids],
-    queryFn: () => readCompanyFacts(scope.userId!, ids),
-    enabled: !!scope.userId && ids.length > 0,
+    queryKey: ['tracker-company', owner, 'groups', ids],
+    queryFn: () => readCompanyFacts(owner!, ids),
+    enabled: !!owner && ids.length > 0,
   })
 }
 
 function refreshGroups() {
   return refreshQueries({
-    queryKey: ['tracker-company', getTrackerAccountScope(), 'groups'],
+    queryKey: ['tracker-company', accountIdentity.getState().userId, 'groups'],
   })
 }
 
-export function companyMembersQuery(scope: TrackerAccountScope, id: string) {
+export function companyMembersQuery(owner: string | null, id: string) {
   return queryOptions({
-    queryKey: key(scope, 'members', id),
-    queryFn: () =>
-      listCompanyMembers(scope.userId!, id, () =>
-        assertTrackerAccountScope(scope),
-      ),
+    queryKey: key(owner, 'members', id),
+    queryFn: () => listCompanyMembers(owner!, id),
   })
 }
 
 // 新增岗位提交前要核对当前的同公司流程，不沿用抽屉里先前展示的结果。
 export async function readCompanyMembers(id: string) {
-  const scope = getTrackerAccountScope()
-
-  try {
-    return await workspaceQueryClient.fetchQuery({
-      ...companyMembersQuery(scope, id),
-      staleTime: 0,
-    })
-  } catch (error) {
-    assertTrackerAccountScope(scope)
-
-    throw error
-  }
+  return workspaceQueryClient.fetchQuery({
+    ...companyMembersQuery(accountIdentity.getState().userId, id),
+    staleTime: 0,
+  })
 }
 
 export function invalidateCompany(id: string, resource: 'facts' | 'members') {
   if (resource === 'facts') refreshGroups()
 
   refreshQueries({
-    queryKey: key(getTrackerAccountScope(), resource, id),
+    queryKey: key(accountIdentity.getState().userId, resource, id),
   })
 }
 
@@ -105,7 +83,7 @@ export function clearCompanyReads() {
 }
 
 export function acceptCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
-  const { queryKey } = companyFactsQuery(getTrackerAccountScope(), id)
+  const { queryKey } = companyFactsQuery(accountIdentity.getState().userId, id)
 
   if (!workspaceQueryClient.getQueryData(queryKey))
     return invalidateCompany(id, 'facts')
@@ -118,6 +96,3 @@ export function acceptCompanyPolicy(id: string, policy: CompanyProcessPolicy) {
     (previous) => previous && { ...previous, process_policy: policy },
   )
 }
-
-onTrackerVisitEnd(clearCompanyReads)
-subscribeTrackerAccountScope(clearCompanyReads)

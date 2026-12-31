@@ -59,7 +59,6 @@ export const created: ResumeShareRecord = {
 export function context(): CreationContext {
   return {
     ownerId: 'owner',
-    pendingCreations: new Map(),
     invalidateVersions: vi.fn(),
   }
 }
@@ -78,7 +77,6 @@ export function creationPorts() {
       freeze: { snapshot: source.snapshot, versionName },
     })),
     issueToken: vi.fn(() => 'fixture'),
-    issueOperationId: vi.fn(() => crypto.randomUUID()),
     resolveSource: vi.fn<Ports['resolveSource']>(async () => frozen),
     insert: vi.fn<Ports['insert']>(async (_, __, policy) => ({
       ...created,

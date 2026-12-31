@@ -2,83 +2,31 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(13);
-
-SELECT extensions.col_is_pk('public', 'resume_comment_requests',
-  ARRAY['actor_key', 'request_id'],
-  'comment receipts are unique per actor and request');
+SELECT extensions.plan(12);
 
 SELECT extensions.ok(
-  position(
-    'pg_advisory_xact_lock' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
-  ) < position(
-    'FROM public.resume_config AS configs' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
-  ),
-  'document sync takes the request advisory lock before resource rows'
+  to_regclass('public.resume_comment_requests') IS NULL
+  AND (SELECT indisunique FROM pg_index WHERE indexrelid='public.resume_comments_client_request'::regclass),
+  'comment creation uses a unique request key on the comment itself'
 );
 
 SELECT extensions.ok(
-  position(
-    'FROM public.resume_config AS configs' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
-  ) < position(
-    'FROM public.resume_config_versions AS versions' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
+  NOT EXISTS (
+    SELECT 1 FROM generate_series(1, 10)
+    WHERE public.check_resume_comment_rate_limit('anonymous:limit-test','',NULL,NULL) <> 0
   )
-  AND position(
-    'FROM public.resume_config_versions AS versions' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
-  ) < position(
-    'FROM public.resume_comment_scopes AS scopes' IN pg_catalog.pg_get_functiondef(
-      'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-    )
-  ),
-  'document sync locks root then version then scope'
+  AND public.check_resume_comment_rate_limit('user:limit-test','',NULL,NULL) = 0,
+  'the first ten anonymous comments and a separate user are allowed'
+);
+SELECT extensions.ok(
+  public.check_resume_comment_rate_limit('anonymous:limit-test','',NULL,NULL) > 0,
+  'the next anonymous message is blocked'
 );
 
 SELECT extensions.ok(
-  position(
-    'FROM public.resume_config' IN pg_catalog.pg_get_functiondef(
-      'public.create_next_resume_version(uuid,text)'::regprocedure
-    )
-  ) < position(
-    'FROM public.resume_config_versions' IN pg_catalog.pg_get_functiondef(
-      'public.create_next_resume_version(uuid,text)'::regprocedure
-    )
-  )
-  AND position(
-    'FROM public.resume_config_versions' IN pg_catalog.pg_get_functiondef(
-      'public.create_next_resume_version(uuid,text)'::regprocedure
-    )
-  ) < position(
-    'FROM public.resume_comment_scopes' IN pg_catalog.pg_get_functiondef(
-      'public.create_next_resume_version(uuid,text)'::regprocedure
-    )
-  ),
-  'create-next-version uses the same root version scope order'
-);
-
-SELECT extensions.ok(
-  EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_proc AS functions
-    WHERE functions.oid = 'public.sync_resume_version_comment_document_v3(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)'::regprocedure
-      AND functions.proconfig @> ARRAY['lock_timeout=3s']::text[]
-  )
-  AND EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_proc AS functions
-    WHERE functions.oid = 'public.create_next_resume_version(uuid,text)'::regprocedure
-      AND functions.proconfig @> ARRAY['lock_timeout=3s']::text[]
-  ),
-  'conflicting version operations have a bounded lock timeout'
+  (SELECT proconfig @> ARRAY['lock_timeout=3s']::text[] FROM pg_catalog.pg_proc
+    WHERE oid='public.sync_live_resume_share_document(uuid,timestamptz,uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb)'::regprocedure),
+  'document projection bounds its wait for the working copy'
 );
 
 SELECT extensions.ok(
@@ -134,11 +82,7 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
-  NOT has_function_privilege(
-    'service_role',
-    'public.sync_resume_version_comment_document_pre_lock_order_v1(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)',
-    'EXECUTE'
-  )
+  to_regprocedure('public.sync_resume_version_comment_document_pre_lock_order_v1(uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb,text,uuid)') IS NULL
   AND to_regprocedure('public.execute_resume_version_comment_write_pre_request_lock_v1(text,uuid,text,uuid,text,uuid,jsonb)') IS NULL,
   'service role cannot bypass the canonical wrappers'
 );

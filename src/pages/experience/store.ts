@@ -17,11 +17,9 @@ interface ExperiencePageStore {
   versionId?: string
   blockId?: string
   detailOpen: boolean
-  navigationGeneration: number
   listScroll: number
   uploadOpen: boolean
   uploadTab: 'files' | 'paste'
-  uploadNavigationGeneration: number | null
   selectionMode: boolean
   selectedSources: ExperienceSourceTarget[]
   deleteOpen: boolean
@@ -57,11 +55,9 @@ const initial = {
   versionId: undefined,
   blockId: undefined,
   detailOpen: false,
-  navigationGeneration: 0,
   listScroll: 0,
   uploadOpen: false,
   uploadTab: 'files' as const,
-  uploadNavigationGeneration: null,
   selectionMode: false,
   selectedSources: [],
   deleteOpen: false,
@@ -79,11 +75,11 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
     setView: (view) => set({ view }),
     setSelectionMode: (selectionMode) =>
       set({ selectionMode, selectedSources: [] }),
-    toggleSource: ({ id, name, updatedAt }) =>
+    toggleSource: ({ id, name, currentVersionId }) =>
       set((state) => ({
         selectedSources: state.selectedSources.some((item) => item.id === id)
           ? state.selectedSources.filter((item) => item.id !== id)
-          : [...state.selectedSources, { id, name, updatedAt }],
+          : [...state.selectedSources, { id, name, currentVersionId }],
       })),
     togglePage: (sources) => {
       const selected = get().selectedSources
@@ -98,7 +94,11 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
               ...selected,
               ...sources
                 .filter((source) => !selectedIds.has(source.id))
-                .map(({ id, name, updatedAt }) => ({ id, name, updatedAt })),
+                .map(({ id, name, currentVersionId }) => ({
+                  id,
+                  name,
+                  currentVersionId,
+                })),
             ],
       })
     },
@@ -108,10 +108,10 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
 
       set({
         deleteOpen: true,
-        deleteTargets: sources.map(({ id, name, updatedAt }) => ({
+        deleteTargets: sources.map(({ id, name, currentVersionId }) => ({
           id,
           name,
-          updatedAt,
+          currentVersionId,
         })),
         deleteProgress: { completed: 0, total: sources.length },
         deleteError: null,
@@ -141,7 +141,7 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
           try {
             await useExperienceSourcesStore
               .getState()
-              .remove(target.id, target.updatedAt)
+              .remove(target.id, target.currentVersionId)
           } catch (error) {
             failures.set(
               target.id,
@@ -186,37 +186,23 @@ export const useExperiencePageStore = create<ExperiencePageStore>(
       }
     },
     select: (sourceId, versionId, blockId) =>
-      set((state) => ({
+      set({
         sourceId,
         versionId,
         blockId,
         detailOpen: true,
-        navigationGeneration: state.navigationGeneration + 1,
-      })),
-    closeDetail: () =>
-      set((state) => ({
-        detailOpen: false,
-        navigationGeneration: state.navigationGeneration + 1,
-      })),
+        uploadOpen: false,
+      }),
+    closeDetail: () => set({ detailOpen: false }),
     setOffset: (offset) => set({ offset }),
     setListScroll: (listScroll) => set({ listScroll }),
-    openUpload: (uploadTab) =>
-      set((state) => ({
-        uploadOpen: true,
-        uploadTab,
-        uploadNavigationGeneration: state.navigationGeneration,
-      })),
+    openUpload: (uploadTab) => set({ uploadOpen: true, uploadTab }),
     setUploadOpen: (uploadOpen) => set({ uploadOpen }),
     finishUpload: (references) => {
       const state = get()
       const reference = references.at(-1)
 
-      if (
-        !reference ||
-        state.detailOpen ||
-        state.uploadNavigationGeneration !== state.navigationGeneration
-      )
-        return
+      if (!reference || state.detailOpen || !state.uploadOpen) return
 
       set({
         query: '',

@@ -36,7 +36,7 @@ pnpm self-host:verify
 | `SELF_HOST_SITE_URL`    | 前端站点根地址                                   |
 | `SELF_HOST_DB_URL`      | 可发布模板的 PostgreSQL 连接串，远端启用证书校验 |
 | `SELF_HOST_PUBLIC_KEY`  | publishable 或 anon key                          |
-| `SELF_HOST_SERVICE_KEY` | 仅上传 Storage 预览图的服务端 service role key   |
+| `SELF_HOST_SERVICE_KEY` | 仅上传模板预览和装饰图的服务端 service role key  |
 
 配置生成后再运行 `pnpm build`。默认关闭索引和工作台服务端加速。上线前按需更改 SEO 和认证回调。要发布自己的版式，按[模板维护手册](resume-template-maintenance.md)新建版本。
 
@@ -122,11 +122,9 @@ supabase migration list
 
 升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
 
-执行[第三批数据库简化](archive/superpowers/2026-Q4/plans/2026-12-30-database-simplification.md)前，先等旧客户端退出，在维护窗口内核对未完成的分享、协作、上传和会话删除。按需导出旧监控记录。数据库迁移会移除旧监控任务，已部署的 `backend-ops-monitor` 需单独下线。升级后确认投递附件清理可用，再恢复写入。
+已有站点先按[维护窗口](production-deployment.md#维护窗口)核对备份、迁移清单和未完成的操作。让房主保存富文本并结束旧会话，用旧版完成分享设密或归档、在途上传、助手会话删除和投递原件清理。先暂停客户端写入，再依次更新数据库、模板图片、全部七个 Edge 函数和前端。重开所有页面，重新发起协作。旧 ATS 补记入口保留到历史待办核实完毕。
 
-此前的[精简迁移](archive/superpowers/2026-Q4/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。不要根据停用状态猜测旧分享是否要设密。
-
-升级到[私有协作收件箱和单次发布](archive/superpowers/2026-Q4/plans/2026-12-29-review-closure.md)时，先安排维护窗口，让协作者保存并退出。旧客户端若仍在公开频道广播，数据库迁移无法关闭已打开的浏览器连接。切换完毕后让所有端刷新，重新开启协作。旧版 ATS 补记入口保留到历史待办全部核实。
+已有模板目录的站点使用[上表](#在自管的空项目发布基础模板)的五项连接参数，确认 API 和数据库属于同一项目，运行 `pnpm self-host --assets-only`。它只补齐已发布的协议 3 模板缺失的装饰图，并逐张回读核对。下架版本也会处理。它不会改动模板目录和 `.env.local`，失败可直接重试。首次从空库初始化已包含这一步。
 
 ### 2. 设置服务端密钥
 
@@ -137,7 +135,6 @@ supabase migration list
 OPENAI_API_KEY=your-server-api-key
 RESUME_COMMENT_TOKEN_SECRET=replace-with-a-long-random-secret
 RESUME_COMMENT_ANONYMOUS_PEPPER=replace-with-a-different-random-secret
-RESUME_COMMENT_REALTIME_SECRET=replace-with-a-different-random-secret
 ```
 
 ```bash
@@ -173,39 +170,18 @@ supabase functions deploy experience-sources
 
 部署后用普通用户验证登录、密码恢复、简历保存、分享访问、评论与 AI 请求。再用测试材料分别完成勾选在线辅助识别后导入简历、解析职位描述、保存并重新打开投递材料、在职业档案中上传和读取资料，并检查跨用户数据隔离。仅函数返回 200 或未登录请求被拒绝，不足以确认完整业务可用。
 
-### 投递附件的后台清理
+### 投递附件的清理
 
-删除岗位时，数据库在同一事务里登记待清理的投递附件。删除成功后，`job-submissions` 立即清理该账户最多 100 份附件。每小时第 17 分钟，`resume-submission-cleanup` 最多选取十个有积压的账户，调用 `job-submissions/cleanup` 接续清理。每次取队列时，数据库排除仍被投递或修订记录引用的文件，移除 Storage 中已不存在的文件登记。用户退出登录或关闭页面也能继续清理。
-
-这项任务需要下方的维护令牌和项目 URL，使用已部署的 `job-submissions`。投递清理允许管理员在 Vault 中设置自托管 HTTPS 域名及可选端口，例如 `https://api.example.org:8443`。该地址必须是可信的项目根地址，不能包含账号、密码、路径、查询或片段。任务会将维护令牌发送到该地址。未配置凭据时，删除岗位仍会触发首批清理，未完成的附件会留在私有存储中。排查积压可用数据库管理账号执行 `select count(*) from private.deleted_submission_files`。令牌轮换后，更新已有的同名 Vault secret 和 Edge secret。
-
-单个账户入队失败不影响其余账户。清理失败时保留文件登记，下次调度重试。在 Supabase 的 Cron 和 Edge 日志中检查任务结果。AI 额度每五分钟结算过期请求。
+删除岗位时，数据库返回该用户当前和历次投递的附件路径。`job-submissions` 随即从私有桶 `job-submission-materials` 删除这些对象。存储删除失败时，岗位删除已经提交。检查函数日志中的 `submission_file_delete_failed`，核实未被投递或修订记录引用的遗留对象后再处理。没有后台自动重试。
 
 ## 可选运维任务
 
-自托管模式不请求 GitHub 星数。正式站由浏览器读取公开仓库信息，请求不带凭证和来源页，失败时隐藏星数。
-
-投递附件清理使用至少 32 位的维护令牌。先将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL。
-
-```bash
-supabase secrets set BACKEND_MAINTENANCE_TOKEN=replace-with-the-same-long-random-token
-```
-
-```sql
-select vault.create_secret(
-  'https://your-project-ref.supabase.co',
-  'resume_backend_project_url'
-);
-select vault.create_secret(
-  'replace-with-the-same-long-random-token',
-  'resume_backend_maintenance_token'
-);
-```
+自托管模式不请求 GitHub 星数。正式站由浏览器读取公开仓库信息，请求不带凭证和来源页，失败时隐藏星数。AI 额度每五分钟结算过期请求。
 
 新项目的临时数据清理默认关闭。升级会沿用原开关。清理任务关闭时，过期的免费导入和 JD 识别结果会失效，缓存和计数记录仍留在库中。启用免费解析后，可开启下方清理任务。若需保持总开关关闭，请用数据库管理账号定期单独执行 `select private.cleanup_expired_imports();`。每次回收过期的识别结果和早于 UTC 前两天的用量计数。
 
 ```sql
--- 每小时回收过期的免费导入与 JD 记录、评论请求、限流记录、协作会话和已结算超过 180 天的 AI 请求
+-- 每小时回收过期的免费导入与 JD 记录、限流记录、协作会话和已结算超过 180 天的 AI 请求
 select cron.alter_job(jobid, active := true)
 from cron.job where jobname = 'resume-backend-transient-cleanup';
 

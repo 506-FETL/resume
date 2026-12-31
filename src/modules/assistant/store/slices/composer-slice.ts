@@ -29,7 +29,6 @@ export interface ComposerSlice {
   composerSkillIds: string[]
   confirmationFeedback: string
   queuedMessages: AssistantSubmission[]
-  draftStorageFailed: boolean
   queuePaused: boolean
   runPhase: AssistantRunPhase
   explicitPreviewResumeId: string | null
@@ -79,7 +78,6 @@ export const createComposerSlice: StateCreator<ComposerSlice> = (set) => ({
   ...emptyDraft(),
   composerUploadCount: 0,
   confirmationFeedback: '',
-  draftStorageFailed: false,
   queuePaused: true,
   runPhase: 'idle',
   explicitPreviewResumeId: null,

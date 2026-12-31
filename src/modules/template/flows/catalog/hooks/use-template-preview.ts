@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import type { TemplatePreview } from '@/modules/template/contracts/source'
-import { getTemplatePreviewUrl } from '@/modules/template/adapters/source/gallery'
+import { templateAssetUrl } from '@/modules/template/domain/asset-url'
 
 export function useTemplatePreview(
   preview: Pick<TemplatePreview, 'asset'> | undefined,
   enabled: boolean,
 ) {
-  const url = preview && getTemplatePreviewUrl(preview.asset)
+  const url = preview && templateAssetUrl(preview.asset.hash)
 
   const query = useQuery(
     {

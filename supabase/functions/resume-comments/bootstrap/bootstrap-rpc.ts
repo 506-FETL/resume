@@ -1,116 +1,70 @@
-import type {
-  AdminClient,
-  ResolvedAccess,
-  AccessScopeRow,
-  ShareRow,
-} from '../types.ts'
+import type { AdminClient, ResolvedAccess } from '../types.ts'
 import type {
   BootstrapRpcInput,
-  BootstrapAccessEnvelope,
   BootstrapRpcResult,
-  BootstrapRepairEnvelope,
 } from './bootstrap-types.ts'
 import {
   mapBootstrapRpcError,
   bootstrapProtocolError,
-  mapBootstrapRepairError,
-  BootstrapInternalError,
 } from './bootstrap-errors.ts'
-import { isUuidValue } from '../threads/validation.ts'
-import {
-  validateBootstrapRpcResult,
-  validateBootstrapAccess,
-} from './bootstrap-protocol.ts'
 import {
   derivePasswordGeneration,
   timingSafeStringEqual,
 } from '../../shared/review/resume-comment-auth.ts'
-import {
-  CommentApiError,
-  isRecord,
-} from '../../shared/review/resume-comment-schema.ts'
-import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
+import { CommentApiError } from '../../shared/review/resume-comment-schema.ts'
+import type { WorkingDocument } from '../../shared/review/sync-projection.ts'
 
 export async function bootstrapResumeComments(
   admin: AdminClient,
   input: BootstrapRpcInput,
 ): Promise<BootstrapRpcResult> {
-  const { data, error } = await admin.rpc(
-    'bootstrap_resume_comments_with_collaboration_lease_v2',
-    { ...input },
-  )
-
-  if (error) throw mapBootstrapRpcError(error)
-
-  return validateBootstrapRpcResult(data, input)
-}
-
-export async function resolveCommentAccessRpc(
-  admin: AdminClient,
-  input: BootstrapRpcInput,
-): Promise<{
-  access: ResolvedAccess
-  sharePasswordHash: string | null
-}> {
-  const { data, error } = await admin.rpc('resolve_resume_comment_access_v2', {
+  const { data, error } = await admin.rpc('resume_comment_context', {
+    p_op: 'bootstrap_scope',
     ...input,
   })
 
   if (error) throw mapBootstrapRpcError(error)
   if (
-    !isRecord(data) ||
-    data.protocolVersion !== 1 ||
-    data.status !== 'ok' ||
-    !isRecord(data.scope)
-  ) {
-    return bootstrapProtocolError('invalid_access_rpc_protocol')
-  }
-
-  const envelope = validateBootstrapAccess(
-    data.access as BootstrapAccessEnvelope,
-    input,
+    !data?.access ||
+    (data.status !== 'scope_missing' && data.status !== 'ok')
   )
+    return bootstrapProtocolError('invalid_rpc_protocol')
 
-  const scope = data.scope as unknown as AccessScopeRow
+  return data
+}
 
-  if (
-    scope.id !== envelope.scopeId ||
-    scope.version_id !== envelope.versionId ||
-    scope.archived_at !== null
-  )
-    return bootstrapProtocolError('invalid_access_rpc_protocol')
+export async function resolveCommentAccessRpc(
+  admin: AdminClient,
+  input: BootstrapRpcInput,
+  op: string,
+): Promise<{
+  access: ResolvedAccess
+  sharePasswordHash: string | null
+  policy?: import('../../shared/privacy/resume-share-privacy.ts').SharePrivacyPolicy
+  document?: unknown
+  working?: WorkingDocument
+}> {
+  const { data, error } = await admin.rpc('resume_comment_context', {
+    ...input,
+    p_op: op,
+  })
 
-  const share =
-    envelope.kind === 'share'
-      ? ({
-          id: envelope.shareId!,
-          user_id: envelope.ownerUserId,
-          current_release_id: envelope.releaseId,
-          allow_comments: envelope.canWrite,
-          is_active: true,
-          archived_at: null,
-          expires_at: null,
-          password_hash: envelope.sharePasswordHash,
-          version_id: envelope.versionId,
-        } satisfies ShareRow)
-      : null
+  if (error) throw mapBootstrapRpcError(error)
+  if (data?.status !== 'ok' || !data.scope)
+    throw new CommentApiError('not_found', '评论空间不存在', 404)
+
+  const { access, scope, policy, document, working } = data
 
   return {
     access: {
-      kind: envelope.kind,
+      ...access,
       scope,
-      userId: envelope.userId,
-      actorKind: envelope.actorKind,
-      actorId: envelope.actorId,
-      actorKey: envelope.actorKey,
-      legacyAnonymousId: envelope.legacyAnonymousId,
-      share,
-      releaseId: envelope.releaseId,
-      versionId: envelope.versionId,
-      canWrite: envelope.canWrite,
-      canManageAll: envelope.canManageAll,
+      share: access.shareId ? { id: access.shareId } : null,
     },
-    sharePasswordHash: envelope.sharePasswordHash,
+    sharePasswordHash: access.sharePasswordHash,
+    policy,
+    document,
+    working,
   }
 }
 
@@ -138,43 +92,5 @@ export async function assertResolvedSharePasswordGeneration({
       '分享访问状态已变化，请重新验证',
       401,
     )
-  }
-}
-
-export async function repairBootstrapScope(
-  admin: AdminClient,
-  repair: BootstrapRepairEnvelope,
-): Promise<string> {
-  try {
-    const projected = buildCommentAnchorDocument(
-      repair.snapshot,
-      repair.projectionReferenceDate,
-    )
-
-    const { data, error } = await admin.rpc(
-      'ensure_resume_version_comment_scope',
-      {
-        p_owner_user_id: repair.ownerUserId,
-        p_version_id: repair.versionId,
-        p_anchor_document: projected.document,
-        p_document_hash: projected.documentHash,
-        p_projection_reference_date: repair.projectionReferenceDate,
-        p_expected_document_revision: repair.documentRevision,
-      },
-    )
-
-    if (error) throw mapBootstrapRepairError(error)
-    if (!isUuidValue(data))
-      return bootstrapProtocolError('invalid_scope_repair_result')
-
-    return data
-  } catch (error) {
-    if (
-      error instanceof BootstrapInternalError ||
-      error instanceof CommentApiError
-    )
-      throw error
-
-    return bootstrapProtocolError('scope_repair_failed')
   }
 }

@@ -13,7 +13,6 @@ import {
   APPLICATION_STATUS_CONFIG,
 } from '../../../const'
 import useTrackerStore from '../../../store'
-import { selectTrackerDrawerJob } from '../../../store/selectors'
 import {
   getApplicationStageProgress,
   getEndedApplicationStage,
@@ -50,7 +49,7 @@ export default function ProgressTimeline({
   viewingStage,
   onStageClick,
 }: ProgressTimelineProps) {
-  const job = useTrackerStore(selectTrackerDrawerJob)
+  const job = useTrackerStore((state) => state.selectedJob)
   const reduce = useReducedMotion()
   const [measureRef, bounds] = useMeasure()
   const scrollRef = useRef<HTMLDivElement>(null)

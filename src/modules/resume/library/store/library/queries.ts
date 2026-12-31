@@ -23,9 +23,11 @@ import {
   getResumeLibraryCounts,
   getResumeLibraryPage,
 } from '@/modules/resume/adapters/supabase/catalog/library'
-import { RESUME_LIBRARY_PAGE_SIZE as size } from '@/modules/resume/contracts/catalog'
+import {
+  RESUME_LIBRARY_PAGE_SIZE as size,
+  type ResumeLibraryFilter,
+} from '@/modules/resume/contracts/catalog'
 import type { ResumeItem } from '../items/item'
-import type { ResumeFilterMode } from '../selection/resume-ui'
 import { compareResumes } from '../listing/queries'
 
 const root = 'resume-library'
@@ -151,7 +153,7 @@ type Position = {
 
 async function readLocal(
   search: string,
-  filter: ResumeFilterMode,
+  filter: ResumeLibraryFilter,
   offset: number,
   limit: number,
 ) {
@@ -165,7 +167,7 @@ async function readLocal(
 
 export function libraryQuery(
   owner: string | null,
-  filter: ResumeFilterMode = 'all',
+  filter: ResumeLibraryFilter = 'all',
   search = '',
 ) {
   return infiniteQueryOptions({

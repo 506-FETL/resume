@@ -1,5 +1,4 @@
 import type { ResumeItem } from '@/modules/resume/library/store/items/item'
-import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import { useDeletionConfirmation } from '../../hooks/use-deletion-confirmation'
 import { useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -18,7 +17,7 @@ interface DeleteResumeDialogProps {
   resumeName: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (targets: ResumeDeletionTarget[]) => void
+  onConfirm: (targets: string[]) => void
   onDeletedClose?: () => void
 }
 

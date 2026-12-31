@@ -175,7 +175,7 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
       p_owner: ownerId,
       p_resume_id: resumeId,
       p_kind: 'manual',
-      p_operation: null,
+      p_operation: expect.any(String),
       p_command: expect.objectContaining({
         base_updated_at: cloud.summary.updated_at,
         version_name: '首份投递稿',

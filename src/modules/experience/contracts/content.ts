@@ -6,11 +6,7 @@ export interface ExperienceFileContent {
   warning?: string
 }
 
-export interface MaterialVersion {
-  revision: number
-}
-
-export interface MaterialReader extends MaterialVersion {
+export interface MaterialReader {
   read(
     sourceId: string,
     versionId?: string,

@@ -58,7 +58,6 @@ export async function handleLLMRequest(request: Request) {
   const { release } = ledger
   let userId: string | null = null
   let reservation: ReservationResult = {}
-  let upstreamController: AbortController | null = null
 
   try {
     const identity = await authenticateSupabaseUser({
@@ -196,18 +195,10 @@ export async function handleLLMRequest(request: Request) {
       }
     }
 
-    upstreamController = new AbortController()
-
-    const abortUpstream = () => upstreamController?.abort('client_cancelled')
-
-    request.signal.addEventListener('abort', abortUpstream, { once: true })
-
-    let upstreamTimedOut = false
-
-    const timeoutId = setTimeout(() => {
-      upstreamTimedOut = true
-      upstreamController?.abort('upstream_timeout')
-    }, UPSTREAM_TIMEOUT_MS)
+    const signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    ])
 
     let upstream: Response
 
@@ -221,11 +212,10 @@ export async function handleLLMRequest(request: Request) {
           'X-Request-Id': context.requestId,
         },
         body: JSON.stringify(buildUpstreamBody(validated, messages, profile)),
-        signal: upstreamController.signal,
+        signal,
       })
     } catch {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
+      const upstreamTimedOut = signal.reason?.name === 'TimeoutError'
 
       await release(
         upstreamTimedOut ? 'upstream_timeout' : 'upstream_fetch_failed',
@@ -247,9 +237,6 @@ export async function handleLLMRequest(request: Request) {
     }
 
     if (!upstream.ok) {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
-
       const mapped = classifyUpstreamFailure(upstream.status)
 
       await release(mapped.failure)
@@ -283,8 +270,6 @@ export async function handleLLMRequest(request: Request) {
     }
 
     if (!upstream.body) {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
       await release('upstream_empty_body')
 
       context.log({
@@ -302,31 +287,13 @@ export async function handleLLMRequest(request: Request) {
       )
     }
 
-    const cleanupUpstream = () => {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
-    }
+    const delivery = { context, reservationHeaders, ledger }
 
     if (!validated.stream)
-      return await createCompleteResponse({
-        upstream,
-        context,
-        reservationHeaders,
-        ledger,
-        cleanupUpstream,
-      })
+      return await createCompleteResponse({ ...delivery, upstream })
 
-    return createStreamingResponse({
-      body: upstream.body,
-      upstreamController,
-      context,
-      reservationHeaders,
-      ledger,
-      cleanupUpstream,
-    })
+    return createStreamingResponse({ ...delivery, body: upstream.body, signal })
   } catch (error) {
-    upstreamController?.abort()
-
     if (error instanceof SupabaseAuthenticationError) {
       context.log({
         level: 'warn',

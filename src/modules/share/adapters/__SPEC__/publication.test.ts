@@ -173,69 +173,8 @@ it('发布连接中断、服务端异常均保留待核实状态，不删除可�
   expect(db.rpc).not.toHaveBeenCalled()
 })
 
-it('取令牌期间切换账户，密码不发往旧链接', async () => {
-  const fetch = vi.fn()
-
-  vi.stubGlobal('fetch', fetch)
-
-  const pending = updateResumeShareSettings(
-    'share',
-    {
-      expectedRevision: 0,
-      changes: { password: '密码' },
-    },
-    'other-account',
-  )
-
-  await expect(pending).rejects.toThrow('登录状态')
-  expect(fetch).not.toHaveBeenCalled()
-})
-
-it('刷新页面后未完成加密的链接只能在服务器确认有密码时启用，普通停用链接无需密码', async () => {
-  const values = new Map<string, string>()
-
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-    removeItem: (key: string) => values.delete(key),
-  })
-
+it('旧设备标记过待设密且仍无密码的链接保持关闭，已设密和普通停用链接可正常启用', async () => {
   const id = 'protected-link'
-
-  values.set('resume-share:password-required:' + id, '1')
-  result(null, { code: 'PS401' })
-
-  await expect(setResumeShareActive(id, true, 3)).rejects.toBeInstanceOf(
-    SharePasswordRequired,
-  )
-
-  expect(db.rpc).toHaveBeenCalledWith('change_share_state', {
-    p_share_id: id,
-    p_action: 'enable',
-    p_expected_revision: 3,
-    p_require_password: true,
-  })
-
-  expect(values.size).toBe(1)
-
-  result({ has_password: true, is_active: true, settings_revision: 4 })
-  await setResumeShareActive(id, true, 3)
-  expect(values.size).toBe(0)
-
-  result({ has_password: false, is_active: true, settings_revision: 2 })
-  await setResumeShareActive('public-link', true, 1)
-
-  expect(db.rpc).toHaveBeenLastCalledWith(
-    'change_share_state',
-    expect.objectContaining({
-      p_share_id: 'public-link',
-      p_require_password: false,
-    }),
-  )
-})
-
-it('旧待设密意图只在同一链接已停用并由服务端接管后移除，后续启用仍受服务端保护', async () => {
-  const id = 'legacy'
   const values = new Map([['resume-share:password-required:' + id, '1']])
 
   vi.stubGlobal('localStorage', {
@@ -243,37 +182,26 @@ it('旧待设密意图只在同一链接已停用并由服务端接管后移除�
     removeItem: (key: string) => values.delete(key),
   })
 
-  const receipt = {
-    id,
-    password_pending: true,
-    is_active: false,
-    settings_revision: 4,
-  }
+  const disabled = { ...created, id, is_active: false, settings_revision: 3 }
 
-  result({ ...receipt, id: 'other' })
-
-  await expect(setResumeShareActive(id, true, 3)).rejects.toBeInstanceOf(
-    ShareChangeUnconfirmed,
+  await expect(setResumeShareActive(disabled, true)).rejects.toBeInstanceOf(
+    SharePasswordRequired,
   )
 
+  expect(db.rpc).not.toHaveBeenCalled()
   expect(values.size).toBe(1)
-  result(receipt)
-
-  await expect(setResumeShareActive(id, true, 3)).rejects.toBeInstanceOf(
-    SharePasswordRequired,
-  )
-
+  result({ has_password: true, is_active: true, settings_revision: 4 })
+  await setResumeShareActive({ ...disabled, has_password: true }, true)
   expect(values.size).toBe(0)
-  result(null, { code: 'PS401' })
 
-  await expect(setResumeShareActive(id, true, 4)).rejects.toBeInstanceOf(
-    SharePasswordRequired,
-  )
+  result({ has_password: false, is_active: true, settings_revision: 4 })
+  await setResumeShareActive({ ...disabled, id: 'public-link' }, true)
 
-  expect(db.rpc).toHaveBeenLastCalledWith(
-    'change_share_state',
-    expect.objectContaining({ p_require_password: false }),
-  )
+  expect(db.rpc).toHaveBeenLastCalledWith('change_share_state', {
+    p_share_id: 'public-link',
+    p_action: 'enable',
+    p_expected_revision: 3,
+  })
 })
 
 const settingsRow = {
@@ -341,54 +269,33 @@ it('设置事务未确认密码时保留旧标记，确认后直接使用返回�
   expect(values.has(key)).toBe(false)
 })
 
-it('创建需设密链接的回执丢失，刷新后即使没有客户端记录也识别服务端拒绝', async () => {
-  const values = new Map<string, string>()
-
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-  })
-
-  const pendingCreations = new Map<string, string>()
+it('建链使用登录令牌，不在请求里传账号，回执丢失后明确提示核实', async () => {
   const ports = creationPorts()
   const create = bindReleaseCreation({ ...ports, insert: insertShareRelease })
+  const fetch = vi.fn().mockRejectedValueOnce(Error('网络中断'))
 
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(Error('网络中断')))
+  vi.stubGlobal('fetch', fetch)
 
   await expect(
     create(
       'resume',
       historyInput,
-      { password: '本次设置' },
-      { ...context(), pendingCreations: pendingCreations },
+      { password: '本次设置', operationId: 'draft' },
+      context(),
     ),
   ).rejects.toBeInstanceOf(IncompleteShareCreation)
 
-  expect([...pendingCreations.values()]).toEqual([expect.any(String)])
-  expect(values.size).toBe(0)
-  result(null, { code: 'PS401', message: '另一种语言' })
+  const request = JSON.parse(fetch.mock.calls[0][1].body)
 
-  await expect(setResumeShareActive('missed', true, 0)).rejects.toBeInstanceOf(
-    SharePasswordRequired,
-  )
-
-  result({ is_active: true, has_password: false, settings_revision: 1 })
-
-  await expect(setResumeShareActive('regular', true, 0)).resolves.toMatchObject(
-    {
-      is_active: true,
-    },
-  )
+  expect(request).not.toHaveProperty('ownerId')
+  expect(request.command.p_operation_id).toBe('draft')
 })
 
-it('设置接口按稳定错误码提示先设密，其他冲突仍按更新失败处理', async () => {
+it('设置接口按稳定错误码区分修订冲突与其他失败', async () => {
   vi.stubGlobal(
     'fetch',
     vi
       .fn()
-      .mockResolvedValueOnce(
-        Response.json({ error: 'password_required' }, { status: 409 }),
-      )
       .mockResolvedValueOnce(
         Response.json({ error: 'share_settings_conflict' }, { status: 409 }),
       )
@@ -398,16 +305,12 @@ it('设置接口按稳定错误码提示先设密，其他冲突仍按更新失�
   const settings = { expectedRevision: 3, changes: { allowComments: true } }
 
   await expect(
-    updateResumeShareSettings('pending', settings, 'owner'),
-  ).rejects.toBeInstanceOf(SharePasswordRequired)
-
-  await expect(
-    updateResumeShareSettings('pending', settings, 'owner'),
+    updateResumeShareSettings('pending', settings),
   ).rejects.toBeInstanceOf(ShareSettingsConflict)
 
-  await expect(
-    updateResumeShareSettings('pending', settings, 'owner'),
-  ).rejects.toThrow('更新分享设置失败')
+  await expect(updateResumeShareSettings('pending', settings)).rejects.toThrow(
+    '更新分享设置失败',
+  )
 })
 
 it('超时分类与显示语言解耦，普通错误即使包含相同字样也不会误报', () => {
@@ -500,37 +403,30 @@ it('仅在明确移除已有密码且服务器保存成功之后清理旧标记'
 
   const settings = { expectedRevision: 2, changes: { allowComments: false } }
 
-  await expect(
-    updateResumeShareSettings(id, settings, 'owner'),
-  ).resolves.toMatchObject({
+  await expect(updateResumeShareSettings(id, settings)).resolves.toMatchObject({
     settings_revision: 3,
   })
 
   expect(values.size).toBe(1)
 
   const remove = () =>
-    updateResumeShareSettings(
-      id,
-      {
-        expectedRevision: 3,
-        changes: { password: null },
-      },
-      'owner',
-    )
+    updateResumeShareSettings(id, {
+      expectedRevision: 3,
+      changes: { password: null },
+    })
 
   await expect(remove()).rejects.toBeInstanceOf(ShareChangeUnconfirmed)
   expect(values.size).toBe(1)
   await expect(remove()).resolves.toMatchObject({ settings_revision: 4 })
   expect(values.size).toBe(0)
   result({ is_active: true, has_password: false, settings_revision: 5 })
-  await setResumeShareActive(id, true, 4)
+  await setResumeShareActive({ ...created, id, settings_revision: 4 }, true)
 
   expect(db.rpc).toHaveBeenLastCalledWith(
     'change_share_state',
     expect.objectContaining({
       p_action: 'enable',
       p_expected_revision: 4,
-      p_require_password: false,
     }),
   )
 })

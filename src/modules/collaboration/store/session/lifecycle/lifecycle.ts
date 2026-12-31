@@ -31,6 +31,7 @@ export const cleanupSession = (
   const state = get()
 
   runtime.generation += 1
+  clearTimeout(runtime.expiryTimer)
 
   const docManager = runtime.readDocument().docManager
 
@@ -50,7 +51,7 @@ export const cleanupSession = (
 
   set(
     createStoppedSessionState({
-      phase: remote ? 'ended' : error ? 'error' : 'idle',
+      phase: error ? 'error' : 'idle',
       error: error ?? null,
       shareEndedByRemote: remote,
     }),

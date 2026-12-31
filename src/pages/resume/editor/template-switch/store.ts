@@ -1,135 +1,93 @@
 import { create } from 'zustand'
-import {
-  resolveResumeTemplateBinding,
-  type ResumeTemplateBinding,
-} from '@/modules/resume/contracts/schema/template-binding'
+import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import useResumeStore from '@/modules/resume/store/form'
 import { useResumeReviewStore } from '../review-store'
-import type { TemplateSwitchState } from './types'
 import { sameTemplateBinding } from './utils'
 
-function currentSession() {
-  const live = useResumeStore.getState()
+type Origin = 'toolbar' | 'layout'
 
-  if (
-    !live.isInitialized ||
-    !live.currentResumeId ||
-    useResumeReviewStore.getState().active
-  )
-    return null
-
-  return [live.currentResumeId, live.documentSessionId, live.mode].join('/')
+type Undo = {
+  previous: ResumeTemplateBinding
+  applied: ResumeTemplateBinding
+  session: number
 }
 
-function applyBinding(binding: ResumeTemplateBinding, session: string) {
+// 两个入口共享弹窗位置和一次撤销。候选模板只在弹窗内存在。
+interface Picker {
+  open: Origin | false
+  undoRecord: Undo | null
+  openDialog: (origin?: Origin) => boolean
+  closeDialog: () => void
+  applyTemplate: (binding: ResumeTemplateBinding) => boolean
+  undoTemplate: (record?: Undo | null) => boolean
+}
+
+function write(binding: ResumeTemplateBinding) {
   try {
     useResumeStore.getState().setTemplateBinding(binding)
 
-    return (
-      currentSession() === session &&
-      sameTemplateBinding(useResumeStore.getState().templateBinding, binding)
+    return sameTemplateBinding(
+      useResumeStore.getState().templateBinding,
+      binding,
     )
   } catch {
     return false
   }
 }
 
-const closed = {
+export const useTemplateSwitchStore = create<Picker>((set, get) => ({
   open: false,
-  selectedBinding: null,
-  openedWith: null,
-  conflictBinding: null,
+  undoRecord: null,
+  openDialog(origin = 'toolbar') {
+    if (
+      !useResumeStore.getState().isInitialized ||
+      useResumeReviewStore.getState().active
+    )
+      return false
+
+    set({ open: origin })
+
+    return true
+  },
+  closeDialog: () => set({ open: false }),
+  applyTemplate(applied) {
+    const { templateBinding: previous, documentSessionId: session } =
+      useResumeStore.getState()
+
+    if (
+      !get().open ||
+      !previous ||
+      sameTemplateBinding(previous, applied) ||
+      !write(applied)
+    )
+      return false
+
+    set({ open: false, undoRecord: { previous, applied, session } })
+
+    return true
+  },
+  undoTemplate(record = get().undoRecord) {
+    const { documentSessionId, templateBinding } = useResumeStore.getState()
+
+    if (
+      !record ||
+      record !== get().undoRecord ||
+      record.session !== documentSessionId ||
+      useResumeReviewStore.getState().active ||
+      !sameTemplateBinding(record.applied, templateBinding) ||
+      !write(record.previous)
+    )
+      return false
+
+    set({ undoRecord: null })
+
+    return true
+  },
+}))
+
+export function useTemplateUndo() {
+  const undo = useTemplateSwitchStore((s) => s.undoRecord)
+  const binding = useResumeStore((s) => s.templateBinding)
+
+  return undo && sameTemplateBinding(binding, undo.applied) ? undo : null
 }
-
-export const useTemplateSwitchStore = create<TemplateSwitchState>(
-  (set, get) => ({
-    ...closed,
-    sessionKey: null,
-    origin: 'toolbar',
-    undoRecord: null,
-    synchronizeSession() {
-      const sessionKey = currentSession()
-      const { open, openedWith, undoRecord, conflictBinding } = get()
-
-      if (sessionKey !== get().sessionKey) {
-        set({ ...closed, sessionKey, undoRecord: null })
-
-        return
-      }
-
-      const binding = useResumeStore.getState().templateBinding
-
-      if (undoRecord && !sameTemplateBinding(undoRecord.applied, binding))
-        set({ undoRecord: null })
-      if (!open) return
-
-      const conflict =
-        binding && !sameTemplateBinding(openedWith, binding) ? binding : null
-
-      if (!sameTemplateBinding(conflict, conflictBinding))
-        set({ conflictBinding: conflict })
-    },
-    openDialog(origin = 'toolbar') {
-      get().synchronizeSession()
-
-      const binding = useResumeStore.getState().templateBinding
-
-      if (!get().sessionKey || !binding) return false
-
-      set({
-        open: true,
-        origin,
-        openedWith: binding,
-        selectedBinding: binding,
-        conflictBinding: null,
-      })
-
-      return true
-    },
-    closeDialog: () => set(closed),
-    selectTemplate(binding) {
-      if (get().open)
-        set({ selectedBinding: resolveResumeTemplateBinding(binding) })
-    },
-    applyTemplate(binding) {
-      get().synchronizeSession()
-
-      const { sessionKey, selectedBinding, open } = get()
-      const live = useResumeStore.getState()
-
-      if (
-        !open ||
-        !sessionKey ||
-        !sameTemplateBinding(selectedBinding, binding) ||
-        sameTemplateBinding(live.templateBinding, binding)
-      )
-        return false
-
-      const previous = resolveResumeTemplateBinding(live.templateBinding)
-      const applied = resolveResumeTemplateBinding(binding)
-
-      if (!applyBinding(applied, sessionKey)) return false
-
-      set({ ...closed, undoRecord: { previous, applied } })
-
-      return true
-    },
-    undoTemplate(record = get().undoRecord) {
-      get().synchronizeSession()
-
-      const { sessionKey, undoRecord } = get()
-
-      if (
-        !record ||
-        record !== undoRecord ||
-        !sessionKey ||
-        !applyBinding(record.previous, sessionKey)
-      )
-        return false
-
-      set({ undoRecord: null })
-
-      return true
-    },
-  }),
-)

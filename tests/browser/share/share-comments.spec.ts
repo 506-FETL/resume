@@ -1,6 +1,7 @@
 import { expect, test } from '../../support/playwright/test'
 import { randomUUID } from 'node:crypto'
-import { openAssistant } from '../fixtures/assistant/actions'
+import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
+import { setupNetwork } from '../../support/playwright/network'
 import { definition } from '../../support/playwright/template'
 import { buildCommentAnchorDocument } from '../../../supabase/functions/shared/resume-comment-core'
 
@@ -9,11 +10,16 @@ for (const width of [1440, 390]) {
     '访客隐藏联系方式仍可划词评论，权限变化时清除旧引用 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 820 })
-      await openAssistant(page, baseURL)
+      await setupNetwork(page, baseURL)
 
-      const snapshot = await page.evaluate(() =>
-        window.assistant.snapshot('负责设计团队的工作流程'),
-      )
+      const snapshot = buildResumeSnapshot({
+        templateBinding: {
+          source: 'official',
+          templateId: 'default',
+          templateVersion: 3,
+        },
+        self_evaluation: { content: '负责设计团队的工作流程' },
+      })
 
       snapshot.basics.name = '林晓'
       snapshot.basics.phone = 'XXXXXXX'
@@ -78,7 +84,7 @@ for (const width of [1440, 390]) {
             route.fulfill({
               json: {
                 ok: true,
-                protocolVersion: 1,
+
                 eventSeq: writes.length,
                 meta: {
                   authMode: 'anonymous',
@@ -95,22 +101,19 @@ for (const width of [1440, 390]) {
             return send({
               scope: {
                 id: scopeId,
-                version_id: 12,
-                document_revision: 1,
-                document_hash: documentHash,
-                projection_reference_date: reference,
-                anchor_document: {
-                  nodes: document.nodes.filter(
-                    (n) => !['phone', 'email'].includes(n.fieldKey),
-                  ),
-                },
+                versionId: 12,
+                documentRevision: 1,
+                documentHash: documentHash,
+                projectionReferenceDate: reference,
+                nodeOrder: document.nodes
+                  .filter((n) => !['phone', 'email'].includes(n.fieldKey))
+                  .map((node) => node.nodeKey),
               },
-              version: { id: 12, version_no: 1, status: 'frozen' },
+              version: { versionId: 12, versionNo: 1, status: 'frozen' },
               threads: [],
-              profiles: [],
+
               threadReadStates: [],
-              counts: {},
-              accessibleScopes: [],
+
               lastReadEventSeq: 0,
               scopeRealtime: {
                 topic: 'test',
@@ -125,44 +128,33 @@ for (const width of [1440, 390]) {
 
             const comment = {
               id: commentId,
-              thread_id: threadId,
-              author_kind: 'anonymous',
-              author_anonymous_id: anonymousId,
+              threadId: threadId,
+              author: {
+                kind: 'anonymous',
+                anonymousId,
+                displayName: '匿名用户',
+                avatarSeed: anonymousId,
+              },
               body: input.body,
-              created_at: now,
+              createdAt: now,
             }
 
             return send({
               thread: {
                 id: threadId,
-                scope_id: scopeId,
+                scopeId: scopeId,
                 revision: 1,
                 anchor: input.anchor,
-                anchor_status: 'anchored',
-                last_activity_at: now,
-                created_at: now,
+                anchorStatus: 'anchored',
+                lastActivityAt: now,
+                createdAt: now,
                 comments: [comment],
               },
-              comment,
-              threadId,
-              commentId,
-              event: {
-                event_seq: 1,
-                type: 'thread_created',
-                thread_id: threadId,
-                created_at: now,
-                is_own: true,
-              },
-              profiles: [],
-              counts: { unresolved: 1 },
             })
           }
 
           return send({
             threads: [],
-            events: [],
-            hasMore: false,
-            throughEventSeq: writes.length,
           })
         },
       )
@@ -222,7 +214,13 @@ for (const width of [1440, 390]) {
       const before = bootstrapCount
 
       privacy = 'true:false'
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+
+      await page.evaluate(() =>
+        window.document.dispatchEvent(
+          new Event('visibilitychange', { bubbles: true }),
+        ),
+      )
+
       await expect.poll(() => bootstrapCount).toBeGreaterThan(before)
       await expect(page.getByText(message, { exact: true })).toHaveCount(0)
     },

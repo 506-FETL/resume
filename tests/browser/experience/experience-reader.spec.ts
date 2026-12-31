@@ -1,10 +1,5 @@
 import { expect, test, type Page } from '../../support/playwright/test'
-import {
-  openArchive,
-  sourceId,
-  sourceRevision,
-  versionId,
-} from './experience-fixtures'
+import { openArchive, sourceId, versionId } from './experience-fixtures'
 
 const number = (page: Page) => page.getByRole('textbox', { name: '当前页' })
 const viewport = (page: Page) => page.getByRole('region', { name: '原件预览' })
@@ -270,7 +265,7 @@ test('短屏键盘上传、超限拒绝与确认保存', async ({ page, baseURL 
   ])
 
   expect(writes[0]).not.toHaveProperty('sourceId')
-  expect(writes[0]).not.toHaveProperty('expectedRevision')
+  expect(writes[0]).not.toHaveProperty('expectedVersionId')
   await expect(page.getByRole('button', { name: '打开记录.txt' })).toBeVisible()
   await trigger.click()
   await expect(choose).toBeVisible()
@@ -319,7 +314,7 @@ test('下载原件、上传新版本与再次打开', async ({ page, baseURL }) 
     expect.objectContaining({
       action: 'replace-archive',
       sourceId,
-      expectedRevision: sourceRevision,
+      expectedVersionId: versionId,
       operationId: expect.any(String),
       name,
       extracted: expect.objectContaining({ sourceName: '修订稿.txt' }),

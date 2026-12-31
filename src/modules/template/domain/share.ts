@@ -1,7 +1,7 @@
 import type { TemplateDefinition } from './definition-schema'
 import { z } from 'zod'
 import {
-  parseTemplateDefinition,
+  readPublishedDefinition,
   TemplateResolutionError,
 } from './definition-schema'
 
@@ -27,11 +27,12 @@ export function parseSharedTemplateDefinition(
   if (!parsed.success)
     throw new TemplateResolutionError('INVALID_DEFINITION', '分享模板快照无效')
 
-  const definition = parseTemplateDefinition(parsed.data.definition)
+  const definition = readPublishedDefinition(
+    parsed.data.definition,
+    parsed.data,
+  )
 
   if (
-    parsed.data.templateId !== definition.templateId ||
-    parsed.data.templateVersion !== definition.version ||
     JSON.stringify(parsed.data.assets) !== JSON.stringify(definition.assets)
   ) {
     throw new TemplateResolutionError(

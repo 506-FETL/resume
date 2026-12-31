@@ -1,7 +1,5 @@
 import { Spinner } from '@/components/ui/spinner'
-import type { AccessibleCommentScopeSummary } from '@/modules/review/contracts/threads.ts'
 import { FileClock, FilePenLine } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -11,7 +9,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useResumeCommentStore } from '../../context'
 
 export type CommentSourceOption =
   | {
@@ -28,18 +25,6 @@ export type CommentSourceOption =
       versionNo: number
       projectionReferenceDate: string
     }
-
-function findScope(
-  option: CommentSourceOption,
-  scopes: AccessibleCommentScopeSummary[],
-) {
-  if (option.kind === 'working')
-    return scopes.find(
-      (scope) => !option.versionId || scope.versionId === option.versionId,
-    )
-
-  return scopes.find((scope) => scope.versionId === option.historyVersionId)
-}
 
 function SourceLabel({ option }: { option: CommentSourceOption }) {
   const Icon = option.kind === 'working' ? FilePenLine : FileClock
@@ -63,7 +48,6 @@ export function CommentSourceSelector({
   loading: boolean
   onChange: (value: CommentSourceOption['key']) => void
 }) {
-  const scopes = useResumeCommentStore((state) => state.accessibleScopes)
   const selected = options.find((option) => option.key === value) ?? options[0]
   const histories = options.filter((option) => option.kind === 'history')
 
@@ -103,17 +87,7 @@ export function CommentSourceSelector({
               <SelectLabel>历史版本</SelectLabel>
               {histories.map((option) => (
                 <SelectItem key={option.key} value={option.key}>
-                  <span className='flex min-w-0 items-center gap-2'>
-                    <SourceLabel option={option} />
-                    {(() => {
-                      const scope = findScope(option, scopes)
-
-                      return scope &&
-                        scope.nextEventSeq > scope.lastReadEventSeq ? (
-                        <Badge variant='destructive'>新</Badge>
-                      ) : null
-                    })()}
-                  </span>
+                  <SourceLabel option={option} />
                 </SelectItem>
               ))}
             </SelectGroup>

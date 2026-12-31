@@ -61,7 +61,6 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     if (analysisState.status !== 'idle' && analysisState.status !== 'complete')
       return
 
-    const isCurrent = reportActions.isReportAccountCurrent()
     const owner = useUserStore.getState().currentUser?.id
 
     if (!owner) {
@@ -86,13 +85,11 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     try {
       const { analyzeResume } = await import('./analyze-resume')
 
-      if (!isCurrent()) return
-
       const report = await analyzeResume({
         id: selectedResumeId,
         owner,
         offline,
-        isCurrent,
+
         selectUploaded: (label) => {
           setAnalysisState({ resumeId: label.resume_id })
 
@@ -101,8 +98,6 @@ const useAtsStore = create<AtsStore>()((set, get) => {
         },
         progress: (status) => setAnalysisState({ status }),
       })
-
-      if (!report || !isCurrent()) return
 
       reportActions.acceptReport(report)
 
@@ -114,8 +109,6 @@ const useAtsStore = create<AtsStore>()((set, get) => {
         toast.success('检测报告已保存')
       }
     } catch (error) {
-      if (!isCurrent()) return
-
       const step = get().analysisState.status
       const reason = getErrorMessage(error)
 
@@ -172,12 +165,6 @@ const useAtsStore = create<AtsStore>()((set, get) => {
     setAdvancedToolActiveTool: (tool) => set({ advancedToolActiveTool: tool }),
     setAdvancedToolOpen: (open) => set({ advancedToolOpen: open }),
   }
-})
-
-useUserStore.subscribe((state, previous) => {
-  if (state.currentUser?.id === previous.currentUser?.id) return
-
-  useAtsStore.setState(useAtsStore.getInitialState())
 })
 
 subscribeResumeReadChanges((resumeId, receipt) => {

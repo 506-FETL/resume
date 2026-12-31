@@ -27,7 +27,18 @@ function enableDiagnostics() {
   return window.gresumeDiagnostics!
 }
 
-test('默认关闭，无法读取会话存储时也不影响请求和保存', async () => {
+test('启用诊断后 Supabase 请求仍使用 SDK 自带的传输', async () => {
+  enableDiagnostics()
+
+  const createClient = vi.fn()
+
+  vi.doMock('@supabase/supabase-js', () => ({ createClient }))
+  await import('@/lib/transport/supabase/client')
+  expect(createClient.mock.calls[0][2].global).not.toHaveProperty('fetch')
+  vi.doUnmock('@supabase/supabase-js')
+})
+
+test('默认关闭，无法读取会话存储时也不影响保存', async () => {
   diagnostics.startDiagnostics()
   expect(window).not.toHaveProperty('gresumeDiagnostics')
 
@@ -37,11 +48,8 @@ test('默认关闭，无法读取会话存储时也不影响请求和保存', as
 
   diagnostics.startDiagnostics()
 
-  const response = new Response()
   const now = vi.spyOn(performance, 'now')
 
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
-  expect(await diagnostics.measureRequest('/test')).toBe(response)
   expect(await diagnostics.measureSave(async () => '已保存')).toBe('已保存')
   expect(now).not.toHaveBeenCalled()
   expect(window).not.toHaveProperty('gresumeDiagnostics')
@@ -100,32 +108,18 @@ test('只保留最近一百条样本，修改读出的快照不影响后续读�
   expect(read()[0].ms).toBe(5)
 })
 
-test('请求和保存保留原始结果与异常，样本只包含类型、状态和耗时', async () => {
+test('保存保留原始结果与异常，样本只包含类型、状态和耗时', async () => {
   const read = enableDiagnostics()
-  const { measureRequest, measureSave } = diagnostics
-  const success = new Response('文件名')
-  const forbidden = new Response(null, { status: 403 })
+  const { measureSave } = diagnostics
   const aborted = new DOMException('私人内容', 'AbortError')
-  const url = 'https://demo.invalid/?key=密钥'
-
-  vi.spyOn(globalThis, 'fetch')
-    .mockResolvedValueOnce(success)
-    .mockResolvedValueOnce(forbidden)
-    .mockRejectedValueOnce(aborted)
 
   vi.spyOn(performance, 'now').mockReturnValueOnce(10).mockReturnValue(25)
 
-  expect(await measureRequest(url)).toBe(success)
-  expect(await measureRequest(url)).toBe(forbidden)
-  await expect(measureRequest(url)).rejects.toBe(aborted)
   expect(await measureSave(async () => '姓名')).toBe('姓名')
   await expect(measureSave(() => Promise.reject(aborted))).rejects.toBe(aborted)
 
   expect(read()).toEqual([
-    { op: 'request', result: 'ok', ms: 15 },
-    { op: 'request', result: 'failed', ms: 0 },
-    { op: 'request', result: 'cancelled', ms: 0 },
-    { op: 'save', result: 'ok', ms: 0 },
+    { op: 'save', result: 'ok', ms: 15 },
     { op: 'save', result: 'failed', ms: 0 },
   ])
 })

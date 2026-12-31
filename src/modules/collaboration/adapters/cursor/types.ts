@@ -1,30 +1,16 @@
-export interface CursorPosition {
-  x: number
-  y: number
-}
+import type { CollaborationRoom, CursorEventPayload } from '../../contracts/ui'
 
-export interface CursorViewport {
-  width: number
-  height: number
-}
-
-export interface CursorUserInfo {
-  id: number
-  name: string
-}
-
-export interface CursorEventPayload {
-  position: CursorPosition
-  viewport?: CursorViewport
-  user: CursorUserInfo
-  color: string
-  timestamp: number
-}
+export type {
+  CursorPosition,
+  CursorViewport,
+  CursorUserInfo,
+  CursorEventPayload,
+} from '../../contracts/ui'
 
 export type RealtimeCursorMap = Record<string, CursorEventPayload>
 
 export interface UseRealtimeCursorsOptions {
-  roomName: string
+  room: CollaborationRoom
   username: string
   color: string
   throttleMs: number

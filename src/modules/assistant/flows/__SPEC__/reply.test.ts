@@ -8,6 +8,7 @@ import type {
 import { runAssistantReply } from '../reply'
 
 const api = vi.hoisted(() => ({
+  parse: vi.fn(),
   runAgent: vi.fn<(options: AgentRunOptions) => Promise<AiMessagePart[]>>(),
   insertMessage:
     vi.fn<
@@ -16,6 +17,10 @@ const api = vi.hoisted(() => ({
         row: Pick<AiMessage, 'id' | 'parts' | 'role'>,
       ) => Promise<{ message: AiMessage }>
     >(),
+}))
+
+vi.mock('../citations', () => ({
+  assistantCitations: () => ({ parse: api.parse }),
 }))
 
 vi.mock('@/modules/assistant/application/conversations-service', () => api)
@@ -29,7 +34,6 @@ vi.mock('@/modules/assistant/flows/conversation', () => ({
   prepareConversationContext: async () => ({
     messages: [{ id: 'question', role: 'user', parts: [] }],
     sources: [],
-    compactionFailed: false,
   }),
 }))
 
@@ -58,7 +62,6 @@ function start() {
     onSaving: vi.fn(),
     onParts: vi.fn(),
     onLinked: vi.fn(),
-    currentOwner: vi.fn(() => true),
   }
 
   const task = runAssistantReply(
@@ -90,7 +93,6 @@ beforeEach(() => {
       estimated: true,
       inputTokens: 10,
       model: 'model',
-      sourceFingerprint: '[]',
     })
 
     return message.parts
@@ -143,4 +145,20 @@ it('回复保存失败仍展示结果，不自动重跑工具', async () => {
 
   expect(api.runAgent).toHaveBeenCalledOnce()
   expect(api.insertMessage).toHaveBeenCalledOnce()
+})
+
+it('流式逐字更新保留原文，只在持久化之前解析一次引用', async () => {
+  const parts: AiMessagePart[] = [
+    { type: 'text', text: 'https://example.org/1' },
+  ]
+
+  api.runAgent.mockImplementationOnce(async ({ callbacks }) => {
+    callbacks?.onParts?.(parts)
+    callbacks?.onParts?.(parts)
+
+    return parts
+  })
+
+  await start().task
+  expect(api.parse).toHaveBeenCalledTimes(1)
 })

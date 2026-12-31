@@ -1,4 +1,4 @@
-import { ResumeCommentContext } from './comment-context'
+import { ResumeCommentContext } from './comment-actions-provider'
 import type { ReactNode } from 'react'
 import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'

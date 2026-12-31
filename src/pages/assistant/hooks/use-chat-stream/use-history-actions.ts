@@ -1,3 +1,4 @@
+import { getThread } from '@/modules/assistant/application/conversation-history'
 import { executeSend } from './send/execute-send'
 import type {
   AiMessage,
@@ -33,7 +34,7 @@ export function useHistoryActions(drainQueue: () => Promise<void>) {
 
       if (
         state.abortController ||
-        state.loadingMessages ||
+        state.pendingConversationId !== null ||
         !ownerId ||
         !state.activeConversationId
       )
@@ -74,7 +75,8 @@ export function useHistoryActions(drainQueue: () => Promise<void>) {
         sources: freezeSourceScope(sources, references),
       }
 
-      const expectedLast = editLast ?? state.messages.at(-1)?.id
+      const expectedLast =
+        editLast ?? getThread(state.activeConversationId).messages.at(-1)?.id
 
       if (expectedLast)
         executeSend(submission, { boundary, expectedLast }).finally(drainQueue)
@@ -84,7 +86,9 @@ export function useHistoryActions(drainQueue: () => Promise<void>) {
 
   const regenerateFrom = useCallback(
     (messageId?: string) => {
-      const { messages } = useAssistantStore.getState()
+      const { messages } = getThread(
+        useAssistantStore.getState().activeConversationId,
+      )
 
       const end = messageId
         ? messages.findIndex((message) => message.id === messageId)
@@ -115,9 +119,9 @@ export function useHistoryActions(drainQueue: () => Promise<void>) {
       selected: AiUserReference[],
       editLast: string,
     ) => {
-      const question = useAssistantStore
-        .getState()
-        .messages.find((row) => row.id === id && row.role === 'user')
+      const question = getThread(
+        useAssistantStore.getState().activeConversationId,
+      ).messages.find((row) => row.id === id && row.role === 'user')
 
       if (!question || (!text.trim() && !selected.length)) return
 

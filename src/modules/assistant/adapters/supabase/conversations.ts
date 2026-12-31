@@ -9,7 +9,7 @@ import type {
 import { invalidateConversationSummary } from '../../application/conversation-history'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 function mapConversationSearchResult(row: {
   conversation_id: string
@@ -92,53 +92,36 @@ export async function getConversation(ownerId: string, id: string) {
 
 export async function createConversation(
   title = '新对话',
-  options: { id?: string; ownerId?: string; signal?: AbortSignal } = {},
+  options: { id: string; signal: AbortSignal },
 ): Promise<AiConversation> {
-  const user = await readSessionOwner()
+  const { id, signal } = options
 
-  options.signal?.throwIfAborted()
+  signal.throwIfAborted()
 
-  if (!user) throw new Error('用户未登录')
-  if (options.ownerId && user.id !== options.ownerId)
-    throw new Error('账户已切换，请重新创建对话。')
+  const { userId } = accountIdentity.getState()
 
-  const id = options.id ?? crypto.randomUUID()
+  if (!userId) throw new Error('用户未登录')
 
-  let request = supabase
+  const request = supabase
     .from('ai_conversations')
-    .insert({ id, user_id: user.id, title })
-    .select()
-
-  if (options.signal) request = request.abortSignal(options.signal)
+    .insert({ id, user_id: userId, title })
+    .select(SUMMARY_FIELDS)
+    .abortSignal(signal)
 
   const { data, error } =
     await request.single<Parameters<typeof mapConversation>[0]>()
 
-  options.signal?.throwIfAborted()
+  signal.throwIfAborted()
 
   if (error?.code === '23505') {
-    let lookup = supabase
-      .from('ai_conversations')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', user.id)
+    const existing = await getConversation(userId, id)
 
-    if (options.signal) lookup = lookup.abortSignal(options.signal)
-
-    const existing = await lookup.single()
-
-    options.signal?.throwIfAborted()
-
-    if (existing.error) throw existing.error
-
-    invalidateConversationSummary(user.id, id)
-
-    return mapConversation(existing.data)
+    if (existing) return existing
   }
 
   if (error) throw error
 
-  invalidateConversationSummary(user.id, id)
+  invalidateConversationSummary(userId, id)
 
   return mapConversation(data)
 }
@@ -151,16 +134,16 @@ export async function updateConversation(
   id: string,
   edit: ConversationEdit,
 ): Promise<AiConversation> {
-  const user = await readSessionOwner()
+  const { userId } = accountIdentity.getState()
 
-  if (!user) throw new Error('用户未登录')
+  if (!userId) throw new Error('用户未登录')
 
   const { data, error } =
     edit.kind === 'rename'
       ? await supabase
           .from('ai_conversations')
           .update({ title: edit.title })
-          .eq('user_id', user.id)
+          .eq('user_id', userId)
           .eq('id', id)
           .eq('title', edit.expected)
           .select(SUMMARY_FIELDS)
@@ -173,7 +156,7 @@ export async function updateConversation(
           })
           .maybeSingle<Parameters<typeof mapConversation>[0]>()
 
-  invalidateConversationSummary(user.id, id)
+  invalidateConversationSummary(userId, id)
 
   if (error) throw error
   if (!data?.id) throw new Error('会话已变化，请刷新后重新确认。')

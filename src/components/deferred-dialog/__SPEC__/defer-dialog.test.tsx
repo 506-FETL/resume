@@ -66,7 +66,7 @@ it('预载未完成时取消不会被迟到结果重新打开，再次打开可�
   expect(load).toHaveBeenCalledOnce()
 })
 
-it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，其他入口操作取消等待', () => {
+it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，无关操作不触发取消', () => {
   vi.useFakeTimers()
 
   render(
@@ -96,6 +96,14 @@ it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，其他入�
   cancel.focus()
   fireEvent.keyDown(cancel, { key: 'Escape' })
   expect(opener).toHaveFocus()
-  fireEvent.keyDown(screen.getByText('外部'), { key: 'Enter' })
+  fireEvent.keyDown(opener, { key: 'Escape' })
+
+  const outside = screen.getByText('外部')
+
+  outside.focus()
+  fireEvent.pointerDown(outside)
+  fireEvent.keyDown(outside, { key: 'Enter' })
+  fireEvent.keyDown(outside, { key: 'Escape' })
+  expect(outside).toHaveFocus()
   expect(close).toHaveBeenCalledTimes(3)
 })

@@ -31,7 +31,6 @@ export interface DraftPort {
 }
 
 export interface PreparationPort {
-  flush(id: string, owner: string | null): Promise<void>
   load(id: string, owner: string | null): Promise<PreparationRecord>
   update(
     id: string,

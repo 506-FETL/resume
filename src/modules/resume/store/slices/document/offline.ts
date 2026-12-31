@@ -56,7 +56,6 @@ export async function loadOfflineDocument(
     cloudAppearanceStatus: 'not_applicable',
     docHasPersistedAppearance: hasPersistedAppearance,
     appearanceDirty: false,
-    entryIdMigrationReady: false,
     documentChangeRevision: 0,
     documentWriteFailed: false,
   })

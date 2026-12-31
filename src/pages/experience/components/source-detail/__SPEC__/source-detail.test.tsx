@@ -261,7 +261,7 @@ it('复制全文重用已读文字，剪贴板失败可重试，切换资料时�
 
   copy()
   expect(screen.getByTitle('复制全文')).toBeDisabled()
-  page.getState().select('other')
+  rerender(<CopySourceButton sourceId='other' versionId='v1' />)
   expect(api.text.mock.calls[1][0].signal.aborted).toBe(true)
   await act(async () => finish({ text: '迟到内容' }))
   expect(writeText).toHaveBeenCalledTimes(2)
@@ -360,8 +360,8 @@ it('确认删除后清除当前版本和地址定位，失败时保留详情供�
   expect(api.remove).toHaveBeenCalledTimes(2)
 
   expect(api.remove.mock.calls).toEqual([
-    ['source', '2026-01-02'],
-    ['source', '2026-01-02'],
+    ['source', 'v1'],
+    ['source', 'v1'],
   ])
 
   expect(api.toast.success).toHaveBeenCalledWith('资料已删除')

@@ -45,7 +45,6 @@ test('搜索、公司和关注筛选只改变当前范围，回复率仍按所�
     }),
     job('unverified', {
       status: 'interview',
-      unresolved_submissions: true,
       position: '设计师',
     }),
   ]
@@ -54,7 +53,6 @@ test('搜索、公司和关注筛选只改变当前范围，回复率仍按所�
     historicalApplied: 3,
     responded: 2,
     responseRate: 67,
-    unresolvedSubmissions: 1,
   }
 
   expect(
@@ -88,7 +86,6 @@ test('搜索、公司和关注筛选只改变当前范围，回复率仍按所�
 test('看板筛选保留阶段总数，待办按阶段单独计数且不包含归档岗位', () => {
   const history = {
     historicalApplied: 0,
-    unresolvedSubmissions: 0,
     responded: 0,
     archivedTotal: 1,
   }

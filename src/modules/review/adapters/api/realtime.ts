@@ -11,21 +11,17 @@ import supabase from '@/lib/transport/supabase/client'
 function readInvalidation(value: unknown): CommentRealtimeInvalidation | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
 
-  const payload = value as Record<string, unknown>
-
-  if (payload.schemaVersion !== undefined && payload.schemaVersion !== 1)
-    return null
-
-  const eventSeq = Number(payload.eventSeq)
+  const { eventSeq, type } = value as Record<string, unknown>
 
   if (
-    !Number.isInteger(eventSeq) ||
+    typeof eventSeq !== 'number' ||
+    !Number.isSafeInteger(eventSeq) ||
     eventSeq < 0 ||
-    typeof payload.type !== 'string'
+    typeof type !== 'string'
   )
     return null
 
-  return { schemaVersion: 1, eventSeq, type: payload.type }
+  return { eventSeq, type }
 }
 
 export class ResumeCommentRealtimeSubscription implements CommentUpdates {
@@ -48,13 +44,7 @@ export class ResumeCommentRealtimeSubscription implements CommentUpdates {
 
         const invalidation = readInvalidation(message.payload)
 
-        if (!invalidation) {
-          callbacks.onProtocolMismatch()
-
-          return
-        }
-
-        callbacks.onInvalidation(invalidation)
+        if (invalidation) callbacks.onInvalidation(invalidation)
       })
       .subscribe((status) => {
         if (channel !== this.channel) return

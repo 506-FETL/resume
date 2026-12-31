@@ -3,11 +3,10 @@ import { useStore } from 'zustand'
 import type { ResumeCommentStoreState } from '@/modules/review/ui/store/types.ts'
 import type { ResumeCommentContextValue } from './types'
 
-export const ResumeCommentContext =
-  createContext<ResumeCommentContextValue | null>(null)
+export const Context = createContext<ResumeCommentContextValue | null>(null)
 
 export function useResumeCommentContext() {
-  const context = use(ResumeCommentContext)
+  const context = use(Context)
 
   if (!context)
     throw new Error(

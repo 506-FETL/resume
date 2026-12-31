@@ -74,20 +74,15 @@ export async function handleImportRequest(
 
   if (request.method !== 'POST') return fail('invalid_request')
 
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-
-  const timeout = setTimeout(
-    abort,
-    dependencies.timeoutMs ?? IMPORT_REQUEST_TIMEOUT_MS,
-  )
-
-  request.signal.addEventListener('abort', abort, { once: true })
+  const signal = AbortSignal.any([
+    request.signal,
+    AbortSignal.timeout(dependencies.timeoutMs ?? IMPORT_REQUEST_TIMEOUT_MS),
+  ])
 
   try {
-    if (request.signal.aborted) controller.abort()
+    signal.throwIfAborted()
 
-    const userId = await dependencies.authenticate(request, controller.signal)
+    const userId = await dependencies.authenticate(request, signal)
 
     if (!userId) return fail('unauthorized')
     if (!dependencies.apiKey) return fail('unavailable')
@@ -96,7 +91,7 @@ export async function handleImportRequest(
 
     if (declaredSize > 256_000) return fail('too_large')
 
-    const body = await readBoundedJson(request.body, 256_000, controller.signal)
+    const body = await readBoundedJson(request.body, 256_000, signal)
 
     if (
       !body ||
@@ -122,7 +117,7 @@ export async function handleImportRequest(
     const reservation = await dependencies.reserve({
       userId,
       contentHash,
-      signal: controller.signal,
+      signal,
     })
 
     if (reservation.state === 'cached') {
@@ -141,13 +136,13 @@ export async function handleImportRequest(
       lines,
       apiKey: dependencies.apiKey,
       profile: dependencies.profile,
-      signal: controller.signal,
+      signal,
       fetcher: dependencies.fetcher,
       timeoutMs: dependencies.upstreamTimeoutMs,
     })
 
     await dependencies
-      .cache({ userId, contentHash, mapping, signal: controller.signal })
+      .cache({ userId, contentHash, mapping, signal })
       .catch(() => console.warn('简历识别结果未缓存'))
 
     return respond(
@@ -156,8 +151,5 @@ export async function handleImportRequest(
     )
   } catch (error) {
     return fail(error instanceof ImportError ? error.code : 'unavailable')
-  } finally {
-    clearTimeout(timeout)
-    request.signal.removeEventListener('abort', abort)
   }
 }

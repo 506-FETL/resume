@@ -1,12 +1,8 @@
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import type { ResumeCommentAnchor } from '../../shared/resume-comment-core.ts'
-import {
-  buildCommentAnchorDocument,
-  relocateResumeCommentAnchor,
-} from '../../shared/resume-comment-core.ts'
+import type { AdminClient } from '../types.ts'
+import { buildCommentAnchorDocument } from '../../shared/resume-comment-core.ts'
+import type { VersionCommentScope } from '../../shared/review/version-scope.ts'
+import { syncProjection } from '../../shared/review/sync-projection.ts'
 import { redactHiddenResumeSections } from '../../shared/resume-share-redaction.ts'
-
-type AdminClient = SupabaseClient
 
 export interface SharedVersionRow {
   id: number
@@ -17,20 +13,13 @@ export interface SharedVersionRow {
   projection_reference_date: string
 }
 
-export interface ShareCommentScope {
-  id: string
-  projectionReferenceDate: string
-  documentHash: string
-  documentRevision: number
-}
-
 // 只选取简历公开字段，禁止把 owner、协作状态等数据库元数据带入响应。
 const SNAPSHOT_FIELDS =
   'type,basics,job_intent,application_info,edu_background,work_experience,internship_experience,campus_experience,project_experience,skill_specialty,honors_certificates,self_evaluation,hobbies,order,visibility,spacing,font,theme,template_binding'
 
 const templateCache = new Map<string, Promise<Record<string, unknown>>>()
 
-function loadTemplateManifest(admin: AdminClient, binding: unknown) {
+export function loadTemplateManifest(admin: AdminClient, binding: unknown) {
   const ref = binding as {
     templateId?: unknown
     templateVersion?: unknown
@@ -101,14 +90,12 @@ export async function loadLiveShareSource({
   commentScope,
   resumeId,
   ownerUserId,
-  onSync,
 }: {
   admin: AdminClient
   version: SharedVersionRow
-  commentScope: ShareCommentScope | null
+  commentScope: VersionCommentScope | null
   resumeId: string
   ownerUserId: string
-  onSync: (scopeId: string, versionId: number, eventSeq: number) => void
 }) {
   const { data: config, error } = await admin
     .from('resume_config')
@@ -130,13 +117,16 @@ export async function loadLiveShareSource({
   const manifest = await loadTemplateManifest(admin, snapshot.template_binding)
 
   if (commentScope) {
-    const { document, documentHash } = buildCommentAnchorDocument(
+    if (commentScope.document_revision !== version.document_revision)
+      return null
+
+    const projection = buildCommentAnchorDocument(
       snapshot,
-      commentScope.projectionReferenceDate,
+      commentScope.projection_reference_date,
     )
 
-    if (commentScope.documentRevision !== version.document_revision) return null
-    if (commentScope.documentHash !== documentHash) {
+    // 助手改稿或关闭编辑页后，保存正文可能没有触发编辑器的评论同步。
+    if (commentScope.document_hash !== projection.documentHash) {
       const { data: threads, error: threadsError } = await admin
         .from('resume_comment_threads')
         .select('id,anchor')
@@ -147,41 +137,14 @@ export async function loadLiveShareSource({
 
       if (threadsError) throw threadsError
 
-      const nodes = new Map(document.nodes.map((node) => [node.nodeKey, node]))
-
-      const relocations = (threads ?? []).flatMap((thread) => {
-        const anchor = thread.anchor as ResumeCommentAnchor
-
-        const result = relocateResumeCommentAnchor(
-          anchor,
-          nodes.get(anchor.nodeKey),
-          documentHash,
-        )
-
-        return result.status === 'detached' ||
-          result.moved ||
-          result.contextChanged
-          ? [{ threadId: thread.id, ...result }]
-          : []
-      })
-
-      const { data: synced, error: syncError } = await admin.rpc(
-        'sync_live_resume_share_document',
+      const { data: synced, error: syncError } = await syncProjection(
+        admin,
+        commentScope,
         {
-          p_resume_id: resumeId,
-          p_config_updated_at: updatedAt,
-          p_scope_id: commentScope.id,
-          p_version_id: version.id,
-          p_owner_user_id: ownerUserId,
-          p_snapshot: snapshot,
-          p_anchor_document: document,
-          p_document_hash: documentHash,
-          p_expected_document_revision: version.document_revision,
-          p_projection_reference_date: commentScope.projectionReferenceDate,
-          p_relocations: relocations,
-          p_actor_key: `live-share:${resumeId}`,
-          p_request_id: crypto.randomUUID(),
+          snapshot: { ...snapshot, updated_at: updatedAt },
+          threads: threads ?? [],
         },
+        projection,
       )
 
       if (syncError) {
@@ -191,7 +154,6 @@ export async function loadLiveShareSource({
       }
 
       version.document_revision = Number(synced.documentRevision)
-      onSync(commentScope.id, version.id, Number(synced.eventSeq))
     }
   }
 

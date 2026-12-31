@@ -39,7 +39,6 @@ import {
   getTrackerErrorMessage,
 } from '@/modules/tracker/contracts/errors'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { invalidateCompany } from '@/modules/tracker/store/company-reads'
 import { openTrackerTarget } from '../../../store/open-target'
@@ -74,7 +73,7 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
       await updateCompanyPolicy(id, policy)
       toast.success('公司规则已更新')
     } catch (nextError) {
-      if (!isTrackerAccountScopeError(nextError)) setError(nextError)
+      setError(nextError)
     } finally {
       setSaving(false)
     }

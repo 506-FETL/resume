@@ -111,15 +111,12 @@ test('普通分享移除失联引用，保留公开联系方式、用户头像�
     threads: [visible, detached],
     profiles: [profile, resolver],
     threadReadStates: [{ threadId: 't' }, { threadId: 'old' }],
-    events: [{ ...event, type: 'anchor_detached', thread_id: 'old' }],
   })
 
   expect(result).toMatchObject({
     profiles: [profile, resolver],
-    counts: { resolved: 1, unresolved: 0, detached: 0 },
     threads: [{ anchor: { exactQuote: 'lin' }, comments: [{ body: url }] }],
     threadReadStates: [{ threadId: 't' }],
-    events: [{ type: 'thread_deleted', event_seq: 5 }],
   })
 
   expect(JSON.stringify(result)).not.toMatch(/旧原句|旧上下文|5678/)
@@ -130,10 +127,8 @@ test('普通分享移除失联引用，保留公开联系方式、用户头像�
       comment,
       event: { ...event, thread_id: 'old' },
     }),
-  ).toMatchObject({
+  ).toEqual({
     thread: null,
-    comment: null,
-    event: { type: 'thread_deleted', event_seq: 5 },
   })
 })
 
@@ -231,7 +226,6 @@ test('首读、增量和写入回执都不返回隐藏引用、附件和原文�
 
   const data = {
     scope,
-    accessibleScopes: [scope],
     version: {
       version_name: basics.phone,
       milestone_name: basics.email,
@@ -250,9 +244,6 @@ test('首读、增量和写入回执都不返回隐藏引用、附件和原文�
       hidden,
       { ...thread, id: 'old', anchor_status: 'detached' },
     ],
-    events: [event, { ...event, thread_id: 'private' }],
-    hasMore: true,
-    throughEventSeq: 7,
     attachments: [file],
   }
 
@@ -263,10 +254,6 @@ test('首读、增量和写入回执都不返回隐藏引用、附件和原文�
 
   expect(result).toMatchObject({
     threadReadStates: [{ threadId: 't' }],
-    counts: { resolved: 0, unresolved: 1, detached: 0 },
-    hasMore: true,
-    throughEventSeq: 7,
-    events: [{ type: 'thread_created' }, { type: 'thread_deleted' }],
   })
 
   for (const payload of [
@@ -275,7 +262,6 @@ test('首读、增量和写入回执都不返回隐藏引用、附件和原文�
     view.project({
       threads: [thread],
       profiles: data.profiles,
-      events: [event],
     }),
   ]) {
     const encoded = JSON.stringify(payload)
@@ -288,10 +274,7 @@ test('首读、增量和写入回执都不返回隐藏引用、附件和原文�
     )
   }
 
-  expect(view.project({ thread: hidden, comment })).toMatchObject({
-    thread: null,
-    comment: null,
-  })
+  expect(view.project({ thread: hidden, comment })).toEqual({ thread: null })
 
   expect(
     view.project({

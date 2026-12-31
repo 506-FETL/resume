@@ -128,7 +128,7 @@ it('未选择目标或未登录不会发起检测或读取简历', async () => {
   expect(api.load).not.toHaveBeenCalled()
 })
 
-it('相同版本复用读取，报告变动只刷新上下文，切换账号丢弃未完成请求和草稿', async () => {
+it('相同版本复用读取，报告更新只刷新上下文，切换简历后旧结果不覆盖新简历', async () => {
   select()
   api.load.mockResolvedValueOnce(resume)
 
@@ -174,7 +174,11 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
   await waitFor(() => expect(api.load).toHaveBeenCalledTimes(2))
 
   act(() => {
-    account('other')
+    state().selectReport({
+      resume: { ...label, resume_id: 'other' },
+      report: null,
+    })
+
     resolve(resume)
   })
 
@@ -182,8 +186,7 @@ it('相同版本复用读取，报告变动只刷新上下文，切换账号丢�
   expect(state().getAdvancedToolResumeContext()).toBeNull()
 
   expect(state()).toMatchObject({
-    selectedResumeId: null,
-    writingDrafts: {},
+    selectedResumeId: 'other',
   })
 })
 

@@ -17,7 +17,6 @@ export interface TrackerOverviewStats {
   offer: number
   pending: number
   historicalApplied: number // 有唯一投递留档的职位，含已归档
-  unresolvedSubmissions: number
   responded: number // 全部记录中曾进入测评或后续阶段的职位
   responseRate: number // responded / historicalApplied，不使用当前已投递数作分母
 }
@@ -87,7 +86,6 @@ export function describeOverview(
       pending: showArchived ? 0 : (counts?.pending ?? 0),
       historicalApplied,
       responded,
-      unresolvedSubmissions: history?.unresolvedSubmissions ?? 0,
       responseRate: historicalApplied
         ? Math.round((responded / historicalApplied) * 100)
         : 0,
@@ -143,8 +141,6 @@ export function getTrackerOverviewStats(
 
   const history = {
     historicalApplied: appliedPlus,
-    unresolvedSubmissions: jobs.filter((job) => job.unresolved_submissions)
-      .length,
     responded: responsePlus,
     archivedTotal: jobs.filter((job) => job.archived).length,
   }

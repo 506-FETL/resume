@@ -6,10 +6,7 @@ import type {
   GenerateVariantArgs,
   GenerationScope,
 } from '@/modules/optimization/contracts/variant'
-import {
-  derivedEvidence,
-  flushPendingEvidence,
-} from '@/modules/optimization/adapters/evidence-service'
+import { derivedEvidence } from '@/modules/optimization/adapters/evidence-service'
 import {
   loadPreparation,
   updatePreparation,
@@ -64,26 +61,21 @@ export function runGeneration(
   return generateVariant(args, scope, {
     drafts: draftStore,
     preparation: {
-      flush: flushPendingEvidence,
       load: loadPreparation,
       update: updatePreparation,
       derive: derivedEvidence,
     },
     model: {
       async parse(text, emit) {
-        const { content } = await readVariantModel(
-          scope.signal,
-          (abortController) =>
-            model.runJdVariantParse(text, emit, { abortController }),
+        const { content } = await readVariantModel(scope.signal, (signal) =>
+          model.runJdVariantParse(text, emit, { signal }),
         )
 
         return content
       },
       async rewrite(input, emit) {
-        const { content } = await readVariantModel(
-          scope.signal,
-          (abortController) =>
-            model.runJdVariantRewrite(input, emit, { abortController }),
+        const { content } = await readVariantModel(scope.signal, (signal) =>
+          model.runJdVariantRewrite(input, emit, { signal }),
         )
 
         return content

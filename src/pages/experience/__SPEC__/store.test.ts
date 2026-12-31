@@ -16,9 +16,9 @@ vi.mock('@/modules/experience/store', async () => {
 })
 
 const read = page.getState
-const a = { id: 'a', updatedAt: '2026-12-20T00:00:00Z', name: '笔记' }
-const b = { id: 'b', updatedAt: '2026-12-21T00:00:00Z', name: '报告' }
-const c = { id: 'c', updatedAt: '2026-12-22T00:00:00Z', name: '作品' }
+const a = { id: 'a', currentVersionId: '2026-12-20T00:00:00Z', name: '笔记' }
+const b = { id: 'b', currentVersionId: '2026-12-21T00:00:00Z', name: '报告' }
+const c = { id: 'c', currentVersionId: '2026-12-22T00:00:00Z', name: '作品' }
 const uploaded = { sourceId: 'd', versionId: 'new', name: '附件' }
 
 afterEach(() => {
@@ -74,7 +74,7 @@ test('删除成功项立即移出选择，失败项可单独重试，等待期�
   expect(success).not.toHaveBeenCalled()
   await read().deleteSources()
 
-  expect(remove).toHaveBeenLastCalledWith('b', b.updatedAt)
+  expect(remove).toHaveBeenLastCalledWith('b', b.currentVersionId)
 
   expect(read()).toMatchObject({
     selectionMode: false,

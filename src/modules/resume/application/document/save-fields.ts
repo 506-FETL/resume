@@ -11,7 +11,13 @@ import { setLeaf } from './set-leaf'
 
 interface FieldWritePorts {
   online(): Promise<
-    (id: string, plan: FieldEditPlan) => Promise<Partial<ResumeSchema>>
+    (
+      id: string,
+      plan: FieldEditPlan,
+    ) => Promise<{
+      patch: Partial<ResumeSchema>
+      progress?: Record<string, unknown>
+    }>
   >
   offline(): Promise<
     (
@@ -29,33 +35,24 @@ export function createResumeFieldWriter(ports: FieldWritePorts) {
       resume: ResumeSchema
     },
     edits: ResumeFieldEdit[],
-    current: () => boolean,
   ) {
     const plan = planFieldEdits(edits)
 
     if (target.resumeType === 'online') {
-      if (!current()) return
-
       await currentRichTextSession(target.resumeId)?.end(false)
 
       const sync = await ports.online()
 
-      if (!current()) return
+      const { patch, progress } = await sync(target.resumeId, plan)
 
-      const patch = await sync(target.resumeId, plan)
-
-      return { ...target.resume, ...patch }
+      return { resume: { ...target.resume, ...patch }, progress }
     }
 
     const update = await ports.offline()
 
-    if (!current()) return
-
     let saved: ResumeSchema | undefined
 
     await update(target.resumeId, (latest) => {
-      if (!current()) throw new Error('登录状态已改变，请重新操作')
-
       const resume = normalizeResumeFormData(latest)
       const sections = new Set<string>()
 
@@ -76,6 +73,6 @@ export function createResumeFieldWriter(ports: FieldWritePorts) {
 
     if (!saved) throw new Error('未能确认简历已保存')
 
-    return saved
+    return { resume: saved }
   }
 }

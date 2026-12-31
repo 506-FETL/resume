@@ -18,10 +18,6 @@ import {
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
-import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import { workspaceQueryClient } from '@/lib/data/query-client'
-import { definitionQuery } from '@/modules/template/store'
-import { useTemplateImageStore } from '@/modules/template/store/images'
 import { HistoryPaperContext, paperViewport } from './paper'
 
 interface HistoryResumePreviewProps {
@@ -118,26 +114,12 @@ function LivePreview({
       const { pages, state } = live
 
       if (
-        !cache?.active ||
+        !cache ||
         state?.status !== 'ready' ||
         !pages?.offsetWidth ||
         pages.dataset.paginationStatus !== 'ready'
       )
         return
-
-      const ref = resolveTemplateReference(snapshot.templateBinding)
-
-      const definition = workspaceQueryClient.getQueryData(
-        definitionQuery(ref).queryKey,
-      )
-
-      if (!definition) return
-
-      const releases = definition.assets.map((asset) =>
-        useTemplateImageStore.getState().retain(asset.sha256),
-      )
-
-      cache.paper?.release()
 
       cache.paper = {
         snapshot,
@@ -147,7 +129,6 @@ function LivePreview({
         width: pages.offsetWidth,
         height: pages.offsetHeight,
         state,
-        release: () => releases.forEach((release) => release()),
       }
     }
   }, [cache, snapshot, projectionReferenceDate, documentRef])

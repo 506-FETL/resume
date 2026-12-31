@@ -1,3 +1,4 @@
+import { useConversationMessages } from '../conversation/conversation-reads'
 import type { CanvasModel } from '../../types'
 import { useLayoutEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -12,8 +13,8 @@ export function useCanvasModel(): CanvasModel {
   )
 
   const active = useAssistantStore((s) => s.canvasActiveTab)
-  const ready = useAssistantStore((s) => !s.initializing && !s.loadingMessages)
-  const messages = useAssistantStore((s) => s.messages)
+  const ready = useAssistantStore((s) => s.pendingConversationId === null)
+  const messages = useConversationMessages().data?.messages
 
   const streamingTools = useAssistantStore(
     useShallow((s) =>
@@ -25,7 +26,8 @@ export function useCanvasModel(): CanvasModel {
   const previewResumeId = useAssistantStore((s) => s.previewResumeId)
 
   const history = useMemo(
-    () => deriveCanvasChanges(messages.flatMap((message) => message.parts)),
+    () =>
+      deriveCanvasChanges(messages?.flatMap((message) => message.parts) ?? []),
     [messages],
   )
 
@@ -40,7 +42,7 @@ export function useCanvasModel(): CanvasModel {
   const model = useMemo(() => {
     const current = buildCanvasModel(changes, previewResumeId)
 
-    const quoted = messages.some((message) =>
+    const quoted = messages?.some((message) =>
       message.parts.some(
         (part) => part.type === 'reference' && part.kind === 'job',
       ),

@@ -10,13 +10,12 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createCommentSession } from '@/modules/review/adapters/comments-service'
-import { ResumeCommentContext } from '../comment-context'
+import { ResumeCommentContext } from '../comment-actions-provider'
 import { CommentSurface } from '../components/panel/comment-surface'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 import {
   bootstrap,
   comment,
-  counts,
   date,
   id,
   network,
@@ -27,15 +26,8 @@ import {
   failure,
 } from './fixtures'
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({
-        data: { session: { user: { id: 'me' }, access_token: null } },
-      }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 vi.mock('@/modules/identity/store', () => ({
@@ -133,19 +125,19 @@ test('划词命中已有讨论时直接进入详情，支持回复指定作者�
     comments: [{ ...comment, body: '已更新', edited_at: date }],
   }
 
-  fetch.mockResolvedValueOnce(response({ thread: revised, counts }))
+  fetch.mockResolvedValueOnce(response({ thread: revised }))
   await click('保存')
   await waitFor(() => expect(screen.getByText('已更新')).toBeVisible())
   expect(body()).toMatchObject({ op: 'edit_comment', body: '已更新' })
 
   fetch.mockResolvedValueOnce(
-    response({ thread: { ...revised, resolved_at: date }, counts }),
+    response({ thread: { ...revised, resolved_at: date } }),
   )
 
   await click('解决')
   await screen.findByRole('button', { name: '重开' })
   expect(screen.queryByRole('textbox')).toBeNull()
-  fetch.mockResolvedValueOnce(response({ thread: revised, counts }))
+  fetch.mockResolvedValueOnce(response({ thread: revised }))
   await click('重开')
 
   await waitFor(() =>
@@ -229,8 +221,6 @@ test('新评论键盘提交检查字数，失败保留草稿并沿用请求号�
         comments: [{ ...comment, id: 'saved-comment', body: '新的建议' }],
       },
       commentId: 'saved-comment',
-      event: { thread_id: 'saved', type: 'thread_created', event_seq: 9 },
-      counts,
     }),
   )
 
@@ -341,7 +331,7 @@ test('重新关联保存失败保持线程可见，重选位置后可完成', as
   await click('取消重新关联')
   await click('重新关联')
   await screen.findByText('正在重新关联评论')
-  fetch.mockResolvedValueOnce(response({ thread, counts }))
+  fetch.mockResolvedValueOnce(response({ thread }))
   await selectReplacement()
   await waitFor(() => expect(state().relinkThreadId).toBeNull())
   expect(state().activeThreadId).toBe('thread')
@@ -352,7 +342,11 @@ test('重新关联保存失败保持线程可见，重选位置后可完成', as
     anchor: { exactQuote: '开发', nodeKey: 'work' },
   })
 
-  expect(state().threadsById.thread.anchorStatus).toBe('anchored')
+  expect(
+    state()
+      .threads()
+      .find((t) => t.id === 'thread')!.anchorStatus,
+  ).toBe('anchored')
 })
 
 test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区、浮层、详情和面板', async () => {
@@ -412,3 +406,7 @@ test('评论权限降为只读，列表和详情同步收回写入口', async ()
     expect(screen.queryByRole('button', { name })).toBeNull()
   }
 })
+
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'me' }), subscribe: vi.fn() },
+}))

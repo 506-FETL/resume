@@ -36,7 +36,7 @@ export default function PreviewDialog({
           <DialogDescription className='sr-only'>
             简历首页预览
           </DialogDescription>
-          <Button size='sm' onClick={edit.run}>
+          <Button size='sm' disabled={edit.disabled} onClick={edit.run}>
             <PencilLine />
             {edit.label}
           </Button>

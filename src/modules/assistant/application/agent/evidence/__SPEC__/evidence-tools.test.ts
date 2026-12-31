@@ -22,11 +22,7 @@ const tool = (name: string, sources = [source]) =>
       render: vi.fn(),
     }),
     {
-      captureAccount() {
-        const ownerId = mock.user.id
-
-        return { ownerId, current: () => mock.user.id === ownerId }
-      },
+      ownerId: () => mock.user.id,
       verifyAccess: mock.access,
       findPreparation: mock.find,
       search: mock.search,
@@ -137,7 +133,6 @@ test('授权后取消、账户在查询中变化时不返回旧原文', async ()
   })
 
   await expect(read({}, context)).rejects.toThrow('账户已切换')
-  await expect(read({}, context)).rejects.toThrow('账户已切换')
   expect(mock.find).toHaveBeenCalledOnce()
 })
 
@@ -240,7 +235,6 @@ test('历史资料版本已移除时隐藏原回答，当前文件只保留选�
         },
       ]),
     ],
-    undefined,
     undefined,
     [source],
   )

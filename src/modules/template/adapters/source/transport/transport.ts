@@ -12,9 +12,6 @@ export function createTemplateTransport(
 ): TemplateTransport {
   return async (path, params = {}) => {
     // 仅公开资源，无认证锁、用户 token 或 Edge Function 冷启动。
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 10000)
-
     try {
       const url = new URL(`/rest/v1/${path}`, baseUrl)
 
@@ -22,7 +19,8 @@ export function createTemplateTransport(
 
       const response = await fetcher(url, {
         headers: { apikey: publishableKey, Accept: 'application/json' },
-        signal: controller.signal,
+        signal: AbortSignal.timeout(10000),
+        cache: path.endsWith('_versions') ? 'force-cache' : 'default',
         credentials: 'omit',
       })
 
@@ -40,8 +38,11 @@ export function createTemplateTransport(
         'LOAD_FAILED',
         '无法连接模板服务，请检查网络后重试',
       )
-    } finally {
-      clearTimeout(timeout)
     }
   }
 }
+
+export const publicTemplateTransport = createTemplateTransport(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)

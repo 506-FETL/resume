@@ -8,7 +8,6 @@ import {
 } from '@/modules/resume/adapters/history/restore'
 import { createResumeHistoryVersion } from '@/modules/resume/adapters/history/mutations'
 import type { ResolveTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
-import { createResumeSnapshotHash } from '@/modules/resume/adapters/history/snapshot-hash'
 import { getResumeHistoryResume as readHistory } from '@/modules/resume/adapters/history/queries/resume'
 import { readVersionSnapshot } from '@/modules/resume/adapters/history/queries/versions'
 
@@ -25,7 +24,6 @@ export function bindResumeHistoryRestore(
   resolveBinding: ResolveTemplateBinding,
 ) {
   return restoreVersion.bind(null, {
-    createResumeSnapshotHash,
     readFrozenVersion,
     resolveBinding,
     prepareRestore,

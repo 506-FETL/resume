@@ -11,35 +11,38 @@ export function useCheckLayout(
   documentState: ResumeDocumentState,
   review: boolean,
 ) {
-  const signature = useResumeCheckStore((state) => state.snapshotSignature)
-  const identity = useResumeCheckStore((state) => state.identity)
+  const revision = useResumeCheckStore((state) => state.snapshotRevision)
+  const sessionId = useResumeCheckStore((state) => state.sessionId)
 
   useEffect(() => {
-    if (!identity || !signature || review) return
+    if (sessionId === null || revision === null || review) return
 
     const frame = requestAnimationFrame(() => {
-      const snapshot = useResumeStore.getState().getPersistedSnapshot()
+      const form = useResumeStore.getState()
 
-      if (JSON.stringify(snapshot) !== signature) return
+      if (
+        form.documentSessionId !== sessionId ||
+        form.documentChangeRevision !== revision
+      )
+        return
 
       const issues = checkResumeLayout(
-        snapshot,
+        form.getPersistedSnapshot(),
         documentState.status === 'ready' ? rootRef.current : null,
-        signature,
       )
 
       const previous = useResumeCheckStore.getState()
 
       const unchanged = isEqual(previous.layoutIssues, issues)
 
-      if (unchanged && previous.layoutSnapshotSignature === signature) return
+      if (unchanged && previous.layoutRevision === revision) return
 
       useResumeCheckStore.setState({
         layoutIssues: unchanged ? previous.layoutIssues : issues,
-        layoutSnapshotSignature: signature,
+        layoutRevision: revision,
       })
     })
 
     return () => cancelAnimationFrame(frame)
-  }, [identity, signature, documentState, review, rootRef])
+  }, [sessionId, revision, documentState, review, rootRef])
 }

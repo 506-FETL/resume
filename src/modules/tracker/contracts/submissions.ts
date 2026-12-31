@@ -61,13 +61,7 @@ export interface JobSubmission {
   file_name: string | null
   file_mime: string | null
   file_size: number | null
-  is_primary: boolean
 }
-
-export type JobSubmissionState =
-  | { kind: 'none' }
-  | { kind: 'ready'; primary: JobSubmission; legacy: JobSubmission[] }
-  | { kind: 'needs-resolution'; legacy: JobSubmission[] }
 
 export interface SubmissionRevision {
   id: string

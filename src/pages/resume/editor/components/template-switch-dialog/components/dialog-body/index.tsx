@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useEditorSnapshot } from '@/pages/resume/editor/hooks/document/use-editor-snapshot'
-import { useShallow } from 'zustand/react/shallow'
 import { useTemplateCatalogEntry } from '@/pages/resume/editor/hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '@/pages/resume/editor/template-switch/store'
 import {
@@ -19,26 +18,9 @@ import TemplateSwitchPreview from '@/pages/resume/editor/components/template-swi
 export default function TemplateSwitchDialogBody() {
   const snapshot = useEditorSnapshot()!
 
-  const state = useTemplateSwitchStore(
-    useShallow(
-      ({
-        selectedBinding,
-        conflictBinding,
-        applyTemplate,
-        closeDialog,
-        open,
-      }) => ({
-        selectedBinding,
-        conflictBinding,
-        applyTemplate,
-        closeDialog,
-        open,
-      }),
-    ),
-  )
-
-  const binding = state.selectedBinding ?? snapshot.templateBinding
-  const current = useTemplateCatalogEntry(snapshot.templateBinding?.templateId)
+  const [binding, setBinding] = useState(snapshot.templateBinding)
+  const open = useTemplateSwitchStore((state) => state.open)
+  const close = useTemplateSwitchStore((state) => state.closeDialog)
   const selected = useTemplateCatalogEntry(binding?.templateId)
 
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -75,11 +57,9 @@ export default function TemplateSwitchDialogBody() {
 
   const name = selected.item?.name ?? '所选模板'
 
-  const currentName = current.item?.name ?? '当前模板'
-
   const apply = () => {
     if (!ready || !binding) return
-    if (!state.applyTemplate(binding)) {
+    if (!useTemplateSwitchStore.getState().applyTemplate(binding)) {
       toast.error('暂未更换模板，请等待最新预览就绪后重试')
 
       return
@@ -108,23 +88,13 @@ export default function TemplateSwitchDialogBody() {
 
   return (
     <>
-      {state.conflictBinding && (
-        <p
-          role='status'
-          className='shrink-0 border-b bg-muted/40 px-5 py-2 text-xs'
-        >
-          当前模板已更换为
-          {currentName}
-          ，已保留你的预览选择。
-        </p>
-      )}
       <div className={switchLayout.body}>
         <aside
           id='template-switch-gallery-panel'
           aria-label='可用简历模板'
           className={switchLayout.gallery}
         >
-          <TemplateSwitchGallery />
+          <TemplateSwitchGallery selected={binding} select={setBinding} />
         </aside>
         <section
           id='template-switch-preview-panel'
@@ -192,21 +162,17 @@ export default function TemplateSwitchDialogBody() {
           <Button
             className='h-10 px-6 max-[560px]:flex-1'
             variant='outline'
-            onClick={state.closeDialog}
+            onClick={close}
           >
             取消
           </Button>
           <Button
             className='h-10 min-w-32 max-[560px]:flex-[2]'
-            disabled={!state.open || !ready || same}
+            disabled={!open || !ready || same}
             onClick={apply}
           >
             {!same && <Check className='size-4' />}
-            {same
-              ? '当前正在使用'
-              : state.conflictBinding
-                ? '仍应用所选模板'
-                : '应用模板'}
+            {same ? '当前正在使用' : '应用模板'}
           </Button>
         </footer>
       </div>

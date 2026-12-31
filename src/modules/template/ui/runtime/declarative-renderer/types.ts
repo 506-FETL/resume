@@ -20,7 +20,6 @@ export interface TemplateRenderContext {
   environment: TemplateStyleEnvironment
   assetUrls?: ReadonlyMap<string, string>
   additionalProfileFields: ReturnType<typeof completeProfileFields>
-  chargeNodes: (count: number) => void
   claimProjection: (key: string, projection?: string) => void
 }
 

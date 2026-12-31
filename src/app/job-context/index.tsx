@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { RouteSkeleton } from '@/app/route-skeleton'
 import { Button } from '@/components/ui/button'
@@ -30,85 +32,52 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   // 工作台按路径保留退场页。旧页会看到新地址，但岗位只由新页读取。
   const [pagePath] = useState(location.pathname)
   const leaving = pagePath !== location.pathname
-  const jobId = params.get('jobId')
+  const jobId = leaving ? null : params.get('jobId')
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
-
-  const [state, setState] = useState<{
-    key: string
-    error: string | null
-    ready: boolean
-  }>({ key: '', error: null, ready: false })
-
-  const [attempt, setAttempt] = useState(0)
 
   const historyPage = isHistoryPage(location.pathname)
   const includeDescription = !historyPage && !isOptimizePage(location.pathname)
 
-  const key = `${userId}:${jobId}:${location.pathname}:${attempt}`
+  const { data, error, isFetching, refetch } = useQuery(
+    {
+      queryKey: ['job-context', userId, jobId, includeDescription],
+      enabled: !!jobId,
+      queryFn: ({ signal }) =>
+        readJobContext(jobId!, signal, includeDescription),
+    },
+    workspaceQueryClient,
+  )
 
-  useEffect(() => {
-    // 退出中返回原页时也要重新核验，不能沿用上次的就绪状态。
-    setState({ key, error: null, ready: false })
+  const context = useJobContextStore((state) => state.context)
 
-    if (leaving) return
+  useLayoutEffect(() => {
+    if (!jobId || isFetching || error || !data) return
 
-    useJobContextStore.getState().setContext(null)
+    useJobContextStore.getState().setContext(data)
 
-    if (!jobId) return
+    if (data.resumeId && data.resumeType) {
+      useCurrentResumeStore
+        .getState()
+        .setCurrentResume(data.resumeId, data.resumeType)
 
-    const controller = new AbortController()
-    let cancelled = false
-
-    readJobContext(jobId, controller.signal, includeDescription)
-      .then((context) => {
-        if (cancelled) return
-
-        useJobContextStore.getState().setContext(context)
-
-        if (context.resumeId && context.resumeType)
-          useCurrentResumeStore
-            .getState()
-            .setCurrentResume(context.resumeId, context.resumeType)
-
-        if (!includeDescription && context.resumeId) {
-          if (historyPage)
-            prepareHistoryTarget(context.userId, context.resumeId)
-          else if (context.resumeId)
-            prepareOptimizeReport(context.userId, context.resumeId)
-        }
-
-        setState({ key, error: null, ready: true })
-      })
-      .catch((error) => {
-        if (!cancelled)
-          setState({
-            key,
-            error: error instanceof Error ? error.message : '岗位加载失败',
-            ready: false,
-          })
-      })
-
-    return () => {
-      cancelled = true
-      controller.abort()
-      useJobContextStore.getState().setContext(null)
+      if (historyPage) prepareHistoryTarget(data.userId, data.resumeId)
+      else if (!includeDescription)
+        prepareOptimizeReport(data.userId, data.resumeId)
     }
-  }, [jobId, key, includeDescription, historyPage, leaving])
+
+    return () => useJobContextStore.getState().setContext(null)
+  }, [data, jobId, isFetching, error, historyPage, includeDescription])
 
   if (!jobId) return children
-  if (state.key !== key || (!state.ready && !state.error))
-    return (
-      <RouteSkeleton pathname={location.pathname} label='正在加载岗位信息' />
-    )
-  if (state.error)
+  if (error)
     return (
       <div className='space-y-3 p-6'>
         <Alert variant='destructive'>
           <AlertTitle>岗位加载失败</AlertTitle>
-          <AlertDescription>{state.error}</AlertDescription>
+          <AlertDescription>{error.message}</AlertDescription>
         </Alert>
         <div className='flex flex-wrap gap-2'>
-          <Button onClick={() => setAttempt((value) => value + 1)}>重试</Button>
+          <Button onClick={() => refetch()}>重试</Button>
           <Button asChild variant='outline'>
             <Link to='/tracker'>返回求职跟进</Link>
           </Button>
@@ -116,7 +85,11 @@ export function JobContextGate({ children }: { children: ReactNode }) {
       </div>
     )
 
-  const context = useJobContextStore.getState().context
+  if (isFetching || context?.id !== jobId || context.userId !== userId)
+    return (
+      <RouteSkeleton pathname={location.pathname} label='正在加载岗位信息' />
+    )
+
   const requiresResume = !isResumeLibrary(location.pathname)
 
   if (requiresResume && !context?.resumeId)

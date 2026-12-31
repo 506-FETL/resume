@@ -13,7 +13,6 @@ interface ReplyPorts {
   generate(report: (parts: AiMessagePart[]) => void): Promise<AiMessagePart[]>
   save(message: AiMessage): Promise<AiMessage>
   now(): string
-  currentOwner(): boolean
 }
 
 type ReplyOutcome =
@@ -90,13 +89,6 @@ export async function completeAssistantReply(
     parts,
     createdAt: ports.now(),
   }
-
-  if (!ports.currentOwner())
-    return {
-      kind: 'paused',
-      pending,
-      error: new DOMException('账号已切换', 'AbortError'),
-    }
 
   try {
     const saved = await ports.save(pending)

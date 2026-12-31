@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { templateIdSchema } from '@/modules/template/contracts/identity'
+import {
+  templateIdSchema,
+  templateAssetHashSchema,
+} from '@/modules/template/contracts/identity'
 
 export const exampleRefSchema = z
   .object({ exampleId: templateIdSchema, version: z.number().int().positive() })
@@ -13,7 +16,7 @@ export const catalogQuerySchema = z.object({
 
 export const assetRefSchema = z
   .object({
-    hash: z.string().regex(/^[a-f0-9]{64}$/),
+    hash: templateAssetHashSchema,
     mimeType: z.enum(['image/png', 'image/webp', 'image/jpeg']),
     byteLength: z.number().int().positive().max(524288),
     width: z.number().int().positive().max(4096),

@@ -20,23 +20,14 @@ export class ExperienceRequestError extends Error {
 }
 
 export type ExperienceInput =
-  | { action: 'metadata'; sourceIds: string[] }
-  | {
-      action: 'list'
-      query: string
-      kind?: 'files' | 'paste'
-      offset: number
-      limit: number
-    }
-  | { action: 'operation'; operationId: string }
   | {
       action: 'save'
-      expectedRevision?: string
+      expectedVersionId?: string
       operationId: string
       sourceId?: string
       conversationId?: string
       name: string
-      expectedName?: string
+      rename?: boolean
       extracted: ExtractedExperienceFile
     }
   | {
@@ -50,11 +41,10 @@ export type ExperienceInput =
   | { action: 'download'; sourceId: string; versionId?: string }
   | { action: 'text'; sourceId: string; versionId: string }
   | { action: 'rename'; sourceId: string; name: string; expectedName: string }
-  | { action: 'delete'; sourceId: string; revision: string }
+  | { action: 'delete'; sourceId: string; versionId: string | null }
   | {
       action: 'delete-conversation'
       conversationId: string
-      ownerId: string
     }
   | {
       action: 'search'
@@ -94,14 +84,6 @@ function string(value: unknown, max: number, allowEmpty = false): string {
     invalid()
 
   return value
-}
-
-function sourceRevision(value: unknown) {
-  const revision = string(value, 50)
-
-  if (!Number.isFinite(Date.parse(revision))) invalid()
-
-  return revision
 }
 
 function uuid(value: unknown): string {
@@ -190,57 +172,28 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
   const action = input.action
 
   switch (action) {
-    case 'list': {
-      if (
-        input.kind !== undefined &&
-        input.kind !== 'files' &&
-        input.kind !== 'paste'
-      )
-        throw new ExperienceRequestError(
-          'invalid_kind',
-          '请选择文件或粘贴文字。',
-        )
-
-      return {
-        action,
-        query: string(input.query ?? '', 200, true).trim(),
-        kind: input.kind,
-        offset: integer(input.offset, 0, 0, 1000000),
-        limit: integer(input.limit, 10, 1, 10),
-      }
-    }
-
-    case 'metadata': {
-      if (!Array.isArray(input.sourceIds) || input.sourceIds.length > 100)
-        invalid()
-
-      return { action, sourceIds: [...new Set(input.sourceIds.map(uuid))] }
-    }
-
-    case 'operation':
-      return { action, operationId: uuid(input.operationId) }
     case 'save-archive':
     case 'replace-archive': {
       if (
         (action === 'replace-archive') !== (input.sourceId !== undefined) ||
         (input.sourceId !== undefined) !==
-          (input.expectedRevision !== undefined)
+          (input.expectedVersionId !== undefined)
       )
         invalid('请刷新页面后重新保存这个版本。')
 
       const file = extracted(input.extracted)
 
       if (
-        input.expectedName !== undefined &&
+        input.rename === true &&
         (input.sourceId === undefined || file.kind !== 'paste')
       )
         invalid('只有更新文字资料时才能同时修改名称。')
 
       return {
         action: 'save',
-        ...(input.expectedRevision === undefined
+        ...(input.expectedVersionId === undefined
           ? {}
-          : { expectedRevision: sourceRevision(input.expectedRevision) }),
+          : { expectedVersionId: uuid(input.expectedVersionId) }),
         operationId: uuid(input.operationId),
         ...(input.sourceId === undefined
           ? {}
@@ -249,9 +202,7 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
           ? {}
           : { conversationId: uuid(input.conversationId) }),
         name: string(input.name, 160).trim(),
-        ...(input.expectedName === undefined
-          ? {}
-          : { expectedName: string(input.expectedName, 160) }),
+        rename: input.rename === true,
         extracted: file,
       }
     }
@@ -306,15 +257,14 @@ export function parseExperienceInput(value: unknown): ExperienceInput {
         name: string(input.newName, 160).trim(),
       }
     case 'delete-archive': {
-      const revision = sourceRevision(input.revision)
+      const versionId = input.versionId === null ? null : uuid(input.versionId)
 
-      return { action: 'delete', sourceId: uuid(input.sourceId), revision }
+      return { action: 'delete', sourceId: uuid(input.sourceId), versionId }
     }
 
     case 'remove-confirmed-conversation':
       return {
         action: 'delete-conversation',
-        ownerId: uuid(input.ownerId),
         conversationId: uuid(input.conversationId),
       }
     case 'search': {

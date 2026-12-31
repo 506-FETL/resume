@@ -1,5 +1,6 @@
 import { scheduleMobileNavigation } from '@/routes/workspace/mobile-navigation'
 import { backgroundFailure } from '@/lib/diagnostics'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
 import type { Resume } from '../../types'
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { DashboardLayout } from '@/modules/workspace/dashboard/layout'
@@ -377,9 +378,7 @@ function DashboardContent({ resources }: { resources: DashboardResources }) {
       </AnimatedContent>
       <DeferredCreation
         {...dialogProps}
-        hasResumes={recentResumes.some(
-          (item) => item.derived_status !== 'generating',
-        )}
+        hasResumes={recentResumes.some(isVariantSource)}
         online={isOnline}
       />
     </PageLayout>

@@ -2,15 +2,12 @@
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { createCommentSession } from '@/modules/review/adapters/comments-service'
-import { ResumeCommentContext } from '../comment-context'
+import { ResumeCommentContext } from '../comment-actions-provider'
 import { useCommentSelection } from '../hooks/use-comment-selection'
-import { rangeToVisiblePageRects } from '@/modules/review/ui/anchors/geometry'
 import {
-  graphemeOffsetToTextPoint,
-  graphemeOffsetToUtf16Offset,
-  textPointToGraphemeOffset,
-  utf16OffsetToGraphemeOffset,
-} from '@/modules/review/domain/anchors/graphemes'
+  mergeCommentPageRects,
+  rangeToVisiblePageRects,
+} from '@/modules/review/ui/anchors/geometry'
 import {
   compareAnchorOverlap,
   resolveCommentSelection,
@@ -18,13 +15,8 @@ import {
 import { bootstrap, anchor, share } from './fixtures'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({ data: { session: null } }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 let root: HTMLElement
@@ -116,6 +108,21 @@ function settle() {
   })
 }
 
+test('错开半像素的同一行按水平位置合并，列之间的空白不被高亮', () => {
+  const item = { pageIndex: 0, x: 0, y: 10.5, width: 40, height: 16 }
+
+  expect(
+    mergeCommentPageRects([
+      { ...item, x: 120, y: 10 },
+      item,
+      { ...item, x: 30 },
+    ]),
+  ).toEqual([
+    { ...item, width: 70 },
+    { ...item, x: 120, y: 10 },
+  ])
+})
+
 test('文字高亮按可见区域裁剪、合并行内节点、还原纸面比例，跳过测量副本', () => {
   expect(rangeToVisiblePageRects(range)).toEqual([
     { pageIndex: 2, x: 20, y: 30, width: 92, height: 20 },
@@ -191,25 +198,17 @@ test.each(['Escape', 'blur', 'hidden'])(
 )
 
 test('分散在多个文字节点的 emoji 和组合音符按一个字素定位', () => {
-  const nodes = ['👩', '‍💻', 'e', '́末'].map((data) => ({ data }))
-  const full = nodes.map((n) => n.data).join('')
+  paragraph.innerHTML = '👩<strong>‍💻e</strong>́末'
+  range.setStart(paragraph.firstChild!, 0)
+  range.setEnd(paragraph.lastChild!, 1)
 
-  expect(utf16OffsetToGraphemeOffset(full, NaN)).toBe(0)
-  expect(utf16OffsetToGraphemeOffset(full, 4)).toBe(0)
-  expect(graphemeOffsetToUtf16Offset(full, 20)).toBe(full.length)
-  expect(textPointToGraphemeOffset(nodes, nodes[1], 1)).toBe(0)
-
-  for (let i = 0; i <= 3; i++) {
-    const { textNode, utf16Offset } = graphemeOffsetToTextPoint(nodes, i)
-
-    expect(textPointToGraphemeOffset(nodes, textNode, utf16Offset)).toBe(i)
-  }
-
-  expect(() => graphemeOffsetToTextPoint([], 0)).toThrow('no text nodes')
-
-  expect(() => textPointToGraphemeOffset(nodes, { data: '' }, 0)).toThrow(
-    'outside',
-  )
+  expect(
+    resolveCommentSelection(range, { documentHash: 'doc' })?.anchor,
+  ).toMatchObject({
+    exactQuote: '👩‍💻é',
+    startGraphemeOffset: 0,
+    endGraphemeOffset: 2,
+  })
 })
 
 test.each([

@@ -16,9 +16,7 @@ function WorkflowNotesEditor({
 }: WorkflowNotesEditorProps) {
   const notes = useTrackerStore((state) => {
     const job =
-      state.selectedJob?.id === jobId
-        ? state.selectedJob
-        : state.jobs.find((item) => item.id === jobId)
+      state.selectedJob?.id === jobId ? state.selectedJob : state.findJob(jobId)
 
     return (
       (kind === 'stage'

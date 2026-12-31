@@ -95,7 +95,6 @@ export interface JobApplication {
   has_submission?: boolean
   primary_submission_id?: string | null
   material_updated_at?: string | null
-  unresolved_submissions?: boolean
   position: string
   location: string
   salary: string | null

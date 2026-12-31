@@ -1,4 +1,4 @@
-import { it, expect, vi } from 'vitest'
+import { it, expect } from 'vitest'
 import {
   db,
   notify,
@@ -11,19 +11,6 @@ import {
   readJobContext,
   readJobContextDescription,
 } from '@/modules/tracker/flows/job-context'
-
-const { subscribe, owns } = vi.hoisted(() => ({
-  subscribe: vi.fn(),
-  owns: vi.fn(),
-}))
-
-vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
-  ownsCloudResume: owns,
-}))
-
-vi.mock('@/modules/identity/store/account', () => ({
-  accountIdentity: { getState: () => ({ userId: 'owner' }), subscribe },
-}))
 
 const id = crypto.randomUUID()
 const item = { resume_id: id, display_name: '原始', type: 'default' }
@@ -70,49 +57,41 @@ it('描述延后读取，失败后可重试，必须核对绑定简历', async (
   expect(db.eq).toHaveBeenLastCalledWith('resume_id', id)
 })
 
-it('关联先校验云端归属，缺行不通知，成功直接读回岗位及简历名称', async () => {
-  const deniedId = crypto.randomUUID()
-
-  owns.mockResolvedValueOnce(false)
-
-  await expect(bindJobResume(id, deniedId, () => true, null)).rejects.toThrow(
-    '自己的云端简历',
-  )
-
-  expect(owns).toHaveBeenCalledWith('owner', deniedId)
-  expect(db.from).not.toHaveBeenCalled()
-  expect(db.update).not.toHaveBeenCalled()
-  expect(notify).not.toHaveBeenCalled()
-  owns.mockResolvedValueOnce(true)
-  reject('missing', { code: 'PGRST116' })
-  result(null)
-  await expect(bindJobResume(id, id, () => true, null)).rejects.toThrow('权限')
-  expect(notify).not.toHaveBeenCalled()
-  owns.mockResolvedValueOnce(true)
+it('用一条岗位更新完成绑定并读回简历名称，不依赖已下线的字段 RPC', async () => {
   result(job)
 
-  expect(await bindJobResume(id, id, () => true, null)).toMatchObject({
+  expect(await bindJobResume(id, id, null)).toMatchObject({
     resumeId: id,
     resumeName: '原始',
   })
 
-  expect(db.eq).toHaveBeenCalledWith('resume.user_id', 'owner')
+  expect(resolveRequest).toHaveBeenCalledOnce()
+  expect(db.from).toHaveBeenCalledExactlyOnceWith('company')
+  expect(db.update).toHaveBeenCalledExactlyOnceWith({ resume_id: id })
+  expect(db.eq).toHaveBeenCalledWith('id', id)
+  expect(db.eq).toHaveBeenCalledWith('user_id', 'owner')
+  expect(db.is).toHaveBeenCalledWith('resume_id', null)
+  expect(db.rpc).not.toHaveBeenCalled()
   expect(notify).toHaveBeenCalledWith('owner')
+})
+
+it('原绑定已变化时拒绝覆盖，不发第二次查询或变更通知', async () => {
+  reject('missing', { code: 'PGRST116' })
+  await expect(bindJobResume(id, id, 'old')).rejects.toThrow('已更换')
+  expect(db.eq).toHaveBeenCalledWith('resume_id', 'old')
+  expect(resolveRequest).toHaveBeenCalledOnce()
+  expect(notify).not.toHaveBeenCalled()
 })
 
 it('岗位关联的权限状态优先于不稳定的响应消息', async () => {
   const resumeId = crypto.randomUUID()
-
-  owns.mockResolvedValueOnce(true)
 
   resolveRequest.mockResolvedValueOnce({
     status: 403,
     error: { message: 'network gateway' },
   })
 
-  await expect(
-    bindJobResume(id, resumeId, () => true, null),
-  ).rejects.toMatchObject({
+  await expect(bindJobResume(id, resumeId, null)).rejects.toMatchObject({
     reason: 'forbidden',
   })
 

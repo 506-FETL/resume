@@ -5,7 +5,6 @@ export type TemplateErrorCode =
   | 'UNSUPPORTED_CAPABILITY'
   | 'REFERENCE_MISMATCH'
   | 'LOAD_FAILED'
-  | 'RESOURCE_LIMIT'
 
 export class TemplateResolutionError extends Error {
   readonly code: TemplateErrorCode

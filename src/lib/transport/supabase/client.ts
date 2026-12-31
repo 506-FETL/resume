@@ -1,5 +1,4 @@
 import { createClient } from '@supabase/supabase-js'
-import { measureRequest } from '@/lib/diagnostics'
 import { hasAuthorizationCode } from './options'
 
 const supabase = createClient(
@@ -13,9 +12,7 @@ const supabase = createClient(
       reconnectAfterMs: (tries: number) => Math.min(tries * 1000, 30000),
       logLevel: import.meta.env.DEV ? 'info' : 'error',
     },
-    // 全局配置
     global: {
-      fetch: measureRequest,
       headers: {
         'x-client-info': 'resume-app',
       },

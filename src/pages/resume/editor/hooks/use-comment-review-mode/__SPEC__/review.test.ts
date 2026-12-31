@@ -1,3 +1,5 @@
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { resumeChanges } from '@/modules/resume/application/changes'
 import { notifyWorkingDocumentPersisted } from '@/modules/resume/application/working-document-sync'
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react'
@@ -12,8 +14,10 @@ const api = vi.hoisted(() => ({
   list: vi.fn(),
   get: vi.fn(),
   prepare: vi.fn(),
+  refreshThreads: vi.fn(),
   client: {
     getAccessContext: vi.fn(),
+    getAuthenticatedUserId: vi.fn(),
     syncWorkingDocument: vi.fn(),
     bootstrapScope: vi.fn(),
   },
@@ -23,6 +27,11 @@ const api = vi.hoisted(() => ({
     applyDocumentSync: vi.fn(),
     setContentNotice: vi.fn(),
   },
+}))
+
+vi.mock('@/modules/identity/store', () => ({
+  default: (select: (s: unknown) => unknown) =>
+    select({ currentUser: { id: 'owner' } }),
 }))
 
 vi.mock('@/modules/resume/adapters/history/queries/versions', () => ({
@@ -49,6 +58,7 @@ vi.mock('@/modules/review/flows/threads/context', () => ({
   useResumeCommentStore: () => api.state.scope.id,
   useResumeCommentContext: () => ({
     client: api.client,
+    refreshThreads: api.refreshThreads,
     store: { getState: () => api.state },
   }),
 }))
@@ -58,8 +68,10 @@ const snapshot = {} as PersistedResumeSnapshot
 const { client, state } = api
 
 beforeEach(() => {
+  workspaceQueryClient.clear()
   vi.resetAllMocks()
   api.prepare.mockResolvedValue(undefined)
+  api.client.getAuthenticatedUserId.mockReturnValue('owner')
 
   api.list.mockResolvedValue([
     { id: 1, status: 'active' },
@@ -89,6 +101,23 @@ beforeEach(() => {
   })
 })
 
+test('快速保存后刷新本人的工作稿评论，首次进入和审阅历史时不重复请求', () => {
+  const { rerender, unmount } = renderHook(
+    (working: boolean) => useWorkingDocumentCommentSync('r', working),
+    { initialProps: true },
+  )
+
+  resumeChanges.publish('other', 'version')
+  resumeChanges.publish('owner', 'renamed')
+  expect(api.refreshThreads).not.toHaveBeenCalled()
+  resumeChanges.publish('owner', 'version')
+  expect(api.refreshThreads).toHaveBeenCalledOnce()
+  rerender(false)
+  resumeChanges.publish('owner', 'version')
+  expect(api.refreshThreads).toHaveBeenCalledOnce()
+  unmount()
+})
+
 test('切换历史版使用当时快照，删除正在看的版本自动退回当前正文', async () => {
   const { result } = renderHook(() => useCommentReviewMode(options))
 
@@ -105,13 +134,9 @@ test('切换历史版使用当时快照，删除正在看的版本自动退回�
     snapshotOverride: { name: '存档' },
   })
 
-  act(() => {
-    window.dispatchEvent(
-      new CustomEvent('resume-history-version-deleted', {
-        detail: { historyVersionId: 2 },
-      }),
-    )
-  })
+  api.list.mockResolvedValueOnce([{ id: 1, status: 'active' }])
+  act(() => resumeChanges.publish('owner', 'version'))
+  await waitFor(() => expect(result.current.error).toContain('已删除'))
 
   expect(result.current).toMatchObject({
     isWorking: true,

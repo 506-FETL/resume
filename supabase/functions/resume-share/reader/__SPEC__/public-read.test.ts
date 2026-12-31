@@ -1,4 +1,7 @@
-import { sha256Hex } from '../../../shared/resume-comment-core.ts'
+import {
+  buildCommentAnchorDocument,
+  sha256Hex,
+} from '../../../shared/resume-comment-core.ts'
 import { strict as assert } from 'node:assert'
 import { readPublicShare } from '../public-read.ts'
 import { readShareRequest } from '../../transport/input.ts'
@@ -34,13 +37,16 @@ async function read(
     accessToken?: string
     knownContentRevision?: string
   } = {},
+  staleProjection = false,
 ) {
   const template = {
-    templateId: initialPolicy.password_hash
-      ? 'protected-fixture'
-      : changes.settings_revision
-        ? 'revision-fixture'
-        : 'fixture',
+    templateId: !live
+      ? 'fixed-fixture'
+      : initialPolicy.password_hash
+        ? 'protected-fixture'
+        : changes.settings_revision
+          ? 'revision-fixture'
+          : 'fixture',
     templateVersion: 1,
   }
 
@@ -86,12 +92,26 @@ async function read(
     },
     resume_share_releases: {
       snapshot: { ...sections, basics: { phone: '12345678901', name: '林' } },
-      template_manifest: {},
+      ...template,
+      template_manifest: {
+        ...template,
+        definition: { document: [{ type: 'untrusted' }] },
+      },
     },
     resume_comment_scopes: {
       id: 'scope',
+      resume_id: 'resume',
+      owner_user_id: 'owner',
+      version_id: version.id,
       projection_reference_date: version.projection_reference_date,
       document_revision: 1,
+      document_hash: buildCommentAnchorDocument(
+        {
+          ...sections,
+          basics: { phone: '12345678901', name: staleProjection ? '旧' : '林' },
+        },
+        version.projection_reference_date,
+      ).documentHash,
     },
   }
 
@@ -234,10 +254,16 @@ Deno.test('固定分享只读一次访问策略，按设置隐藏联系方式', 
 
   assert.equal(response.status, 200)
 
-  assert.deepEqual(calls, ['resume_shares', 'resume_share_releases'])
+  assert.deepEqual(calls.slice(0, 2), [
+    'resume_shares',
+    'resume_share_releases',
+  ])
 
   const result = await response.json()
 
+  assert.equal(result.template_manifest.definition.templateId, 'fixed-fixture')
+  assert.equal(result.template_manifest.definition.version, 1)
+  assert(!JSON.stringify(result).includes('untrusted'))
   assert.equal(result.snapshot.basics.name, '林')
   assertVisibleSections(result.snapshot)
   assert(!JSON.stringify(result).includes('12345678901'))
@@ -289,8 +315,24 @@ Deno.test(
   },
 )
 
-Deno.test('实时评论投影发生版本冲突只提交一次，不轮询旧正文', async () => {
+Deno.test('实时分享正文与已保存的评论一致时不查线程、不写投影', async () => {
   const { response, calls } = await read({ allow_comments: true }, true)
+
+  assert.equal(response.status, 200)
+  assert.ok((await response.json()).comment_access_token)
+  assert(!calls.includes('resume_comment_threads'))
+  assert(!calls.includes('sync_live_resume_share_document'))
+  assert(!calls.includes('ensure_resume_version_comment_scope'))
+})
+
+Deno.test('实时评论投影发生版本冲突只提交一次，不轮询旧正文', async () => {
+  const { response, calls } = await read(
+    { allow_comments: true },
+    true,
+    {},
+    {},
+    true,
+  )
 
   assert.equal(response.status, 503)
 

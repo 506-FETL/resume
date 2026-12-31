@@ -1,4 +1,3 @@
-import { trackerQuery } from '../application/queries/job-query'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { companyJobsChanged } from '@/modules/tracker/store/company-reads'
@@ -6,18 +5,10 @@ import { assertWorkflowRevision } from '@/modules/tracker/contracts/commands'
 import { WorkflowRevisionConflict } from '@/modules/tracker/contracts/errors'
 import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
 import { create } from 'zustand'
-import {
-  assertTrackerAccountScope,
-  getTrackerAccountScope,
-  onTrackerVisitEnd,
-  subscribeTrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
-import { emptyTrackerPages } from '../application/queries/job-pages'
 import { createTrackerPersistence } from './workflow-save'
 import { createTrackerView } from './view'
 import { trackerCompanyActions } from './companies'
 import { notifySubmissionChanged } from './submissions'
-import { filterJobs } from '@/modules/tracker/domain/process/filtering'
 import type { TrackerStore } from './types'
 
 let pendingDrawerOpenFrame: number | null = null
@@ -39,10 +30,7 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     correctJobStatus: (...args) => get().changeJobStatus(...args),
     reopenRequest: null,
     requestReopen: async (jobId, target = 'interview') => {
-      const scope = getTrackerAccountScope()
       const snapshot = await persistence.prepareWorkflowCommand(jobId)
-
-      assertTrackerAccountScope(scope)
 
       if (snapshot.status !== 'rejected' || get().reopenRequest) return
 
@@ -79,22 +67,14 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       get().submissionRequest?.resolve()
       set({ submissionRequest: null })
     },
-    changeJobStatus: async (id, target, fields = {}, expectedRevision) => {
-      const scope = getTrackerAccountScope()
-      let job = get().jobs.find((row) => row.id === id)
+    changeJobStatus: async (id, target, fields = {}) => {
+      let job = get().findJob(id)
 
       if (!job) {
         await get().ensureJobLoaded(id)
-        assertTrackerAccountScope(scope)
-        job = get().jobs.find((row) => row.id === id)
+        job = get().findJob(id)
       }
       if (!job) throw new Error('该职位已删除或不可用')
-
-      if (
-        expectedRevision !== undefined &&
-        job.workflow_revision !== expectedRevision
-      )
-        throw new WorkflowRevisionConflict()
 
       const decision = decideJobTransition(job, target)
 
@@ -104,32 +84,21 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         return get().requestSubmission(id)
 
       if (job.workflowLoaded === false) {
-        const origin = job.workflow_revision
-
         await get().ensureJobLoaded(id)
-        assertTrackerAccountScope(scope)
 
-        const loaded = get().jobs.find((row) => row.id === id)
+        const loaded = get().findJob(id)
 
-        if (!loaded || origin === undefined)
+        if (!loaded || job.workflow_revision === undefined)
           throw new WorkflowRevisionConflict()
 
-        assertWorkflowRevision(loaded, origin)
+        assertWorkflowRevision(loaded, job.workflow_revision)
       }
 
-      const snapshot = await persistence.prepareWorkflowCommand(id)
-
-      assertTrackerAccountScope(scope)
-
-      return persistence.changeJobStatus(id, target, fields, snapshot.revision)
+      return persistence.changeJobStatus(id, target, fields)
     },
     // 初始状态
     jobs: [],
-    accountScope: getTrackerAccountScope(),
     viewMode: 'board',
-    loading: false,
-    error: null,
-    isInitialized: false,
 
     // 看板 UI
     rejectedCollapsed: true,
@@ -162,13 +131,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     setFocusedOnly: (value) =>
       set({ focusedOnly: value, boardTarget: null, selectedIds: new Set() }),
     toggleJobFocus: async (id, focused) => {
-      const scope = getTrackerAccountScope()
-
       await get().saveJobFields(id, {
         focused_at: focused ? new Date().toISOString() : null,
       })
-
-      assertTrackerAccountScope(scope)
 
       if (get().focusedOnly && !focused) {
         const selectedIds = new Set(get().selectedIds)
@@ -211,56 +176,8 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         return { selectedIds: nextSelectedIds }
       })
     },
-    selectAll: async () => {
-      const before = get()
-
-      if (!before.scopeComplete) await before.ensureAllJobs()
-
-      const state = get()
-
-      if (
-        !state.isSelectMode ||
-        !state.scopeComplete ||
-        !state.queryPeriod ||
-        before.accountScope !== state.accountScope ||
-        before.showArchived !== state.showArchived ||
-        trackerQuery(before, 'list').key !== trackerQuery(state, 'list').key
-      )
-        return
-
-      const period = state.queryPeriod
-
-      set((state) => {
-        const inRange = state.jobs.filter((job) => state.viewJobIds.has(job.id))
-
-        const selectableJobs = filterJobs(
-          period,
-          state.filterCompanyId
-            ? inRange.filter(
-                (job) => job.tracker_company_id === state.filterCompanyId,
-              )
-            : inRange,
-          state.filterStatus,
-          state.searchKeyword,
-          state.showArchived,
-          state.metricFilter,
-          state.focusedOnly,
-        )
-
-        return {
-          selectedIds: selectableJobs.every((job) =>
-            state.selectedIds.has(job.id),
-          )
-            ? new Set()
-            : new Set(selectableJobs.map((job) => job.id)),
-        }
-      })
-    },
     openJobDrawer: (job) => {
-      const current = get().jobs.find(
-        (row) =>
-          row.id === job.id && row.user_id === getTrackerAccountScope().userId,
-      )
+      const current = get().findJob(job.id)
 
       if (!current) return
 
@@ -300,14 +217,9 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
     removeJobs: (ids) => {
       const idsSet = ids instanceof Set ? ids : new Set(ids)
 
-      for (const row of get().jobs) {
-        if (idsSet.has(row.id))
-          companyJobsChanged(row.tracker_company_id, row.status)
-      }
-
       get().resetCompanyOptions()
       get().invalidateJobs(idsSet)
-      client.invalidateQueries({ queryKey: ['tracker-pages'] })
+      get().refreshJobPages()
       get().refreshJobCounts()
 
       set((state) => {
@@ -331,12 +243,8 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
         }
       })
     },
-    prependJob: (job, scope) => {
-      assertTrackerAccountScope(scope)
-
-      if (job.user_id !== scope.userId) throw new Error('职位不属于当前账号')
-
-      get().rememberJob(job)
+    prependJob: (job) => {
+      get().refreshJobPages()
       get().refreshJobCounts()
 
       set((state) => ({
@@ -354,43 +262,6 @@ const useTrackerStore = create<TrackerStore>()((set, get) => {
       companyJobsChanged(job.tracker_company_id, undefined, job.status)
     },
   }
-})
-
-onTrackerVisitEnd(() => useTrackerStore.getState().resetJobPages())
-
-// 即使页面已卸载，身份变化也必须同步终止旧队列；这里不发起网络请求。
-subscribeTrackerAccountScope(() => {
-  useTrackerStore.getState().reopenRequest?.resolve()
-  useTrackerStore.getState().submissionRequest?.resolve()
-
-  useTrackerStore.getState().resetPersistence()
-  useTrackerStore.getState().resetJobPages()
-
-  useTrackerStore.setState({
-    ...emptyTrackerPages,
-    accountScope: getTrackerAccountScope(),
-    submissionRequest: null,
-    reopenRequest: null,
-    jobs: [],
-    selectedJob: null,
-    selectedIds: new Set(),
-    isSelectMode: false,
-    drawerOpen: false,
-    addDrawerOpen: false,
-    saveStates: {},
-    loading: false,
-    error: null,
-    isInitialized: false,
-    searchKeyword: '',
-    filterStatus: null,
-    metricFilter: null,
-    boardTarget: null,
-    showArchived: false,
-    filterCompanyId: null,
-    focusedOnly: false,
-    groupByCompany: false,
-    referralSourceId: null,
-  })
 })
 
 export default useTrackerStore

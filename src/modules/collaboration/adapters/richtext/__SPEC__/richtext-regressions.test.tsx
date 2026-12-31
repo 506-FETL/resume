@@ -85,6 +85,37 @@ describe('富文本协作衔接缺陷回归', () => {
     expect(mirror).not.toHaveBeenCalled()
   })
 
+  it('房主刷新时旧连接离开，直接使用已保存正文且不重复监听', async () => {
+    const room = createChannel()
+
+    const start = useRichText.getState().start({
+      inbox: wire(room),
+      resumeId: 'cv',
+      sessionId: 'room',
+      role: 'host',
+      userName: '房主',
+      color: '#111',
+      seed: false,
+      readSeed: () =>
+        ({
+          self_evaluation: { content: '<p>已保存</p>' },
+        }) as unknown as FormDataMap,
+    })
+
+    room.status()
+    room.presenceState.mockReturnValue({ self: [] })
+    room.emit('leave')
+    await start
+    expect(room.subscribe).toHaveBeenCalledOnce()
+
+    expect(
+      readFragmentHtml(
+        useRichText.getState().session!,
+        'self_evaluation.content',
+      ),
+    ).toBe('<p>已保存</p>')
+  })
+
   it('房主重连时采用同伴正文，不重复填充', async () => {
     vi.useFakeTimers()
 

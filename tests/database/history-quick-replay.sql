@@ -1,4 +1,4 @@
--- 快捷保存会切换活动版本。操作号绑定原简历，重复请求只返回已保存版本，旧页面还会传入保存前基线。
+-- 快捷保存会切换活动版本。操作号绑定原简历，重复请求只返回已保存版本。
 do $test$
 declare
   own uuid := gen_random_uuid();
@@ -23,7 +23,7 @@ begin
     'version_name','手动保存','content_hash',repeat('a',64),'base_updated_at',updated_at,'snapshot','{}'::jsonb,'tags','[]'::jsonb,
     'projection_reference_date',current_date
   ) into strict old_command from public.resume_config where resume_id=first_resume;
-  perform public.save_resume_version_once(own,first_resume,null,'manual',
+  perform public.save_resume_version_once(own,first_resume,gen_random_uuid(),'manual',
     old_command || jsonb_build_object('projection_reference_date',current_date-1));
   result := public.save_resume_version_once(own,first_resume,gen_random_uuid(),'manual',old_command);
   assert result#>>'{version,projection_reference_date}'=current_date::text;
@@ -37,8 +37,7 @@ begin
   assert repeated#>>'{version,version_name}'='投递版';
   assert repeated->'active_id'=result->'active_id' and (repeated->>'replayed')::boolean;
   assert (select current_version_id from public.resume_config where resume_id=second_resume)=other_active;
-  select jsonb_build_object('version_name',null,'active_id',current_version_id,'base_updated_at',updated_at)
-    into strict old_command from public.resume_config where resume_id=second_resume;
+  old_command := '{"version_name":null}';
   result := public.save_resume_version_once(own,second_resume,old_op,'quick',old_command);
   repeated := public.save_resume_version_once(own,second_resume,old_op,'quick',old_command);
   assert repeated->'active_id'=result->'active_id' and (repeated->>'replayed')::boolean;

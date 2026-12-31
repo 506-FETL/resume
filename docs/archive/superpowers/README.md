@@ -9,6 +9,8 @@
 
 从[工程第一阶段](2026-Q4/plans/2026-12-24-engineering-phase-1.md)、[第二阶段](2026-Q4/plans/2026-12-24-engineering-phase-2.md)和[第三阶段](2026-Q4/plans/2026-12-24-engineering-phase-3.md)可查本地实现、资源对照与验收记录。原文中的发布、远端验证和用户审查状态仅反映记录当时的情况。
 
+[第二轮日常操作精简](2026-Q4/specs/2026-12-31-round-two-design.md)的[实施记录](2026-Q4/plans/2026-12-31-round-two.md)列出了四批处理结果、保留的保护和升级条件。已完成本地隔离验证，待用户审查，未发布。
+
 [四批本地精简](2026-Q4/specs/2026-12-30-reduce-defensive-work-design.md)已完成本机升级和验证，待用户审查，未发布到线上。详见[实施记录](2026-Q4/plans/2026-12-30-reduce-defensive-work.md)。
 
 [精简生产发布](2026-Q4/specs/2026-12-25-production-jobs-design.md)的实现和验证见[一、二期实施记录](2026-Q4/plans/2026-12-25-production-jobs.md)。

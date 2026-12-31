@@ -97,12 +97,8 @@ export function useCreationFlow({
     setImportStage(file ? 'reading' : 'organizing')
     setError(null)
 
-    const sameAccount = () =>
-      (useUserStore.getState().currentUser?.id ?? null) === userId
-
     const isCurrent = () =>
       !controller.signal.aborted &&
-      sameAccount() &&
       useCreationDraftStore.getState().draft.sourceText === originalText
 
     let restoreState: 'saved' | 'opened' | undefined
@@ -117,9 +113,9 @@ export function useCreationFlow({
         if (!isCurrent()) return
         if (!files) throw new Error('备份还原功能加载失败，请刷新页面。')
 
-        const item = await files.restoreBackup(file, controller.signal, () => {
-          restoreState = 'saved'
-        })
+        const item = await files.restoreBackup(file, controller.signal)
+
+        restoreState = 'saved'
 
         if (!isCurrent()) return
 
@@ -180,7 +176,7 @@ export function useCreationFlow({
       )
     } finally {
       // 关窗不能撤销已写入的副本。去编辑器时只清缓存，留在库中则立即刷新。
-      if (restoreState && sameAccount())
+      if (restoreState)
         useResumeListStore
           .getState()
           .invalidateLibrary(
@@ -199,9 +195,7 @@ export function useCreationFlow({
 
     if (!open || state.scope !== scope || !state.ready) return
 
-    const isCurrent = () =>
-      sessionRef.current === session &&
-      (useUserStore.getState().currentUser?.id ?? null) === userId
+    const isCurrent = () => sessionRef.current === session
 
     setCreating(true)
     setError(null)

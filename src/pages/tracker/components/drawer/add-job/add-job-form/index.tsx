@@ -37,7 +37,7 @@ export function AddJobForm({
   const reduceMotion = useReducedMotion()
 
   const sourceJob = useTrackerStore((state) =>
-    state.jobs.find((job) => job.id === formData.referred_from_job_id),
+    state.findJob(formData.referred_from_job_id),
   )
 
   const motionStyle = {

@@ -39,7 +39,6 @@ function delivery(finish: () => Promise<unknown>) {
     ledger,
     context,
     reservationHeaders: new Headers(),
-    cleanupUpstream: () => {},
   }
 }
 
@@ -54,7 +53,7 @@ function stream(text: string, args: ReturnType<typeof delivery>) {
   return createStreamingResponse({
     ...args,
     body: new Response(text).body!,
-    upstreamController: new AbortController(),
+    signal: new AbortController().signal,
   })
 }
 
@@ -99,10 +98,12 @@ Deno.test('完整 JSON 回答无需等待记账', async () => {
 
   const response = await createCompleteResponse({
     ...args,
-    upstream: Response.json(payload),
+    upstream: Response.json({
+      choices: [{ message: { content: '内容' }, finish_reason: 'stop' }],
+    }),
   })
 
-  assert.deepEqual(await response.json(), payload)
+  assert.equal((await response.json()).choices[0].message.content, '内容')
   assert.deepEqual(args.calls, ['settle_ai_credit_request/completed'])
   pending.resolve({ data: { ok: true } })
 })
@@ -125,3 +126,39 @@ Deno.test(
     }
   },
 )
+
+Deno.test('模型超时取消尚未返回内容的流，并只释放一次预扣', async () => {
+  const args = delivery(async () => ({ data: { ok: true } }))
+  let cancelled = false
+  const deadline = new AbortController()
+
+  const response = createStreamingResponse({
+    ...args,
+    signal: deadline.signal,
+    body: new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true
+      },
+    }),
+  })
+
+  deadline.abort(new DOMException('', 'TimeoutError'))
+  assert.match(await response.text(), /upstream_timeout/)
+  assert.equal(cancelled, true)
+  assert.deepEqual(args.calls, ['release_ai_credit_request/upstream_timeout'])
+})
+
+Deno.test('非流式 JSON 只有用量没有正文时释放预扣', async () => {
+  const args = delivery(async () => ({ data: { ok: true } }))
+
+  const response = await createCompleteResponse({
+    ...args,
+    upstream: Response.json({ usage: { total_tokens: 3 } }),
+  })
+
+  assert.equal(response.status, 502)
+
+  assert.deepEqual(args.calls, [
+    'release_ai_credit_request/upstream_empty_response',
+  ])
+})

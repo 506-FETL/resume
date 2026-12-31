@@ -9,13 +9,11 @@ export const getJobSubmissionMaterial = createSubmissionMaterialReader({
 
 export {
   getJobSubmissionJd,
-  getJobSubmissionState,
+  getJobSubmission,
   listJobSubmissionRevisions,
-  listJobSubmissions,
 } from '@/modules/tracker/adapters/submissions/queries'
 
 export {
   correctJobSubmissionMaterial,
-  resolveJobSubmission,
   updateJobSubmissionDetails,
 } from '@/modules/tracker/adapters/submissions/commands'

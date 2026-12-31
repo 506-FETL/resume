@@ -1,4 +1,3 @@
-import { documentPort } from '@/modules/collaboration/adapters/document-port'
 import type { RichFieldMirrorUpdate } from '@/modules/collaboration/contracts/rich-text'
 import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
 import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
@@ -10,9 +9,8 @@ import { registerRichTextExternalWriteHook } from '@/modules/resume/store/rich-t
 import { create } from 'zustand'
 import { createInitialCollaborationSessionState } from '@/modules/collaboration/domain/session'
 import type { CollaborationSessionStore } from '@/modules/collaboration/contracts/session'
-import { createGuestActions } from './guest/guest-actions'
-import { createHostActions } from './host/host-actions'
-import { cleanupSession, setPhase } from './lifecycle/lifecycle'
+import { createSessionActions } from './connection'
+import { cleanupSession } from './lifecycle/lifecycle'
 import { createStopAction } from './lifecycle/stop-action'
 import type { SessionRuntime } from './types'
 
@@ -127,7 +125,7 @@ function readDocument(): ReturnType<SessionRuntime['readDocument']> {
 
   return {
     currentResumeId,
-    docManager: docManager ? documentPort(docManager) : null,
+    docManager,
     syncToSupabase,
     syncError,
     getResumeFormData,
@@ -149,25 +147,16 @@ export const useCollaborationStore = create<CollaborationSessionStore>()((
 
   return {
     ...createInitialCollaborationSessionState(),
-    ...createHostActions(runtime, set, get),
-    ...createGuestActions(runtime, set, get),
+    ...createSessionActions(runtime, set, get),
     ...createStopAction(runtime, set, get),
-    markInviteAuthenticating: () => {
-      setPhase(set, 'authenticating', {
-        error: null,
-        shareEndedByRemote: false,
-      })
-    },
     handleRemoteShareEnd: () => {
       const state = get()
 
-      if (state.role !== 'guest') {
-        return
-      }
+      if (!state.role || state.phase === 'stopping') return
 
       cleanupSession(runtime, set, get, {
         generation: runtime.generation,
-        remote: true,
+        remote: state.role === 'guest',
       })
     },
     acknowledgeRemoteShareEnd: () => {

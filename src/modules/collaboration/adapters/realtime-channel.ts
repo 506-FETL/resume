@@ -1,17 +1,13 @@
-import supabase from '@/lib/transport/supabase/client'
 import type {
   CollaborationUIChannel,
+  CollaborationRoom,
   CollaborationUIIdentity,
   UIActionBroadcastPayload,
   UIStateBroadcastPayload,
 } from '../contracts/ui'
 import {
-  bindCollaborationUIChannel,
-  buildCollaborationUIChannelName,
   createUIActionPayload,
   createUIStatePayload,
-  isUIChannelSubscribed,
-  trackCollaborationUIChannelPresence,
 } from './ui-channel/channel'
 import {
   COLLAB_UI_ACTION_EVENT,
@@ -19,10 +15,9 @@ import {
 } from './ui-channel/constants'
 
 interface ChannelOptions {
-  roomName: string
+  room: CollaborationRoom
   identity: CollaborationUIIdentity
   broadcastState: () => void
-  onDisconnect: () => void
   onRemoteUserLeave: (userId: number) => void
   onRemoteState: (payload: UIStateBroadcastPayload) => void
   onRemoteAction: (payload: UIActionBroadcastPayload) => void
@@ -31,55 +26,30 @@ interface ChannelOptions {
 export function openCollaborationChannel(
   options: ChannelOptions,
 ): CollaborationUIChannel {
-  const { roomName, identity, broadcastState } = options
+  const { room, identity } = options
 
-  const channel = bindCollaborationUIChannel({
-    channel: supabase.channel(buildCollaborationUIChannelName(roomName)),
-    selfUserId: identity.userId,
-    onRemoteUserJoin: broadcastState,
-    onRemoteUserLeave: options.onRemoteUserLeave,
-    onRemoteState: options.onRemoteState,
-    onRemoteAction: options.onRemoteAction,
-  })
-
-  let phase: 'waiting' | 'connected' | 'closed' = 'waiting'
-
-  channel.subscribe(async (status) => {
-    if (phase === 'closed') return
-    if (!isUIChannelSubscribed(status)) {
-      if (phase === 'connected') options.onDisconnect()
-
-      phase = 'waiting'
-
-      return
-    }
-
-    phase = 'connected'
-    await trackCollaborationUIChannelPresence(channel, identity)
-
-    if (phase === 'connected') broadcastState()
-  })
+  room.ui = {
+    join: options.broadcastState,
+    leave: options.onRemoteUserLeave,
+    state: options.onRemoteState,
+    action: options.onRemoteAction,
+  }
 
   return {
     sendState(state) {
-      if (phase === 'connected')
-        channel.send({
-          type: 'broadcast',
-          event: COLLAB_UI_STATE_EVENT,
-          payload: createUIStatePayload({ identity, ...state }),
-        })
+      room.send({
+        event: COLLAB_UI_STATE_EVENT,
+        payload: createUIStatePayload({ identity, ...state }),
+      })
     },
     sendAction(action) {
-      if (phase === 'connected')
-        channel.send({
-          type: 'broadcast',
-          event: COLLAB_UI_ACTION_EVENT,
-          payload: createUIActionPayload(identity, action),
-        })
+      room.send({
+        event: COLLAB_UI_ACTION_EVENT,
+        payload: createUIActionPayload(identity, action),
+      })
     },
     close() {
-      phase = 'closed'
-      channel.unsubscribe()
+      room.ui = undefined
     },
   }
 }

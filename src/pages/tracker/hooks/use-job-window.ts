@@ -1,7 +1,6 @@
-import { backgroundFailure } from '@/lib/diagnostics'
+import { useTrackerPages } from './use-tracker-jobs'
 import { useCallback, useMemo, useState } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import useTrackerStore from '../store'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -15,13 +14,14 @@ export function useJobWindow(
   const size = status ? 12 : 32
   const [limit, setLimit] = useState(size)
 
-  const { more, error, loading } = useTrackerStore(
-    useShallow((state) => ({
-      more: Boolean(state.pageMore[key]),
-      error: state.pageErrors[key],
-      loading: Boolean(state.pageLoading[key]),
-    })),
-  )
+  const { lanes } = useTrackerPages()
+  const lane = lanes[key]
+  const more = lane.hasNextPage
+  const loading = lane.isFetchingNextPage
+
+  const error = lane.isFetchNextPageError
+    ? getTrackerErrorMessage(lane.error)
+    : undefined
 
   const rows = useMemo(
     () => (jobs.length > limit ? jobs.slice(0, limit) : jobs),
@@ -30,19 +30,14 @@ export function useJobWindow(
 
   const local = limit < jobs.length
 
-  const advance = useCallback(() => {
+  const advance = useCallback(async () => {
     if (local) setLimit(limit + size)
     else if (more && !loading) {
-      useTrackerStore
-        .getState()
-        .loadMoreJobs(status)
-        .then(() => {
-          if (!useTrackerStore.getState().pageErrors[key])
-            setLimit(limit + size)
-        })
-        .catch(backgroundFailure.request)
+      const next = await lane.fetchNextPage({ cancelRefetch: false })
+
+      if (!next.isError) setLimit(limit + size)
     }
-  }, [key, limit, loading, local, more, size, status])
+  }, [lane, limit, loading, local, more, size])
 
   return { rows, more: local || more, error, loading, advance }
 }

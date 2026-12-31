@@ -8,7 +8,7 @@ import QueryProvider from '@/lib/data/query-provider'
 import { ExperienceResumeRelations } from '../../relations'
 import { ExperienceSourcePicker } from '../source-picker'
 
-const { query, getRelations, setRelations, list, search } = vi.hoisted(() => ({
+const { query, getRelations, setRelations, list } = vi.hoisted(() => ({
   query: {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
@@ -20,7 +20,6 @@ const { query, getRelations, setRelations, list, search } = vi.hoisted(() => ({
   getRelations: vi.fn(),
   setRelations: vi.fn(),
   list: vi.fn(),
-  search: vi.fn(),
 }))
 
 vi.mock('@/lib/transport/supabase/client', () => ({
@@ -34,7 +33,6 @@ vi.mock('@/modules/resume/contracts/catalog', () => ({
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
   getExperienceRelations: getRelations,
   setExperienceRelations: setRelations,
-  listExperienceSources: search,
 }))
 
 vi.mock('@/modules/experience/adapters/remote/list-page', () => ({
@@ -45,11 +43,8 @@ vi.mock('@/modules/experience/flows/upload/persist', () => ({
   persistExperienceUpload: vi.fn(),
 }))
 
-vi.mock('@/modules/identity/store', () => ({
-  default: {
-    getState: () => ({ currentUser: { id: 'me' } }),
-    subscribe: vi.fn(),
-  },
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'me' }), subscribe: vi.fn() },
 }))
 
 const source = {
@@ -184,7 +179,7 @@ test('职业档案选择器保留跨页选择，按名称搜索只提交选中�
       hasMore: false,
     })
 
-  search.mockResolvedValueOnce({ items: [], total: 0, hasMore: false })
+  list.mockResolvedValueOnce({ items: [], total: 0, hasMore: false })
 
   render(
     <MemoryRouter>
@@ -213,9 +208,7 @@ test('职业档案选择器保留跨页选择，按名称搜索只提交选中�
 
   await screen.findByText('没有找到同名资料')
 
-  expect(search).toHaveBeenCalledWith(
-    expect.objectContaining({ query: '其他', offset: 0 }),
-  )
+  expect(list).toHaveBeenCalledWith('其他', 0, undefined)
 
   await click('加入对话（1）')
 

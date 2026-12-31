@@ -7,7 +7,6 @@ import {
   readExperienceContent,
   type ExperienceContentResult,
 } from '@/modules/experience/flows/read-content'
-import { useExperienceSourcesStore } from '@/modules/experience/store'
 import ExperienceCitedBlock from '../cited-block'
 import { experienceError } from '../utils'
 
@@ -25,7 +24,6 @@ function ReaderContent({
   onLoaded?: (result: ExperienceSourceReadResult) => void
 }) {
   const moreRef = useRef<HTMLButtonElement>(null)
-  const revision = useExperienceSourcesStore((state) => state.revision)
   const [result, setResult] = useState<ExperienceContentResult | null>(null)
   const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -90,7 +88,7 @@ function ReaderContent({
       active = false
       controller.abort()
     }
-  }, [sourceId, versionId, offset, revision, attempt, onLoaded])
+  }, [sourceId, versionId, offset, attempt, onLoaded])
 
   useEffect(() => {
     const more = moreRef.current

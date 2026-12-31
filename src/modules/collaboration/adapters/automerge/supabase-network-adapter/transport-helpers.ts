@@ -3,17 +3,6 @@ import type { DocumentId, Message, PeerId } from '@automerge/automerge-repo'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
 
-export function closeInbox(inboxId: string) {
-  Promise.resolve(
-    supabase.rpc('close_automerge_peer', { p_inbox_id: inboxId }),
-  ).then(
-    (result) => {
-      if (result?.error) console.warn('协作收件箱关闭失败，将由租约到期回收')
-    },
-    () => console.warn('协作收件箱关闭失败，将由租约到期回收'),
-  )
-}
-
 export function unsubscribe(channel: RealtimeChannel) {
   supabase.removeChannel(channel).then(
     (status) => {
@@ -52,19 +41,10 @@ export function decodeSyncMessage(
   return routed
 }
 
-export function settleReadyWaiters(readyWaiters: Set<() => void>) {
-  const waiters = [...readyWaiters]
-
-  readyWaiters.clear()
-  waiters.forEach((resolve) => resolve())
-}
-
-export function encodeSyncMessage(message: Message, localDocumentId: string) {
+export function encodeSyncMessage(message: Message) {
   return {
     targetId: message.targetId,
     messageType: message.type,
-    documentId:
-      ('documentId' in message && message.documentId) || localDocumentId,
     message: encodeBytesToBase64(message.data!),
   }
 }

@@ -3,19 +3,15 @@ import type {
   CreateSessionCallbacks,
   SessionActivationOptions,
 } from '../../contracts/session'
+import { COLLABORATION_CONNECTION_TIMEOUT_MS } from '../../contracts/session'
 import type { SessionConnection } from '../../contracts/document'
 import { getParticipantColor } from '../../domain/participant-color'
-import {
-  buildCollaborationRoomName,
-  buildCollaborationShareUrl,
-} from '../shared/session'
+import { buildCollaborationShareUrl } from '../shared/session'
 
 export interface DocumentSessionOptions extends SessionActivationOptions {
   getDocumentManager: () => SessionConnection | null
   isCurrentSession: () => boolean
 }
-
-const COLLABORATION_CONNECTION_TIMEOUT_MS = 12_000
 
 export async function connectDocumentSession(
   options: DocumentSessionOptions,
@@ -32,6 +28,9 @@ export async function connectDocumentSession(
     getDocumentManager,
     isCurrentSession,
   } = options
+
+  const { CollaborationSessionManager } =
+    await import('../automerge/session-manager')
 
   const docManager = getDocumentManager()
 
@@ -53,20 +52,10 @@ export async function connectDocumentSession(
     isCurrentSession,
   })
 
-  const state = getState()
-
-  const leaseId =
-    role === 'host'
-      ? state.commentHostLeaseId
-      : state.commentAccess?.memberLeaseId
-
-  if (!leaseId) throw new Error('协作租约尚未就绪')
-
-  callbacks.authorization = { protocolVersion: 2, leaseId }
-
-  const { adapter, activationId } = await docManager.enableCollaboration(
+  const { adapter } = await docManager.enableCollaboration(
     sessionId,
     callbacks,
+    CollaborationSessionManager,
   )
 
   adapterPeerIdRef.current = adapter.peerId || null
@@ -91,7 +80,7 @@ export async function connectDocumentSession(
     adapterPeerIdRef.current = adapter.peerId || null
 
     return {
-      activationId,
+      callbacks,
       inbox: adapter.richText,
       sessionId,
       resumeId,
@@ -106,10 +95,10 @@ export async function connectDocumentSession(
         sessionId,
         docManager.getDocumentUrl() || undefined,
       ),
-      roomName: buildCollaborationRoomName(resumeId, sessionId),
+      room: adapter.room ?? null,
     }
   } catch (error) {
-    docManager.disableCollaboration(activationId)
+    docManager.disableCollaboration(callbacks)
 
     throw error
   } finally {

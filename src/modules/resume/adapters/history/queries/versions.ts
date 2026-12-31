@@ -1,6 +1,6 @@
 import supabase from '@/lib/transport/supabase/client'
 import { collectPages } from '@/lib/transport/supabase/pagination'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 import type {
   ResumeHistoryShareReleaseRow,
   ResumeHistoryVersionRow,
@@ -16,16 +16,16 @@ export async function getFrozenVersionForRestore(
   resumeId: string,
   versionId: number,
 ) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登录')
+  if (!userId) throw new Error('用户未登录')
 
   const { data, error } = await supabase
     .from('resume_config_versions')
-    .select('id,version_no,updated_at')
+    .select('id,version_no')
     .eq('id', versionId)
     .eq('resume_id', resumeId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('status', 'frozen')
     .maybeSingle()
 
@@ -37,9 +37,9 @@ export async function getFrozenVersionForRestore(
 export async function listResumeVersions(
   resumeId: string,
 ): Promise<ResumeVersionListItem[]> {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
   return collectPages(async (from, to) => {
     const { data, error } = await supabase
@@ -48,7 +48,7 @@ export async function listResumeVersions(
         'id,status,version_no,version_name,milestone_name,projection_reference_date',
       )
       .eq('resume_id', resumeId)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .order('status', { ascending: true })
       .order('version_no', { ascending: false })
       .range(from, to)
@@ -60,15 +60,15 @@ export async function listResumeVersions(
 }
 
 export async function getCurrentResumeVersion(resumeId: string) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
   const { data, error } = await supabase
     .from('resume_config_versions')
     .select('id,snapshot,document_revision,projection_reference_date')
     .eq('resume_id', resumeId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('status', 'active')
     .single()
 
@@ -84,16 +84,16 @@ export async function getResumeVersionForShare(
   resumeId: string,
   versionId: number,
 ) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
   const { data, error } = await supabase
     .from('resume_config_versions')
     .select(VERSION_SHARE_RELEASE_SELECTOR)
     .eq('id', versionId)
     .eq('resume_id', resumeId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .single()
 
   if (error) throw error
@@ -102,17 +102,17 @@ export async function getResumeVersionForShare(
 }
 
 export async function readVersionSnapshot(id: number, resumeId?: string) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) {
-    throw new Error('用户未登陆')
+  if (!userId) {
+    throw new Error('用户未登录')
   }
 
   let query = supabase
     .from('resume_config_versions')
     .select('snapshot')
     .eq('id', id)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
 
   if (resumeId) query = query.eq('resume_id', resumeId).eq('status', 'frozen')
 
@@ -126,17 +126,17 @@ export async function readVersionSnapshot(id: number, resumeId?: string) {
 }
 
 export async function listResumeHistoryVersionSummaries(resumeId?: string) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) {
-    throw new Error('用户未登陆')
+  if (!userId) {
+    throw new Error('用户未登录')
   }
 
   return collectPages(async (from, to) => {
     let query = supabase
       .from('resume_config_versions')
       .select(VERSION_SUMMARY_SELECTOR)
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to)

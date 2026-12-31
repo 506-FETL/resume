@@ -1,5 +1,7 @@
 import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/document.ts'
 import { syncOwnerWorkingDocument } from '@/modules/review/adapters/comments-service'
+import { invalidateVersionPages } from '@/modules/resume/flows/options/pages'
+import { ShareSettingsConflict } from '../../contracts/publication'
 import { bindCurrentRelease } from '@/modules/share/application/current-release'
 import { resolveTemplate } from '@/modules/template/application/runtime/resolve-template'
 import { serializeTemplateForShare } from '@/modules/template/domain/share'
@@ -85,7 +87,13 @@ export async function resolveResumeShareRelease(input: {
   const version = await getResumeVersionForShare(
     input.resumeId,
     input.selection.versionId,
-  )
+  ).catch((error) => {
+    if (error?.code !== 'PGRST116') throw error
+
+    invalidateVersionPages(input.resumeId)
+
+    throw new ShareSettingsConflict('所选历史版本已删除，请重新选择')
+  })
 
   return resolveHistoryResumeShareRelease(
     input.selection.versionId,

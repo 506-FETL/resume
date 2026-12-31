@@ -7,8 +7,6 @@ import type {
   TemplateNode,
   RenderScope,
 } from '@/modules/template/contracts/definition'
-import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
-import { useTemplateImageStore } from '@/modules/template/store/images'
 import { workspaceQueryClient } from '@/lib/data/query-client'
 import { resumeTemplateSource } from '@/modules/template/adapters/source'
 import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
@@ -50,7 +48,8 @@ function renderer(required = true, url?: string) {
 }
 
 afterEach(() => {
-  useTemplateImageStore.setState(useTemplateImageStore.getInitialState(), true)
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
   workspaceQueryClient.clear()
   vi.restoreAllMocks()
 })
@@ -163,7 +162,12 @@ it('模板数据上下文按快照隐藏标志提供可见性，过滤隐藏条�
   expect(result.current).toBe(data)
 })
 
-it('校验过的本地素材与个人照片保留独立尺寸，缺失或外部素材按必需性处理', () => {
+const imageUrl =
+  'https://template.test/storage/v1/object/public/resume-template-previews/' +
+  asset.sha256
+
+it('官方素材与个人照片保留独立尺寸，不接受模板提供的外部地址', () => {
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://template.test')
   expect(() => renderer().renderNodes([image], {})).toThrow(/尚未就绪/)
 
   expect(
@@ -175,9 +179,9 @@ it('校验过的本地素材与个人照片保留独立尺寸，缺失或外部�
       [image],
       {},
     ),
-  ).toThrow(/本地资源/)
+  ).toThrow(/官方素材/)
 
-  const { renderNodes } = renderer(true, 'blob:verified')
+  const { renderNodes } = renderer(true, imageUrl)
 
   render(
     <>
@@ -195,7 +199,7 @@ it('校验过的本地素材与个人照片保留独立尺寸，缺失或外部�
 
   expect(screen.getByRole('img', { name: '装饰图' })).toHaveAttribute(
     'src',
-    'blob:verified',
+    imageUrl,
   )
 
   expect(screen.getByRole('img', { name: '个人照片' })).toHaveAttribute(
@@ -271,30 +275,29 @@ it('图层按顺序绘制，旋转后独立占位，技能进度使用映射比�
   ).toHaveAttribute('width', '80%')
 })
 
-it('同一字段不能出现多个主投影，过多图层中止展开', () => {
+it('同一字段不能出现多个主投影', () => {
   const { renderNodes, content } = renderer()
   const name = definition.document[0]
 
   expect(() => renderNodes([name, name], { profile: content.profile })).toThrow(
     /多个主评论投影/,
   )
-
-  const art: TemplateNode = {
-    type: 'shape',
-    id: 'art',
-    viewBox: [0, 0, 1, 1],
-    shapes: Array(64).fill({ kind: 'circle', cx: 0, cy: 0, radius: 1 }),
-  }
-
-  expect(() => renderNodes(Array(500).fill(art), {})).toThrow(/渲染预算/)
 })
 
-it('必需图片失败阻止就绪，重试只重读素材；可选图片失败不阻止展示，卸载释放引用', async () => {
-  const load = vi.fn()
-  const release = vi.fn()
-  const retain = vi.fn(() => release)
+it('必需图片失败阻止就绪，重试复用定义，可选图片失败仍可展示', async () => {
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://template.test')
 
-  useTemplateImageStore.setState({ load, retain, images: {} })
+  let failed = true
+
+  vi.stubGlobal(
+    'Image',
+    class {
+      src = ''
+      async decode() {
+        if (failed || this.src !== imageUrl) throw new Error('读取失败')
+      }
+    },
+  )
 
   const optional = {
     ...asset,
@@ -313,48 +316,21 @@ it('必需图片失败阻止就绪，重试只重读素材；可选图片失败�
     ],
   }
 
-  const { result, unmount } = renderHook(() =>
+  const { result } = renderHook(() =>
     useResolvedResumeTemplate({ definition: withImages }),
   )
 
   expect(result.current.resource.status).toBe('loading')
-  expect(retain).toHaveBeenCalledWith(asset.sha256, 60000)
-
-  const failure = {
-    status: 'error',
-    error: new TemplateResolutionError('LOAD_FAILED', '图像失败'),
-  } as const
-
-  act(() =>
-    useTemplateImageStore.setState({
-      images: { [asset.sha256]: failure, [optional.sha256]: failure },
-    }),
-  )
-
-  expect(result.current.resource.status).toBe('error')
+  await vi.waitFor(() => expect(result.current.resource.status).toBe('error'))
+  failed = false
 
   await act(async () => {
     await result.current.retry?.()
   })
 
-  expect(load).toHaveBeenCalledWith(
-    expect.objectContaining({ hash: asset.sha256 }),
-    true,
-  )
-
-  act(() =>
-    useTemplateImageStore.setState({
-      images: {
-        [asset.sha256]: { status: 'ready', url: 'blob:verified' },
-        [optional.sha256]: failure,
-      },
-    }),
-  )
-
-  expect(result.current.resource.status).toBe('ready')
-  expect(result.current.assetUrls.get('stamp')).toBe('blob:verified')
-  unmount()
-  expect(release).toHaveBeenCalledTimes(2)
+  await vi.waitFor(() => expect(result.current.resource.status).toBe('ready'))
+  expect(result.current.assetUrls.get('stamp')).toBe(imageUrl)
+  expect(result.current.assetUrls.has('logo')).toBe(false)
 })
 
 it('暂停时不读取模板，启用后引用指定版本，读取失败可以重试', async () => {

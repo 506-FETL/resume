@@ -254,20 +254,14 @@ it('比对使用当前简历和描述，运行时锁定输入，内容变化后�
   expect(screen.getByText('内容已变更，请重新比对。')).toBeInTheDocument()
 })
 
-it('保留旧版本的比对进度，刷新后将中断的请求标为可重试', () => {
+it('按当前账号读取比对进度，刷新后将中断的请求标为可重试', () => {
   localStorage.setItem(
-    'optimize-job-description-tool-storage',
+    storage + key,
     JSON.stringify({
-      state: {
-        sessions: {
-          'online:resume': {
-            analyzing: true,
-            analysisOpen: true,
-            jobDescription: '前端',
-            analysisState: { logs: { send: '已发送' } },
-          },
-        },
-      },
+      analyzing: true,
+      analysisOpen: true,
+      jobDescription: '前端',
+      analysisState: { logs: { send: '已发送' } },
     }),
   )
 

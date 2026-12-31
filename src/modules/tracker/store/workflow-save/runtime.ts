@@ -7,12 +7,7 @@ import {
   workflowReads,
   workflowCommands,
 } from '@/modules/tracker/adapters/jobs-service'
-import {
-  getTrackerAccountScope,
-  assertTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-  createTrackerAccountGuard,
-} from '../account-scope'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { companyJobsChanged } from '../company-reads'
 import { WORKFLOW_SAVE_DELAY } from './values'
 
@@ -29,10 +24,7 @@ export function createPersistenceRuntime(
     },
     createId: () => crypto.randomUUID(),
     saveDelay: WORKFLOW_SAVE_DELAY,
-    getTrackerAccountScope,
-    assertTrackerAccountScope,
-    isTrackerAccountScopeCurrent,
-    createTrackerAccountGuard,
+    owner: () => accountIdentity.getState().userId,
     companyJobsChanged,
     ...workflowReads,
     ...workflowCommands,

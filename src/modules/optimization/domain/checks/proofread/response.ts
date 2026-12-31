@@ -7,7 +7,6 @@ import {
   invalidResult,
   isRecord,
   MAX_ISSUES,
-  MAX_OUTPUT_LENGTH,
   MAX_TARGETS,
 } from './contract'
 import { validCorrection } from './correction'
@@ -47,8 +46,6 @@ export function validateProofreadResponse(
   fields: CheckTarget[],
   content: string,
 ): ResumeCheckIssue[] {
-  if (!content.trim() || content.length > MAX_OUTPUT_LENGTH) invalidResult()
-
   let parsed: unknown
 
   try {

@@ -81,7 +81,6 @@ export interface AiContextUsage {
   reasoningTokens?: number
   estimated: boolean
   model: string
-  sourceFingerprint: string
   targetResumeId?: string | null
 }
 

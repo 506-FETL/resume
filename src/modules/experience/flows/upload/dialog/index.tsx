@@ -35,7 +35,7 @@ function UploadDialogContent({
   initialTab = 'files',
   sourceId,
   sourceName,
-  sourceRevision,
+  currentVersionId,
 }: ExperienceUploadDialogProps) {
   const reduced = useReducedMotion()
   const [tab, setTab] = useState<UploadTab>(initialTab)
@@ -60,13 +60,13 @@ function UploadDialogContent({
 
   const onCompleteRef = useRef(onComplete)
   const sourceNameRef = useRef(sourceName)
-  const revisionRef = useRef(sourceRevision)
+  const versionRef = useRef(currentVersionId)
 
   const failed = jobs.find((job) => job.tab === tab && job.status === 'error')
 
   const waitingForRevision =
     failed?.revisionConflict &&
-    (!sourceRevision || failed.expectedRevision === sourceRevision)
+    (!currentVersionId || failed.expectedVersionId === currentVersionId)
 
   const canSave =
     tab === 'paste'
@@ -75,7 +75,7 @@ function UploadDialogContent({
 
   onCompleteRef.current = onComplete
   sourceNameRef.current = sourceName
-  revisionRef.current = sourceRevision
+  versionRef.current = currentVersionId
 
   // 在浮层隔离背景前移入焦点；切换表单时不再干预用户的光标。
   const focusEntryTab = useCallback(
@@ -94,11 +94,11 @@ function UploadDialogContent({
 
     setTab(initialTab)
     setFileError(null)
-    queue.reopen(sourceNameRef.current, revisionRef.current)
+    queue.reopen(sourceNameRef.current, versionRef.current)
   }, [open, initialTab, queue])
 
   async function save() {
-    const result = await queue.save(tab, sourceRevision)
+    const result = await queue.save(tab, currentVersionId)
 
     if (!result) return
     if (result.references.length) onCompleteRef.current?.(result.references)
@@ -172,7 +172,7 @@ function UploadDialogContent({
                 single={!!sourceId}
                 saving={saving}
                 onAccept={(files) =>
-                  queue.addFiles(files, sourceName, sourceRevision)
+                  queue.addFiles(files, sourceName, currentVersionId)
                 }
                 onError={setFileError}
               />

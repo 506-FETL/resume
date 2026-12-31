@@ -3,7 +3,7 @@
 import type { ImportReservation } from './handler.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { IMPORT_MAPPING_VERSION } from '../shared/resume-import-contract.ts'
-import { verifiedUserId } from '../shared/auth/supabase-auth.ts'
+import { authenticateSupabaseUser } from '../shared/auth/supabase-auth.ts'
 import { cacheRecognition } from '../shared/recognition-cache.ts'
 import { ImportError } from '../shared/http/bounded-json.ts'
 import { readDailyLimit } from './core.ts'
@@ -45,7 +45,13 @@ Deno.serve(async (request: Request) => {
 
       if (!admin) throw new ImportError('unavailable')
 
-      return verifiedUserId(incoming, admin)
+      const { userId } = await authenticateSupabaseUser({
+        request: incoming,
+        client: admin,
+        requireConfirmed: true,
+      })
+
+      return userId
     },
     reserve: async ({ userId, contentHash, signal }) => {
       if (!admin) throw new ImportError('unavailable')

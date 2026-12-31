@@ -58,10 +58,7 @@ export default function ResumePreview() {
             </div>
           </>
         ) : (
-          <div
-            data-feature-guide-preview-status={status}
-            className='flex h-full min-h-0 flex-col'
-          >
+          <div className='flex h-full min-h-0 flex-col'>
             <PreviewHeader name={resume?.name} />
             <div className='min-h-0 flex-1 overflow-y-auto p-3'>
               {status === 'loading' && <AssistantCanvasPreviewSkeleton />}

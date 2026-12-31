@@ -6,7 +6,7 @@ import { mapDatabaseError } from '../../threads/database-error.ts'
 import { executeCommentMutation } from '../../threads/mutations.ts'
 import {
   broadcastCommentInvalidation,
-  deriveScopeRealtimeTopic,
+  commentTopic,
 } from '../../../shared/review/resume-comment-events.ts'
 import type { AdminClient, ResolvedAccess } from '../../types.ts'
 import { handleCollaborationSessionOperation } from '../collaboration-operations.ts'
@@ -49,7 +49,7 @@ Deno.test(
       rpc(name: string, args: Record<string, unknown>) {
         calls.push(name)
         assert.equal(args.p_member_lease_id, memberLeaseId)
-        assert.equal(args.p_collaboration_protocol_version, 2)
+        assert.equal(args.p_op, 'bootstrap_scope')
         assert.equal(args.p_user_id, userId)
 
         return { error, data: null }
@@ -72,7 +72,6 @@ Deno.test(
         },
         tokenSecret: 'unused',
         anonymousPepper: 'unused',
-        realtimeSecret: 'unused',
         json: (data) => Response.json(data),
       })
 
@@ -88,77 +87,96 @@ Deno.test(
       status: 401,
     })
 
-    assert.deepEqual(calls, [
-      'bootstrap_resume_comments_with_collaboration_lease_v2',
-    ])
+    assert.deepEqual(calls, ['resume_comment_context'])
 
     error = { code: 'XX000', message: 'unexpected' }
     await assert.rejects(bootstrap(userId), BootstrapInternalError)
   },
 )
 
-Deno.test('创建或恢复协作不预查会话，拒绝旧协议', async () => {
-  const hostLeaseId = crypto.randomUUID()
-  const requested: number[] = []
+Deno.test(
+  '创建或恢复协作不预查会话，房主只凭登录身份关闭对应会话',
+  async () => {
+    const requested: number[] = []
 
-  const admin = {
-    from(table: string) {
-      assert.ok(['resume_config', 'resume_comment_scopes'].includes(table))
+    const admin = {
+      from(table: string) {
+        assert.ok(['resume_config', 'resume_comment_scopes'].includes(table))
 
-      const query = {
-        select(columns: string) {
-          if (table === 'resume_comment_scopes') assert.equal(columns, 'id')
+        const query = {
+          select(columns: string) {
+            if (table === 'resume_comment_scopes')
+              assert.doesNotMatch(columns, /anchor_document|snapshot/)
 
-          return query
-        },
-        eq: () => query,
-        is: () => query,
-        maybeSingle: () => ({
-          data:
-            table === 'resume_config'
-              ? { current_version_id: 4 }
-              : { id: scopeId },
+            return query
+          },
+          eq: () => query,
+          is: () => query,
+          maybeSingle: () => ({
+            data:
+              table === 'resume_config'
+                ? { current_version_id: 4 }
+                : { id: scopeId },
+            error: null,
+          }),
+        }
+
+        return query
+      },
+      rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'revoke_resume_comment_collaboration_session_v2') {
+          assert.deepEqual(args, {
+            p_session_id: sessionId,
+            p_resume_id: resumeId,
+            p_owner_user_id: userId,
+          })
+
+          return { data: true, error: null }
+        }
+
+        assert.equal(name, 'claim_resume_comment_collaboration_session_v2')
+        assert.equal(args.p_scope_id, scopeId)
+        assert.ok(!('p_allow_new_legacy_session' in args))
+        requested.push(Number(args.p_protocol_version))
+
+        return {
+          data: {
+            sessionId,
+            resumeId,
+            protocolVersion: args.p_protocol_version,
+            expiresAt: args.p_expires_at,
+          },
           error: null,
-        }),
-      }
+        }
+      },
+    } as unknown as AdminClient
 
-      return query
-    },
-    rpc(name: string, args: Record<string, unknown>) {
-      assert.equal(name, 'claim_resume_comment_collaboration_session_v2')
-      assert.equal(args.p_scope_id, scopeId)
-      assert.ok(!('p_allow_new_legacy_session' in args))
-      requested.push(Number(args.p_protocol_version))
-
-      return {
-        data: {
+    const register = () =>
+      handleCollaborationSessionOperation({
+        admin,
+        userId,
+        op: 'register_collaboration_session',
+        body: {
           sessionId,
           resumeId,
-          hostLeaseId,
-          protocolVersion: args.p_protocol_version,
-          expiresAt: args.p_expires_at,
         },
-        error: null,
-      }
-    },
-  } as unknown as AdminClient
+      })
 
-  const register = (protocolVersion = 2) =>
-    handleCollaborationSessionOperation({
-      admin,
-      userId,
-      op: 'register_collaboration_session',
-      body: {
-        sessionId,
-        resumeId,
-        protocolVersion,
-      },
-    })
+    await register()
 
-  await register()
-  await assert.rejects(register(1), { code: 'upgrade_required', status: 426 })
-  assert.deepEqual(requested, [2])
-})
+    assert.deepEqual(
+      await handleCollaborationSessionOperation({
+        admin,
+        userId,
+        op: 'leave_collaboration_session',
+        body: { sessionId, resumeId },
+      }),
+      { sessionId, revoked: true },
+    )
+
+    assert.deepEqual(requested, [2])
+  },
+)
 
 Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
   const ownerUserId = crypto.randomUUID()
@@ -236,7 +254,6 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
   assert.deepEqual(await run('leave_collaboration_session'), {
     sessionId,
     revoked: true,
-    protocolVersion: 2,
   })
 
   assert.deepEqual(calls, [
@@ -247,7 +264,6 @@ Deno.test('加入只读一次正文，退出只用一次 RPC', async () => {
 })
 
 Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建', async () => {
-  const requestId = crypto.randomUUID()
   const shareId = crypto.randomUUID()
   const calls: string[] = []
 
@@ -260,14 +276,7 @@ Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建
     canWrite: true,
   } as ResolvedAccess
 
-  const query = {
-    select: () => query,
-    eq: () => query,
-    maybeSingle: () => ({ data: null, error: null }),
-  }
-
   const admin = {
-    from: () => query,
     rpc(name: string, args: Record<string, unknown>) {
       calls.push(name)
       assert.equal(args.p_share_id, shareId)
@@ -275,7 +284,15 @@ Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建
       if (name === 'check_resume_comment_rate_limit')
         return { data: 0, error: null }
 
-      assert.equal(args.p_request_id, requestId)
+      assert.deepEqual(Object.keys(args).sort(), [
+        'p_scope_id',
+        'p_secret_hash',
+        'p_share_id',
+        'p_version_id',
+      ])
+
+      assert.equal(args.p_version_id, 4)
+      assert.notEqual(args.p_secret_hash, 'A'.repeat(43))
       assert.equal(args.p_scope_id, scopeId)
 
       return { data: { eventSeq: 5 }, error: null }
@@ -288,7 +305,7 @@ Deno.test('首次匿名评论经限流创建身份，关闭评论后禁止创建
       admin,
       access,
       anonymousPepper: crypto.randomUUID(),
-      body: { requestId, anonymousSecret: 'A'.repeat(43) },
+      body: { anonymousSecret: 'A'.repeat(43) },
       success: (_, eventSeq) => Response.json({ eventSeq }),
     })
 
@@ -331,7 +348,6 @@ Deno.test('评论已读一次提交游标，无需请求回执', async () => {
         scope: { id: scopeId },
       } as ResolvedAccess,
       anonymousPepper: '',
-      realtimeSecret: '',
       success: (row) => Response.json(row),
     })
 
@@ -342,20 +358,14 @@ Deno.test('评论已读一次提交游标，无需请求回执', async () => {
 })
 
 Deno.test('评论更新只通知当前版本频道，只发送事件序号和类型', async () => {
-  const access = { scopeId, versionId: 4, secret: crypto.randomUUID() }
-  const topic = await deriveScopeRealtimeTopic(access)
+  const topic = commentTopic(scopeId)
 
-  assert.deepEqual(Object.keys(topic).sort(), ['topic'])
-
-  assert.notEqual(
-    topic.topic,
-    (await deriveScopeRealtimeTopic({ ...access, versionId: 5 })).topic,
-  )
+  assert.equal(topic, 'resume-comments:' + scopeId)
 
   const calls: string[] = []
 
   await broadcastCommentInvalidation({
-    ...access,
+    scopeId,
     eventSeq: 2,
     type: 'thread_created',
     admin: {
@@ -373,5 +383,5 @@ Deno.test('评论更新只通知当前版本频道，只发送事件序号和类
     },
   })
 
-  assert.deepEqual(calls, [topic.topic])
+  assert.deepEqual(calls, [topic])
 })

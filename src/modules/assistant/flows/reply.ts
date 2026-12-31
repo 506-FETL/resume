@@ -26,7 +26,6 @@ interface ReplyRequest {
 }
 
 interface ReplyEvents extends NonNullable<AgentRunOptions['callbacks']> {
-  currentOwner(): boolean
   onGenerating(): void
   onSaving(): void
 }
@@ -43,7 +42,6 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
   } = request
 
   return completeAssistantReply(request, {
-    currentOwner: events.currentOwner,
     now: () => new Date().toISOString(),
     async save(message) {
       events.onSaving()
@@ -70,7 +68,6 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
           prepareConversationContext(conversationId, signal, {
             resumeId: targetResumeId,
             sources,
-            onCompaction: events.onCompaction,
           }),
         ),
       ])
@@ -100,8 +97,6 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
 
       const generated = await runAgent({
         history: prepared.messages,
-        summary: prepared.summary,
-        skipCompaction: prepared.compactionFailed,
         sources: prepared.sources,
         conversationId,
         signal,
@@ -109,15 +104,18 @@ export function runAssistantReply(request: ReplyRequest, events: ReplyEvents) {
         context,
         target: { resumeId: targetResumeId, conversationId, ownerId },
         callbacks: {
-          onCompaction: events.onCompaction,
           onUsage: events.onUsage,
-          onParts: (parts) => publish(retain(parts)),
+          onParts: publish,
           onContextUsage: (usage) =>
             publish([
               ...draft.filter((part) => part.type !== 'context-usage'),
               usage,
             ]),
         },
+      }).catch((error) => {
+        if (draft.length) report(retain(draft))
+
+        throw error
       })
 
       return retain(generated)

@@ -3,7 +3,6 @@ import { requestLLM, callLLM } from '@/modules/model/flows/client'
 import {
   parseLlmJsonObject,
   runAtsStructured,
-  runBulletRewrite,
   runJdVariantParse,
   runJdVariantRewrite,
   runJobDescriptionStructured,
@@ -83,7 +82,6 @@ it('真实 SSE 解析分别积累推理和内容，结尾立即刷新最后一�
   expect(update).toHaveBeenLastCalledWith({ content: '{}', reasoning: '分析' })
 
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
-    action: 'ats',
     max_tokens: 16384,
     thinking: { type: 'enabled' },
     reasoning_effort: 'low',
@@ -102,29 +100,7 @@ it.each([
   await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow(message)
 })
 
-it('简历段落改写只在匹配岗位时附加 JD，派生和解析均可读回完整输出', async () => {
-  const args = {
-    selectionText: '原文',
-    selectionHtml: '<p>原文</p>',
-    fieldContext: {
-      sectionKey: 'self_evaluation' as const,
-      fieldLabel: '自评',
-      jobIntent: '前端',
-    },
-    jdDraft: '目标岗位文本',
-  }
-
-  for (const action of ['polish', 'align_jd'] as const) {
-    stream()
-    await runBulletRewrite({ ...args, action })
-
-    const prompt = JSON.parse(request.mock.calls.at(-1)![1].body).messages[1]
-      .content
-
-    expect(prompt).toContain('<p>原文</p>')
-    expect(prompt.includes(args.jdDraft)).toBe(action === 'align_jd')
-  }
-
+it('岗位派生和解析均可读回完整输出', async () => {
   stream()
   expect((await runJdVariantParse('开发')).content).toBe('{}')
   stream()

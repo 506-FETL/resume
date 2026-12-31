@@ -8,7 +8,10 @@ import { useShallow } from 'zustand/react/shallow'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { useResumeCommentContext, useResumeCommentStore } from '../../context'
+import {
+  useResumeCommentContext,
+  useResumeCommentStore,
+} from '../../comment-context'
 import { useCommentActions } from '../../hooks/use-comment-actions'
 import { getUnreadCommentThreadIds } from '@/modules/review/ui/store/read-state.ts'
 import { CommentComposer } from '../composer/comment-composer'
@@ -20,7 +23,11 @@ function UnavailableCommentDrafts() {
     useShallow((state) =>
       Object.keys(state.editTargetsByKey).filter((key) => {
         const target = state.editTargetsByKey[key]
-        const thread = state.threadsById[target.threadId]
+
+        const thread = state
+          .threads()
+          .find((item) => item.id === target.threadId)
+
         const text = state.draftsByThreadKey[key]
 
         return (
@@ -78,11 +85,7 @@ export default function CommentsPanelContent({
   const { panelHeaderContent } = useResumeCommentContext()
   const actions = useCommentActions()
 
-  const threads = useResumeCommentStore(
-    useShallow((state) =>
-      state.orderedThreadIds.map((id) => state.threadsById[id]).filter(Boolean),
-    ),
-  )
+  const threads = useResumeCommentStore(useShallow((state) => state.threads()))
 
   const activeThreadId = useResumeCommentStore((state) => state.activeThreadId)
 
@@ -98,7 +101,7 @@ export default function CommentsPanelContent({
       getUnreadCommentThreadIds(
         state.threadReadStateById,
         state.lastReadEventSeq,
-      ).filter((id) => state.threadsById[id]),
+      ).filter((id) => state.threads().some((thread) => thread.id === id)),
     ),
   )
 

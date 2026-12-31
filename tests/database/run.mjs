@@ -122,6 +122,38 @@ async function installCollaboration(admin) {
     '20261231018000_editor_transport',
   ])
 
+  await admin.query(`
+    do $$
+    declare
+      author uuid := '00000000-0000-4000-8000-000000000898';
+      version_scope uuid;
+    begin
+      select public.ensure_resume_version_comment_scope(author,current_version_id,
+        '{"nodes":[{"nodeKey":"summary","text":"简介","blocks":[{"ordinal":0,"startGraphemeOffset":0,"endGraphemeOffset":2}]}]}',
+        repeat('a',64), current_date, 1) into version_scope from public.resume_config where user_id=author;
+      perform public.execute_resume_comment_mutation_v1('create_thread',version_scope,'user',author,'user:'||author,author,
+        jsonb_build_object('documentHash',repeat('a',64),'body','升级前创建',
+          'anchor',jsonb_build_object('nodeKey','summary','exactQuote','简介','blockOrdinal',0,
+            'startGraphemeOffset',0,'endGraphemeOffset',2,'createdAtContentHash',repeat('a',64))),'local');
+    end;
+    $$;
+  `)
+
+  await applyInTransaction(admin, [
+    '20261231030000_comment_actions',
+    '20261231031000_collab_room',
+    '20261231031500_comment_projection',
+  ])
+
+  const replay = await admin.query(`
+    select public.execute_resume_comment_mutation_v1('create_thread',id,'user',owner_user_id,
+      'user:'||owner_user_id,owner_user_id,'{}','local')->>'replayed' as replayed
+      from public.resume_comment_scopes where kind='version'
+      and owner_user_id='00000000-0000-4000-8000-000000000898'
+  `)
+
+  assert.deepEqual(replay.rows, [{ replayed: 'true' }])
+
   const legacy = await admin.query(`
     select revoked_at is not null as ended from public.resume_comment_collaboration_sessions
     where session_id='upgrade-editor-session'
@@ -243,7 +275,10 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
       await admin.query(await readFile(file, 'utf8'))
     }
 
-    await applyInTransaction(admin, ['20261231003000_document_write'])
+    await applyInTransaction(admin, [
+      '20261231003000_document_write',
+      '20261231061000_resume_save',
+    ])
 
     // 在实际写入之后注入异常，让 PostgreSQL 自行回滚整个 RPC。
     if (!rows[0].prepared) {
@@ -265,6 +300,46 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
 
     await admin.query('COMMIT')
     await checkSave(t, admin, options)
+
+    await t.test('旧派生任务标为失败，父稿删除保留副本且不可转挂', async () => {
+      await admin.query('begin')
+
+      try {
+        await applyInTransaction(admin, ['20261223073000_resume_derivation'])
+
+        await admin.query(`
+          insert into auth.users(id) values(gen_random_uuid()) returning set_config('request.jwt.claim.sub',id::text,true);
+          insert into public.resume_config(user_id,resume_id) values(auth.uid(),auth.uid());
+          insert into public.resume_config(user_id,parent_resume_id,derived_status,display_name)
+            values(auth.uid(),auth.uid(),'generating','旧派生');
+        `)
+
+        await applyInTransaction(admin, [
+          '20261231020000_finish_interrupted_variants',
+          '20261231061500_derived_resumes',
+        ])
+
+        await admin.query(`do $test$
+        begin
+          assert public.get_resume_library_counts(auth.uid())->>'pending' = '1';
+          assert public.search_resume_library_counts(auth.uid(),'旧派生')->>'pending'='1';
+          begin
+            insert into public.resume_config(user_id,parent_resume_id,derived_status)
+              values(auth.uid(),auth.uid(),'generating');
+            raise exception '仍允许创建生成中副本';
+          exception when check_violation then null; end;
+          delete from public.resume_config where resume_id=auth.uid();
+          assert (select parent_resume_id is null and derived_status='failed'
+            from public.resume_config where user_id=auth.uid());
+          begin
+            update public.resume_config set parent_resume_id=gen_random_uuid() where user_id=auth.uid();
+            raise exception '允许转挂';
+          exception when raise_exception then assert sqlerrm='variant_parent_changed'; end;
+        end $test$;`)
+      } finally {
+        await admin.query('rollback')
+      }
+    })
 
     await t.test(
       '迁移只补齐云端旧稿的无效模板，保留原修订和绑定的历史版本',
@@ -376,7 +451,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     )
 
     await t.test(
-      '富文本收件箱双向核验成员身份，撤权后不能发送或接收',
+      '协作私有频道仅允许房主和有效编辑成员收发消息，撤权后禁止接入',
       async () => {
         await admin.query('BEGIN')
 
@@ -384,7 +459,10 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           await installCollaboration(admin)
 
           await admin.query(
-            await readFile(new URL('./yjs-inbox.sql', import.meta.url), 'utf8'),
+            await readFile(
+              new URL('./collaboration-room.sql', import.meta.url),
+              'utf8',
+            ),
           )
         } finally {
           await admin.query('ROLLBACK')
@@ -436,7 +514,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     })
 
     await t.test(
-      '维护升级后清理过期日志，投递仍核对工作稿并保留回执和附件清理',
+      '维护升级清理过期日志，投递核对工作稿，删除岗位返回当前与历史附件路径',
       () =>
         checkSubmissionSource(admin, async () => {
           await admin.query(`
@@ -454,6 +532,35 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             '20261231001000_ai_settlement',
             '20261231015000_recognition',
           ])
+
+          const cleanup = ['20261231023000_submission_files']
+
+          await admin.query(`
+            savepoint unfinished;
+            insert into private.deleted_submission_files(owner_id,submission_id,file_path)
+              select owner_id,submission_id,material->>'path' from submission_upgrade;
+          `)
+
+          await assert.rejects(applyInTransaction(admin, cleanup), {
+            code: '55006',
+            message: 'unfinished_submission_cleanup',
+          })
+
+          await admin.query('rollback to unfinished')
+          await applyInTransaction(admin, cleanup)
+
+          await admin.query(`
+            insert into public.resume_config(user_id,resume_id) select owner_id,owner_id from submission_upgrade;
+            insert into public.resume_shares(id,resume_id,user_id,token,snapshot,template_manifest)
+              select owner_id,owner_id,owner_id,repeat('a',64),'{}','{}' from submission_upgrade;
+            select public.consume_resume_share_password_attempt(owner_id,'ip',1,900,900),
+                   public.consume_resume_share_owner_write(owner_id,1,60,60)
+              from submission_upgrade;
+            select public.check_resume_comment_rate_limit('anonymous:guest','network',owner_id,submission_id)
+              from submission_upgrade;
+          `)
+
+          await applyInTransaction(admin, ['20261231062000_rate_limits'])
 
           await admin.query(
             await readFile(
@@ -562,6 +669,20 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
             '20261231016000_share_metadata',
           ])
 
+          await admin.query('SAVEPOINT pending_password')
+
+          await admin.query(`UPDATE public.resume_shares SET
+            is_active=false, password_hash=null, password_pending=true
+            WHERE id=(SELECT pending_link FROM share_upgrade)`)
+
+          await assert.rejects(
+            applyInTransaction(admin, ['20261231041000_share']),
+            { code: '55006', message: 'unfinished_share_password' },
+          )
+
+          await admin.query('ROLLBACK TO pending_password')
+          await applyInTransaction(admin, ['20261231041000_share'])
+
           await admin.query(
             await readFile(
               new URL('./share-creation.sql', import.meta.url),
@@ -624,6 +745,8 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           '20261231004000_history_save',
           '20261231005000_history_restore',
           '20261231006000_history_delete',
+          '20261231032000_history_restore',
+          '20261231033000_history_save',
         ])
 
         await admin.query(
@@ -658,6 +781,7 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
         '20261231006000_history_delete',
         '20261231008000_metadata_updates',
         '20261231016000_share_metadata',
+        '20261231041000_share',
       ],
     })
   } finally {

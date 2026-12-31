@@ -19,7 +19,7 @@ function node(id: string, parent: string | null) {
   }
 }
 
-it('从当前简历向上找到根，按层读取子项，每次投影限定本人且无正文', async () => {
+it('从当前简历向上找到根，按层读取子项，不重复获取会话或读取正文', async () => {
   const child = node('copy', 'root')
   const sibling = node('sibling', 'root')
 
@@ -51,9 +51,7 @@ it('从当前简历向上找到根，按层读取子项，每次投影限定本�
     ['parent_resume_id', ['copy', 'sibling']],
   ])
 
-  expect(db.eq.mock.calls.filter(([key]) => key === 'user_id')).toEqual(
-    Array(4).fill(['user_id', 'owner']),
-  )
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 
   expect(db.select.mock.calls).toEqual(
     Array(4).fill([

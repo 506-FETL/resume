@@ -1,8 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { template } from '@/modules/template/domain/declarative/__SPEC__/minimal-definition'
-import { TEMPLATE_LIMITS } from '@/modules/template/domain/declarative/constraints/validate'
-import { parseTemplateDefinition } from '@/modules/template/domain/definition-schema'
 import {
   parseSharedTemplateDefinition,
   serializeTemplateForShare,
@@ -53,12 +51,12 @@ const input = {
 
 const identity = { operationId: crypto.randomUUID(), ownerId: 'owner' }
 
-const page = vi.fn(),
+const entry = vi.fn(),
   definition = vi.fn(),
   example = vi.fn()
 
 const source = {
-  listTemplatePage: page,
+  getTemplateCatalogEntry: entry,
   getTemplateVersion: definition,
   getExample: example,
 } as unknown as TemplateSource
@@ -73,22 +71,23 @@ beforeEach(() => {
   })
 })
 
-it('缺失模板时分页查找默认版本，已有精确引用直接沿用', async () => {
+it('缺失模板时按 ID 查找上架默认版本，已有精确引用直接沿用', async () => {
   expect(await resolveDefaultTemplateBinding(binding, source)).toEqual(binding)
-  expect(page).not.toHaveBeenCalled()
+  expect(entry).not.toHaveBeenCalled()
 
-  page
-    .mockResolvedValueOnce({ items: [], nextOffset: 16 })
-    .mockResolvedValueOnce({
-      items: [
-        {
-          templateId: 'default',
-          currentVersion: 3,
-          defaultExample: input.example,
-        },
-      ],
-      nextOffset: null,
-    })
+  const item = {
+    templateId: 'default',
+    currentVersion: 3,
+    defaultExample: input.example,
+  }
+
+  entry.mockResolvedValueOnce({ item, listed: false })
+
+  await expect(
+    resolveDefaultTemplateBinding(undefined, source),
+  ).rejects.toMatchObject({ code: 'VERSION_NOT_FOUND' })
+
+  entry.mockResolvedValueOnce({ item, listed: true })
 
   definition.mockResolvedValueOnce({
     ...template(),
@@ -102,7 +101,7 @@ it('缺失模板时分页查找默认版本，已有精确引用直接沿用', a
     templateVersion: 3,
   })
 
-  expect(page).toHaveBeenLastCalledWith({ offset: 16 })
+  expect(entry).toHaveBeenLastCalledWith('default')
 
   await expect(
     resolveTemplate(source, { ...binding, templateVersion: 0 }),
@@ -125,47 +124,24 @@ it('分享模板反序列化需要版本、素材、内容同时匹配', () => {
 
   expect(() =>
     parseSharedTemplateDefinition({ ...manifest, templateVersion: 2 }),
-  ).toThrow('版本或素材')
+  ).toThrow('版本与请求不一致')
 })
 
-it('解析前限制大小和层级，区分不支持的能力和损坏的模板结构', () => {
-  const deep = Array.from({ length: 50 }).reduce<unknown>(
-    (value) => ({ value }),
-    null,
-  )
-
-  const circular: Record<string, unknown> = {}
-
-  circular.self = circular
-
-  expect(() =>
-    parseTemplateDefinition('x'.repeat(TEMPLATE_LIMITS.definitionBytes)),
-  ).toThrow('大小预算')
+it.each([
+  { schemaVersion: 4 },
+  { renderContract: 'legacy' },
+  { capabilities: ['future'] },
+  { document: null },
+  { page: {} },
+])('官方分享快照拒绝不支持的版本和不完整的定义 %j', (fields) => {
+  const manifest = serializeTemplateForShare(template())
 
   expect(() =>
-    parseTemplateDefinition({
-      ...template(),
-      document: [{ type: 'text', id: 'large', text: '字'.repeat(90000) }],
+    parseSharedTemplateDefinition({
+      ...manifest,
+      definition: { ...manifest.definition, ...fields },
     }),
-  ).toThrow('大小预算')
-
-  expect(() => parseTemplateDefinition(deep)).toThrow('安全预算')
-  expect(() => parseTemplateDefinition(circular)).toThrow('无法解析')
-
-  expect(() =>
-    parseTemplateDefinition({ ...template(), schemaVersion: 4 }),
-  ).toThrow('配置无效')
-
-  expect(() =>
-    parseTemplateDefinition({ ...template(), capabilities: ['future'] }),
-  ).toThrow('尚未支持')
-
-  expect(() =>
-    parseTemplateDefinition({
-      ...template(),
-      document: [{ id: 'title', type: 'text' }],
-    }),
-  ).toThrow('必须且只能')
+  ).toThrow()
 })
 
 it('操作身份和账号校验在加载资源前完成，拒绝载入不同版本的示例', async () => {

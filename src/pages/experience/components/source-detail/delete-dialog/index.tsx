@@ -23,13 +23,13 @@ import { useExperiencePageStore } from '../../../store'
 
 export function DeleteSourceDialog({
   sourceId,
-  revision,
+  versionId,
   open,
   onOpenChange,
   operation,
 }: {
   sourceId: string
-  revision: string
+  versionId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
   operation: SourceOperation
@@ -74,7 +74,7 @@ export function DeleteSourceDialog({
               perform(async () => {
                 await useExperienceSourcesStore
                   .getState()
-                  .remove(sourceId, revision)
+                  .remove(sourceId, versionId)
 
                 deletedRef.current = true
                 onOpenChange(false)

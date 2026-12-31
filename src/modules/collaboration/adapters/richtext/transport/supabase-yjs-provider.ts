@@ -1,3 +1,4 @@
+import { COLLABORATION_CONNECTION_TIMEOUT_MS } from '../../../contracts/session'
 import type { Awareness } from 'y-protocols/awareness'
 import {
   applyAwarenessUpdate,
@@ -96,6 +97,8 @@ export class SupabaseYjsProvider {
         if (id !== undefined) removeAwarenessStates(this.awareness, [id], this)
 
         this.clients.delete(sender)
+
+        if (!this.inbox.peerCount()) this.finishSync?.(false)
       },
     })
   }
@@ -163,7 +166,10 @@ export class SupabaseYjsProvider {
     if (this.synced) return true
 
     return new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), 3000)
+      const timer = setTimeout(
+        () => resolve(false),
+        COLLABORATION_CONNECTION_TIMEOUT_MS,
+      )
 
       this.finishSync = (synced) => {
         clearTimeout(timer)

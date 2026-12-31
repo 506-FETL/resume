@@ -18,6 +18,7 @@ $upgrade$;
 
 do $permissions$
 begin
+  assert not has_function_privilege('anon','public.restore_resume_version(uuid,uuid,bigint,timestamptz,boolean,jsonb,text[],jsonb)','execute');
   assert not has_function_privilege('authenticated', 'public.create_next_resume_version(uuid,text)', 'execute');
   assert not has_function_privilege('authenticated', 'public.freeze_share_version(uuid,uuid,text,uuid,jsonb,date)', 'execute');
   assert has_function_privilege('authenticated', 'public.save_resume_version_once(uuid,uuid,uuid,text,jsonb)', 'execute');
@@ -54,7 +55,7 @@ declare
   result jsonb;
   repeated jsonb;
   target bigint;
-  target_no integer;
+  manual uuid := gen_random_uuid();
   previous_restore_rows bigint;
 begin
   insert into auth.users(id) values (own),(other);
@@ -73,11 +74,10 @@ begin
 
   payload := jsonb_build_object('version_name','历史版','snapshot',projection,'content_hash',repeat('c',64),'tags','[]'::jsonb,
     'projection_reference_date',current_date,'base_updated_at',revision);
-  result := public.save_resume_version_once(own,resume,null,'manual',payload);
+  result := public.save_resume_version_once(own,resume,manual,'manual',payload);
   target := (result#>>'{version,id}')::bigint;
-  target_no := (result#>>'{version,version_no}')::integer;
   instant := (result#>>'{version,updated_at}')::timestamptz;
-  repeated := public.save_resume_version_once(own,resume,null,'manual',payload);
+  repeated := public.save_resume_version_once(own,resume,manual,'manual',payload || '{"description":"重复请求"}');
   if (result->>'replayed')::boolean is not false or (repeated->>'replayed')::boolean is not true
      or repeated->'version' is distinct from result->'version'
      or (repeated->'version') ? 'snapshot'
@@ -86,17 +86,17 @@ begin
     raise exception '重放重复保存、泄露快照或切换了活动版';
   end if;
   begin
-    perform public.save_resume_version_once(other,resume,null,'manual',payload);
+    perform public.save_resume_version_once(other,resume,manual,'manual',payload);
     raise exception '不可冒用账号';
   exception when insufficient_privilege then null;
   end;
   begin
-    perform public.save_resume_version_once(own,resume,null,'ai_optimize',
+    perform public.save_resume_version_once(own,resume,gen_random_uuid(),'ai_optimize',
       payload || jsonb_build_object('base_updated_at',instant - interval '30 days'));
     raise exception '新操作不能提交过时基线';
   exception when sqlstate 'PS409' then null;
   end;
-  perform public.save_resume_version_once(own,resume,null,'ai_optimize',payload);
+  perform public.save_resume_version_once(own,resume,gen_random_uuid(),'ai_optimize',payload);
   if (select count(*) from public.resume_config_versions where resume_id = resume and status = 'frozen') <> 2 then
     raise exception '不同操作允许相同正文';
   end if;
@@ -126,17 +126,18 @@ begin
   assert to_regclass('public.resume_yjs_states') is null;
   assert to_regclass('private.resume_yjs_resets') is null;
   assert to_regprocedure('public.load_resume_yjs_state(uuid)') is null;
+  update public.resume_config_versions set version_name='更名后仍可恢复' where id=target;
   set local role authenticated;
   begin
-    perform public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-      true,document,null,jsonb_set(projection,'{basics,name}','"被改写"'),repeat('a',64),repeat('b',64));
-    raise exception '恢复不能替换冻结正文';
+    perform public.restore_resume_version(resume,restored,target,revision - interval '1 hour',
+      true,document,null,projection);
+    raise exception '旧稿恢复不能覆盖后续编辑';
   exception when sqlstate 'PS409' then null; end;
   -- 用现有故障注入器中断正文写入，备份、文档和回执必须一起回滚。
   begin
     perform set_config('p0.fail_on','resume_config',true);
-    perform public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-      true,document,null,projection,repeat('a',64),repeat('b',64));
+    perform public.restore_resume_version(resume,restored,target,revision,
+      true,document,null,projection);
     raise exception '未触发预期的正文写入异常';
   exception when raise_exception then
     if sqlerrm <> 'P0 resume_config' then raise; end if;
@@ -151,10 +152,11 @@ begin
   end if;
 
   set local role authenticated;
-  result := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-    true,document,null,projection,repeat('a',64),repeat('b',64));
+  result := public.restore_resume_version(resume,restored,target,revision,
+    true,document,null,projection);
   reset role;
   assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0001' and revoked_at is not null),'恢复须关闭其他页的旧会话';
+  assert result#>>'{restored,description}' like '%更名后仍可恢复%';
   if result#>>'{restored,source_type}' is distinct from 'restore'
     or result#>>'{backup,source_type}' is distinct from 'autosave'
     or (select snapshot#>>'{basics,name}' from public.resume_config_versions
@@ -186,8 +188,8 @@ begin
     select 'test-restore-collab-0002',resume,id,own,now()+interval '1 hour' from public.resume_comment_scopes
     where resume_id=resume and kind='working' limit 1;
   set local role authenticated;
-  repeated := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-    true,document,null,projection,repeat('a',64),repeat('b',64));
+  repeated := public.restore_resume_version(resume,restored,target,revision,
+    true,document,null,projection);
   reset role;
   assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0002'
     and revoked_at is null),'重放恢复不能关闭新开的协作';

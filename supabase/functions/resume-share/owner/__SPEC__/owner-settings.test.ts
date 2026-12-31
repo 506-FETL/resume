@@ -15,17 +15,13 @@ async function save(settings: Record<string, unknown>, code?: string | null) {
 
   const writes: Record<string, unknown>[] = []
 
-  const query = {
-    select: () => query,
-    eq: () => query,
-    maybeSingle: () => ({ data: { id: shareId }, error: null }),
-  }
-
   const admin = {
-    from: () => query,
     rpc(name: string, args: Record<string, unknown>) {
-      if (name === 'consume_resume_share_owner_write')
+      if (name === 'consume_resume_share_owner_write') {
+        assert.equal(typeof settings.password, 'string')
+
         return { data: true, error: null }
+      }
 
       assert.equal(
         name,
@@ -41,7 +37,7 @@ async function save(settings: Record<string, unknown>, code?: string | null) {
         : { data: { settings_revision: 8 }, error: null }
     },
     auth: {
-      getClaims: () => ({
+      getClaims: async () => ({
         data: {
           header: { alg: 'ES256' },
           claims: {
@@ -64,7 +60,6 @@ async function save(settings: Record<string, unknown>, code?: string | null) {
     req,
     admin: admin as unknown as Input['admin'],
     supabaseUrl,
-    serviceRoleKey: 'unused',
     context: { log: () => {} } as unknown as Input['context'],
     input: await readShareRequest(req),
     json: (body, status) => Response.json(body, { status }),
@@ -96,77 +91,60 @@ Deno.test('未核实修订不得改写分享设置，重读后使用服务端修
   })
 })
 
-Deno.test(
-  '拒绝旧激活命令，正常改密只提交哈希，写入冲突与服务故障分别提示',
-  async () => {
-    const activationOperationId = crypto.randomUUID()
+Deno.test('改密只提交哈希，写入冲突与服务故障分别提示', async () => {
+  const password = 'test-only'
 
-    const activate = {
-      activate: true,
-      expectedRevision: 0,
-      activationOperationId,
-      password: 'test-only',
-    }
+  for (const [code, status, result] of [
+    ['PS409', 409, 'share_settings_conflict'],
+    ['XX000', 500, 'unexpected'],
+  ] as const) {
+    const saved = await save({ expectedRevision: 0, password: password }, code)
 
-    assert.deepEqual(await save(activate), {
-      writes: [],
-      status: 400,
-      body: { error: 'invalid_activation' },
+    assert.equal(saved.writes.length, 1)
+
+    const { p_patch, ...args } = saved.writes[0]
+
+    assert.deepEqual(args, {
+      p_owner_id: userId,
+      p_share_id: shareId,
+      p_expected_revision: 0,
     })
 
-    for (const [code, status, result] of [
-      ['PS401', 409, 'password_required'],
-      ['PS409', 409, 'share_settings_conflict'],
-      ['XX000', 500, 'unexpected'],
-    ] as const) {
-      const saved = await save(
-        { expectedRevision: 0, password: activate.password },
-        code,
-      )
+    const patch = p_patch as Record<string, unknown>
 
-      assert.equal(saved.writes.length, 1)
+    assert.deepEqual(Object.keys(patch), ['password_hash'])
 
-      const { p_patch, ...args } = saved.writes[0]
+    assert.ok(
+      typeof patch.password_hash === 'string' &&
+        patch.password_hash &&
+        patch.password_hash !== password,
+    )
 
-      assert.deepEqual(args, {
-        p_owner_id: userId,
-        p_share_id: shareId,
-        p_expected_revision: 0,
-      })
-
-      const patch = p_patch as Record<string, unknown>
-
-      assert.deepEqual(Object.keys(patch), ['password_hash'])
-
-      assert.ok(
-        typeof patch.password_hash === 'string' &&
-          patch.password_hash &&
-          patch.password_hash !== activate.password,
-      )
-
-      assert.equal(saved.status, status)
-      assert.deepEqual(saved.body, { error: result })
-    }
-  },
-)
+    assert.equal(saved.status, status)
+    assert.deepEqual(saved.body, { error: result })
+  }
+})
 
 Deno.test(
   '发布密码分享只向事务提交哈希，不能跨账号或在密码缺失时创建',
   async () => {
     const body = {
       op: 'create_release',
-      ownerId: userId,
       command: { p_operation_id: crypto.randomUUID() },
     }
 
     assert.equal((await save({ ...body })).status, 400)
     assert.equal((await save({ ...body, password: '' })).status, 400)
 
-    assert.equal(
-      (await save({ ...body, password: null, ownerId: crypto.randomUUID() }))
-        .status,
-      403,
-    )
+    const regular = await save({
+      ...body,
+      password: null,
+      ownerId: crypto.randomUUID(),
+    })
+
+    assert.equal(regular.status, 200)
+    assert.equal(regular.writes[0].p_owner_id, userId)
+    assert.equal(regular.writes[0].p_password_hash, null)
 
     const { writes, status } = await save({ ...body, password: 'test-only' })
 
@@ -189,7 +167,6 @@ Deno.test(
   async () => {
     const body = {
       op: 'create_release',
-      ownerId: userId,
       password: null,
       command: { p_operation_id: crypto.randomUUID() },
     }

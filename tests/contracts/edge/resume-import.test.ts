@@ -1,73 +1,121 @@
-// @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import {
-  normalizeImportLines,
-  validateImportMapping,
-} from '../../../supabase/functions/shared/resume-import-contract'
+import { normalizeImportLines } from '../../../supabase/functions/shared/resume-import-contract'
+import { convertModelMapping } from '../../../supabase/functions/resume-import/core'
 
-const mapping = { basics: {}, entries: [], sections: [] }
-const title = { line: 0, start: 0, end: 2 }
+const title = { line: 0, text: '青山' }
 const job = { section: 'work_experience', start: 0, end: 1, fields: { title } }
 
-test('映射以去空行并归一化的原文为准，不允许截断 Unicode 字符', () => {
+test('只保留原文中能定位的字段，忽略空白、未知字段和截断的 Unicode 字符', () => {
   const lines = normalizeImportLines('  ＡＢ \r\n\r\n 📝 笔记  ')
 
   expect(lines).toEqual(['AB', '📝 笔记'])
 
-  expect(validateImportMapping({ ...mapping, entries: [job] }, lines)).toBe(
-    true,
-  )
-
-  for (const [start, end] of [
-    [0, 1],
-    [1, 2],
-    [2, 5],
-    [0, 6],
-    [-1, 2],
-    [0, 0],
-    [0, 1.5],
-  ]) {
-    const basics = { name: { line: 1, start, end } }
-
-    expect(validateImportMapping({ ...mapping, basics }, lines)).toBe(false)
-  }
+  expect(
+    convertModelMapping(
+      {
+        basics: {
+          name: { line: 0, text: ' AB ', extra: true },
+          city: { line: 1, text: '📝' },
+          phone: { line: 1, text: '\ud83d' },
+          jobTitle: { line: 1, text: '\udcdd' },
+          email: { line: 0, text: '虚构' },
+          salary: { line: 0, text: 'AB' },
+        },
+        extra: '不缓存原文',
+      },
+      lines,
+    ),
+  ).toEqual({
+    basics: {
+      name: { line: 0, start: 0, end: 2 },
+      city: { line: 1, start: 0, end: 2 },
+    },
+    entries: [],
+    sections: [],
+  })
 })
 
-test('拒绝越界、缺失标题、重复归属和模型自行附加的字段', () => {
-  const lines = ['青山', '前端开发', '维护业务页面']
-  const range = { section: 'self_evaluation', start: 1, end: 2 }
+test('跳过无效和重叠范围，不影响相邻条目或同一条目的其他字段', () => {
+  const lines = ['青山', '2024 至 2024', '维护业务页面']
+  const range = { section: 'self_evaluation', start: 2, end: 2 }
+  const date = { line: 1, text: '2024' }
+
+  expect(
+    convertModelMapping(
+      {
+        entries: [
+          null,
+          { ...job, fields: {} },
+          { ...job, end: 3 },
+          { ...job, start: 1 },
+          { ...job, section: 'basics' },
+          {
+            ...job,
+            fields: {
+              title,
+              subtitle: { line: 2, text: lines[2] },
+              startDate: date,
+              endDate: date,
+            },
+          },
+          job,
+        ],
+        sections: [
+          { ...range, start: -1 },
+          { ...range, end: 0 },
+          { ...range, start: 1 },
+          range,
+          range,
+        ],
+      },
+      lines,
+    ),
+  ).toEqual({
+    basics: {},
+    entries: [
+      {
+        ...job,
+        fields: {
+          title: { line: 0, start: 0, end: 2 },
+          startDate: { line: 1, start: 0, end: 4 },
+          endDate: { line: 1, start: 7, end: 11 },
+        },
+      },
+    ],
+    sections: [range],
+  })
+})
+
+test('没有真实有效的字段或范围时拒绝整份结果', () => {
+  const lines = ['青山', '一'.repeat(101)]
 
   for (const value of [
     null,
-    { ...mapping, extra: true },
-    { ...mapping, basics: { salary: title } },
-    { ...mapping, basics: { name: { ...title, text: '虚构' } } },
-    { ...mapping, entries: [{ ...job, fields: {} }] },
-    { ...mapping, entries: [{ ...job, start: 1 }] },
-    { ...mapping, entries: [{ ...job, end: 3 }] },
-    { ...mapping, entries: [{ ...job, section: 'basics' }] },
-    { ...mapping, entries: [job], sections: [range] },
-    { ...mapping, sections: [range, range] },
-    { ...mapping, sections: [{ ...range, start: -1 }] },
-    { ...mapping, sections: [{ ...range, end: 0 }] },
-  ]) {
-    expect(validateImportMapping(value, lines), JSON.stringify(value)).toBe(
-      false,
-    )
-  }
+    {},
+    { basics: { name: { line: 1, text: lines[1] } } },
+    { basics: { name: { line: 1.5, text: '一' } } },
+    { basics: { name: { line: 0, text: ' ' } } },
+    { entries: [{ ...job, fields: { title: { line: 0, text: '虚构' } } }] },
+    { sections: [{ section: 'hobbies', start: 0, end: 2 }] },
+  ])
+    expect(convertModelMapping(value, lines)).toBeNull()
 })
 
-test('识别输入的行数和字符数上限包含边界，不接受空行或超长字段', () => {
-  expect(validateImportMapping(mapping, Array(400).fill('一'))).toBe(true)
-  expect(validateImportMapping(mapping, Array(401).fill('一'))).toBe(false)
-  expect(validateImportMapping(mapping, ['一'.repeat(18000)])).toBe(true)
-  expect(validateImportMapping(mapping, ['一'.repeat(18001)])).toBe(false)
-  expect(validateImportMapping(mapping, [])).toBe(false)
-  expect(validateImportMapping(mapping, ['  '])).toBe(false)
+test('结束年份和正文数字重复时，日期只对应原文日期段', () => {
+  const fields = {
+    title,
+    startDate: { line: 1, text: '2019' },
+    endDate: { line: 1, text: '2020' },
+  }
 
-  const basics = { name: { ...title, end: 101 } }
+  const result = convertModelMapping({ entries: [{ ...job, fields }] }, [
+    '青山',
+    '2019 至 2020 培训 2020 人',
+  ])
 
-  expect(
-    validateImportMapping({ ...mapping, basics }, ['一'.repeat(101)]),
-  ).toBe(false)
+  expect(result?.entries[0].fields.endDate).toEqual({
+    line: 1,
+    start: 7,
+    end: 11,
+  })
 })

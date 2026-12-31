@@ -1,16 +1,12 @@
 import { z } from 'zod'
-import {
-  isWorkflowWrite,
-  workflowRevision,
-  type CreateJobInput,
-} from '@/modules/tracker/contracts/commands'
+import { type CreateJobInput } from '@/modules/tracker/contracts/commands'
 import {
   decideJobTransition,
   startJobWorkflow,
 } from '@/modules/tracker/domain/process/workflow'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { STATUS_LABELS as labels } from '@/modules/tracker/domain/process/status'
-import { captureJobActions } from '../job-actions'
+import { jobsPort } from '../job-actions'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
@@ -22,12 +18,8 @@ registerTool({
   mode: 'read',
   policy: { scope: 'account', confirmation: 'none' },
   execute: async () => {
-    const jobsPort = captureJobActions()
-
     try {
       const jobs = await jobsPort.list()
-
-      jobsPort.assertCurrent()
 
       return {
         count: jobs.length,
@@ -61,12 +53,8 @@ registerTool({
   mode: 'read',
   policy: { scope: 'account', confirmation: 'none' },
   execute: async (args) => {
-    const jobsPort = captureJobActions()
-
     try {
       const job = await jobsPort.read(String(args.jobId))
-
-      jobsPort.assertCurrent()
 
       return job ?? { error: '未找到该职位' }
     } catch (error) {
@@ -133,7 +121,6 @@ registerTool({
   mode: 'write',
   policy: { scope: 'account', confirmation: 'required' },
   execute: async (args, context) => {
-    const jobsPort = captureJobActions()
     const jobId = String(args.jobId)
 
     if (
@@ -154,20 +141,16 @@ registerTool({
 
     const job = await jobsPort.read(jobId)
 
-    jobsPort.assertCurrent()
-
     if (!job) return { error: '未找到该职位' }
 
-    const isWorkflow = isWorkflowWrite(patch)
-
     if (
-      isWorkflow &&
+      patch.status !== undefined &&
       Object.keys(patch).some(
         (field) =>
           !['status', 'next_action', 'next_action_date'].includes(field),
       )
     )
-      return { error: '岗位进度和跟进安排请与其他职位信息分开修改' }
+      return { error: '岗位进度请与其他职位信息分开修改' }
     if (patch.status !== undefined) {
       // 只有求职跟进页面有投递和恢复表单，助手不能等待未挂载的弹窗。
       const transition = decideJobTransition(job, patch.status)
@@ -181,7 +164,6 @@ registerTool({
         }
     }
 
-    const expectedRevision = isWorkflow ? workflowRevision(job) : undefined
     const summaryParts: string[] = []
 
     if (patch.status)
@@ -206,11 +188,9 @@ registerTool({
           summary: summaryParts.join('；') || '更新职位信息',
         },
         apply: async () => {
-          jobsPort.assertCurrent()
-
           const { status, ...fields } = patch
 
-          await jobsPort.update(job, status, fields, expectedRevision)
+          await jobsPort.update(job, status, fields)
 
           // 生成统一的红绿 diff：逐字段对比旧值 → 新值
           const keys = Object.keys(patch)
@@ -252,7 +232,6 @@ registerTool({
   mode: 'write',
   policy: { scope: 'account', confirmation: 'required' },
   execute: async (args, context) => {
-    const jobsPort = captureJobActions()
     const data = (args.data ?? {}) as Record<string, unknown>
 
     const text = (field: string) => {
@@ -318,8 +297,6 @@ registerTool({
             : title,
         },
         apply: async () => {
-          jobsPort.assertCurrent()
-
           const created = await jobsPort.create(input)
 
           // 新增：before 为空，after 为新职位内容，统一走红绿 diff（整体新增为绿色）

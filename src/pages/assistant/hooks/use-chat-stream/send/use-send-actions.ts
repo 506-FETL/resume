@@ -1,3 +1,4 @@
+import { getThread } from '@/modules/assistant/application/conversation-history'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
@@ -22,8 +23,7 @@ export function useSendActions(drainQueue: () => Promise<void>) {
 
       if (
         !ownerId ||
-        state.loadingMessages ||
-        state.initializing ||
+        state.pendingConversationId !== null ||
         state.bootstrapError
       )
         return false
@@ -51,7 +51,7 @@ export function useSendActions(drainQueue: () => Promise<void>) {
             conversationId: state.activeConversationId,
           },
           references,
-          state.messages,
+          getThread(state.activeConversationId).messages,
         )
 
         if (

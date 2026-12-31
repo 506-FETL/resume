@@ -6,7 +6,6 @@ import { useCollaborationRoute, getCollaborationLoadKey } from './route'
 import { hydrateLoadedAppearance, isOwnerMustHostError } from './appearance'
 import { useResumeLoaderCleanup, useResumeDeletion } from './lifecycle'
 import { canReuseLoadedDocument } from './reuse'
-import type { PreparedGuestSession } from '@/modules/collaboration/contracts/session'
 import { useEffect, useRef, useState } from 'react'
 import {
   matchPath,
@@ -31,7 +30,6 @@ export function useResumeLoader() {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const loadGenerationRef = useRef(0)
   const locationHashRef = useRef(location.hash)
 
   locationHashRef.current = location.hash
@@ -81,17 +79,12 @@ export function useResumeLoader() {
   // 因而不会销毁已连接的 DocumentManager。
   useEffect(() => {
     let cancelled = false
-    const generation = ++loadGenerationRef.current
+    const isCurrentLoad = () => !cancelled
 
-    const isCurrentLoad = () =>
-      !cancelled && generation === loadGenerationRef.current
-
-    // DashboardShell 会在路由切换时保留退出动画中的 Editor。此时组件仍会收到新 location，
+    // DashboardLayout 会在路由切换时保留退出动画中的 Editor。此时组件仍会收到新 location，
     // 必须在解析 query / 加载文档前停住，否则登录页的 redirect query 会被误判为 owner 路由。
     if (!matchPath('/resume/editor', location.pathname)) {
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     const authState = useUserStore.getState()
@@ -121,17 +114,13 @@ export function useResumeLoader() {
         navigate('/resume', { replace: true })
       })
 
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     if (!activeResumeId) {
       setLoading(false)
 
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     // 已加载的 owner 文档不因 host 开启/停止时的 URL source 变化重建。
@@ -147,22 +136,11 @@ export function useResumeLoader() {
     ) {
       setLoading(false)
 
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     const isCollaborationRoute =
       route.kind === 'invite' || route.kind === 'host-recovery'
-
-    if (isCollaborationRoute && authState.authStatus === 'unknown') {
-      setLoading(true)
-      useCollaborationStore.getState().markInviteAuthenticating()
-
-      return () => {
-        cancelled = true
-      }
-    }
 
     if (isCollaborationRoute && authState.authStatus === 'anonymous') {
       setLoading(true)
@@ -177,9 +155,7 @@ export function useResumeLoader() {
         })
       })
 
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     if (
@@ -187,17 +163,13 @@ export function useResumeLoader() {
       (!authenticatedUserId || authState.authStatus !== 'authenticated')
     ) {
       setLoading(true)
-      useCollaborationStore.getState().markInviteAuthenticating()
 
-      return () => {
-        cancelled = true
-      }
+      return
     }
 
     useResumeConfigStore.getState().discardSpacingPreview()
     setLoading(true)
 
-    let preparedGuest: PreparedGuestSession | null = null
     let sessionActionReportedError = false
 
     const assertCurrentLoad = () => {
@@ -231,9 +203,30 @@ export function useResumeLoader() {
         }
 
         try {
-          preparedGuest = await useCollaborationStore
+          await useCollaborationStore
             .getState()
-            .prepareGuestSession(params)
+            .joinSession(params, async (bootstrap) => {
+              assertCurrentLoad()
+
+              if (route.kind === 'host-recovery')
+                throw new CollaborationOperationError(
+                  '协作链接缺少共享文档信息',
+                  { code: 'collaboration_document_missing' },
+                )
+
+              const result = await loadResumeData(route.resumeId, {
+                preloadTemplate,
+                source: {
+                  kind: 'collaboration',
+                  documentUrl: route.documentUrl,
+                  documentData: bootstrap.documentData,
+                  sessionId: route.sessionId,
+                },
+              })
+
+              assertCurrentLoad()
+              hydrateLoadedAppearance(result, { collaborationSource: true })
+            })
         } catch (error) {
           // 主持注册也能新建房间。只有服务端确认邀请仍有效且属于本人时才能恢复。
           if (!isOwnerMustHostError(error)) throw error
@@ -249,49 +242,6 @@ export function useResumeLoader() {
           return
         }
 
-        if (!isCurrentLoad()) {
-          await useCollaborationStore
-            .getState()
-            .abortPreparedGuestSession(preparedGuest)
-
-          preparedGuest = null
-
-          return
-        }
-
-        if (route.kind === 'host-recovery') {
-          await useCollaborationStore
-            .getState()
-            .abortPreparedGuestSession(preparedGuest)
-
-          preparedGuest = null
-
-          throw new CollaborationOperationError('协作链接缺少共享文档信息', {
-            code: 'collaboration_document_missing',
-          })
-        }
-
-        useCollaborationStore
-          .getState()
-          .markGuestSessionHydrating(preparedGuest)
-
-        const result = await loadResumeData(route.resumeId, {
-          preloadTemplate,
-          source: {
-            kind: 'collaboration',
-            documentUrl: route.documentUrl,
-            documentData: preparedGuest.authorization.bootstrap.documentData,
-            sessionId: route.sessionId,
-          },
-        })
-
-        assertCurrentLoad()
-        hydrateLoadedAppearance(result, { collaborationSource: true })
-
-        await useCollaborationStore
-          .getState()
-          .connectPreparedGuestSession(preparedGuest)
-
         assertCurrentLoad()
 
         loadedDocumentIdentityRef.current = {
@@ -300,16 +250,8 @@ export function useResumeLoader() {
           loadKey,
         }
 
-        preparedGuest = null
         toast.info('已加入实时协作', { description: '正在与发起者同步内容' })
       } catch (error) {
-        if (preparedGuest) {
-          await useCollaborationStore
-            .getState()
-            .abortPreparedGuestSession(preparedGuest)
-
-          preparedGuest = null
-        }
         if (!isCurrentLoad()) return
 
         if (

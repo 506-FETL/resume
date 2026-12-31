@@ -20,7 +20,6 @@ export interface DocumentSlice {
   cloudAppearanceStatus: ResumeLoadResult['cloudAppearanceStatus']
   docHasPersistedAppearance: boolean
   appearanceDirty: boolean
-  entryIdMigrationReady: boolean
   documentChangeRevision: number
   documentWriteFailed: boolean
   documentSessionId: number

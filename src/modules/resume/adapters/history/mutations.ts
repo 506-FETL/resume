@@ -2,7 +2,7 @@ import { historyDigest } from './snapshot-hash'
 import { saveHistoryVersion } from './save-version'
 import { resumeChanges } from '@/modules/resume/application/changes'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 import type {
   CreateResumeHistoryVersionInput,
   ResumeHistoryVersionListItem,
@@ -48,7 +48,7 @@ export async function createResumeHistoryVersion(
       company_id: input.company_id ?? null,
       submitted_at: input.submitted_at ?? null,
     },
-    null,
+    input.operation_id ?? crypto.randomUUID(),
     assertCurrent,
   )
 
@@ -60,9 +60,9 @@ export async function updateResumeHistoryVersion(
   original: ResumeHistoryVersionListItem,
   input: UpdateResumeHistoryVersionInput,
 ) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
   const changes = Object.fromEntries(
     Object.entries(input).filter(([key, value]) => {
@@ -86,7 +86,7 @@ export async function updateResumeHistoryVersion(
     .update(changes)
     .eq('id', original.id)
     .eq('resume_id', resumeId)
-    .eq('user_id', user.id)
+    .eq('user_id', userId)
     .eq('status', 'frozen')
     .eq('updated_at', original.updated_at)
     .select(VERSION_LIST_SELECTOR)
@@ -151,10 +151,9 @@ export async function deleteResumeHistoryVersion({
   ownerId: string
   versionId: number
 }) {
-  const user = await readSessionOwner()
+  const userId = accountIdentity.getState().userId
 
-  if (user?.id !== ownerId)
-    throw new Error('账号已切换，请重新核对待删除的版本')
+  if (userId !== ownerId) throw new Error('账号已切换，请重新核对待删除的版本')
 
   const { data, error } = await supabase.rpc('delete_history_version', {
     p_version_id: id,
@@ -164,26 +163,5 @@ export async function deleteResumeHistoryVersion({
     throw deletionFailure(error.code, '未能确认版本已删除，请刷新后核对')
   if (data !== id) throw new Error('未能确认版本已删除，请回到原账号核对')
 
-  resumeChanges.publish(user.id, 'version')
-
-  if (
-    typeof BroadcastChannel === 'undefined' &&
-    typeof window !== 'undefined'
-  ) {
-    window.dispatchEvent(
-      new CustomEvent('resume-history-version-deleted', {
-        detail: { historyVersionId: id },
-      }),
-    )
-  }
-  if (typeof BroadcastChannel !== 'undefined') {
-    const channel = new BroadcastChannel('resume-history-events')
-
-    channel.postMessage({
-      type: 'history-version-deleted',
-      historyVersionId: id,
-    })
-
-    channel.close()
-  }
+  resumeChanges.publish(userId, 'version')
 }

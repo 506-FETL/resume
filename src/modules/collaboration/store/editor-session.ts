@@ -155,14 +155,16 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
 
     try {
       const fromPeer = role === 'guest' || (!seed && inbox.peerCount() > 0)
+      let synced = false
 
       if (fromPeer) {
         provider.connect()
 
-        const synced = await provider.waitForInitialSync()
+        synced = await provider.waitForInitialSync()
 
         if (get().session !== session) return
-        if (!synced) throw new Error('未能同步协作正文，请重新加入')
+        if (!synced && (role === 'guest' || inbox.peerCount()))
+          throw new Error('未能同步协作正文，请重新加入')
       }
 
       if (role === 'host') {
@@ -170,7 +172,7 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
 
         if (!data) throw new Error('未取得当前简历，无法初始化协作')
 
-        if (fromPeer) {
+        if (synced) {
           // 在线同伴持有本次会话的正文，直接沿用其片段，避免重复插入。
           const updates = collectHostMirrorUpdates(
             session,
@@ -199,7 +201,7 @@ const useRichTextCollabStore = create<RichTextCollabStore>()((set, get) => ({
             }
           }
 
-          provider.connect()
+          if (!fromPeer) provider.connect()
         }
 
         activeHostController = createHostController(

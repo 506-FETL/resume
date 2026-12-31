@@ -105,8 +105,10 @@ it('冻结期间阻止重复创建，成功后只刷新一次版本候选', asyn
 it('投递超时后重试沿用操作号，找回已有链接后下一次使用新操作号', async () => {
   const { ports, submit, invalidateVersionPages } = fixture()
 
+  const draft = { password, operationId: crypto.randomUUID() }
+
   ports.insert.mockRejectedValueOnce(new Error('超时'))
-  await expect(submit({ password })).rejects.toThrow('尚未确认创建结果')
+  await expect(submit(draft)).rejects.toThrow('尚未确认创建结果')
   expect(invalidateVersionPages).not.toHaveBeenCalled()
 
   ports.insert.mockResolvedValueOnce({
@@ -116,7 +118,7 @@ it('投递超时后重试沿用操作号，找回已有链接后下一次使用�
     replayed: true,
   })
 
-  await expect(submit()).resolves.toBe('replayed')
+  await expect(submit(draft)).resolves.toBe('replayed')
   expect(invalidateVersionPages).toHaveBeenCalledOnce()
   await expect(submit()).resolves.toBe('created')
 
@@ -186,11 +188,10 @@ it('旧客户端未完成的设密链接不能移除密码，更新修订后可�
   owner.updateResumeShareSettings.mockResolvedValueOnce(secured)
   await update()
 
-  expect(owner.updateResumeShareSettings).toHaveBeenLastCalledWith(
-    created.id,
-    { expectedRevision: 1, changes: { password } },
-    'owner',
-  )
+  expect(owner.updateResumeShareSettings).toHaveBeenLastCalledWith(created.id, {
+    expectedRevision: 1,
+    changes: { password },
+  })
 
   owner.setResumeShareActive.mockResolvedValueOnce({
     is_active: true,
@@ -201,9 +202,8 @@ it('旧客户端未完成的设密链接不能移除密码，更新修订后可�
   await state().setActive(state().pageShares[0], true)
 
   expect(owner.setResumeShareActive).toHaveBeenLastCalledWith(
-    created.id,
+    expect.objectContaining({ id: created.id, settings_revision: 2 }),
     true,
-    2,
   )
 
   expect(state().pageShares[0]).toMatchObject({

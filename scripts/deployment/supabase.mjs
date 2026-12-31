@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { posix } from 'node:path'
+import { syncTemplateAssets } from '../templates/sync-template-assets.mjs'
 import { checkPending } from './migration-policy.mjs'
 import { migrationFiles } from './migrations.mjs'
 import { checkMain, git } from './git.mjs'
@@ -62,7 +71,7 @@ function cli(...args) {
       stdio: 'pipe',
     })
 
-    return JSON.parse(raw)
+    if (args[0] !== 'storage') return JSON.parse(raw)
   } catch {
     throw new Error(
       'Supabase ' + args.slice(0, 2).join(' ') + ' 失败，请核对生产状态',
@@ -199,6 +208,36 @@ if (import.meta.main) {
 
     inspect()
     database()
+
+    await syncTemplateAssets({
+      api: 'https://' + ref + '.supabase.co',
+      query: (sql) => remote('db', 'query', '--read-only', sql),
+      upload(path, mime, bytes) {
+        checkMain()
+
+        const dir = mkdtempSync(posix.join(tmpdir(), 'template-asset-'))
+        const file = posix.join(dir, 'image')
+
+        try {
+          writeFileSync(file, bytes)
+
+          cli(
+            'storage',
+            'cp',
+            '--remote=' + ref,
+            '--yes',
+            '--content-type',
+            mime,
+            '--cache-control',
+            'max-age=31536000',
+            file,
+            'ss:///' + path,
+          )
+        } finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
+      },
+    })
   } else {
     assert(
       step === 'edge' && /^[a-f0-9]{40}$/.test(env.BASE_SHA),

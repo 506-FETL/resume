@@ -65,7 +65,6 @@ function fixture() {
       save,
     },
     preparation: {
-      flush: async () => {},
       load: prepare,
       update: async () => {},
       derive: () => [],

@@ -10,7 +10,7 @@ import {
   useResumeCommentClient,
   useResumeCommentContext,
   useResumeCommentStore,
-} from '../../context'
+} from '../../comment-context'
 import { useCommentActions } from '../../hooks/use-comment-actions'
 import { useCommentSelection } from '../../hooks/use-comment-selection'
 import { useHighlightGeometry } from '../../hooks/use-highlight-geometry'
@@ -54,11 +54,7 @@ export function CommentSurface({
   const scopeEpoch = useResumeCommentStore((state) => state.scopeEpoch)
   const selection = useResumeCommentStore((state) => state.selection)
 
-  const threads = useResumeCommentStore(
-    useShallow((state) =>
-      state.orderedThreadIds.map((id) => state.threadsById[id]).filter(Boolean),
-    ),
-  )
+  const threads = useResumeCommentStore(useShallow((state) => state.threads()))
 
   const activeThreadId = useResumeCommentStore((state) => state.activeThreadId)
 

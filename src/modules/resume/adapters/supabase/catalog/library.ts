@@ -22,7 +22,7 @@ function listQuery(
   limit: number,
   search: string,
 ) {
-  if (search && filter !== 'pending') {
+  if (search) {
     return supabase
       .rpc('search_resume_library_page', {
         p_owner_id: ownerId,
@@ -46,8 +46,6 @@ function listQuery(
     query = query
       .not('parent_resume_id', 'is', null)
       .eq('derived_status', 'ready')
-  if (filter === 'pending')
-    query = query.in('derived_status', ['generating', 'failed'])
 
   return query
     .order('updated_at', { ascending: false, nullsFirst: false })

@@ -1,3 +1,4 @@
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { expect, it, vi } from 'vitest'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { saveResumeDocument } from '@/modules/resume/adapters/supabase/document'
@@ -12,8 +13,8 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { rpc, from: () => ({ insert }) },
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionOwner: async () => ({ id: 'a' }),
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'a' }) },
 }))
 
 it('保存回执不受首个订阅者抛错或异步拒绝影响', async () => {
@@ -99,10 +100,33 @@ it('冻结后工作台监听失败不会吞掉版本号、跳过后续刷新或�
     })
 
     expect(saved.id).toBe(7)
+    expect(rpc.mock.calls.at(-1)?.[1].p_operation).toEqual(expect.any(String))
     expect(rpc).toHaveBeenCalledOnce()
     expect(insert).not.toHaveBeenCalled()
     expect(next).toHaveBeenCalledWith('a', 'version')
   } finally {
     stop.forEach((off) => off())
+  }
+})
+
+it('未打开岗位时删除简历，旧岗位引用和列表都要重新读取', async () => {
+  const stop = projectWorkspaceChanges()
+  const keys = ['job-context', 'tracker-pages', 'tracker-board-head']
+
+  for (const key of keys)
+    workspaceQueryClient.setQueryData([key, 'a', 'id'], {})
+
+  try {
+    resumeChanges.publish('a', 'deleted')
+
+    await vi.waitFor(() => {
+      for (const key of keys)
+        expect(
+          workspaceQueryClient.getQueryState([key, 'a', 'id'])?.isInvalidated,
+        ).toBe(true)
+    })
+  } finally {
+    stop()
+    workspaceQueryClient.clear()
   }
 })

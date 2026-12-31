@@ -13,21 +13,6 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
 
-const STATUS_VARIANT: Record<
-  string,
-  'default' | 'destructive' | 'outline' | 'secondary'
-> = {
-  ready: 'default',
-  generating: 'secondary',
-  failed: 'destructive',
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  ready: '已就绪',
-  generating: '生成中',
-  failed: '失败',
-}
-
 interface VariantLineageTreeProps {
   node: VariantTreeNode
   currentResumeId: string
@@ -76,8 +61,8 @@ export function VariantLineageTree({
           {isCurrent && <CardDescription>当前简历</CardDescription>}
           <div className='flex flex-wrap items-center gap-2'>
             {status && (
-              <Badge variant={STATUS_VARIANT[status] ?? 'outline'}>
-                {STATUS_LABEL[status] ?? status}
+              <Badge variant={status === 'ready' ? 'default' : 'destructive'}>
+                {status === 'ready' ? '已就绪' : '失败'}
               </Badge>
             )}
             {matchPct && <Badge variant='outline'>关键词覆盖 {matchPct}</Badge>}

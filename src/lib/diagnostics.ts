@@ -1,7 +1,6 @@
-type TimedOperation = 'request' | 'save'
-
 type Operation =
-  | TimedOperation
+  | 'request'
+  | 'save'
   | 'render'
   | 'script'
   | 'rejection'
@@ -75,65 +74,35 @@ export function record(op: Operation, result: Result, ms = 0) {
   samples.push({ op, result, ms: Math.max(0, Math.round(ms)) })
 }
 
-function failureResult(
-  source: TimedOperation | 'background',
-  error: unknown,
-): Result {
-  // 请求中止时服务端可能已写入，未收到回执的保存仍记为失败。
-  if (source === 'save') return 'failed'
-
-  if (!(error instanceof Error || error instanceof DOMException)) {
-    return 'failed'
-  }
-
-  if (error.name === 'AbortError') return 'cancelled'
-
-  const queryCancelled =
-    error.name === 'CancelledError' || error.message === 'CancelledError'
-
-  return source === 'background' && queryCancelled ? 'cancelled' : 'failed'
-}
-
-async function measure<T>(
-  op: TimedOperation,
-  run: () => Promise<T>,
-  classify?: (value: T) => Result,
-) {
-  if (!enabled) return run()
+export async function measureSave<T>(save: () => Promise<T>) {
+  if (!enabled) return save()
 
   const start = performance.now()
 
-  const finish = (result: Result) =>
-    record(op, result, performance.now() - start)
-
   try {
-    const value = await run()
+    const value = await save()
 
-    finish(classify?.(value) ?? 'ok')
+    record('save', 'ok', performance.now() - start)
 
     return value
   } catch (error) {
-    finish(failureResult(op, error))
+    // 请求中止时服务端可能已写入，未收到回执的保存仍记为失败。
+    record('save', 'failed', performance.now() - start)
 
     throw error
   }
 }
 
-export const measureRequest: typeof fetch = (input, init) =>
-  measure(
-    'request',
-    () => fetch(input, init),
-    ({ ok }) => (ok ? 'ok' : 'failed'),
-  )
-
-export function measureSave<T>(save: () => Promise<T>) {
-  return measure('save', save)
-}
-
 // 只用于预热、资源回收，或主调用已经单独呈现失败的后台分支。
 function reportFailure(op: Operation) {
   return (error: unknown): undefined => {
-    const result = failureResult('background', error)
+    const cancelled =
+      (error instanceof Error || error instanceof DOMException) &&
+      (error.name === 'AbortError' ||
+        error.name === 'CancelledError' ||
+        error.message === 'CancelledError')
+
+    const result = cancelled ? 'cancelled' : 'failed'
 
     record(op, result)
 

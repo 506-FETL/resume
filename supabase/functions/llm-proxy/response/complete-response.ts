@@ -1,5 +1,5 @@
 import type { DeliveryContext } from '../protocol/types.ts'
-import { inspectSseEvent } from './events.ts'
+import { inspectPayload } from './events.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
 
 export async function createCompleteResponse({
@@ -7,7 +7,6 @@ export async function createCompleteResponse({
   context,
   reservationHeaders,
   ledger,
-  cleanupUpstream,
 }: DeliveryContext & { upstream: Response }): Promise<Response> {
   const { release, settle } = ledger
 
@@ -23,11 +22,9 @@ export async function createCompleteResponse({
       502,
       reservationHeaders,
     )
-  } finally {
-    cleanupUpstream()
   }
 
-  const event = inspectSseEvent(`data: ${JSON.stringify(payload)}\n\n`)
+  const event = inspectPayload(payload)
 
   if (!event.meaningful) {
     await release('upstream_empty_response')

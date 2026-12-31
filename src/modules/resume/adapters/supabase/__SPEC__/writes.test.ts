@@ -1,10 +1,14 @@
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
 import { expect, it, vi } from 'vitest'
 import {
   changed,
   db,
   notify,
   result,
-  user,
+  resolveRequest,
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { getResumeLibraryPage } from '../catalog/library'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
@@ -101,9 +105,10 @@ it('本地同步只上传白名单字段，正文不能改写用户和目标编�
 })
 
 it('切换账户不能继续同步，分析上传只回读正文和标签', async () => {
-  db.auth.getSession.mockResolvedValueOnce(user('other'))
+  useUserStore.getState().setCurrentUser({ id: 'other' } as SupabaseUser)
   await expect(upload()).rejects.toThrow('登录状态已改变')
   expect(db.insert).not.toHaveBeenCalled()
+  useUserStore.getState().setCurrentUser({ id: owner } as SupabaseUser)
   result({ resume_id: id })
 
   await form.uploadOfflineResumeToCloud(
@@ -128,19 +133,35 @@ const prepared = {
   snapshot,
 }
 
-it.each(['失效', '读取失败'])(
-  '云端创建前会话%s，明确未写入，无需再查创建结果',
-  async (failure) => {
-    if (failure === '失效')
-      db.auth.getSession.mockResolvedValueOnce({ data: { session: null } })
-    else db.auth.getSession.mockRejectedValueOnce(new Error('无法读取会话'))
+it('未登录不写入，创建和读取不再重复获取会话', async () => {
+  useUserStore.getState().setCurrentUser(null)
+  await expect(createResumeFromSnapshot(prepared)).rejects.toThrow()
+  expect(db.auth.getSession).not.toHaveBeenCalled()
+  expect(db.from).not.toHaveBeenCalled()
+})
 
-    await expect(createResumeFromSnapshot(prepared)).rejects.toThrow()
+it('助手创建断线才按原编号核实，已明确拒绝的请求不再回查', async () => {
+  const create = () =>
+    form.createNewResume(loadDefaults, {}, 'default', { operationId: id })
 
-    expect(db.auth.getSession).toHaveBeenCalledOnce()
-    expect(db.from).not.toHaveBeenCalled()
-  },
-)
+  resolveRequest.mockReturnValueOnce({ error: { message: '断线' }, status: 0 })
+  result({ resume_id: id })
+  expect(await create()).toEqual({ resume_id: id })
+  expect(db.insert).toHaveBeenCalledOnce()
+
+  expect(db.eq.mock.calls).toEqual([
+    ['user_id', owner],
+    ['resume_id', id],
+  ])
+
+  resolveRequest.mockReturnValueOnce({
+    error: { message: '无权限' },
+    status: 403,
+  })
+
+  await expect(create()).rejects.toMatchObject({ message: '无权限' })
+  expect(db.maybeSingle).toHaveBeenCalledOnce()
+})
 
 it('创建只取回摘要，严格限定发起账户与操作编号', async () => {
   await expect(
@@ -175,21 +196,28 @@ it('云端简历读取只取一次且不改写修订，列表保留已有的模�
   expect(await readCloudResume(id)).toMatchObject({ updated_at: 'r1' })
   expect(db.select).toHaveBeenCalledOnce()
   expect(db.update).not.toHaveBeenCalled()
-  result([{ resume_id: id, template_binding: templateBinding }])
 
-  expect(await getResumeLibraryPage('owner', 'pending', 0)).toMatchObject([
-    { templateBinding },
+  result([
+    {
+      resume_id: id,
+      template_binding: templateBinding,
+      derived_status: 'failed',
+    },
+  ])
+
+  expect(await getResumeLibraryPage('owner', 'all', 0)).toMatchObject([
+    { templateBinding, derived_status: 'failed' },
   ])
 })
 
-it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删除仅报告实际删除项', async () => {
+it('新简历使用模板外观，返回缺少编号 不能宣告成功，批量删除仅报告实际删除项', async () => {
   await expect(
     form.createNewResume(loadDefaults, {}, 'default', {
       expectedOwner: 'other',
     }),
   ).rejects.toThrow('账号已改变')
 
-  result({ resume_id: 'bad' })
+  result({})
   await expect(form.createNewResume(loadDefaults)).rejects.toThrow('编号')
   expect(changed).not.toHaveBeenCalled()
   result({ resume_id: id })
@@ -204,41 +232,23 @@ it('新简历使用模板外观，返回非法 ID 不能宣告成功，批量删
 
   changed.mockClear()
 
-  const target = {
-    id,
-    revision: 'r',
-  }
+  const other = crypto.randomUUID()
 
-  const other = { ...target, id: crypto.randomUUID() }
+  await expect(deleteOwnedResumes([id, 'bad'])).rejects.toMatchObject({
+    code: 'RESUME_NOT_FOUND',
+  })
 
-  await expect(
-    deleteOwnedResumes(owner, [target, { ...other, id: 'bad' }]),
-  ).rejects.toMatchObject({ code: 'RESUME_NOT_FOUND' })
-
-  const receipts = [
-    { id, status: 'removed' },
-    { id: other.id, status: 'changed' },
-  ]
-
-  result(receipts)
-  expect(await deleteOwnedResumes(owner, [target, other])).toEqual(receipts)
+  result([id])
+  expect(await deleteOwnedResumes([id, other])).toEqual([id])
   expect(changed.mock.calls).toEqual([[id]])
-  result(null)
-  await expect(deleteOwnedResumes(owner, [target])).rejects.toThrow('无法确认')
-  result([receipts[1]])
-  await expect(deleteOwnedResumes(owner, [target])).rejects.toThrow('不一致')
-  result([receipts[0]])
-
-  await expect(deleteOwnedResumes(owner, [target, other])).rejects.toThrow(
-    '不完整',
-  )
-
-  expect(changed).toHaveBeenCalledOnce()
 
   expect(db.rpc).toHaveBeenLastCalledWith('delete_confirmed_resumes', {
-    p_owner: owner,
-    p_targets: [target, other],
+    p_resume_ids: [id, other],
   })
+
+  result(null)
+  await expect(deleteOwnedResumes([id])).rejects.toThrow('无法确认')
+  expect(changed).toHaveBeenCalledOnce()
 })
 
 const copy = { resume_id: 'copy', parent_resume_id: id }

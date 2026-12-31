@@ -5,6 +5,7 @@ import type {
 import type { TemplateRenderContext, NodePresentation } from './types'
 import type { ReactNode } from 'react'
 import { resolveBinding } from '@/modules/template/domain/declarative/binding/bindings'
+import { templateAssetUrl } from '@/modules/template/domain/asset-url'
 import { ShapeView } from '../template-shapes'
 import { resolveColor } from '@/modules/template/domain/declarative/styles/styles'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
@@ -15,7 +16,7 @@ export function renderMediaNode(
   context: TemplateRenderContext,
   presentation: NodePresentation,
 ): ReactNode {
-  const { definition, environment, assetUrls, chargeNodes } = context
+  const { definition, environment, assetUrls } = context
   const { style, common, paint } = presentation
 
   switch (node.type) {
@@ -30,8 +31,6 @@ export function renderMediaNode(
           : node.shapes
 
       if (!shapes.length) return null
-
-      chargeNodes(1 + shapes.length)
 
       return (
         <div
@@ -57,8 +56,6 @@ export function renderMediaNode(
     }
 
     case 'meter': {
-      chargeNodes(3)
-
       const value = Number(resolveBinding(node.binding, scope))
 
       return (
@@ -132,10 +129,10 @@ export function renderMediaNode(
 
         return null
       }
-      if (!url.startsWith('blob:'))
+      if (url !== templateAssetUrl(asset.sha256))
         throw new TemplateResolutionError(
           'INVALID_DEFINITION',
-          '模板素材必须由校验后的本地资源呈现',
+          '模板图片必须使用已发布的官方素材',
         )
 
       return (

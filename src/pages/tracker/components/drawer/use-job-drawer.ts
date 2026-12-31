@@ -16,14 +16,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
-import {
-  captureJobDeletion,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-  isTrackerAccountScopeError,
-} from '@/modules/tracker/store/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { selectTrackerDrawerJob } from '../../store/selectors'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -40,7 +33,7 @@ export function useJobDrawer() {
     flushWorkflow,
   } = useTrackerStore(
     useShallow((state) => ({
-      selectedJob: selectTrackerDrawerJob(state),
+      selectedJob: state.selectedJob,
       drawerOpen: state.drawerOpen,
       closeJobDrawer: state.closeJobDrawer,
       changeJobStatus: state.changeJobStatus,
@@ -131,33 +124,25 @@ export function useJobDrawer() {
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
 
-    const scope = getTrackerAccountScope()
     const { id, status } = selectedJob
 
     changeJobStatus(id, newStatus)
       .then(() => {
-        const current = selectTrackerDrawerJob(useTrackerStore.getState())
+        const current = useTrackerStore.getState().selectedJob
 
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          current?.id === id &&
-          current.status !== status
-        )
+        if (current?.id === id && current.status !== status)
           setViewingStage(null)
       })
       .catch((error) => {
-        if (!isTrackerAccountScopeError(error))
-          toast.error('更新失败', {
-            description: getTrackerErrorMessage(error),
-            action: getTrackerConflictAction(error),
-          })
+        toast.error('更新失败', {
+          description: getTrackerErrorMessage(error),
+          action: getTrackerConflictAction(error),
+        })
       })
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
-    setDeleteTarget(
-      kind === 'delete' && selectedJob ? captureJobDeletion(selectedJob) : null,
-    )
+    setDeleteTarget(kind === 'delete' && selectedJob ? selectedJob : null)
 
     setConfirmKind(kind)
     setConfirmOpen(true)
@@ -204,8 +189,6 @@ export function useJobDrawer() {
       await deleteJobs([deleteTarget])
       toast.success('已删除该职位')
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error(
         getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
       )
@@ -220,8 +203,6 @@ export function useJobDrawer() {
     try {
       await saveJobFields(selectedJob.id, { archived: next })
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('操作失败', { description: getTrackerErrorMessage(error) })
     }
   }

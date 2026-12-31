@@ -35,6 +35,7 @@ async function openShell(page: Page, path: string) {
   const heading = page.locator('main h1').first()
 
   await expect(heading).toBeVisible()
+  await expect(page.getByRole('region', { name: '页面内容' })).toBeVisible()
 
   // 分包被拦截时 WebKit 会等到页面加载完成才兑现 fonts.ready。
   await heading.evaluate(async (node) => {
@@ -63,6 +64,31 @@ test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
   await page.routeWebSocket('**/*', () => {})
   await page.emulateMedia({ reducedMotion: 'reduce' })
+})
+
+test('创建弹窗分包等待时可按 Escape 取消，再次打开仍回到原入口', async ({
+  page,
+}) => {
+  const release = await hold(page, '**/src/modules/resume/creation/index.tsx*')
+
+  await page.goto('/resume')
+
+  const opener = page.getByRole('button', { name: '导入旧简历' })
+
+  await opener.press('Enter')
+
+  const pending = page.getByText('正在打开「创建简历」')
+
+  await expect(pending).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(pending).toHaveCount(0)
+  await expect(opener).toBeFocused()
+
+  release()
+  await opener.press('Enter')
+  await expect(page.getByRole('button', { name: '选择文件' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
 })
 
 for (const [width, height] of [

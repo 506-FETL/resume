@@ -7,13 +7,7 @@ import {
 } from '@/modules/tracker/flows/use-company-reads'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import {
-  createTrackerAccountGuard,
-  finishTrackerVisit,
-  getTrackerAccountScope,
-  isTrackerAccountScopeError,
-  TrackerAccountScopeError,
-} from '@/modules/tracker/store/account-scope'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import {
   acceptCompanyPolicy,
   companyJobsChanged,
@@ -46,7 +40,7 @@ vi.mock('@/lib/transport/supabase/client', () => ({
 afterEach(() => {
   cleanup()
   user.getState().setCurrentUser(null)
-  finishTrackerVisit()
+  workspaceQueryClient.clear()
   query.in.mockReset()
   query.range.mockReset()
 })
@@ -99,7 +93,7 @@ test('同一公司查询去重，状态仍在流程内时仅更新成员，进�
   await waitFor(() => expect(result.current.first?.data?.active).toBe(0))
 })
 
-test('成员按 200 条分页，切换账户再返回时不能继续读取旧分页', async () => {
+test('成员按 200 条分页，每页只查询本人的岗位', async () => {
   const page = Array.from({ length: 200 }, (_, id) => ({ id }))
 
   query.range
@@ -113,23 +107,7 @@ test('成员按 200 条分页，切换账户再返回时不能继续读取旧分
     [200, 399],
   ])
 
-  const scope = getTrackerAccountScope()
-  const guard = createTrackerAccountGuard(scope)
-
-  login('A')
-  guard('A')
-  expect(() => guard('B')).toThrow(TrackerAccountScopeError)
-
-  query.range.mockImplementationOnce(async () => {
-    login('B')
-    login('A')
-
-    return { data: page }
-  })
-
-  await expect(readCompanyMembers('firm')).rejects.toThrow('登录状态已变更')
-  expect(() => guard('A')).toThrow(TrackerAccountScopeError)
-  expect(isTrackerAccountScopeError(new TrackerAccountScopeError())).toBe(true)
+  expect(query.eq).toHaveBeenCalledWith('user_id', 'A')
 })
 
 test('成员查询失败时保留失败信息，更新公司后重新查询', async () => {

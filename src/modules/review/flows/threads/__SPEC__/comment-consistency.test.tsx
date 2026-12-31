@@ -2,13 +2,11 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createCommentSession } from '@/modules/review/adapters/comments-service'
-import { ResumeCommentContext } from '../comment-context'
+import { ResumeCommentContext } from '../comment-actions-provider'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 import { useCommentActions } from '../hooks/use-comment-actions'
 import {
   bootstrap,
-  date,
-  counts,
   thread,
   share,
   selection,
@@ -17,15 +15,8 @@ import {
   failure,
 } from './fixtures'
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({
-        data: { session: { user: { id: 'reader' }, access_token: 'session' } },
-      }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 vi.mock('@/modules/identity/store', () => ({
@@ -107,8 +98,6 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
       return response(
         {
           thread,
-          counts,
-          event: { thread_id: 'thread', type: 'thread_created', event_seq: 12 },
         },
         12,
       )
@@ -142,7 +131,13 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
 
     expect(fetch).toHaveBeenCalledTimes(phase === 'acknowledgement' ? 1 : 0)
     expect(state().scope?.id).toBe('other')
-    expect(state().orderedThreadIds).toEqual([])
+
+    expect(
+      state()
+        .threads()
+        .map((item) => item.id),
+    ).toEqual([])
+
     expect(state().pendingEntities).toEqual({})
     expect(state().lastEventSeq).toBe(8)
   },
@@ -150,7 +145,10 @@ test.each(['beforeWrite', 'identity', 'acknowledgement'])(
 
 test('没有根评论时拒绝回复，分享版本失效回滚修改并通知外层重新验证', async () => {
   const { state, actions, fetch, invalidateAccess } = setup()
-  const original = state().threadsById.thread
+
+  const original = state()
+    .threads()
+    .find((t) => t.id === 'thread')!
 
   await act(() =>
     actions().createReply({ ...original, comments: [] }, '孤立的回复'),
@@ -161,7 +159,13 @@ test('没有根评论时拒绝回复，分享版本失效回滚修改并通知�
   fetch.mockResolvedValueOnce(failure('stale_release'))
   await act(() => actions().resolveThread(original))
   expect(invalidateAccess).toHaveBeenCalledWith('stale_release')
-  expect(state().threadsById.thread).toEqual(original)
+
+  expect(
+    state()
+      .threads()
+      .find((t) => t.id === 'thread')!,
+  ).toEqual(original)
+
   expect(state().pendingEntities).toEqual({})
 })
 
@@ -170,23 +174,18 @@ test('文档同步更新版本、正文标识和锚点，完整快照按序号�
 
   state().replaceScope(bootstrap())
 
-  const target = state().threadsById.thread
+  const target = state()
+    .threads()
+    .find((t) => t.id === 'thread')!
+
   const changed = { ...target, anchorStatus: 'detached' as const }
 
-  const sync = {
-    type: 'document_synced' as const,
-    eventSeq: 9,
-    threadId: null,
-    createdAt: date,
-  }
-
   state().applyDocumentSync({
-    threads: [changed],
+    versionId: 3,
+    changes: [changed],
     documentRevision: 3,
     documentHash: 'changed',
-    event: sync,
     eventSeq: 9,
-    counts: { unresolved: 0, resolved: 0, detached: 1 },
   })
 
   for (const value of [state().scope, state().version])
@@ -194,11 +193,22 @@ test('文档同步更新版本、正文标识和锚点，完整快照按序号�
       documentHash: 'changed',
       documentRevision: 3,
     })
-  expect(state().threadsById.thread.anchorStatus).toBe('detached')
-  expect(state().counts.detached).toBe(1)
+
+  expect(
+    state()
+      .threads()
+      .find((t) => t.id === 'thread')!.anchorStatus,
+  ).toBe('detached')
+
   state().replaceScope({ ...bootstrap(), threads: [], eventSeq: 514 })
   state().replaceScope({ ...bootstrap(), eventSeq: 513 })
-  expect(state().orderedThreadIds).toEqual([])
+
+  expect(
+    state()
+      .threads()
+      .map((item) => item.id),
+  ).toEqual([])
+
   expect(state().lastEventSeq).toBe(514)
 })
 
@@ -215,3 +225,10 @@ test('并发编辑失败按实体隔离，重试仅清除对应的错误和忙�
   state().finishPending('left')
   expect(state().pendingEntities).toEqual({})
 })
+
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: {
+    getState: () => ({ userId: 'reader' }),
+    subscribe: vi.fn(),
+  },
+}))

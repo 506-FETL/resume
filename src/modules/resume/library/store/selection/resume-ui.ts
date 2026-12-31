@@ -1,17 +1,16 @@
 import { normalizeResumeLibraryQuery } from '../../domain/search'
 import type { StoreApi } from 'zustand'
 import type { ResumeListState } from '../types'
-
-export type ResumeFilterMode = 'all' | 'roots' | 'variants'
+import type { ResumeLibraryFilter } from '@/modules/resume/contracts/catalog'
 
 export interface ResumeUiSlice {
   showSyncDialog: boolean
   setShowSyncDialog: (show: boolean) => void
-  filterMode: ResumeFilterMode
+  filterMode: ResumeLibraryFilter
   librarySearchInput: string
   libraryQuery: string
   libraryPage: number
-  setLibraryFilter: (mode: ResumeFilterMode) => void
+  setLibraryFilter: (mode: ResumeLibraryFilter) => void
   setLibraryQuery: (value: string) => void
   setLibrarySearchInput: (value: string) => void
   derivePendingFor: string | null

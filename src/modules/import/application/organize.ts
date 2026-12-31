@@ -1,6 +1,7 @@
 import type { ResumeParseResult } from '../domain/types'
 import {
   normalizeImportLines,
+  IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,
   MAX_IMPORT_AI_LINES,
 } from '../../../../supabase/functions/shared/resume-import-contract'
@@ -87,7 +88,7 @@ export function createResumeOrganizer(
 
       if (
         response.ok &&
-        payload.version === 1 &&
+        payload.version === IMPORT_MAPPING_VERSION &&
         payload.mapping &&
         Array.isArray(payload.mapping.entries) &&
         Array.isArray(payload.mapping.sections)

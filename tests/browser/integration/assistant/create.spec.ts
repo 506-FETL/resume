@@ -53,7 +53,7 @@ for (const complete of [false, true]) {
     ])
 
     expect(resumeId).toMatch(/^[0-9a-f-]{36}$/)
-    expect(reads).toEqual(complete ? [] : ['eq.' + resumeId])
+    expect(reads).toEqual([])
 
     if (complete) expect(result).toMatchObject({ ok: true, resumeId })
     else expect(result).toEqual({ error: expect.stringContaining('核对') })

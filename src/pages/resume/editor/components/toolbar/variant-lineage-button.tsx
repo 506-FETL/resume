@@ -11,7 +11,7 @@ import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import useResumeListStore from '@/modules/resume/library/store'
+import { accountIdentity } from '@/modules/identity/store/account'
 import useCurrentResumeStore from '@/modules/resume/store/current'
 import useResumeStore from '@/modules/resume/store/form'
 
@@ -45,10 +45,7 @@ export function VariantLineagePopover({
   )
 
   const handleOpen = (id: string) => {
-    const target = cachedResume(
-      useResumeListStore.getState().libraryAccountId,
-      id,
-    )
+    const target = cachedResume(accountIdentity.getState().userId, id)
 
     setCurrentResume(id, target?.type ?? 'default')
     navigate('/resume/editor')

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
-import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtime-channel'
+import type { CollaborationRoom } from '@/modules/collaboration/contracts/ui'
 import {
   COLLAB_UI_STATE_EVENT,
   COLLAB_UI_ACTION_EVENT,
@@ -30,14 +30,6 @@ const refs = vi.hoisted(() => ({
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: { channel: refs.channel },
 }))
-
-vi.mock(
-  import('@/modules/collaboration/adapters/connections'),
-  async (original) => ({
-    ...(await original()),
-    createRealtimeUserId: () => 1,
-  }),
-)
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => refs.reduced,
@@ -285,17 +277,16 @@ test('跟随模式按动作路由到对应状态并在下一帧解除写入保�
   expect(remote.current).toBe(false)
 })
 
-test('订阅完成后发布最新状态，按连接更新成员，拒收自身回声，断线清空成员', async () => {
-  const channel = createChannel()
-
-  refs.channel.mockReturnValue(channel)
+test('订阅完成后发布最新状态，按连接更新成员，卸载时移除监听', async () => {
+  const send = vi.fn()
+  const channel: CollaborationRoom = { id: 1, send }
 
   const onRemoteAction = vi.fn()
 
   const { result, rerender, unmount } = renderHook(
     (enabled: boolean) =>
       useRealtimeCollaborationUI({
-        roomName: 'room',
+        room: channel,
         userName: '我',
         color: '#123',
         actionBroadcastEnabled: enabled,
@@ -306,24 +297,18 @@ test('订阅完成后发布最新状态，按连接更新成员，拒收自身�
     { initialProps: false },
   )
 
-  await act(async () => {
-    await channel.status()
-  })
-
-  expect(channel.track).toHaveBeenCalledOnce()
-
   const action = { kind: 'drawer-toggle' as const, open: true }
 
   result.current.broadcastUIAction(action)
 
-  expect(channel.send).not.toHaveBeenCalledWith(
+  expect(send).not.toHaveBeenCalledWith(
     expect.objectContaining({ event: COLLAB_UI_ACTION_EVENT }),
   )
 
   rerender(true)
   vi.advanceTimersByTime(101)
 
-  expect(channel.send).toHaveBeenCalledWith(
+  expect(send).toHaveBeenCalledWith(
     expect.objectContaining({
       event: COLLAB_UI_STATE_EVENT,
       payload: expect.objectContaining({
@@ -334,18 +319,18 @@ test('订阅完成后发布最新状态，按连接更新成员，拒收自身�
 
   result.current.broadcastUIAction(action)
 
-  expect(channel.send).toHaveBeenLastCalledWith(
+  expect(send).toHaveBeenLastCalledWith(
     expect.objectContaining({ event: COLLAB_UI_ACTION_EVENT }),
   )
 
   const join = () =>
-    channel.emit(COLLAB_UI_STATE_EVENT, {
-      payload: createUIStatePayload({
+    channel.ui?.state(
+      createUIStatePayload({
         identity,
         drawerOpen: false,
         activeTabId: 'basics',
       }),
-    })
+    )
 
   act(join)
 
@@ -354,25 +339,18 @@ test('订阅完成后发布最新状态，按连接更新成员，拒收自身�
   ])
 
   act(() => {
-    channel.emit(COLLAB_UI_ACTION_EVENT, {
-      payload: createUIActionPayload(identity, action),
-    })
+    channel.ui?.action(createUIActionPayload(identity, action))
   })
 
   expect(onRemoteAction).toHaveBeenCalledOnce()
 
   act(() => {
-    channel.emit('leave', { leftPresences: [{ userId: 2 }] })
+    channel.ui?.leave(2)
   })
 
   expect(result.current.remoteUsers).toHaveLength(0)
   act(join)
 
-  await act(async () => {
-    await channel.status('CLOSED')
-  })
-
-  expect(result.current.remoteUsers).toEqual([])
   unmount()
-  expect(channel.unsubscribe).toHaveBeenCalledOnce()
+  expect(channel.ui).toBeUndefined()
 })

@@ -2,8 +2,7 @@ import { useCallback } from 'react'
 import { backgroundFailure } from '@/lib/diagnostics'
 import { isCommentError } from '@/modules/review/contracts/errors'
 import type { CommentMutationReceipt } from '@/modules/review/contracts/session'
-import { useResumeCommentContext } from '../../context'
-import { CommentScopeChangedError } from './helpers'
+import { useResumeCommentContext } from '../../comment-context'
 
 export function useCommentMutation(
   setPendingAction: (value: string | null) => void,
@@ -31,11 +30,11 @@ export function useCommentMutation(
 
       try {
         if (syncDocument) await beforeWrite?.()
-        if (!current()) throw new CommentScopeChangedError()
+        if (!current()) return null
 
         await prepareActor()
 
-        if (!current()) throw new CommentScopeChangedError()
+        if (!current()) return null
 
         const response = await operation()
 
@@ -49,11 +48,6 @@ export function useCommentMutation(
 
         if (eventSeq > previous + 1)
           refreshThreads().catch(backgroundFailure.request)
-        if (
-          data.event.threadId &&
-          ['thread_created', 'comment_replied'].includes(data.event.type)
-        )
-          state.markThreadReadLocally(data.event.threadId, eventSeq)
 
         return response
       } catch (error) {

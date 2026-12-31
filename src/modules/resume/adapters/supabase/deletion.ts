@@ -1,17 +1,12 @@
-import type {
-  ResumeDeletionTarget,
-  ResumeDeletionImpact,
-  ResumeDeletionReceipt,
-} from '../../contracts/deletion'
+import type { ResumeDeletionImpact } from '../../contracts/deletion'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { resumeChanges } from '../../application/changes'
 import { notifyResumeReadChanged } from '../../application/read-events'
 import { isCloudResumeId, ResumeNotFoundError } from '../../contracts/identity'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 
-export async function readResumeDeletionImpact(ownerId: string, ids: string[]) {
+export async function readResumeDeletionImpact(ids: string[]) {
   const { data, error } = await supabase.rpc('prepare_resume_deletion', {
-    p_owner: ownerId,
     p_resume_ids: ids,
   })
 
@@ -38,56 +33,23 @@ export async function readResumeDeletionImpact(ownerId: string, ids: string[]) {
   return impact
 }
 
-export async function deleteOwnedResumes(
-  ownerId: string,
-  targets: ResumeDeletionTarget[],
-  current?: () => boolean,
-): Promise<ResumeDeletionReceipt[]> {
-  if (
-    !targets.length ||
-    targets.some(({ id, revision }) => !isCloudResumeId(id) || !revision)
-  )
-    throw new ResumeNotFoundError()
+export async function deleteOwnedResumes(ids: string[]): Promise<string[]> {
+  if (!ids.every(isCloudResumeId)) throw new ResumeNotFoundError()
 
-  const user = await readSessionOwner()
+  const owner = accountIdentity.getState().userId
 
-  if (user?.id !== ownerId || (current && !current()))
-    throw new Error('登录状态已改变')
+  if (!owner) throw new Error('请先登录')
 
   const { data, error } = await supabase.rpc('delete_confirmed_resumes', {
-    p_owner: ownerId,
-    p_targets: targets,
+    p_resume_ids: ids,
   })
-
-  if (error?.code === '55P03' || error?.code === '40P01')
-    return targets.map(({ id }) => ({ id, status: 'busy' }))
 
   if (error) throw error
   if (!Array.isArray(data))
     throw new Error('无法确认简历删除结果，请刷新后核对')
+  if (data.length) resumeChanges.publish(owner, 'deleted')
 
-  const pending = new Set(targets.map(({ id }) => id))
-  const receipts: ResumeDeletionReceipt[] = []
+  for (const id of data) notifyResumeReadChanged(id)
 
-  for (const item of data) {
-    const { id, status } = item ?? {}
-
-    if (
-      !pending.delete(id) ||
-      !['removed', 'changed', 'unavailable'].includes(status)
-    )
-      throw new Error('简历删除结果不一致，请刷新后核对')
-
-    receipts.push({ id, status })
-  }
-
-  if (pending.size) throw new Error('简历删除结果不完整，请刷新后核对')
-
-  const deleted = receipts.filter(({ status }) => status === 'removed')
-
-  if (deleted.length) resumeChanges.publish(ownerId, 'deleted')
-
-  for (const { id } of deleted) notifyResumeReadChanged(id)
-
-  return receipts
+  return data
 }

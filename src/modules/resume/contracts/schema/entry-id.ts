@@ -252,24 +252,6 @@ export function projectEntryOrder<K extends keyof ResumeSchema>(
   return section
 }
 
-export function hasCompleteResumeEntryIds(value: unknown): boolean {
-  return RESUME_ENTRY_COLLECTIONS.every((collection) => {
-    const usedIds = new Set<string>()
-
-    return readCollection(value, collection).every((entry) => {
-      const entryId = readEntryId(entry)
-
-      if (!entryId || usedIds.has(entryId)) {
-        return false
-      }
-
-      usedIds.add(entryId)
-
-      return true
-    })
-  })
-}
-
 export function collectMissingResumeEntryIdPatches(
   source: unknown,
   normalized: ResumeSchema,

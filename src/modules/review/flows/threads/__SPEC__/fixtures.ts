@@ -1,5 +1,9 @@
 import { vi } from 'vitest'
-import { normalizeBootstrap } from '@/modules/review/adapters/api/client/protocol/normalize-responses'
+import {
+  presentBootstrap,
+  presentMutation,
+} from '../../../../../../supabase/functions/resume-comments/transport/presentation'
+import type { CommentBootstrapResult } from '../../../contracts/protocol'
 
 export const owner = { kind: 'owner', resumeId: 'resume' } as const
 
@@ -71,8 +75,6 @@ const scope = {
   anchor_document: { nodes: [{ nodeKey: 'work' }, { nodeKey: 'projects' }] },
 }
 
-export const counts = { unresolved: 1, resolved: 0, detached: 0 }
-
 export const realtime = {
   topic: 'live',
   expiresAt: new Date(Date.now() + 900000).toISOString(),
@@ -87,12 +89,7 @@ export const raw = {
     document_revision: 2,
     content_hash: 'doc',
   },
-  counts,
   profiles: [author],
-  accessibleScopes: [
-    { ...scope, last_read_event_seq: 1 },
-    { ...scope, id: 'other', version_id: 4, last_read_event_seq: 0 },
-  ],
   threads: [thread],
   scopeRealtime: realtime,
   lastReadEventSeq: 1,
@@ -101,15 +98,20 @@ export const raw = {
   ],
 }
 
-export const bootstrap = () => ({ ...normalizeBootstrap(raw), eventSeq: 8 })
+export const bootstrap = () => ({
+  ...(presentBootstrap(raw, realtime) as CommentBootstrapResult),
+  eventSeq: 8,
+})
 
 export function response(data: unknown, eventSeq = 9) {
   return Response.json(
     {
       ok: true,
-      protocolVersion: 1,
       meta: { authMode: 'local_jwks', coldStart: false, repair: false },
-      data,
+      data:
+        data && typeof data === 'object' && 'scope' in data
+          ? presentBootstrap(data, (data as typeof raw).scopeRealtime)
+          : presentMutation(data),
       eventSeq,
     },
     {
@@ -139,14 +141,6 @@ export function network() {
     JSON.parse(String(fetch.mock.calls[index][1]?.body))
 
   return { fetch, body }
-}
-
-export const threadCreatedEvent = {
-  type: 'thread_created',
-  event_seq: 9,
-  thread_id: 'new',
-  is_own: true,
-  commentId: id,
 }
 
 export const createdThread = {

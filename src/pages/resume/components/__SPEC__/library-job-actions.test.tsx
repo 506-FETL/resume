@@ -240,12 +240,10 @@ test.each(['customize', 'share'])(
 const firstText =
   '甲账户单独填写的职位要求，负责前端基础架构演进、交互组件开发和性能优化。'
 
-test.each(['未提交', '解析中', '失败', '已完成'])(
-  '本机原稿%s时切号，创建选稿不能复用前一账户的任务或输入',
+test.each(['未提交', '失败', '已完成'])(
+  '本机原稿%s后关窗再选同稿，重置上次输入和结果，可提交新描述',
   async (mode) => {
-    if (mode === '解析中')
-      api.generate.mockImplementationOnce(() => new Promise(() => {}))
-    else if (mode === '已完成')
+    if (mode === '已完成')
       api.generate.mockResolvedValueOnce({
         draft: { draftId: 'local-result' },
         metadata: { keywords: [], changes: [], matchRate: 1 },
@@ -268,10 +266,7 @@ test.each(['未提交', '解析中', '失败', '已完成'])(
         await screen.findByRole('button', { name: '打开新简历' })
     }
 
-    act(() => {
-      login(null)
-      login('B')
-    })
+    act(() => library.getState().openDeriveFor(null))
 
     await choose(/本机原稿/)
     expect(variants.getState().tasks).toEqual({})
@@ -295,7 +290,7 @@ test.each(['未提交', '解析中', '失败', '已完成'])(
     await waitFor(() =>
       expect(api.generate).toHaveBeenLastCalledWith(
         { parentResumeId: source.resume_id, jdText: job.jdText },
-        expect.objectContaining({ ownerId: 'B' }),
+        expect.objectContaining({ ownerId: 'A' }),
         expect.anything(),
       ),
     )
@@ -334,21 +329,6 @@ test('创建选稿只交接给本次导航，原岗位随后变化就关闭定�
   })
 
   expect(library.getState().derivePendingFor).toBeNull()
-})
-
-test('切换账户重新进入简历库，不复用上一账户未提交的职位描述', async () => {
-  mount()
-  await choose(/本机原稿/)
-
-  fireEvent.change(await screen.findByRole('textbox'), {
-    target: { value: firstText },
-  })
-
-  act(() => login('B'))
-  expect(screen.queryByRole('textbox')).toBeNull()
-  await choose(/本机原稿/)
-  expect(await screen.findByRole('textbox')).toHaveValue('')
-  expect(api.generate).not.toHaveBeenCalled()
 })
 
 test('从创建入口再次选中同一原稿时，正在生成的任务继续运行', async () => {

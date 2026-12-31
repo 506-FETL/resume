@@ -58,18 +58,17 @@ const impact = {
 it('确认删除只采纳目标简历的关联数量，无法核实时不补零', async () => {
   result({ [id]: impact, other: impact })
 
-  const saved = await readResumeDeletionImpact('owner', [id, 'missing'])
+  const saved = await readResumeDeletionImpact([id, 'missing'])
 
   expect(saved).toEqual(new Map([[id, impact]]))
 
   expect(db.rpc).toHaveBeenCalledExactlyOnceWith('prepare_resume_deletion', {
-    p_owner: 'owner',
     p_resume_ids: [id, 'missing'],
   })
 
   reject('offline')
 
-  await expect(readResumeDeletionImpact('owner', [id])).rejects.toThrow(
+  await expect(readResumeDeletionImpact([id])).rejects.toThrow(
     '无法读取关联数据',
   )
 })
@@ -82,7 +81,7 @@ it.each([
 ])('拒绝不完整或无效的删除影响 %#', async (invalid) => {
   result({ [id]: { ...impact, ...invalid } })
 
-  await expect(readResumeDeletionImpact('owner', [id])).rejects.toThrow(
+  await expect(readResumeDeletionImpact([id])).rejects.toThrow(
     '无法核实关联数据',
   )
 

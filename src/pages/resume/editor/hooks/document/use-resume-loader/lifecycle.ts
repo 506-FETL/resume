@@ -68,41 +68,24 @@ export function useResumeDeletion(
     if (!activeResumeId || isOfflineResumeId(activeResumeId) || !currentUser)
       return
 
-    let unSubscribe: (() => void) | undefined
-    let cancelled = false
+    try {
+      return subscribeToResumeConfigUpdates(currentUser.id, (payload) => {
+        if (
+          payload.eventType !== 'DELETE' ||
+          payload.old.resume_id !== activeResumeId
+        )
+          return
 
-    subscribeToResumeUpdates()
+        const resumeName = payload.old.display_name || '简历'
 
-    async function subscribeToResumeUpdates() {
-      try {
-        unSubscribe = await subscribeToResumeConfigUpdates((payload) => {
-          if (cancelled) return
-          if (payload.eventType !== 'DELETE') return
-
-          const deletedResumeId = payload.old.resume_id
-
-          if (deletedResumeId !== activeResumeId) return
-
-          const resumeName = payload.old.display_name || '简历'
-
-          toast.error(`简历 "${resumeName}" 已在其他窗口被删除`, {
-            duration: 5000,
-          })
-
-          navigate('/resume')
+        toast.error('简历 "' + resumeName + '" 已在其他窗口被删除', {
+          duration: 5000,
         })
 
-        if (cancelled) unSubscribe()
-      } catch (error: unknown) {
-        if (cancelled) return
-
-        toast.error(`监听简历更新失败, ${getErrorMessage(error, '未知错误')}`)
-      }
-    }
-
-    return () => {
-      cancelled = true
-      unSubscribe?.()
+        navigate('/resume')
+      })
+    } catch (error) {
+      toast.error('监听简历更新失败，' + getErrorMessage(error, '未知错误'))
     }
   }, [activeResumeId, currentUser, navigate])
 }

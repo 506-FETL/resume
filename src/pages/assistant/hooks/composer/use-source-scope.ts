@@ -14,8 +14,6 @@ export function useSubmissionSources(
 
   const ownerId = useExperienceSourcesStore((state) => state.ownerId)
 
-  useExperienceSourcesStore((state) => state.revision)
-
   const conversationId = useAssistantStore(
     (state) => state.activeConversationId,
   )

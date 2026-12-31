@@ -28,13 +28,7 @@ function readIdentity(state: UserStore) {
   } as const
 }
 
-type Identity = ReturnType<typeof readIdentity>
-
 // 同一份身份状态。其他业务只能读取标识和登录状态，无法取得令牌或切换账号。
 export const accountIdentity = {
   getState: () => readIdentity(useUserStore.getState()),
-  subscribe: (listener: (current: Identity, previous: Identity) => void) =>
-    useUserStore.subscribe((state, previous) =>
-      listener(readIdentity(state), readIdentity(previous)),
-    ),
 }

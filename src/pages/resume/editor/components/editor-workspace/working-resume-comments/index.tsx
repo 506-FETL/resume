@@ -1,5 +1,6 @@
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
+import FeatureGuide from '@/components/onboarding'
 import { CommentBookmark } from '@/modules/review/flows/threads/components/comment-bookmark'
 import { CommentSurface } from '@/modules/review/flows/threads/components/panel/comment-surface'
 import { useResumeCommentStore } from '@/modules/review/flows/threads/context'
@@ -13,6 +14,7 @@ export function WorkingResumeComments({
   currentUserId,
   open,
   bookmarkVisible,
+  guideReady,
   onOpenChange,
   layoutRevision,
 }: {
@@ -23,6 +25,7 @@ export function WorkingResumeComments({
   currentUserId: string | null
   open: boolean
   bookmarkVisible: boolean
+  guideReady: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
 }) {
@@ -40,10 +43,15 @@ export function WorkingResumeComments({
     <>
       <AnimatePresence initial={false}>
         {!open && bookmarkVisible ? (
-          <CommentBookmark
-            unread={hasUnread}
-            onOpen={() => onOpenChange(true)}
-          />
+          <FeatureGuide
+            account={guideReady && syncWorkingDocument ? currentUserId : null}
+            id='comments'
+          >
+            <CommentBookmark
+              unread={hasUnread}
+              onOpen={() => onOpenChange(true)}
+            />
+          </FeatureGuide>
         ) : null}
       </AnimatePresence>
       <CommentSurface

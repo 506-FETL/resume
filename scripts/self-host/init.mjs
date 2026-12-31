@@ -7,10 +7,12 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { Client } from 'pg'
+import { syncTemplateAssets } from '../templates/sync-template-assets.mjs'
 import { hashBytes, releases } from './releases.ts'
 
 const workspace = '.cache/self-host'
-const external = process.argv[2] === '--external'
+const assetsOnly = process.argv[2] === '--assets-only'
+const external = assetsOnly || process.argv[2] === '--external'
 
 function requireValue(value, message) {
   if (!value) throw new Error(message)
@@ -134,7 +136,7 @@ function originalMetadata(id) {
 async function initialize() {
   requireValue(
     process.argv.length === 2 || (external && process.argv.length === 3),
-    '参数无效。连接自己的空项目请使用 --external。',
+    '参数无效。空项目用 --external，已有项目只补装饰图用 --assets-only。',
   )
 
   const target = external ? targetProject() : localProject()
@@ -178,7 +180,7 @@ async function initialize() {
 
   const existing = existsSync('.env.local')
 
-  if (existing)
+  if (!assetsOnly && existing)
     requireValue(
       readFileSync('.env.local', 'utf8') === env,
       '已有 .env.local 与目标配置不同，未覆盖。请在独立检出目录运行。',
@@ -206,9 +208,39 @@ async function initialize() {
     return response.json()
   }
 
+  async function upload(path, mime, bytes) {
+    const uploaded = await request('/storage/v1/object/' + path, {
+      method: 'POST',
+      body: bytes,
+      headers: {
+        'Content-Type': mime,
+        'Cache-Control': 'max-age=31536000',
+        apikey: service,
+        Authorization: 'Bearer ' + service,
+        'x-upsert': 'false',
+      },
+    })
+
+    requireValue(uploaded.ok, '模板图片上传失败，请检查 Storage 服务和密钥。')
+  }
+
+  const syncAssets = () =>
+    syncTemplateAssets({
+      api,
+      query: async (sql) => (await client.query(sql)).rows,
+      upload,
+    })
+
   await client.connect()
 
   try {
+    if (assetsOnly) {
+      await syncAssets()
+      process.stdout.write('已核对所有已发布版本的装饰图。\n')
+
+      return
+    }
+
     await client.query('begin')
 
     await client.query(
@@ -238,6 +270,8 @@ async function initialize() {
 
     await list('official_resume_template_catalog?select=template_id&limit=1')
 
+    await syncAssets()
+
     for (const { definition, metadata, bytes, asset } of releases) {
       const { templateId, version } = definition
       const path = 'resume-template-previews/' + asset.hash
@@ -245,21 +279,7 @@ async function initialize() {
       let response = await read()
 
       if (!response.ok) {
-        const uploaded = await request('/storage/v1/object/' + path, {
-          method: 'POST',
-          body: bytes,
-          headers: {
-            'Content-Type': asset.mimeType,
-            apikey: service,
-            Authorization: 'Bearer ' + service,
-            'x-upsert': 'false',
-          },
-        })
-
-        requireValue(
-          uploaded.ok,
-          '模板预览上传失败，请检查 Storage 服务和密钥。',
-        )
+        await upload(path, asset.mimeType, bytes)
 
         response = await read()
       }
@@ -311,7 +331,7 @@ async function initialize() {
 
     await client.query('commit')
   } catch (error) {
-    await client.query('rollback')
+    if (!assetsOnly) await client.query('rollback')
 
     throw error
   } finally {

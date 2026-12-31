@@ -3,7 +3,6 @@ import type { PersistedResumeSnapshot } from '../contracts/schema/persisted'
 import type { ResumeAppearancePatch } from '../contracts/schema/config/appearance'
 import {
   collectMissingResumeEntryIdPatches,
-  hasCompleteResumeEntryIds,
   type ResumeEntryIdPatch,
 } from '../contracts/schema/entry-id'
 import {
@@ -101,8 +100,6 @@ export function projectOpenedDocument(
     documentDisplayName: appearance?.displayName ?? null,
     documentUpdatedAt: appearance?.updatedAt ?? null,
     documentParentResumeId: appearance?.parentResumeId ?? null,
-    entryIdMigrationReady:
-      patches.length === 0 && hasCompleteResumeEntryIds(doc),
     requiresSave: patches.length > 0 && appearance !== null,
   }
 }

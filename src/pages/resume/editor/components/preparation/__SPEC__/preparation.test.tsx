@@ -17,7 +17,6 @@ const model = vi.hoisted(() => ({
   ownerId: 'a',
   retry: vi.fn(),
   save: vi.fn(),
-  currentUser: { id: 'a' },
   currentResumeId: 'r',
   isInitialized: true,
   work_experience: { items: [] },
@@ -40,10 +39,6 @@ vi.mock('@/modules/resume/store/form', () => ({
   ),
 }))
 
-vi.mock('@/modules/identity/store', () => ({
-  default: { getState: () => model },
-}))
-
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
@@ -52,7 +47,7 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
 
 beforeEach(() => {
   vi.resetAllMocks()
-  model.currentUser.id = 'a'
+  model.currentResumeId = 'r'
   model.error = ''
   model.record.profile = 'graduate'
   usePreparationUiStore.setState({ editRequest: null })
@@ -107,11 +102,11 @@ test.each([
   },
 )
 
-test('来源未保存不能写正文，重试时账户切换也不能把示例写给下一位用户', async () => {
+test('来源未保存不能写正文，重试时切稿也不能把示例写进另一份简历', async () => {
   model.save
     .mockRejectedValueOnce(Error('空间不足'))
     .mockImplementationOnce(async () => {
-      model.currentUser.id = 'b'
+      model.currentResumeId = 'other'
     })
 
   open()

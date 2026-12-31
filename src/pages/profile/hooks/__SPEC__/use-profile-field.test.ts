@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { AuthApiError } from '@supabase/supabase-js'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { updateProfile } from '@/modules/identity/adapters/profile-service'
@@ -25,7 +26,18 @@ test('邮箱格式校验、更新失败、重试、收到验证提示', async ()
   await act(() => result.current.save())
   expect(result.current.error).toContain('有效的邮箱')
   expect(updateProfile).not.toHaveBeenCalled()
-  vi.mocked(updateProfile).mockRejectedValueOnce(Error())
+
+  vi.mocked(updateProfile)
+    .mockRejectedValueOnce(
+      new AuthApiError('private details', 422, 'email_exists'),
+    )
+    .mockRejectedValueOnce(Error('内部详情'))
+
+  act(() => result.current.changeDraft('used@example.org'))
+  await act(() => result.current.save())
+  expect(result.current.error).toContain('邮箱已注册')
+  expect(result.current.error).not.toContain('private')
+  expect(result.current.draft).toBe('used@example.org')
   act(() => result.current.changeDraft(' new@example.org '))
   await act(() => result.current.save())
   expect(result.current.error).toContain('更换未确认')

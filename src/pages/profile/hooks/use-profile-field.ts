@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { authErrorMessage } from '@/modules/identity/adapters/auth-error'
 import { updateProfile } from '@/modules/identity/adapters/profile-service'
 import type { ProfileField } from '../types'
 
@@ -61,11 +62,14 @@ export function useProfileField(field: ProfileField, value: string) {
       )
 
       setEditing(false)
-    } catch {
+    } catch (reason) {
       setError(
-        isEmail
-          ? '邮箱更换未确认，请刷新后核对'
-          : '用户名保存未确认，请刷新后核对',
+        authErrorMessage(
+          reason,
+          isEmail
+            ? '邮箱更换未确认，请刷新后核对'
+            : '用户名保存未确认，请刷新后核对',
+        ),
       )
 
       inputRef.current?.focus()

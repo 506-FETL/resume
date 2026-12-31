@@ -1,7 +1,11 @@
 import useUserStore from '@/modules/identity/store'
-import { installComposerSessions } from './sessions/composer-sessions'
+import {
+  installComposerSessions,
+  switchDraft,
+  moveDraft,
+} from './sessions/composer-sessions'
 import { createConversationStorage } from './sessions/storage'
-import { createHistorySlice, type HistorySlice } from './slices/history-slice'
+import { getThread, saveThread } from '../application/conversation-history'
 import type {
   AssistantLayoutMode,
   CanvasTabKey,
@@ -9,11 +13,9 @@ import type {
 import type { Confirmation } from '@/modules/assistant/contracts/confirmation'
 import type { ComposerSlice } from './slices/composer-slice'
 import type {
-  AiConversation,
   AiMessage,
   AiMessagePart,
 } from '@/modules/assistant/contracts/types'
-import type { MessageCursor } from '@/modules/assistant/contracts/history'
 import { create } from 'zustand'
 import {
   ASSISTANT_CANVAS_STORAGE_KEY,
@@ -29,6 +31,8 @@ import {
 import { readStoredBoolean, writeStoredBoolean } from './sessions/storage'
 import { readAssistantCanvasPreferences } from './preferences/canvas-preferences'
 import { createComposerSlice } from './slices/composer-slice'
+
+const currentOwner = () => useUserStore.getState().currentUser?.id
 
 const initialCanvasPreferences = readAssistantCanvasPreferences()
 
@@ -50,26 +54,17 @@ function readStoredCanvasTab(): CanvasTabKey {
   return 'resume'
 }
 
-export interface AssistantStore extends ComposerSlice, HistorySlice {
-  conversations: AiConversation[]
+export interface AssistantStore extends ComposerSlice {
+  historicalMatch: AiMessage | null
   activeConversationId: string | null
-  messages: AiMessage[]
-  initializing: boolean
   bootstrapError: {
     message: string
     conversationId: string | null
     preserveView?: boolean
   } | null
-  bootstrapAttempt: number
-  bootstrapped: boolean
   streaming: boolean
   streamingParts: AiMessagePart[]
   pendingConfirm: Confirmation | null
-  hasMoreMessages: boolean
-  loadingOlder: boolean
-  oldestMessageCursor: MessageCursor | null
-  loadingConversations: boolean
-  loadingMessages: boolean
   searchOpen: boolean
   deepThinking: boolean
   winterScene: boolean
@@ -83,39 +78,26 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   canvasTabPinned: boolean
   usageByMessageId: Record<string, TokenUsage>
   streamingUsage: TokenUsage | null
-  contextCompaction: {
-    conversationId: string
-    viewVersion: number
-    messageCount: number
-  } | null
   previewResumeId: string | null
-  pendingConversationId: string | null
-  conversationViewVersion: number
+  // undefined 表示首屏仍待选择会话，null 表示当前视图已经就绪。
+  pendingConversationId: string | null | undefined
   targetMessageId: string | null
   abortController: AbortController | null
 
-  setActiveConversationId: (id: string | null) => void
+  setActiveConversationId: (id: string) => void
   setConversationView: (
     conversationId: string | null,
-    messages: AiMessage[],
     options?: {
       targetMessageId?: string | null
-      hasMore?: boolean
       historicalMatch?: AiMessage | null
     },
   ) => void
-  prependOlderMessages: (older: AiMessage[], hasMore: boolean) => void
-  setLoadingOlder: (v: boolean) => void
-  setMessages: (list: AiMessage[]) => void
   appendMessage: (msg: AiMessage) => void
   replaceMessage: (id: string, msg: AiMessage) => void
   removeMessage: (id: string) => void
   setStreaming: (value: boolean) => void
   setStreamingParts: (parts: AiMessagePart[]) => void
   setPendingConfirm: (p: AssistantStore['pendingConfirm']) => void
-  setInitializing: (value: boolean) => void
-  setLoadingConversations: (value: boolean) => void
-  setLoadingMessages: (value: boolean) => void
   setSearchOpen: (open: boolean) => void
   setDeepThinking: (v: boolean) => void
   setWinterScene: (v: boolean) => void
@@ -132,24 +114,24 @@ export interface AssistantStore extends ComposerSlice, HistorySlice {
   reset: () => void
 }
 
+function updateMessages(
+  id: string | null,
+  change: (list: AiMessage[]) => AiMessage[],
+) {
+  const page = getThread(id)
+
+  saveThread(id, { ...page, messages: change(page.messages) })
+}
+
 const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   ...createComposerSlice(set, get, api),
-  ...createHistorySlice(set),
-  conversations: [],
+  ...switchDraft(currentOwner(), null),
   activeConversationId: null,
-  messages: [],
-  initializing: true,
+  historicalMatch: null,
   bootstrapError: null,
-  bootstrapAttempt: 0,
-  bootstrapped: false,
   streaming: false,
   streamingParts: [],
   pendingConfirm: null,
-  hasMoreMessages: false,
-  loadingOlder: false,
-  oldestMessageCursor: null,
-  loadingConversations: false,
-  loadingMessages: false,
   searchOpen: false,
   deepThinking: readStoredBoolean(ASSISTANT_DEEP_THINKING_STORAGE_KEY, false),
   winterScene: readStoredBoolean(ASSISTANT_WINTER_SCENE_STORAGE_KEY, true),
@@ -171,90 +153,64 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   ),
   usageByMessageId: {},
   streamingUsage: null,
-  contextCompaction: null,
   previewResumeId: null,
-  pendingConversationId: null,
-  conversationViewVersion: 0,
+  pendingConversationId: undefined,
   targetMessageId: null,
   abortController: null,
 
-  setActiveConversationId: (id) =>
-    set((state) => ({
+  setActiveConversationId: (id) => {
+    const state = get()
+
+    moveDraft(currentOwner(), id, state)
+    saveThread(id, getThread(null))
+    saveThread(null, { messages: [], hasMore: false })
+
+    set({
       activeConversationId: id,
-      composerSkillIds:
-        state.activeConversationId === id ? state.composerSkillIds : [],
-    })),
-  setConversationView: (conversationId, messages, options) =>
+      queuedMessages: state.queuedMessages.map((item) => ({
+        ...item,
+        conversationId: id,
+      })),
+      composerSkillIds: [],
+    })
+  },
+  setConversationView: (conversationId, options) =>
     set((state) => ({
+      ...(state.activeConversationId === conversationId &&
+      state.pendingConversationId !== undefined
+        ? {}
+        : switchDraft(currentOwner(), conversationId, state)),
       activeConversationId: conversationId,
       bootstrapError: null,
       pendingConfirm:
         state.activeConversationId === conversationId
           ? state.pendingConfirm
           : null,
-      messages,
       targetMessageId: options?.targetMessageId ?? null,
       historicalMatch: options?.historicalMatch ?? null,
-      olderMessagesError: false,
-      hasMoreMessages: options?.hasMore ?? false,
-      oldestMessageCursor: messages[0]
-        ? { createdAt: messages[0].createdAt, id: messages[0].id }
-        : null,
-      loadingOlder: false,
       pendingConversationId: null,
-      loadingMessages: false,
       composerSkillIds: [],
-      conversationViewVersion: state.conversationViewVersion + 1,
-      contextCompaction: null,
       explicitPreviewResumeId: null,
       annotationTarget: null,
     })),
-  prependOlderMessages: (older, hasMore) =>
-    set((state) => ({
-      messages: [...older, ...state.messages],
-      historicalMatch: older.some(
-        (item) => item.id === state.historicalMatch?.id,
-      )
-        ? null
-        : state.historicalMatch,
-      hasMoreMessages: hasMore,
-      oldestMessageCursor: older[0]
-        ? { createdAt: older[0].createdAt, id: older[0].id }
-        : state.oldestMessageCursor,
-      loadingOlder: false,
-    })),
-  setLoadingOlder: (v) => set({ loadingOlder: v }),
-  setMessages: (list) => set({ messages: list }),
   appendMessage: (msg) =>
-    set((state) => ({ messages: [...state.messages, msg] })),
+    updateMessages(get().activeConversationId, (list) => [...list, msg]),
   replaceMessage: (id, msg) =>
-    set((state) => ({
-      messages: state.messages.map((m) => {
-        if (m.id !== id) return m
-        if (
-          m.revision !== undefined &&
-          msg.revision !== undefined &&
-          m.revision > msg.revision
-        )
-          return m
-
-        return msg
-      }),
-    })),
+    updateMessages(get().activeConversationId, (list) =>
+      list.map((previous) =>
+        previous.id === id &&
+        (previous.revision ?? 0) <= (msg.revision ?? Infinity)
+          ? msg
+          : previous,
+      ),
+    ),
   removeMessage: (id) =>
-    set((state) => ({ messages: state.messages.filter((m) => m.id !== id) })),
+    updateMessages(get().activeConversationId, (list) =>
+      list.filter((message) => message.id !== id),
+    ),
   setStreaming: (value) => set({ streaming: value }),
-  setStreamingParts: (parts) =>
-    set((state) => ({
-      streamingParts: parts,
-      contextCompaction: parts.some((part) => part.type === 'context-usage')
-        ? null
-        : state.contextCompaction,
-    })),
+  setStreamingParts: (parts) => set({ streamingParts: parts }),
   setPendingConfirm: (p) => set({ pendingConfirm: p }),
-  setInitializing: (value) => set({ initializing: value }),
-  setLoadingConversations: (value) => set({ loadingConversations: value }),
-  setLoadingMessages: (value) => set({ loadingMessages: value }),
   setSearchOpen: (open) => set({ searchOpen: open }),
   setDeepThinking: (v) => {
     writeStoredBoolean(ASSISTANT_DEEP_THINKING_STORAGE_KEY, v)
@@ -312,14 +268,13 @@ const useAssistantStore = create<AssistantStore>()((set, get, api) => ({
   setTargetMessageId: (id) => set({ targetMessageId: id }),
   reset: () =>
     set((state) => ({
+      ...switchDraft(currentOwner(), null, state),
       activeConversationId: null,
       bootstrapError: null,
-      messages: [],
       streaming: false,
       streamingParts: [],
       composerSkillIds: [],
       streamingUsage: null,
-      contextCompaction: null,
       pendingConversationId: null,
       targetMessageId: null,
       canvasMobileOpen: false,
@@ -347,20 +302,9 @@ export function cancelActiveAssistantRun(): void {
 
 export default useAssistantStore
 
-export { attachUploadedFile } from './sessions/composer-sessions'
-
 export { readStoredBoolean, writeStoredBoolean }
 
-const currentOwner = () => useUserStore.getState().currentUser?.id
-
-const dispose = installComposerSessions(
-  useAssistantStore,
-  currentOwner() ?? null,
-  (listener) =>
-    useUserStore.subscribe((state) =>
-      listener(state.currentUser?.id ?? null, state.authStatus === 'anonymous'),
-    ),
-)
+const dispose = installComposerSessions(useAssistantStore, currentOwner)
 
 if (import.meta.hot) import.meta.hot.dispose(dispose)
 

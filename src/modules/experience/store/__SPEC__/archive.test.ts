@@ -20,10 +20,8 @@ import {
 } from '@/modules/experience/store'
 
 const api = vi.hoisted(() => ({
-  listExperienceSources: vi.fn(),
   readExperienceSource: vi.fn(),
   downloadExperienceSource: vi.fn(),
-  getExperienceSourceMetadata: vi.fn(),
   renameExperienceSource: vi.fn(),
   deleteExperienceSource: vi.fn(),
   listArchivePage: vi.fn(),
@@ -59,13 +57,13 @@ beforeEach(() => {
   vi.resetAllMocks()
   login('owner')
   api.listArchivePage.mockResolvedValue(page)
-  api.listExperienceSources.mockResolvedValue(page)
   api.readExperienceSource.mockResolvedValue(read)
   api.downloadExperienceSource.mockResolvedValue(new Blob(['test']))
 })
 
 afterEach(() => {
   cleanup()
+  client.clear()
   user.getState().setCurrentUser(null)
 })
 
@@ -87,7 +85,25 @@ test('预加载、列表和选择器复用同一查询，刷新失败保留内�
   expect(api.listArchivePage).toHaveBeenCalledTimes(3)
 })
 
-test('同一版本原件共享在途请求，失效只清除目标，切号拒绝旧请求', async () => {
+test('翻页等待期间不把上一页的资料当成新页可选项', async () => {
+  await load()
+
+  const { result, rerender } = renderHook(
+    (offset) => useSourceList('', offset),
+    {
+      initialProps: 0,
+      wrapper: QueryProvider,
+    },
+  )
+
+  expect(result.current.page).toEqual(page)
+  api.listArchivePage.mockReturnValueOnce(new Promise(() => {}))
+  rerender(10)
+  expect(result.current.loading).toBe(true)
+  expect(result.current.page).toBeUndefined()
+})
+
+test('同一版本原件共享在途请求，失效只清除目标，不同用户独立缓存', async () => {
   const original = () => state().original('file', 'v1')
 
   await Promise.all([original(), original()])
@@ -98,24 +114,21 @@ test('同一版本原件共享在途请求，失效只清除目标，切号拒�
   expect(api.downloadExperienceSource).toHaveBeenCalledOnce()
   state().invalidate('file')
 
-  const list = load()
-  const requests = [state().read('file'), original()]
-
+  await load()
   login('other')
-  login('owner')
-
-  await expect(list).rejects.toThrow(/CancelledError/)
-
-  for (const request of requests)
-    await expect(request).rejects.toThrow(/切换|更新/)
-  expect(client.getQueriesData({ queryKey: sourceKey('owner') })).toEqual([])
+  expect(client.getQueriesData({ queryKey: sourceKey('other') })).toEqual([])
+  await load()
+  await original()
+  expect(api.listArchivePage).toHaveBeenCalledTimes(2)
+  expect(api.downloadExperienceSource).toHaveBeenCalledTimes(2)
 })
 
 test('分类单独读取，改名后刷新列表，搜索结果不手动拼页', async () => {
   await load()
   await load('', 0, 'files')
   await load('资料')
-  expect(api.listArchivePage).toHaveBeenCalledTimes(2)
+  expect(api.listArchivePage).toHaveBeenCalledTimes(3)
+  expect(api.listArchivePage).toHaveBeenLastCalledWith('资料', 0, undefined)
 
   const renamed = { ...source, name: '新名称' }
 
@@ -129,7 +142,7 @@ test('分类单独读取，改名后刷新列表，搜索结果不手动拼页',
   )
 
   await load('', 0, 'files')
-  expect(api.listArchivePage).toHaveBeenCalledTimes(3)
+  expect(api.listArchivePage).toHaveBeenCalledTimes(4)
 })
 
 test('删除失败不清除资料或自动重发，确认成功后清除正文和原件', async () => {
@@ -143,7 +156,6 @@ test('删除失败不清除资料或自动重发，确认成功后清除正文�
 
   await expect(state().remove('file', 'rev')).rejects.toThrow('断线')
   expect(api.deleteExperienceSource).toHaveBeenCalledOnce()
-  expect(api.getExperienceSourceMetadata).not.toHaveBeenCalled()
   expect(getCachedSourcePage(state(), '', 0)).toEqual(page)
   await state().remove('file', 'rev')
   expect(getCachedSourcePage(state(), '', 0)).toBeUndefined()

@@ -20,7 +20,6 @@ const record: JobSubmission = {
   job_id: 'a',
   user_id: 'account',
   created_at: date,
-  is_primary: true,
   submitted_on: null,
   channel: null,
   note: null,

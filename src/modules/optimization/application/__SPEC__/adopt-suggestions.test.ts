@@ -63,7 +63,6 @@ function example() {
     created_at: '2026-12-21',
   }
 
-  let current = true
   const confirm = vi.fn()
 
   const saved = structuredClone(findings)
@@ -78,7 +77,7 @@ function example() {
       Parameters<typeof createSuggestionAdoption>[1]['saveFields']
     >(async () => ({
       resume,
-      progress: { status: 'saved', findings: { ...saved } },
+      progress: { ...saved },
     })),
     saveFindings: vi.fn<
       Parameters<typeof createSuggestionAdoption>[1]['saveFindings']
@@ -86,7 +85,6 @@ function example() {
   } satisfies Parameters<typeof createSuggestionAdoption>[1]
 
   const session: Parameters<typeof createSuggestionAdoption>[0] = {
-    guard: () => () => current,
     visible: vi.fn(),
     confirm,
   }
@@ -115,9 +113,6 @@ function example() {
     api,
     confirm,
     session,
-    leave: () => {
-      current = false
-    },
     adopt: (saved = vi.fn()) =>
       api.adoptSuggestions(target, report, edits, saved),
   }
@@ -194,13 +189,20 @@ it('联合保存拒绝或回执无法确认时，不回退到单独写入报告'
   expect(confirm).not.toHaveBeenCalled()
 })
 
-it('联合保存期间切号，迟到的回执不更新当前账号状态', async () => {
-  const { adopt, leave, ports, confirm } = example()
-  const saving = adopt()
+it('联合保存期间换报告，原报告记录进度但不覆盖新简历', async () => {
+  const { adopt, session, ports, confirm } = example()
+  const update = vi.fn()
+  const saving = adopt(update)
 
-  leave()
+  session.visible = () => null
   await expect(saving).resolves.toBe(false)
-  expect(confirm).not.toHaveBeenCalled()
+  expect(update).not.toHaveBeenCalled()
+
+  expect(confirm).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({ high: expect.any(Array) }),
+  )
+
   expect(ports.saveFindings).not.toHaveBeenCalled()
 })
 
@@ -228,7 +230,7 @@ it('旧报告过滤无效项后，按问题编号仅更新用户确认的建议'
   Object.assign(report, api.normalizeReport(report))
   await expect(adopt()).resolves.toBe(true)
 
-  expect(ports.saveFields.mock.calls[0][4]).toEqual([
+  expect(ports.saveFields.mock.calls[0][3]).toEqual([
     {
       severity: 'high',
       id: 'H-001',

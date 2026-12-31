@@ -9,7 +9,7 @@ export async function classifyResumeText(
 
   signal.throwIfAborted()
 
-  if (!data.session || data.session.user.id !== ownerId) return null
+  if (data.session?.user.id !== ownerId) return null
 
   // Separate free endpoint: never reserves or updates the user's AI quota.
   return fetch(

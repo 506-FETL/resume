@@ -71,19 +71,23 @@ test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
 test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async () => {
   const good = {
     cards: [{ settings_revision: 1 }],
-    history: { items: [{ version_no: 1 }], pending: [] },
+    history: { items: [{ version_no: 1 }] },
     conversations: [{ metadata_revision: 1 }],
     messages: [{ revision: 1 }],
   }
 
   verifyBusiness(good)
 
+  assert.throws(() =>
+    verifyBusiness({ ...good, history: { ...good.history, pending: [] } }),
+  )
+
   for (const key of Object.keys(good))
     assert.throws(() => verifyBusiness({ ...good, [key]: [{}] }))
   assert.throws(() => verifyBusiness({ ...good, cards: [] }))
 })
 
-test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放测试会话', async (t) => {
+test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放测试会话', async (t) => {
   const { business } = await import('../../scripts/deployment/verify-http.mjs')
 
   const env = {
@@ -118,12 +122,22 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
       assert.equal(JSON.parse(init.body).p_page, 1)
     if (name === 'list_history_version_page')
       assert.equal(JSON.parse(init.body).p_page, 0)
-    if (name === 'experience-sources') {
-      assert.equal(JSON.parse(init.body.get('input')).action, 'list')
+    if (name === 'list_experience_sources') {
+      assert.deepEqual(JSON.parse(init.body), {
+        p_query: '',
+        p_kind: null,
+        p_offset: 0,
+      })
 
-      return Response.json(
-        badArchive ? {} : { items: [], total: 0, hasMore: false },
-      )
+      return Response.json(badArchive ? [{}] : [{ items: [], total: 0 }])
+    }
+    if (name === 'experience-sources') {
+      const { action, sourceId } = JSON.parse(init.body)
+
+      assert.equal(action, 'read')
+      assert.match(sourceId, /^[0-9a-f-]{36}$/)
+
+      return Response.json({ code: 'source_not_found' }, { status: 404 })
     }
 
     return Response.json(
@@ -131,7 +145,7 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
         resume_config: [{ resume_id }],
         ai_conversations: [{ id: resume_id, metadata_revision: 1 }],
         get_share_management_cards: [{ resume_id, settings_revision: 0 }],
-        list_history_version_page: { items: [{ version_no: 1 }], pending: [] },
+        list_history_version_page: { items: [{ version_no: 1 }] },
         ai_messages: [{ revision: 0 }],
         company: [{ board_rank: '1' }],
         ats: [{ resume_id }],
@@ -571,9 +585,9 @@ test('维护授权包含协作同伴优先级和后续精简迁移', () => {
 
   const plan = inspectPending(files)
 
-  assert.equal(files.length, 48)
+  assert.equal(files.length, 63)
   assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
-  assert.equal(files.at(-1), '20261231020000_finish_interrupted_variants.sql')
+  assert.equal(files.at(-1), '20261231062000_rate_limits.sql')
 
   assert.deepEqual(
     plan.maintenance,

@@ -1,3 +1,4 @@
+import { readFileRequest } from '../shared/http/file-request.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
@@ -5,7 +6,7 @@ import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
-import { boundedForm } from './protocol/form.ts'
+import { EXPERIENCE_MAX_BYTES } from '../shared/experience-source-contract.ts'
 import {
   parseExperienceInput,
   ExperienceRequestError,
@@ -52,24 +53,19 @@ export async function handleExperienceRequest(request: Request) {
     if (!userId)
       return respond({ code: 'unauthorized', error: '请先登录。' }, 401)
 
-    const form = await boundedForm(request)
-    let raw: unknown
-
-    try {
-      raw = JSON.parse(String(form.get('input') ?? '{}'))
-    } catch {
-      return respond({ code: 'invalid_request', error: '请求内容无效。' }, 400)
-    }
-
-    const input = parseExperienceInput(raw)
-    const file = form.get('file')
-
-    const result = await handleExperienceInput(
-      admin,
-      userId,
-      input,
-      file instanceof File ? file : null,
+    if (
+      Number(request.headers.get('content-length')) >
+      EXPERIENCE_MAX_BYTES + 256 * 1024
     )
+      return respond({ code: 'too_large', error: '文件或提取内容过大。' }, 413)
+
+    const body = await readFileRequest(request).catch(() => null)
+
+    if (!body)
+      return respond({ code: 'invalid_request', error: '请求内容无效。' }, 400)
+
+    const input = parseExperienceInput(body.input)
+    const result = await handleExperienceInput(admin, userId, input, body.file)
 
     if (result instanceof Response) {
       for (const [key, value] of headers) result.headers.set(key, value)
@@ -90,7 +86,6 @@ export async function handleExperienceRequest(request: Request) {
     const code = (error as { message?: string })?.message
 
     const known: Record<string, [number, string]> = {
-      operation_missing: [409, '上次的资料已不可用，请重新选择。'],
       source_changed: [409, '资料已变化，请刷新后重新选择要删除的资料。'],
       source_version_conflict: [409, '资料已变化，请核对最新内容后重新上传。'],
       operation_conflict: [409, '本次操作内容已改变，请重新发起保存。'],
@@ -98,7 +93,7 @@ export async function handleExperienceRequest(request: Request) {
       relation_limit: [409, '最多关联 200 份资料，请先移除部分关联。'],
       invalid_relation: [400, '资料关联请求无效，请重新读取后再操作。'],
       source_not_found: [404, '资料不存在或已删除。'],
-      source_unavailable: [409, '资料正在删除，暂时无法读取或更新。'],
+      source_unavailable: [409, '资料暂时无法更新，请检查保存或删除状态。'],
       source_scope_mismatch: [409, '这份文件不能改存到其他位置，请重新上传。'],
       target_not_found: [404, '会话或简历不存在。'],
     }

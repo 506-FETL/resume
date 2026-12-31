@@ -46,6 +46,9 @@ export function migrateVisibility(
   for (const [key, value] of Object.entries(visibility)) {
     const normalizedKey = LEGACY_KEY_MAP[key] ?? key
 
+    if (key !== normalizedKey && typeof visibility[normalizedKey] === 'boolean')
+      continue
+
     if (normalizedKey in result && typeof value === 'boolean') {
       result[normalizedKey as keyof VisibilityFormType] = value
     }

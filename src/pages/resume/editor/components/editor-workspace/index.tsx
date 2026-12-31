@@ -5,8 +5,7 @@ import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
 import { JobContextBar } from '@/app/job-context'
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
-import { ErrorBoundary } from 'react-error-boundary'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Edit, Eye } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { RouteSkeleton } from '@/app/route-skeleton'
@@ -34,8 +33,6 @@ import CheckRuntime from '../../components/check-runtime'
 import ResumePreview from '../../components/preview'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 import SidebarEditor from '../../components/sidebar'
-
-const CommentGuide = lazy(() => import('@/modules/review/flows/guide'))
 
 function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -317,6 +314,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             currentUserId={currentUser?.id ?? null}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
+            guideReady={documentState.status === 'ready'}
             onOpenChange={setCommentsOpen}
             layoutRevision={`${commentReview.selectedKey}:${JSON.stringify(documentState.signature)}`}
           />
@@ -324,25 +322,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
       ) : null}
       <CollaborationDialog />
       <QuickDialog getSnapshot={getShareSnapshot} />
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <CommentGuide
-            rootRef={documentRef}
-            contextKey={`${currentResumeId}:${commentReview.selectedKey}`}
-            enabled={Boolean(
-              currentResumeId &&
-              currentUser &&
-              editorMode === 'online' &&
-              !collaboratorMode &&
-              commentReview.isWorking &&
-              documentState.status === 'ready' &&
-              !panelOpen &&
-              !open &&
-              !commentsOpen,
-            )}
-          />
-        </Suspense>
-      </ErrorBoundary>
     </CollaborationPanelProvider>
   )
 }

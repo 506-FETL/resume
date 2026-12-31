@@ -1,11 +1,7 @@
 import type {
-  AccessibleCommentScopeSummary,
   CommentScopeSummary,
-  CommentThreadCounts,
   CommentThreadReadState,
   CommentVersionReference,
-  ResumeComment,
-  ResumeCommentEvent,
   ResumeCommentThread,
 } from '@/modules/review/contracts/threads.ts'
 
@@ -55,8 +51,6 @@ export interface CommentRealtimeAccess {
 export interface CommentScopeSnapshot {
   scope: CommentScopeSummary
   version: CommentVersionReference
-  counts: CommentThreadCounts
-  accessibleScopes: AccessibleCommentScopeSummary[]
   threads: ResumeCommentThread[]
   lastReadEventSeq: number
   threadReadStates: CommentThreadReadState[]
@@ -73,8 +67,6 @@ export function commentScopeSnapshot(
   return {
     scope: source.scope,
     version: source.version,
-    counts: source.counts,
-    accessibleScopes: source.accessibleScopes,
     threads: source.threads,
     lastReadEventSeq: source.lastReadEventSeq,
     threadReadStates: source.threadReadStates,
@@ -83,22 +75,16 @@ export function commentScopeSnapshot(
 
 export interface CommentMutationResult {
   thread: ResumeCommentThread | null
-  comment: ResumeComment | null
-  removedCommentId: string | null
-  counts: CommentThreadCounts
-  event: ResumeCommentEvent
-  threadId: string | null
-  commentId: string | null
-  revision: number | null
 }
 
 export interface CommentDocumentSyncResult {
   versionId: number
   documentRevision: number
   documentHash: string
-  threads: ResumeCommentThread[]
-  counts: CommentThreadCounts
-  event: ResumeCommentEvent
+  changes: Pick<
+    ResumeCommentThread,
+    'id' | 'anchor' | 'anchorStatus' | 'revision'
+  >[]
 }
 
 export interface CommentApiSuccess<T> {

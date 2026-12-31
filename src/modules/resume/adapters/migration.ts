@@ -1,14 +1,13 @@
-import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { resumeDeletionTarget } from '../contracts/deletion'
+import { accountIdentity } from '@/modules/identity/store/account'
 import type { OfflineResumeRecord } from '../contracts/offline-record'
-import { deleteOfflineResumes } from './indexeddb/mutations'
+import { removeTransferredResume } from './indexeddb/mutations'
 import type { ReadOfflineResume } from './indexeddb/queries'
 import { offlineTransferData } from './indexeddb/storage/transfer'
 import { uploadOfflineResumeToCloud } from './supabase/form'
 
 type TransferResult =
   | { id: string; status: 'synced'; targetId: string }
-  | { id: string; status: 'missing' | 'deferred' }
+  | { id: string; status: 'missing' }
   | { id: string; status: 'failed' | 'cleanup-pending'; message: string }
 
 export async function syncOfflineResumesToCloud(
@@ -25,23 +24,20 @@ export async function syncOfflineResumesToCloud(
   selectedIds: string[],
   onSynced?: (id: string, targetId: string) => void,
 ) {
-  const user = await readSessionOwner()
+  const owner = accountIdentity.getState().userId
 
-  if (!user) throw new Error('用户未登录，无法同步简历')
+  if (!owner) throw new Error('用户未登录，无法同步简历')
 
-  const owner = user.id
   const pending = new Set(selectedIds)
   const results = new Map<string, TransferResult>()
 
-  async function transfer(id: string): Promise<TransferResult> {
+  const transfer = async (id: string): Promise<TransferResult> => {
     let uploaded = false
 
     try {
       const resume = await read(id)
 
       if (!resume) return { id, status: 'missing' }
-      if (resume.derived_status === 'generating')
-        return { id, status: 'deferred' }
 
       const parent = resume.parent_resume_id
 
@@ -83,13 +79,7 @@ export async function syncOfflineResumesToCloud(
       await target.copyPreparation()
       assertCurrent?.()
 
-      const [removal] = await deleteOfflineResumes(
-        [resumeDeletionTarget(resume)],
-        { transfer: true },
-      )
-
-      if (removal.status !== 'removed')
-        throw new Error('本地简历有新修改或不可用，请先核对云端副本')
+      await removeTransferredResume(resume)
 
       return { id, status: 'synced', targetId }
     } catch (error) {

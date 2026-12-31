@@ -10,14 +10,11 @@ import type {
   ResumeSnapshot,
 } from '../contracts/history'
 
-type RestoreTarget = RestoreResumeHistoryVersionInput['targetVersion']
-
 export interface RestoreCommit {
   operationId: string
-  target: RestoreTarget
+  targetId: number
   currentUpdatedAt: string | null
-  contentHash: string
-  backupHash: string | null
+  withBackup: boolean
 }
 
 export type RestoreReceipt =
@@ -41,8 +38,7 @@ interface RestorePorts {
     ownerId: string,
     resumeId: string,
     versionId: number,
-  ): Promise<(RestoreTarget & { snapshot: unknown }) | null>
-  createResumeSnapshotHash(snapshot: ResumeSnapshot): Promise<string>
+  ): Promise<{ snapshot: unknown } | null>
   prepareRestore(
     resumeId: string,
     ownerId: string,
@@ -86,16 +82,11 @@ export async function restoreVersion(
 
   assertCurrent()
 
-  if (
-    !target ||
-    target.id !== targetVersion.id ||
-    target.version_no !== targetVersion.version_no ||
-    target.updated_at !== targetVersion.updated_at
-  ) {
+  if (!target) {
     return {
       status: 'rejected',
       reason: 'conflict',
-      message: '目标版本已变化或已删除，请刷新后重新确认',
+      message: '目标版本已删除或无法读取，请刷新后重新确认',
     } as const
   }
 
@@ -104,28 +95,15 @@ export async function restoreVersion(
     ports.resolveBinding,
   )
 
-  const [prepared, backupHash] = await Promise.all([
-    ports.prepareRestore(resumeId, ownerId, targetSnapshot),
-    input.strategy === 'with_backup'
-      ? (input.currentContentHash ??
-        ports.createResumeSnapshotHash(input.currentSnapshot))
-      : null,
-  ])
-
-  const contentHash = await ports.createResumeSnapshotHash(prepared.snapshot)
+  const prepared = await ports.prepareRestore(resumeId, ownerId, targetSnapshot)
 
   assertCurrent()
 
   const result = await prepared.commit({
     operationId,
-    target: {
-      id: target.id,
-      version_no: target.version_no,
-      updated_at: target.updated_at,
-    },
+    targetId: targetVersion.id,
     currentUpdatedAt,
-    contentHash,
-    backupHash,
+    withBackup: input.strategy === 'with_backup',
   })
 
   assertCurrent()
@@ -141,6 +119,5 @@ export async function restoreVersion(
       result.backup && input.strategy === 'with_backup'
         ? { ...result.backup, snapshot: input.currentSnapshot }
         : null,
-    contentHash,
   }
 }

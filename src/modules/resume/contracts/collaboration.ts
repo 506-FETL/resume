@@ -4,7 +4,6 @@ export interface CollaborationPeer {
 }
 
 export interface CollaborationCallbacks {
-  authorization?: { protocolVersion: 2; leaseId: string }
   onDisconnect?: () => void
   onPeerJoin?: (payload: CollaborationPeer) => void
   onPeerLeave?: (payload: { peerId: string }) => void

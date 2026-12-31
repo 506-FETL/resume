@@ -15,36 +15,21 @@ interface UploadPorts {
 
 export function createExperienceUpload(ports: UploadPorts) {
   return async function persistExperienceUpload(
-    options: UploadCommand & {
-      extracted?: ExtractedExperienceFile
-      signal?: AbortSignal
-      onExtracted: (value: ExtractedExperienceFile) => void
-    },
+    options: UploadCommand & { signal?: AbortSignal },
   ) {
-    const { signal, onExtracted, extracted: cached, text, ...command } = options
+    if (!ports.ownerId()) throw new Error('请先登录后使用职业档案。')
 
-    const ownerId = ports.ownerId()
-
-    if (!ownerId) throw new Error('请先登录后使用职业档案。')
-
-    let extracted = cached
-
-    if (!extracted) {
-      signal?.throwIfAborted()
-
-      if (text === undefined) extracted = ports.prepareFile(options.file)
-      else {
-        const extractExperienceText = await ports.loadTextExtractor()
-
-        signal?.throwIfAborted()
-        extracted = extractExperienceText(text, options.name)
-      }
-
-      onExtracted(extracted)
-    }
+    const { signal, text, ...command } = options
 
     signal?.throwIfAborted()
 
-    return ports.save({ ...command, ownerId, extracted, signal })
+    const extracted =
+      text === undefined
+        ? ports.prepareFile(options.file)
+        : (await ports.loadTextExtractor())(text, options.name)
+
+    signal?.throwIfAborted()
+
+    return ports.save({ ...command, extracted })
   }
 }

@@ -29,7 +29,6 @@ function setup() {
       .fn<(message: AiMessage) => Promise<AiMessage>>()
       .mockImplementation(async (row) => row),
     now: () => final.createdAt,
-    currentOwner: vi.fn(() => true),
   }
 
   return {
@@ -123,17 +122,11 @@ it('生成异常保留进展；写入也未确认时暂停并留下原载荷', a
   expect(session.save).toHaveBeenCalledOnce()
 })
 
-it('在首个片段前取消不写空消息，换账户时不向新账户落库', async () => {
+it('在首个片段前取消不写空消息', async () => {
   const session = setup()
 
   session.controller.abort()
   expect(await session.run()).toMatchObject({ kind: 'interrupted' })
   expect(session.generate).not.toHaveBeenCalled()
   expect(session.save).not.toHaveBeenCalled()
-
-  const switched = setup()
-
-  switched.currentOwner.mockReturnValue(false)
-  expect(await switched.run()).toMatchObject({ kind: 'paused', pending: final })
-  expect(switched.save).not.toHaveBeenCalled()
 })

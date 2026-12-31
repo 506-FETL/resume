@@ -4,7 +4,7 @@ import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import { renderFields } from './render-record'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 const CREATED_RESUME_SELECTOR =
   'resume_id,display_name,description,created_at,updated_at'
@@ -23,12 +23,12 @@ type CreationTarget = Pick<
 >
 
 export async function findPreparedCloudResume(prepared: CreationTarget) {
-  const user = await assertCreationOwner(prepared)
+  const owner = creationOwner(prepared)
 
   const { data, error } = await supabase
     .from('resume_config')
     .select(CREATED_RESUME_SELECTOR)
-    .eq('user_id', user.id)
+    .eq('user_id', owner)
     .eq('resume_id', prepared.resumeId)
     .maybeSingle()
 
@@ -40,7 +40,7 @@ export async function findPreparedCloudResume(prepared: CreationTarget) {
 export async function createResumeFromSnapshot(
   prepared: PreparedResumeCreation,
 ) {
-  const user = await assertCreationOwner(prepared)
+  const owner = creationOwner(prepared)
   const fields = renderFields(prepared.snapshot)
 
   const { data, error } = await supabase
@@ -49,7 +49,7 @@ export async function createResumeFromSnapshot(
       ...fields,
       type: 'default',
       resume_id: prepared.resumeId,
-      user_id: user.id,
+      user_id: owner,
       display_name: prepared.displayName,
       description: prepared.description,
     })
@@ -59,19 +59,16 @@ export async function createResumeFromSnapshot(
 
   if (error) throw error
 
-  if (data?.resume_id !== prepared.resumeId)
-    throw new Error('未收到目标简历的创建回执')
-
-  resumeChanges.publish(user.id, 'created')
+  resumeChanges.publish(owner, 'created')
   notifyResumeReadChanged(prepared.resumeId)
 
   return data
 }
 
-async function assertCreationOwner(prepared: CreationTarget) {
-  const user = await readSessionOwner()
+function creationOwner(prepared: CreationTarget) {
+  const { userId } = accountIdentity.getState()
 
-  if (!user || user.id !== prepared.ownerId)
+  if (!userId || userId !== prepared.ownerId)
     throw new Error('登录状态已改变，请使用发起创建时的账号重试')
   if (
     prepared.mode !== 'cloud' ||
@@ -80,5 +77,5 @@ async function assertCreationOwner(prepared: CreationTarget) {
   )
     throw new Error('云端创建操作无效')
 
-  return user
+  return userId
 }

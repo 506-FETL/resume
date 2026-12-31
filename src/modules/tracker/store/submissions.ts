@@ -1,98 +1,63 @@
 import { queryOptions } from '@tanstack/react-query'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { submissionState } from '@/modules/tracker/domain/process/submissions'
 import {
   getJobSubmissionMaterial,
   getJobSubmissionJd,
-  getJobSubmissionState,
+  getJobSubmission,
   listJobSubmissionRevisions,
 } from '@/modules/tracker/adapters/material-service'
-import {
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-  subscribeTrackerAccountScope,
-  type TrackerAccountScope,
-} from './account-scope'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 
-const key = (scope: TrackerAccountScope, kind: string, id: string) =>
-  ['tracker-submission', scope, kind, id] as const
+const key = (owner: string | null, kind: string, id: string) =>
+  ['tracker-submission', owner, kind, id] as const
 
-export function submissionsQuery(scope: TrackerAccountScope, jobId: string) {
+export function submissionsQuery(owner: string | null, jobId: string) {
   return queryOptions({
-    queryKey: key(scope, 'list', jobId),
-    queryFn: () =>
-      getJobSubmissionState(jobId, createTrackerAccountGuard(scope)),
-    enabled: Boolean(scope.userId),
+    queryKey: key(owner, 'list', jobId),
+    queryFn: () => getJobSubmission(jobId),
+    enabled: Boolean(owner),
   })
 }
 
-export function submissionJdQuery(scope: TrackerAccountScope, id: string) {
+export function submissionJdQuery(owner: string | null, id: string) {
   return queryOptions({
-    queryKey: key(scope, 'jd', id),
-    queryFn: () => getJobSubmissionJd(id, createTrackerAccountGuard(scope)),
+    queryKey: key(owner, 'jd', id),
+    queryFn: () => getJobSubmissionJd(id),
   })
 }
 
-export function submissionHistoryQuery(scope: TrackerAccountScope, id: string) {
+export function submissionHistoryQuery(owner: string | null, id: string) {
   return queryOptions({
-    queryKey: key(scope, 'history', id),
-    queryFn: () =>
-      listJobSubmissionRevisions(id, createTrackerAccountGuard(scope)),
+    queryKey: key(owner, 'history', id),
+    queryFn: () => listJobSubmissionRevisions(id),
   })
 }
 
 export function submissionMaterialQuery(
-  scope: TrackerAccountScope,
+  owner: string | null,
   id: string,
   revisionId?: string,
 ) {
   return queryOptions({
-    queryKey: [...key(scope, 'material', id), revisionId ?? null],
-    queryFn: () =>
-      getJobSubmissionMaterial(
-        id,
-        createTrackerAccountGuard(scope),
-        revisionId,
-      ),
-    enabled: Boolean(scope.userId),
+    queryKey: [...key(owner, 'material', id), revisionId ?? null],
+    queryFn: () => getJobSubmissionMaterial(id, revisionId),
+    enabled: Boolean(owner),
     retryOnMount: false,
   })
 }
 
-export function notifySubmissionChanged(
-  record: JobSubmission,
-  records?: JobSubmission[],
-) {
-  const scope = getTrackerAccountScope()
-  const { queryKey } = submissionsQuery(scope, record.job_id)
+export function notifySubmissionChanged(record: JobSubmission) {
+  const owner = record.user_id
+  const { queryKey } = submissionsQuery(owner, record.job_id)
 
   client.cancelQueries({ queryKey })
-
-  client.setQueryData(queryKey, (cached) => {
-    const rows =
-      records ??
-      (cached?.kind === 'ready'
-        ? [cached.primary, ...cached.legacy]
-        : cached?.kind === 'needs-resolution'
-          ? cached.legacy
-          : [])
-
-    return submissionState([
-      record,
-      ...rows.filter((row) => row.id !== record.id),
-    ])
-  })
+  client.setQueryData(queryKey, record)
 
   // 只刷新当前原件，之前的投递原件按历史修订独立缓存。
-  client.resetQueries(submissionHistoryQuery(scope, record.id))
+  client.resetQueries(submissionHistoryQuery(owner, record.id))
 
   client.resetQueries({
-    queryKey: submissionMaterialQuery(scope, record.id).queryKey,
+    queryKey: submissionMaterialQuery(owner, record.id).queryKey,
     exact: true,
   })
 }
-
-subscribeTrackerAccountScope(() =>
-  client.removeQueries({ queryKey: ['tracker-submission'] }),
-)

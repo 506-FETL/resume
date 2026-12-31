@@ -5,7 +5,7 @@ import AnimatedContent from '@/components/motion/animated-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import useTrackerStore from '../../../store'
+import useUserStore from '@/modules/identity/store'
 
 type SubmissionJd = { jdText: string | null; jdUpdatedAt: string | null }
 
@@ -33,15 +33,15 @@ export default function SubmissionJd({
   enabled: boolean
   onRetry: () => void
 }) {
-  const account = useTrackerStore((s) => s.accountScope)
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
   const {
     data,
     error: cause,
     refetch,
   } = useQuery({
-    ...submissionJdQuery(account, recordId),
-    enabled: enabled && !!account.userId,
+    ...submissionJdQuery(owner, recordId),
+    enabled: enabled && !!owner,
   })
 
   const error = cause ? getTrackerErrorMessage(cause) : null

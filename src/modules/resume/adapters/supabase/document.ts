@@ -18,7 +18,11 @@ export type CommitDocument = (input: {
   p_config: Record<string, unknown>
   p_expected_heads: string[] | null
   p_expected_updated_at?: string | null
-}) => PromiseLike<{ data: unknown; error: { code: string } | null }>
+}) => PromiseLike<{
+  data: unknown
+  error: { code: string } | null
+  progress?: Record<string, unknown>
+}>
 
 export interface CloudDocumentWrite extends ResumeDocumentWrite {
   commit?: CommitDocument
@@ -35,7 +39,7 @@ export async function saveResumeDocument(
   { config, expectedUpdatedAt, commit = save }: CloudDocumentWrite,
 ) {
   return measureSave(async () => {
-    const { data, error } = await commit({
+    const { data, error, progress } = await commit({
       p_resume_id: resumeId,
       p_user_id: owner,
       p_document: document,
@@ -69,6 +73,6 @@ export async function saveResumeDocument(
       )
     }
 
-    return record
+    return { ...record, progress }
   })
 }

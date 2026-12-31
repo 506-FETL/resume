@@ -1,6 +1,7 @@
 import isEqual from 'es-toolkit/compat/isEqual'
 import { recordAppliedAiEvidence } from '@/modules/optimization/adapters/evidence-service'
-import { writeField, captureResumeAccount } from '../document-actions'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { writeField } from '../document-actions'
 import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import {
   getAccessibleResumeById,
@@ -92,9 +93,8 @@ registerTool({
       ? context.target.resumeId
       : resolveActiveResumeId()
 
-    const { ownerId: owner, current: sameAccount } = captureResumeAccount()
-
-    const ownerId = owner ?? null
+    const ownerId =
+      context?.target?.ownerId ?? accountIdentity.getState().userId
 
     if (!currentId)
       return {
@@ -143,8 +143,6 @@ registerTool({
           after,
         },
         apply: async () => {
-          if (!sameAccount()) throw new Error('登录账号已改变，请重新确认修改')
-
           await writeField(currentId, sectionKey, {
             expected: before,
             next: after,

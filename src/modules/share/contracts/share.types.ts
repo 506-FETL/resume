@@ -107,6 +107,7 @@ export interface ResumeShareRecord {
 
 /** 新建分享链接的可选项 */
 export interface CreateShareOptions {
+  operationId?: string
   jobId?: string
   purpose?: SharePurpose
   showPhone?: boolean

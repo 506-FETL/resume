@@ -46,10 +46,6 @@ export class DocumentManager {
     )
   }
 
-  readPersistedSnapshot() {
-    return this.persistence.fetchSnapshotRow()
-  }
-
   cloneDocument(doc: AutomergeResumeDocument) {
     return Automerge.clone(doc)
   }
@@ -181,8 +177,8 @@ export class DocumentManager {
     return this.collaboration.enable(sessionId, callbacks)
   }
 
-  disableCollaboration(expectedActivationId?: number) {
-    return this.collaboration?.disable(expectedActivationId) ?? true
+  disableCollaboration(expected?: CollaborationCallbacks) {
+    return this.collaboration?.disable(expected) ?? true
   }
 
   getCollaborationChannelName(): string | null {

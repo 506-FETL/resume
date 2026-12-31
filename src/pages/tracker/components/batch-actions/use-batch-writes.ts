@@ -1,13 +1,6 @@
 import { useState } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import useTrackerStore from '../../store'
-import {
-  assertTrackerAccountScope,
-  captureJobDeletion,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-  isTrackerAccountScopeError,
-} from '@/modules/tracker/store/account-scope'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { toast } from 'sonner'
 
@@ -17,19 +10,17 @@ export function useBatchWrites(exit: () => void) {
   const [busy, setBusy] = useState(false)
 
   function captureBatch() {
-    const { jobs, selectedIds } = useTrackerStore.getState()
+    const { findJob, selectedIds } = useTrackerStore.getState()
 
     return {
-      scope: getTrackerAccountScope(),
-      jobs: jobs.filter((job) => selectedIds.has(job.id)),
+      jobs: [...selectedIds].map(findJob).filter((job) => !!job),
       selectedIds: new Set(selectedIds),
     }
   }
 
   async function apply(operation: Operation, selection = captureBatch()) {
-    const { scope, jobs, selectedIds } = selection
+    const { jobs, selectedIds } = selection
 
-    if (!isTrackerAccountScopeCurrent(scope)) return
     if (jobs.length !== selectedIds.size) {
       toast.error('部分职位已变化，请刷新后重新选择。')
 
@@ -48,11 +39,7 @@ export function useBatchWrites(exit: () => void) {
 
     try {
       if (operation === 'delete') {
-        await state.deleteJobs(
-          targets.map((job) => captureJobDeletion(job, scope)),
-        )
-
-        assertTrackerAccountScope(scope)
+        await state.deleteJobs(targets)
         exit()
         toast.success('已删除 ' + targets.length + ' 个职位')
 
@@ -64,35 +51,23 @@ export function useBatchWrites(exit: () => void) {
 
       await state.runJobBatch(async () => {
         for (const job of targets) {
-          assertTrackerAccountScope(scope)
-
           try {
             if (operation === 'archive')
               await state.saveJobFields(job.id, { archived: true })
             else {
-              await state.changeJobStatus(
-                job.id,
-                operation,
-                {},
-                job.workflow_revision,
-              )
+              await state.changeJobStatus(job.id, operation)
 
               if (
-                useTrackerStore.getState().jobs.find((row) => row.id === job.id)
-                  ?.status !== operation
+                useTrackerStore.getState().findJob(job.id)?.status !== operation
               )
                 failed.add(job.id)
             }
           } catch (error) {
-            if (isTrackerAccountScopeError(error)) throw error
-
             reason ??= error
             failed.add(job.id)
           }
         }
       })
-
-      assertTrackerAccountScope(scope)
 
       if (!failed.size) exit()
       else {
@@ -103,12 +78,11 @@ export function useBatchWrites(exit: () => void) {
         })
       }
     } catch (error) {
-      if (isTrackerAccountScopeCurrent(scope))
-        toast.error('批量操作失败', {
-          description: getTrackerErrorMessage(error),
-        })
+      toast.error('批量操作失败', {
+        description: getTrackerErrorMessage(error),
+      })
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 

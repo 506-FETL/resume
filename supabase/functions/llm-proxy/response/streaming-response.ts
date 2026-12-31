@@ -6,14 +6,13 @@ import { scheduleBackground } from '../../shared/http/background.ts'
 
 export function createStreamingResponse({
   body,
-  upstreamController,
+  signal,
   context,
   reservationHeaders,
   ledger,
-  cleanupUpstream,
 }: DeliveryContext & {
   body: ReadableStream<Uint8Array>
-  upstreamController: AbortController
+  signal: AbortSignal
 }): Response {
   const { release, settle } = ledger
   const reader = body.getReader()
@@ -29,22 +28,21 @@ export function createStreamingResponse({
 
   // 运行时的 fetch abort 不保证已返回的 body 停止，必须直接取消正在读取的流。
   const cancelReader = () => {
-    reader.cancel(upstreamController.signal.reason).catch(() => undefined)
+    reader.cancel(signal.reason).catch(() => undefined)
   }
 
-  upstreamController.signal.addEventListener('abort', cancelReader, {
+  signal.addEventListener('abort', cancelReader, {
     once: true,
   })
 
-  if (upstreamController.signal.aborted) cancelReader()
+  if (signal.aborted) cancelReader()
 
-  const failureCode = () => {
-    const reason = upstreamController.signal.reason
-
-    return reason === 'upstream_timeout' || reason === 'client_cancelled'
-      ? reason
-      : 'upstream_stream_failed'
-  }
+  const failureCode = () =>
+    signal.reason?.name === 'TimeoutError'
+      ? 'upstream_timeout'
+      : signal.aborted
+        ? 'client_cancelled'
+        : 'upstream_stream_failed'
 
   const finishLedger = async (
     deliveryState: 'completed' | 'partial' | 'none',
@@ -53,8 +51,7 @@ export function createStreamingResponse({
     if (ledgerFinalized) return
 
     ledgerFinalized = true
-    upstreamController.signal.removeEventListener('abort', cancelReader)
-    cleanupUpstream()
+    signal.removeEventListener('abort', cancelReader)
 
     if (deliveryState === 'none') {
       await release(failureCode ?? 'upstream_stream_failed')
@@ -74,8 +71,7 @@ export function createStreamingResponse({
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const failStream = async (code: string) => {
-        upstreamController.abort(code)
-        cancelReader()
+        if (!signal.aborted) cancelReader()
 
         const finalState = streamFailureDeliveryState(deliveryStarted)
 
@@ -135,7 +131,7 @@ export function createStreamingResponse({
             finishReason = inspected.finishReason ?? finishReason
             usage = inspected.usage ?? usage
 
-            if (upstreamController.signal.aborted) {
+            if (signal.aborted) {
               if (!clientCancelled) await failStream(failureCode())
 
               return
@@ -177,7 +173,6 @@ export function createStreamingResponse({
     },
     async cancel() {
       clientCancelled = true
-      upstreamController.abort('client_cancelled')
       await reader.cancel().catch(() => undefined)
 
       if (!ledgerFinalized) {

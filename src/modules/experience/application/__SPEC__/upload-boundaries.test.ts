@@ -9,16 +9,8 @@ const io = vi.hoisted(() => {
 
   return {
     query: {
-      from: chain(),
-      select: chain(),
-      eq: chain(),
-      neq: chain(),
-      is: chain(),
-      order: chain(),
-      range: chain(),
-      limit: chain(),
-      retry: chain(),
-      overrideTypes: vi.fn(),
+      rpc: chain(),
+      single: vi.fn(),
       auth: { getSession: vi.fn() },
     },
     ownerId: 'owner' as string | null,
@@ -45,11 +37,10 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('末页被删空后只补读总数，补读失败时不伪造空档案', async () => {
+it('末页被删空时一次返回总数，读取失败时不伪造空档案', async () => {
   const q = io.query
 
-  q.overrideTypes.mockResolvedValue({ error: { code: 'PGRST103' } })
-  q.retry.mockReturnValueOnce(q).mockResolvedValueOnce({ count: 6 })
+  q.single.mockResolvedValueOnce({ data: { items: [], total: 6 } })
 
   await expect(listArchivePage('owner', 10, 'files')).resolves.toEqual({
     items: [],
@@ -57,13 +48,13 @@ it('末页被删空后只补读总数，补读失败时不伪造空档案', asyn
     hasMore: false,
   })
 
-  expect(q.neq).toHaveBeenCalledWith('kind', 'paste')
-  expect(q.range).toHaveBeenLastCalledWith(0, 0)
-  expect(q.limit).toHaveBeenCalledWith(0)
+  expect(q.rpc).toHaveBeenCalledExactlyOnceWith('list_experience_sources', {
+    p_query: 'owner',
+    p_kind: 'files',
+    p_offset: 10,
+  })
 
-  q.retry
-    .mockReturnValueOnce(q)
-    .mockResolvedValueOnce({ count: null, error: {} })
+  q.single.mockResolvedValueOnce({ data: null, error: {} })
 
   await expect(listArchivePage('owner', 10, 'paste')).rejects.toThrow(
     '暂时无法读取',
@@ -74,7 +65,6 @@ const upload = () => ({
   target: 'create' as const,
   operationId: 'op',
   name: '经历',
-  onExtracted: vi.fn(),
 })
 
 it('粘贴文本先提取再按当前用户保存', async () => {
@@ -86,15 +76,13 @@ it('粘贴文本先提取再按当前用户保存', async () => {
     id: 'source',
   })
 
-  expect(original.onExtracted).toHaveBeenCalledWith(
-    expect.objectContaining({ text: original.text }),
+  expect(io.save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      extracted: expect.objectContaining({ text: original.text }),
+    }),
   )
 
-  expect(original.onExtracted).toHaveBeenCalledBefore(io.save)
-
-  expect(io.save).toHaveBeenCalledWith(
-    expect.objectContaining({ ownerId: 'owner' }),
-  )
+  expect(io.save.mock.calls[0][0]).not.toHaveProperty('text')
 })
 
 it('未登录不上传也不保存', async () => {

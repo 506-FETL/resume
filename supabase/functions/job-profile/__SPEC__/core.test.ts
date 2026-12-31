@@ -22,3 +22,22 @@ Deno.test('JD 字段去掉首尾空白后仍须匹配原文', () => {
   assert.equal(partial.salary, null)
   assert.throws(() => validateJobProfile([], text))
 })
+
+Deno.test(
+  '薪资中的大小写、空格和区间符号允许规范化，但不补写金额或岗位',
+  () => {
+    const text = '前端工程师，薪资 25k - 35k，上海'
+
+    assert.equal(
+      validateJobProfile({ salary: '25K–35K' }, text).salary,
+      '25K–35K',
+    )
+
+    assert.equal(validateJobProfile({ salary: '25k-45k' }, text).salary, null)
+
+    assert.equal(
+      validateJobProfile({ position: '工程经理' }, text).position,
+      null,
+    )
+  },
+)

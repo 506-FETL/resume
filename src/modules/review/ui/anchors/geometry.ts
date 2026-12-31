@@ -6,8 +6,6 @@ import {
 const COMMENT_PAGE_SELECTOR = '[data-resume-page-index]'
 const COMMENT_PAGE_VIEWPORT_SELECTOR = '[data-resume-page-viewport]'
 const TEXT_NODE = 3
-const LINE_TOLERANCE = 1.5
-const ADJACENT_GAP_TOLERANCE = 2
 const MIN_RECT_SIZE = 0.5
 
 export interface CommentPageRect {
@@ -111,58 +109,54 @@ function readPageScale(page: HTMLElement, pageRect: DOMRect): number {
   return Number.isFinite(declaredScale) && declaredScale > 0 ? declaredScale : 1
 }
 
-function isSameLine(left: CommentPageRect, right: CommentPageRect): boolean {
-  const leftMiddle = left.y + left.height / 2
-  const rightMiddle = right.y + right.height / 2
+function sameLine(a: CommentPageRect, b: CommentPageRect) {
+  const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
 
   return (
-    Math.abs(leftMiddle - rightMiddle) <= LINE_TOLERANCE ||
-    Math.abs(left.y - right.y) <= LINE_TOLERANCE
+    a.pageIndex === b.pageIndex && overlap >= Math.max(a.height, b.height) * 0.6
   )
 }
 
-export function mergeCommentPageRects(
-  rects: readonly CommentPageRect[],
-): CommentPageRect[] {
+// 行内的字号和基线可能不同，先分行再按水平位置合并，避免把两列之间的空隙标为选区。
+export function mergeCommentPageRects<T extends CommentPageRect>(
+  rects: readonly T[],
+  gap = 2,
+  mergeLabels?: (previous: T, current: T) => void,
+): T[] {
+  const lines: T[][] = []
+
   const ordered = [...rects].sort(
-    (left, right) =>
-      left.pageIndex - right.pageIndex || left.y - right.y || left.x - right.x,
+    (a, b) => a.pageIndex - b.pageIndex || a.y - b.y,
   )
 
-  return ordered.reduce<CommentPageRect[]>((merged, current) => {
-    const previous = merged.at(-1)
+  for (const rect of ordered) {
+    const line = lines.at(-1)
 
-    if (
-      !previous ||
-      previous.pageIndex !== current.pageIndex ||
-      !isSameLine(previous, current) ||
-      current.x > previous.x + previous.width + ADJACENT_GAP_TOLERANCE
-    ) {
-      merged.push({ ...current })
+    if (line && sameLine(line[0], rect)) line.push(rect)
+    else lines.push([rect])
+  }
 
-      return merged
+  return lines.flatMap((line) => {
+    const result: T[] = []
+
+    for (const rect of line.sort((a, b) => a.x - b.x)) {
+      const last = result.at(-1)
+
+      if (!last || rect.x > last.x + last.width + gap) {
+        result.push({ ...rect })
+        continue
+      }
+
+      const bottom = Math.max(last.y + last.height, rect.y + rect.height)
+
+      last.width = Math.max(last.width, rect.x + rect.width - last.x)
+      last.y = Math.min(last.y, rect.y)
+      last.height = bottom - last.y
+      mergeLabels?.(last, rect)
     }
 
-    const left = Math.min(previous.x, current.x)
-    const top = Math.min(previous.y, current.y)
-
-    const right = Math.max(
-      previous.x + previous.width,
-      current.x + current.width,
-    )
-
-    const bottom = Math.max(
-      previous.y + previous.height,
-      current.y + current.height,
-    )
-
-    previous.x = left
-    previous.y = top
-    previous.width = right - left
-    previous.height = bottom - top
-
-    return merged
-  }, [])
+    return result
+  })
 }
 
 export function rangeToVisiblePageRects(range: Range): CommentPageRect[] {

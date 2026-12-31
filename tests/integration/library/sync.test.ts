@@ -8,12 +8,12 @@ import {
   binding,
   database,
   seed,
-  session,
   toast,
   upload,
 } from '@/modules/resume/adapters/indexeddb/__SPEC__/memory-database'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import user, { type SupabaseUser } from '@/modules/identity/store'
+import * as account from '@/modules/identity/store/account'
 import {
   updatePreparation,
   findPreparation,
@@ -111,7 +111,7 @@ beforeEach(async () => {
   seed(id, { data: snapshot })
   online = []
   page.mockImplementation(async () => online)
-  subscribe.mockResolvedValue(unsubscribe)
+  subscribe.mockReturnValue(unsubscribe)
   store.setState({ showSyncDialog: true })
   await client.fetchQuery(offlineOptionsQuery)
   expect(candidates()).toEqual([id])
@@ -127,7 +127,7 @@ afterEach(() => {
 })
 
 test.each(['仅旧键', '两键相同', '两键不同'])(
-  '编辑自我评价后保存、重开再同步，仅替换本次确定的旧值（%s）',
+  '编辑自我评价后保存、重开再同步，采用保存后的新值（%s）',
   async (mode) => {
     const { self_evaluation: evaluation, ...rest } = snapshot
     const legacy = { ...evaluation, content: '甲' }
@@ -155,16 +155,6 @@ test.each(['仅旧键', '两键相同', '两键不同'])(
     }
 
     await syncResumes([id])
-
-    if (mode === '两键不同') {
-      expect(upload).not.toHaveBeenCalled()
-
-      expect(await local()).toMatchObject({
-        data: { selfEvaluation: legacy, self_evaluation: { content: '乙' } },
-      })
-
-      return
-    }
 
     expect(upload).toHaveBeenCalledOnce()
 
@@ -207,7 +197,7 @@ test('断网保留来源，未修改时用同一编号重试', async () => {
   expect(await local()).toBeUndefined()
 })
 
-test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
+test.each(['正常', '第二份失败', '改选其他稿'])(
   '第二份暂停时重载已指向第一份的云端目标，整批结束仍尊重用户选择（%s）',
   async (mode) => {
     seed('local-b', { data: snapshot })
@@ -263,10 +253,6 @@ test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
 
       if (mode === '改选其他稿')
         current.getState().setCurrentResume('local-other', 'default')
-      if (mode === '切号后切回') {
-        login('v')
-        login('u')
-      }
 
       if (mode === '第二份失败') hold.reject(Error('拒绝上传'))
       else hold.resolve({ resume_id: second })
@@ -287,31 +273,8 @@ test.each(['正常', '第二份失败', '改选其他稿', '切号后切回'])(
   },
 )
 
-test('核对会话期间切号，旧任务不预留、不上传、不清理', async () => {
-  const owner = 'v'
-  const read = deferred<{ id: string }>()
-
-  session.mockReturnValueOnce(read.promise)
-
-  const pending = syncResumes([id])
-
-  await vi.waitFor(() => expect(session).toHaveBeenCalledOnce())
-  login('v')
-
-  session.mockResolvedValue({ id: owner })
-  read.resolve({ id: owner })
-  await pending
-
-  expect(upload).not.toHaveBeenCalled()
-  expect(await database.count('drafts')).toBe(0)
-  expect(await local()).toBeDefined()
-  expect(toast.success).not.toHaveBeenCalled()
-  expect(toast.error).not.toHaveBeenCalled()
-  expect(state()).toMatchObject({ isSyncing: false, showSyncDialog: false })
-})
-
-test('会话已先变更且列表尚未切号，不为错误账号预留或上传', async () => {
-  session.mockResolvedValue({ id: 'v' })
+test('未登录保留离线简历，不创建云端副本或映射', async () => {
+  user.getState().setCurrentUser(null)
   await syncResumes([id])
   expect(upload).not.toHaveBeenCalled()
   expect(await database.count('drafts')).toBe(0)
@@ -345,7 +308,7 @@ test.each([true, false])(
 test('关闭重开时重复提交不能抢占进行中的同步，普通单删、批删和撤销只处理未同步的稿件', async () => {
   seed('local-b', { data: snapshot })
 
-  const targets = [id, 'local-b'].map((id) => ({ id, revision: '2026-02-01' }))
+  const targets = [id, 'local-b']
   const response = deferred<{ resume_id: string }>()
 
   upload.mockReturnValueOnce(response.promise)
@@ -369,11 +332,11 @@ test('关闭重开时重复提交不能抢占进行中的同步，普通单删�
 
   const single = await state().deleteResumes([targets[0]])
 
-  expect(single.busy).toEqual([id])
+  expect(single).toEqual([])
 
   const batch = await state().deleteResumes(targets)
 
-  expect(batch).toMatchObject({ busy: [id], removed: ['local-b'] })
+  expect(batch).toEqual(['local-b'])
   expect(await local()).toBeDefined()
   expect(await database.get('resumes', 'local-b')).toBeUndefined()
 
@@ -396,56 +359,6 @@ test('关闭重开时重复提交不能抢占进行中的同步，普通单删�
     showSyncDialog: false,
     syncingIds: new Set(),
   })
-})
-
-test('上传已发出后切号，旧回执不清理原稿或结束新任务', async () => {
-  const owner = 'v'
-  const response = deferred<{ resume_id: string }>()
-
-  upload.mockReturnValueOnce(response.promise)
-
-  const pending = syncResumes([id])
-
-  await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
-
-  const { resumeId, expectedOwner } = upload.mock.calls[0][3]
-
-  expect(expectedOwner).toBe('u')
-
-  login('v')
-
-  session.mockResolvedValue({ id: owner })
-  seed('local-b', { data: snapshot })
-
-  const next = deferred<{ resume_id: string }>()
-
-  upload.mockReturnValueOnce(next.promise)
-  state().setShowSyncDialog(true)
-
-  const newer = syncResumes(['local-b'])
-
-  await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2))
-  expect(upload.mock.calls[1][3].expectedOwner).toBe(owner)
-
-  response.resolve({ resume_id: resumeId })
-  await pending
-  expect(await local()).toBeDefined()
-
-  expect(state()).toMatchObject({
-    isSyncing: true,
-    showSyncDialog: true,
-    syncingIds: new Set(['local-b', upload.mock.calls[1][3].resumeId]),
-  })
-
-  expect(toast.success).not.toHaveBeenCalled()
-  expect(toast.warning).not.toHaveBeenCalled()
-  expect(toast.error).not.toHaveBeenCalled()
-  expect(page).not.toHaveBeenCalled()
-
-  next.reject(Error('回执丢失'))
-  await newer
-  expect(state().isSyncing).toBe(false)
-  expect(toast.error).toHaveBeenCalledOnce()
 })
 
 test('读取异常不会被当成候选消失，无上传、无刷新且原稿保留', async () => {
@@ -551,7 +464,7 @@ test('上传期间收到新增回声，分页只刷新一次，后续同版本�
   await openLibrary()
 
   const stop = subscribeToLibrary('u')
-  const notify = subscribe.mock.calls[0][0]
+  const notify = subscribe.mock.calls[0][1]
 
   upload.mockImplementationOnce(async (_data, _meta, _type, { resumeId }) => {
     const row = {
@@ -593,6 +506,7 @@ test.each([
   '加载 %s 失败后保留选项，用户可重试，无提前读取、预留或上传',
   async (entry) => {
     vi.resetModules()
+    vi.doMock('@/modules/identity/store/account', () => account)
     vi.doMock('@/modules/resume/library/store', () => ({ default: store }))
 
     vi.doMock(entry, () => {
@@ -618,7 +532,6 @@ test.each([
       })
 
       expect(candidates()).toEqual([id])
-      expect(session).not.toHaveBeenCalled()
       expect(upload).not.toHaveBeenCalled()
       expect(toast.error).toHaveBeenCalledOnce()
     } finally {
@@ -633,10 +546,33 @@ test.each([
   },
 )
 
+test('混合删除时云端失败不丢失本地撤销入口', async () => {
+  const remove = vi.fn().mockRejectedValueOnce(Error('offline'))
+
+  vi.doMock('@/modules/resume/adapters/supabase/deletion', () => ({
+    deleteOwnedResumes: remove,
+  }))
+
+  try {
+    expect(await state().deleteResumes([id, 'cloud'])).toEqual([id])
+    expect(remove).toHaveBeenCalledWith(['cloud'])
+
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('刷新核对'),
+    )
+
+    expect(toast.success.mock.calls.at(-1)?.[1].action.label).toBe(
+      '撤销本地删除',
+    )
+
+    expect(await local()).toBeUndefined()
+  } finally {
+    vi.doUnmock('@/modules/resume/adapters/supabase/deletion')
+  }
+})
+
 test('上传回执等待中关窗，只拒绝删除进行中的云端目标，其他删除照常提交', async () => {
-  const remove = vi.fn(async (_owner: string, targets: { id: string }[]) =>
-    targets.map(({ id }) => ({ id, status: 'removed' })),
-  )
+  const remove = vi.fn(async (ids: string[]) => ids)
 
   vi.doMock('@/modules/resume/adapters/supabase/deletion', () => ({
     deleteOwnedResumes: remove,
@@ -656,23 +592,15 @@ test('上传回执等待中关窗，只拒绝删除进行中的云端目标，�
 
   const other = '04af7413-4063-4e51-a60c-13045eec0c55'
 
-  const deletion = [target, other].map((id) => ({
-    id,
-    revision: '2026-01-01',
-  }))
+  const deletion = [target, other]
 
   try {
     const single = await state().deleteResumes(deletion.slice(0, 1))
     const mixed = await state().deleteResumes(deletion)
 
-    expect(single.busy).toEqual([target])
-    expect(mixed).toMatchObject({ busy: [target], removed: [other] })
-
-    expect(remove).toHaveBeenCalledExactlyOnceWith(
-      'u',
-      [deletion[1]],
-      expect.any(Function),
-    )
+    expect(single).toEqual([])
+    expect(mixed).toEqual([other])
+    expect(remove).toHaveBeenCalledExactlyOnceWith([other])
 
     expect(state()._localDeletingIds.size).toBe(0)
   } finally {

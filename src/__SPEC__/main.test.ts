@@ -20,7 +20,6 @@ vi.mock('react-dom/client', () => ({
 vi.mock('@/lib/diagnostics', async (original) => ({
   ...(await original<typeof import('@/lib/diagnostics')>()),
   startDiagnostics: vi.fn(),
-  measureRequest: vi.fn(),
   record: app.record,
 }))
 

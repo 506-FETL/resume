@@ -50,9 +50,6 @@ export async function insertShareRelease(
 
   if (!session?.access_token) throw new ShareInsertRejected('用户未登录')
 
-  if (session.user.id !== policy.ownerId)
-    throw new ShareInsertRejected('登录状态已变更，请重新加载')
-
   const command = {
     p_operation_id: policy.operationId,
     p_job_id: policy.jobId ?? null,
@@ -76,7 +73,6 @@ export async function insertShareRelease(
       },
       body: JSON.stringify({
         op: 'create_release',
-        ownerId: policy.ownerId,
         password: policy.password,
         command,
       }),

@@ -198,13 +198,15 @@ async function run() {
 
   const date = '2026-12-24'
 
+  const operation = randomUUID()
+
   const history = () =>
     query(
       "select public.save_resume_version_once($1,$2,$3,'manual',$4) as receipt",
       [
         owner,
         resumeId,
-        null,
+        operation,
         {
           base_updated_at: current.config.updated_at,
           snapshot: saved,
@@ -216,11 +218,12 @@ async function run() {
       ],
     )
 
-  await history()
+  const firstSave = (await history()).rows[0].receipt
 
   const { receipt } = (await history()).rows[0]
 
   assert.equal(receipt.replayed, true)
+  assert.equal(receipt.version.id, firstSave.version.id)
 
   const variant = resumeSchema.parse({
     ...saved,
@@ -330,7 +333,7 @@ async function run() {
   await query('set local role authenticated')
 
   const visible = await query(
-    'select id,resume_id from public.job_submissions where job_id=$1 and is_primary',
+    'select id,resume_id from public.job_submissions where job_id=$1',
     [job],
   )
 

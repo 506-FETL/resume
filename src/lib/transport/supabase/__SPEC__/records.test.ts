@@ -3,10 +3,6 @@ import { db, result, reject } from './query-client'
 import { deleteConversation } from '@/modules/assistant/application/conversations-service'
 import * as conversations from '../../../../modules/assistant/adapters/supabase/conversations'
 import * as messages from '../../../../modules/assistant/adapters/supabase/messages'
-import {
-  saveContextCheckpoint,
-  readContextCheckpoint,
-} from '../../../../modules/assistant/adapters/supabase/context'
 import { deleteConversationExperienceSources } from '@/modules/experience/adapters/remote/api'
 import {
   invalidateConversationMessages,
@@ -67,13 +63,12 @@ it('摘要多取一条判断下一页，同时间用编号定位，单项按账�
   })
 })
 
-it('重复创建只读回同账户记录，切换账户和取消都停止写入', async () => {
+it('重复创建只读回同账户记录，取消时停止写入', async () => {
   await expect(
-    conversations.createConversation('题目', { ownerId: 'another' }),
-  ).rejects.toThrow('账户已切换')
-
-  await expect(
-    conversations.createConversation('题目', { signal: AbortSignal.abort() }),
+    conversations.createConversation('题目', {
+      id: 'c',
+      signal: AbortSignal.abort(),
+    }),
   ).rejects.toMatchObject({ name: 'AbortError' })
 
   expect(db.insert).not.toHaveBeenCalled()
@@ -84,15 +79,17 @@ it('重复创建只读回同账户记录，切换账户和取消都停止写入'
     await conversations.createConversation('重试', { id: 'c', signal }),
   ).toMatchObject({ title: '原始' })
 
-  expect(db.eq.mock.calls).toEqual([
-    ['id', 'c'],
-    ['user_id', 'owner'],
-  ])
+  expect(db.eq.mock.calls).toEqual(
+    expect.arrayContaining([
+      ['id', 'c'],
+      ['user_id', 'owner'],
+    ]),
+  )
 
-  expect(db.abortSignal).toHaveBeenCalledTimes(2)
+  expect(db.abortSignal).toHaveBeenCalledTimes(1)
   result(summary)
-  await conversations.createConversation('原始', { id: 'c' })
-  expect(invalidateConversationSummary).toHaveBeenCalledTimes(2)
+  await conversations.createConversation('原始', { id: 'c', signal })
+  expect(invalidateConversationSummary).toHaveBeenCalledTimes(1)
 })
 
 it('会话编辑按所见标题和原绑定提交', async () => {
@@ -149,7 +146,7 @@ it('删除会话走附件清理，断线后只在确认会话不存在时视为�
   await expect(deleteConversation(intent)).rejects.toThrow('离线')
   result(null)
   await deleteConversation(intent)
-  expect(deleteConversationExperienceSources).toHaveBeenCalledWith('c', 'owner')
+  expect(deleteConversationExperienceSources).toHaveBeenCalledWith('c')
   expect(invalidateConversationSummary).toHaveBeenCalledWith('owner', 'c')
 })
 
@@ -242,16 +239,12 @@ it('首次读取与历史翻页都去掉额外行并按正序交付消息', asyn
   const page = await messages.listMessages('c', {
     limit: 2,
     before: { id: 'b', createdAt: '2' },
-    after: { id: 'a', createdAt: '1' },
     signal,
   })
 
   expect(page.messages.map((m) => m.id)).toEqual(['1', '0'])
 
-  expect(db.or.mock.calls).toEqual([
-    [expect.stringContaining('id.lt.b')],
-    [expect.stringContaining('id.gt.a')],
-  ])
+  expect(db.or.mock.calls).toEqual([[expect.stringContaining('id.lt.b')]])
 
   result(row)
 
@@ -278,7 +271,7 @@ it('创建消息断线后由用户重发，保留编号，只发送一次写请�
   expect(invalidateConversationSummary).toHaveBeenCalledWith('owner', 'c')
 })
 
-it('编辑助手回复按单行修订保存，实际更新后失效缓存，摘要只写边界', async () => {
+it('编辑助手回复按单行修订保存，实际更新后失效缓存', async () => {
   const answer = { ...row, role: 'assistant', revision: 2 }
 
   result({ message: answer, conversation: summary })
@@ -296,19 +289,6 @@ it('编辑助手回复按单行修订保存，实际更新后失效缓存，摘�
   expect(invalidateConversationMessages).toHaveBeenCalledWith('c')
   result(null)
   await expect(messages.updateMessage(message)).rejects.toThrow('已变化')
-  result(null)
-  await saveContextCheckpoint(message, '摘要', '来源', 24, signal)
-
-  expect(db.upsert).toHaveBeenCalledWith(
-    expect.objectContaining({
-      conversation_id: 'c',
-      boundary_message_id: 'm',
-      summary: '摘要',
-    }),
-  )
-
-  result(null)
-  await expect(readContextCheckpoint('c', signal)).resolves.toBeNull()
 })
 
 it('替换提问只提交起止编号，引用已失效时不重放写入', async () => {

@@ -3,7 +3,6 @@ import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import {
   ExperienceSourceError,
   type ExperienceSaveResult,
-  type ExtractedExperienceFile,
 } from '@/modules/experience/contracts/types'
 import type { persistExperienceUpload } from '../persist'
 import { createUploadQueue } from '../queue'
@@ -23,12 +22,6 @@ function saved(name: string): ExperienceSaveResult {
     versionId: 'v1',
     reused: false,
   }
-}
-
-const extracted: ExtractedExperienceFile = {
-  kind: 'paste',
-  text: '经历',
-  sourceName: '项目',
 }
 
 function files(...names: string[]) {
@@ -108,7 +101,7 @@ test('同一批最多两份并发，不重复提交，返回选择顺序，重�
   await expect(queue.save('files')).resolves.toBeUndefined()
 })
 
-test('粘贴结果未知时保留名称、正文、操作与提取结果，核对确认后才清理', async () => {
+test('粘贴结果未知时保留名称、正文、操作号，核对确认后才清理', async () => {
   const { queue, state, persist } = setup({
     sourceId: 'archive',
     sourceName: '原名',
@@ -118,11 +111,9 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
   queue.setTitle('  项目  ')
   queue.setText('经历')
 
-  persist.mockImplementationOnce(async ({ onExtracted }) => {
-    onExtracted(extracted)
-
-    throw new ExperienceSourceError('待核实', 'pending', 'unknown')
-  })
+  persist.mockRejectedValueOnce(
+    new ExperienceSourceError('待核实', 'pending', 'unknown'),
+  )
 
   await expect(queue.save('paste')).resolves.toEqual({
     complete: false,
@@ -136,7 +127,7 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
   expect(state()).toMatchObject({
     title: '  项目  ',
     text: '经历',
-    jobs: [{ operationId, status: 'error', extracted }],
+    jobs: [{ operationId, status: 'error' }],
   })
 
   persist.mockResolvedValueOnce(saved('项目'))
@@ -146,16 +137,15 @@ test('粘贴结果未知时保留名称、正文、操作与提取结果，核�
     name: '项目',
     sourceId: 'archive',
     operationId,
-    target: 'replace-and-rename',
-    expectedRevision: '初始修订',
-    expectedName: '原名',
-    extracted,
+    target: 'replace',
+    expectedVersionId: '初始修订',
+    rename: true,
   })
 
   expect(state()).toMatchObject({
     title: '项目',
     text: '',
-    jobs: [{ status: 'done', extracted: undefined, text: undefined }],
+    jobs: [{ status: 'done', text: undefined }],
   })
 })
 
@@ -262,12 +252,12 @@ test('换版遇到修订冲突后保留文件与原修订，读取并确认新�
 
   const original = persist.mock.calls[0][0]
 
-  expect(original.expectedRevision).toBe('初始修订')
+  expect(original.expectedVersionId).toBe('初始修订')
 
   expect(persist.mock.calls[1][0]).toMatchObject({
     target: 'replace',
     sourceId: 'archive',
-    expectedRevision: '新版修订',
+    expectedVersionId: '新版修订',
     file: original.file,
   })
 

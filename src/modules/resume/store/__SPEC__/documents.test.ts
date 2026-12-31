@@ -16,7 +16,6 @@ const io = vi.hoisted(() => ({
   snapshot: vi.fn(),
   cloud: vi.fn(),
   user: vi.fn(),
-  subscribe: vi.fn(),
   preload: vi.fn(),
   notify: vi.fn(),
   saveLocal: vi.fn(),
@@ -36,10 +35,6 @@ vi.mock('@/modules/resume/adapters/supabase/cloud-reads', () => ({
   readCloudResumeAppearance: io.cloud,
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionUser: io.user,
-}))
-
 vi.mock('@/modules/resume/adapters/indexeddb/mutations', () => ({
   updateOfflineResume: io.saveLocal,
 }))
@@ -50,8 +45,7 @@ vi.mock('@/modules/resume/adapters/indexeddb/queries', () => ({
 
 vi.mock('@/modules/identity/store/account', () => ({
   accountIdentity: {
-    getState: () => ({ userId: 'owner' }),
-    subscribe: io.subscribe,
+    getState: io.user,
   },
 }))
 
@@ -111,8 +105,7 @@ beforeEach(() => {
   doc = { templateBinding, _metadata: { updatedAt: '2026-01-15' } }
   io.load.mockResolvedValue({ DocumentManager })
   io.snapshot.mockResolvedValue(null)
-  io.user.mockResolvedValue({ id: 'owner' })
-  io.subscribe.mockReturnValue(vi.fn())
+  io.user.mockReturnValue({ userId: 'owner' })
 
   io.cloud.mockResolvedValue({
     display_name: '工程师',
@@ -268,11 +261,6 @@ it('合并表单、显隐和外观到文档，保存时使用更新后的绑定�
     spacing: { sectionSpacing: 22 },
   })
 
-  expect(state().getHistoryRestoreSource()).toMatchObject({
-    updatedAt: '2026-01-15',
-    snapshot: state().getPersistedSnapshot(),
-  })
-
   const ops = [
     { kind: 'updateText' as const, path: ['basics', 'name'], value: '小杨' },
   ]
@@ -373,7 +361,10 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
 
     const change = handle.on.mock.calls[0][1]
 
+    const revision = state().documentChangeRevision
+
     change({ doc: { ...doc, basics: { name: '来自协作' } } })
+    expect(state().documentChangeRevision).toBe(revision + 1)
     expect(state().basics.name).toBe('来自协作')
     expect(state().pendingChanges).toBe(false)
     expect(buildResumeConfigPayload(state())).not.toHaveProperty('font')
@@ -400,7 +391,7 @@ it('协作读者不查询所有者数据，切回离线后忽略旧句柄的变�
   }
 })
 
-it('旧经历补齐条目身份后先保存，再允许按条目标注', async () => {
+it('旧经历补齐条目身份后保存一次', async () => {
   doc.work_experience = { items: [{ workInfo: '开发维护后台' }] }
   await state().loadResumeData('cloud')
   expect(manager.saveToSupabase).toHaveBeenCalledOnce()
@@ -408,13 +399,11 @@ it('旧经历补齐条目身份后先保存，再允许按条目标注', async (
   expect(doc.work_experience).toMatchObject({
     items: [{ entryId: expect.any(String) }],
   })
-
-  expect(state().entryIdMigrationReady).toBe(true)
 })
 
-it('账号在初始化中途发生变化时销毁未绑定的文档管理器', async () => {
+it('初始化中途离开时销毁未绑定的文档管理器', async () => {
   manager.initialize.mockImplementationOnce(async () => {
-    io.subscribe.mock.calls[0][0]({ userId: null }, { userId: 'owner' })
+    state().cleanup()
 
     return handle
   })
@@ -432,7 +421,7 @@ it('未登录、离线协作和云端资源失效均中断加载', async () => {
     state().loadResumeData('local-x', collaboration),
   ).rejects.toThrow('离线简历不支持实时协作')
 
-  io.user.mockResolvedValueOnce(null)
+  io.user.mockReturnValueOnce({ userId: null })
   await expect(state().loadResumeData('cloud')).rejects.toThrow('用户未登录')
   io.cloud.mockRejectedValueOnce(new ResumeNotFoundError())
   await expect(state().loadResumeData('cloud')).rejects.toThrow('简历不存在')

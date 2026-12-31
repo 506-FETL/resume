@@ -1,3 +1,4 @@
+import { useUserStore, type SupabaseUser } from '../../store/account'
 import { expect, it } from 'vitest'
 import {
   db,
@@ -15,7 +16,12 @@ const file = new File(['img'], 'new.png')
 const base = 'https://example.invalid/avatar/'
 
 function prepare(authUrl: string) {
-  db.auth.getSession.mockResolvedValue(user('owner', authUrl))
+  useUserStore
+    .getState()
+    .setCurrentUser(
+      user('owner', authUrl).data.session.user as unknown as SupabaseUser,
+    )
+
   bucket.upload.mockResolvedValue({})
 
   db.auth.updateUser.mockImplementation(async ({ data }) => ({
@@ -66,30 +72,27 @@ it.each([
   expect(bucket.remove).not.toHaveBeenCalled()
 })
 
-it.each(['another', 'owner'])(
-  '账号或返回值不匹配时保留原文件 %s',
-  async (id) => {
-    const changeAvatar = prepare(base + 'owner/auth')
+it('头像未发生替换时不删除原文件', async () => {
+  const changeAvatar = prepare(base + 'owner/auth')
 
-    db.auth.updateUser.mockResolvedValueOnce({
-      data: { user: { id, user_metadata: { avatar_url: 'stale' } } },
-    })
-
-    await expect(changeAvatar()).rejects.toThrow('未能确认')
-    expect(bucket.remove).not.toHaveBeenCalled()
-  },
-)
-
-it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async () => {
-  db.auth.getSession.mockResolvedValueOnce({
-    data: { session: null },
-    error: new Error(),
+  db.auth.updateUser.mockResolvedValueOnce({
+    data: { user: { id: 'owner', user_metadata: { avatar_url: 'stale' } } },
   })
 
-  await expect(getUserProfile()).rejects.toThrow('未登陆')
+  await expect(changeAvatar()).rejects.toThrow('未能确认')
+  expect(bucket.remove).not.toHaveBeenCalled()
+})
+
+it('会话失效时拒绝读取，修改名称以 Auth 返回值为准', async () => {
+  const { currentUser, setCurrentUser } = useUserStore.getState()
+
+  setCurrentUser(null)
+  await expect(getUserProfile()).rejects.toThrow('请先登录')
+  setCurrentUser(currentUser)
   result({ full_name: '青' })
   expect(await getUserProfile()).toEqual({ full_name: '青' })
   expect(db.eq).toHaveBeenCalledWith('id', 'owner')
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 
   db.auth.updateUser.mockResolvedValue({
     data: { user: { id: 'owner', user_metadata: { full_name: '白' } } },

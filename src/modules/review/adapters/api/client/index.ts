@@ -5,14 +5,7 @@ import type {
   CommentClient,
 } from '../../../contracts/session'
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
-import { cachedAuthUserId, getCommentAuthToken } from './transport/auth-token'
-import {
-  normalizeBootstrap,
-  normalizeEvents,
-  normalizeMutation,
-} from './protocol/normalize-responses'
-import { normalizeCounts } from './protocol/normalize-scopes'
-import { normalizeThreads } from './protocol/normalize-threads'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { requestComment } from './transport/transport'
 import type {
   AnonymousCommentCredential,
@@ -20,10 +13,13 @@ import type {
   CommentApiSuccess,
   CommentBootstrapResult,
   CommentDocumentSyncResult,
+  CommentMutationResult,
 } from '../../../contracts/protocol'
-import { accessChangedVersion } from '../../../domain/access'
+import {
+  accessChangedVersion,
+  getAccessIdentityKey,
+} from '../../../domain/access'
 import { CommentError } from '../../../contracts/errors'
-import { asNumber } from './protocol/values'
 
 export class ResumeCommentClient implements CommentClient {
   private access: CommentAccessContext
@@ -44,8 +40,14 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   setAccessContext(access: CommentAccessContext) {
-    const previousAccess = this.access
+    if (
+      this.access.kind === 'owner' &&
+      access.kind === 'owner' &&
+      getAccessIdentityKey(this.access) === getAccessIdentityKey(access)
+    )
+      return
 
+    this.resolvedOwnerScopeId = null
     this.access =
       this.access.kind === 'share' &&
       access.kind === 'share' &&
@@ -53,14 +55,6 @@ export class ResumeCommentClient implements CommentClient {
       access.anonymous === undefined
         ? { ...access, anonymous: this.access.anonymous }
         : access
-
-    if (
-      previousAccess.kind !== 'owner' ||
-      this.access.kind !== 'owner' ||
-      JSON.stringify(previousAccess) !== JSON.stringify(this.access)
-    ) {
-      this.resolvedOwnerScopeId = null
-    }
   }
 
   setAnonymousCredential(credential: AnonymousCommentCredential | null) {
@@ -69,56 +63,41 @@ export class ResumeCommentClient implements CommentClient {
     this.access = { ...this.access, anonymous: credential }
   }
 
-  async hasAuthenticatedSession() {
-    return Boolean(await getCommentAuthToken())
-  }
-
-  async getAuthenticatedUserId() {
-    await getCommentAuthToken()
-
-    return cachedAuthUserId ?? null
+  getAuthenticatedUserId() {
+    return accountIdentity.getState().userId
   }
 
   async bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>> {
     const access = this.access
-    const response = await this.request<unknown>('bootstrap_scope')
 
-    const data = normalizeBootstrap(response.data)
+    const response =
+      await this.request<CommentBootstrapResult>('bootstrap_scope')
+
+    const { data } = response
+
+    if (
+      !data?.scope?.id ||
+      !data.scopeRealtime?.topic ||
+      !Array.isArray(data.threads)
+    )
+      throw new CommentError('unexpected', '评论服务返回的数据不完整')
 
     if (this.access === access && access.kind === 'owner')
       this.resolvedOwnerScopeId = data.scope.id
 
-    return { ...response, data }
+    return response
   }
 
-  createAnonymousIdentity(
-    anonymousSecret: string,
-    requestId = crypto.randomUUID(),
-  ) {
+  createAnonymousIdentity(anonymousSecret: string) {
     return this.request<{ anonymousId: string }>('create_anonymous_identity', {
       anonymousSecret,
-      requestId,
     })
   }
 
   syncWorkingDocument(input: CommentDocumentSyncInput) {
-    return this.writeRaw<Record<string, unknown>>(
-      'sync_working_document',
-      input,
-    ).then((response) => ({
-      ...response,
-      data: {
-        versionId: asNumber(response.data.versionId),
-        documentRevision: asNumber(response.data.documentRevision),
-        documentHash: String(response.data.documentHash ?? ''),
-        threads: normalizeThreads(
-          response.data.threads,
-          response.data.profiles,
-        ),
-        counts: normalizeCounts(response.data.counts),
-        event: normalizeEvents([response.data.event])[0]!,
-      } satisfies CommentDocumentSyncResult,
-    }))
+    return this.request<CommentDocumentSyncResult>('sync_working_document', {
+      ...input,
+    })
   }
 
   createThread(input: CommentThreadInput) {
@@ -128,7 +107,7 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   createReply(
-    thread: Pick<ResumeCommentThread, 'id' | 'revision'>,
+    thread: Pick<ResumeCommentThread, 'id'>,
     body: string,
     parentCommentId: string,
     requestId: string,
@@ -138,7 +117,6 @@ export class ResumeCommentClient implements CommentClient {
       {
         threadId: thread.id,
         parentCommentId,
-        expectedRevision: thread.revision,
         body,
       },
       requestId,
@@ -146,47 +124,41 @@ export class ResumeCommentClient implements CommentClient {
   }
 
   editComment(
-    thread: Pick<ResumeCommentThread, 'id' | 'revision'>,
+    thread: Pick<ResumeCommentThread, 'id'>,
     commentId: string,
     body: string,
+    expectedUpdatedAt: string,
   ) {
     return this.mutate('edit_comment', {
       threadId: thread.id,
       commentId,
-      expectedRevision: thread.revision,
+      expectedUpdatedAt,
       body,
     })
   }
 
-  deleteComment(
-    thread: Pick<ResumeCommentThread, 'id' | 'revision'>,
-    commentId: string,
-  ) {
+  deleteComment(thread: Pick<ResumeCommentThread, 'id'>, commentId: string) {
     return this.mutate('delete_comment', {
       threadId: thread.id,
       commentId,
-      expectedRevision: thread.revision,
     })
   }
 
-  deleteThread(thread: Pick<ResumeCommentThread, 'id' | 'revision'>) {
+  deleteThread(thread: Pick<ResumeCommentThread, 'id'>) {
     return this.mutate('delete_thread', {
       threadId: thread.id,
-      expectedRevision: thread.revision,
     })
   }
 
-  resolveThread(thread: Pick<ResumeCommentThread, 'id' | 'revision'>) {
+  resolveThread(thread: Pick<ResumeCommentThread, 'id'>) {
     return this.mutate('resolve_thread', {
       threadId: thread.id,
-      expectedRevision: thread.revision,
     })
   }
 
-  reopenThread(thread: Pick<ResumeCommentThread, 'id' | 'revision'>) {
+  reopenThread(thread: Pick<ResumeCommentThread, 'id'>) {
     return this.mutate('reopen_thread', {
       threadId: thread.id,
-      expectedRevision: thread.revision,
     })
   }
 
@@ -214,25 +186,20 @@ export class ResumeCommentClient implements CommentClient {
     })
   }
 
-  private async mutate<TInput extends Record<string, unknown>>(
+  private async mutate(
     op: string,
-    input: TInput,
+    input: Record<string, unknown>,
     requestId: string = crypto.randomUUID(),
   ) {
-    const response = await this.writeRaw(op, input, requestId)
-
-    return { ...response, data: normalizeMutation(response.data) }
-  }
-
-  private writeRaw<TInput extends Record<string, unknown>>(
-    op: string,
-    input: TInput,
-    requestId: string = crypto.randomUUID(),
-  ) {
-    return this.request<Record<string, unknown>>(op, {
+    const result = await this.request<CommentMutationResult>(op, {
       ...input,
       requestId,
     })
+
+    if (result.data?.thread === undefined)
+      throw new CommentError('unexpected', '未能确认评论更新，请重试')
+
+    return result
   }
 
   private async request<T>(
@@ -258,6 +225,9 @@ export class ResumeCommentClient implements CommentClient {
       this.setAccessContext(next)
     }
 
-    return requestComment<T>(this.access, this.resolvedOwnerScopeId, op, input)
+    // 快速保存会冻结原评论范围，重新加载时需要按简历定位当前工作版本。
+    const scopeId = op === 'bootstrap_scope' ? null : this.resolvedOwnerScopeId
+
+    return requestComment<T>(this.access, scopeId, op, input)
   }
 }

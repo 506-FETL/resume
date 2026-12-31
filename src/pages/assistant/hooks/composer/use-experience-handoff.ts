@@ -16,8 +16,7 @@ export function useExperienceHandoff() {
   const navigate = useNavigate()
 
   const ready = useAssistantStore(
-    (state) =>
-      !state.initializing && !state.loadingMessages && !state.bootstrapError,
+    (state) => state.pendingConversationId === null && !state.bootstrapError,
   )
 
   useEffect(() => {

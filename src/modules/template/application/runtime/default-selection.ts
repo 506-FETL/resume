@@ -34,23 +34,16 @@ export async function templateCreationDefaults(
 
 /** 默认入口也使用已发布目录中的精确版本，禁止本地写死定义。 */
 export async function getDefaultTemplateSelection(source: TemplateSource) {
-  let offset: number | null = 0
+  const entry = await source.getTemplateCatalogEntry('default')
 
-  do {
-    const page = await source.listTemplatePage({ offset })
-    const item = page.items.find((item) => item.templateId === 'default')
-
-    if (item)
-      return {
-        template: {
-          templateId: item.templateId,
-          templateVersion: item.currentVersion,
-        },
-        example: item.defaultExample,
-      }
-
-    offset = page.nextOffset
-  } while (offset !== null)
+  if (entry?.listed && entry.item.templateId === 'default')
+    return {
+      template: {
+        templateId: 'default',
+        templateVersion: entry.item.currentVersion,
+      },
+      example: entry.item.defaultExample,
+    }
 
   throw new TemplateResolutionError(
     'VERSION_NOT_FOUND',

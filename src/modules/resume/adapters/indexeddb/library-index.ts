@@ -69,17 +69,16 @@ export type OfflineResumeLibraryGroups = Awaited<
 async function readGroups(store: ResumeStore) {
   const status = store.index('derived_status')
 
-  const [total, parentIds, readyIds, generating, failed] = await Promise.all([
+  const [total, parentIds, readyIds, failed] = await Promise.all([
     store.count(),
     store.index('parent_resume_id').getAllKeys(),
     status.getAllKeys('ready'),
-    status.getAllKeys('generating'),
     status.getAllKeys('failed'),
   ])
 
   const parents = new Set(parentIds)
   const ready = new Set(readyIds.filter((id) => parents.has(id)))
-  const pending = new Set([...generating, ...failed])
+  const pending = new Set(failed)
 
   return {
     parents,

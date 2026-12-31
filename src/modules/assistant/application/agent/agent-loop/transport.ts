@@ -1,8 +1,6 @@
 import type {
-  ContextMessage,
   PromptMessage,
   StepUsage,
-  SummaryMessage,
 } from '@/modules/assistant/contracts/model-messages'
 import type {
   AiSkillActivity,
@@ -27,9 +25,6 @@ interface PreparedTurn {
     payload: Record<string, unknown> & { messages: unknown[] },
     signal: AbortSignal,
   ): Promise<Response>
-  prepareStep<Message extends ContextMessage>(input: {
-    messages: Message[]
-  }): Promise<{ messages: (Message | SummaryMessage)[] }>
   onUsage(usage: StepUsage): void
   onFinish(steps: number, reason: string): void
 }

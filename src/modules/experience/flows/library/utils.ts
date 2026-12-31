@@ -6,7 +6,7 @@ export const STATUS_LABEL = {
   uploading: '保存中',
   'upload-failed': '保存失败',
   ready: '可使用',
-  deleting: '删除中',
+  deleting: '删除未完成，可重试',
   'delete-failed': '删除失败，可重试',
 }
 

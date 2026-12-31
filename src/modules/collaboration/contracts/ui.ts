@@ -52,3 +52,42 @@ export interface CollaborationUIChannel {
   sendAction(action: UIAction): void
   close(): void
 }
+
+export interface CursorPosition {
+  x: number
+  y: number
+}
+
+export interface CursorViewport {
+  width: number
+  height: number
+}
+
+export interface CursorUserInfo {
+  id: number
+  name: string
+}
+
+export interface CursorEventPayload {
+  position: CursorPosition
+  viewport?: CursorViewport
+  user: CursorUserInfo
+  color: string
+  timestamp: number
+}
+
+export interface CollaborationRoom {
+  id: number
+  send(message: { event: string; payload: object }): void
+  cursor?: {
+    move(payload: CursorEventPayload): void
+    join(): void
+    leave(id: number): void
+  }
+  ui?: {
+    state(payload: UIStateBroadcastPayload): void
+    action(payload: UIActionBroadcastPayload): void
+    join(): void
+    leave(id: number): void
+  }
+}

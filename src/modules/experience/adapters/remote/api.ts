@@ -4,7 +4,6 @@ import type {
   ExperienceRelationChange,
   ExperienceSearchMatch,
   ExperienceSource,
-  ExperienceSourceMetadata,
   ExperienceSourceReadResult,
   ExperienceSourceReference,
   ExperienceSourceRelation,
@@ -20,20 +19,6 @@ type RelationTarget = {
   target: 'conversation' | 'resume'
   targetId: string
   signal?: AbortSignal
-}
-
-export function listExperienceSources(
-  options: {
-    query?: string
-    kind?: 'files' | 'paste'
-    offset?: number
-    limit?: number
-    signal?: AbortSignal
-  } = {},
-): Promise<{ items: ExperienceSource[]; total: number; hasMore: boolean }> {
-  const { signal, ...input } = options
-
-  return request({ action: 'list', ...input }, { signal })
 }
 
 export function readExperienceSource(
@@ -75,14 +60,13 @@ export function renameExperienceSource(
 }
 
 export async function deleteExperienceSource(
-  ownerId: string,
   sourceId: string,
-  revision: string,
+  versionId: string | null,
   signal?: AbortSignal,
 ): Promise<void> {
   const result = await request<{ deleted: boolean; sourceId: string }>(
-    { action: 'delete-archive', sourceId, revision },
-    { signal, ownerId },
+    { action: 'delete-archive', sourceId, versionId },
+    { signal },
   )
 
   if (result?.deleted !== true || result.sourceId !== sourceId)
@@ -95,11 +79,10 @@ export async function deleteExperienceSource(
 
 export async function deleteConversationExperienceSources(
   conversationId: string,
-  ownerId: string,
   signal?: AbortSignal,
 ): Promise<void> {
   const result = await request<{ deleted: boolean }>(
-    { action: 'remove-confirmed-conversation', conversationId, ownerId },
+    { action: 'remove-confirmed-conversation', conversationId },
     { signal },
   )
 
@@ -141,14 +124,4 @@ export function setExperienceRelations(
   const { signal, changes, ...target } = options
 
   return request({ action: 'set-relations', ...target, changes }, { signal })
-}
-
-export function getExperienceSourceMetadata(
-  sourceIds: string[],
-  signal?: AbortSignal,
-  ownerId?: string,
-): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
-  if (!sourceIds.length) return Promise.resolve({ items: [], missingIds: [] })
-
-  return request({ action: 'metadata', sourceIds }, { signal, ownerId })
 }

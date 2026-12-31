@@ -25,7 +25,10 @@ import { cn } from '@/lib/utils'
 import useResumeConfigStore from '@/modules/resume/store/config'
 import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateCatalogEntry } from '../../../hooks/templates/use-template-catalog-entry'
-import { useTemplateSwitchStore } from '../../../template-switch/store'
+import {
+  useTemplateSwitchStore,
+  useTemplateUndo,
+} from '../../../template-switch/store'
 import TemplateSwitchDialog from '../../template-switch-dialog'
 
 export default function TemplateSettings({
@@ -40,7 +43,7 @@ export default function TemplateSettings({
   const updateTheme = useResumeConfigStore((state) => state.updateTheme)
   const binding = useResumeStore((state) => state.templateBinding)
   const current = useTemplateCatalogEntry(binding?.templateId)
-  const undoRecord = useTemplateSwitchStore((state) => state.undoRecord)
+  const undoRecord = useTemplateUndo()
   const [menuOpen, setMenuOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
 

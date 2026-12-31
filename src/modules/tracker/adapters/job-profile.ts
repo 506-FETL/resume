@@ -1,6 +1,5 @@
 import type { ExtractedJobProfile } from '../contracts/reads'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 export async function extractJobProfile(
   jdText: string,
@@ -8,10 +7,6 @@ export async function extractJobProfile(
 ): Promise<ExtractedJobProfile> {
   if (!jdText.trim()) throw new Error('请先粘贴 JD 原文')
   if (jdText.length > 30_000) throw new Error('JD 最多 30,000 字符')
-
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('请先登录')
 
   const { data, error } = await supabase.functions.invoke('job-profile', {
     body: { text: jdText },

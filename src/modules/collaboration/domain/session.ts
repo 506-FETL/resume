@@ -48,12 +48,11 @@ export function createInitialCollaborationSessionState(): CollaborationSessionSt
     sessionId: null,
     shareUrl: null,
     resumeId: null,
-    roomName: null,
+    room: null,
     participants: {},
     error: null,
     self: null,
     commentAccess: null,
-    commentHostLeaseId: null,
     shareEndedByRemote: false,
   }
 }
@@ -61,13 +60,7 @@ export function createInitialCollaborationSessionState(): CollaborationSessionSt
 function getCollaborationPhaseFlags(phase: CollaborationPhase) {
   return {
     isSharing: phase === 'connected' || phase === 'stopping',
-    isConnecting:
-      phase === 'authenticating' ||
-      phase === 'authorizing' ||
-      phase === 'hydrating' ||
-      phase === 'connecting' ||
-      phase === 'syncing' ||
-      phase === 'stopping',
+    isConnecting: phase === 'connecting' || phase === 'stopping',
   }
 }
 
@@ -165,7 +158,7 @@ export function createConnectedSessionState(
     sessionId: result.sessionId,
     shareUrl: result.shareUrl,
     resumeId: result.resumeId,
-    roomName: result.roomName,
+    room: result.room,
     participants: selfParticipant
       ? addParticipant(participants, selfParticipant)
       : participants,

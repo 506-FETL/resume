@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { prepareLibraryDeletion } from '@/modules/resume/flows/delete-library-resumes'
-import { resumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 
-type Row = Parameters<typeof resumeDeletionTarget>[0]
+type Row = { resume_id: string }
 
 type Confirmation = Awaited<ReturnType<typeof prepareLibraryDeletion>>
 
@@ -25,7 +24,7 @@ export function useDeletionConfirmation(open: boolean, rows: Row | Row[]) {
     let active = true
 
     const targets = (Array.isArray(rows) ? rows : [rows]).map(
-      resumeDeletionTarget,
+      (row) => row.resume_id,
     )
 
     prepareLibraryDeletion(targets)

@@ -71,7 +71,7 @@ test('新建审阅分享只在提交时读取所选历史版本，重试保留�
 
     if (op !== 'create_release') return route.fallback()
 
-    expect(ownerId).toBe(link.user_id)
+    expect(ownerId).toBeUndefined()
     writes.push(command)
 
     if (writes.length === 1)

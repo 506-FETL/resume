@@ -2,7 +2,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DashboardShell } from '@/app/layout/workspace/dashboard-shell'
+import * as shell from '../dashboard-shell'
+import { DashboardLayout } from '../dashboard-layout'
 
 const api = vi.hoisted(() => ({
   mobile: vi.fn(),
@@ -66,9 +67,9 @@ function Layout() {
   const { pathname } = useLocation()
 
   return (
-    <DashboardShell routeKey={pathname}>
+    <DashboardLayout shell={shell} routeKey={pathname}>
       <p>{pathname}</p>
-    </DashboardShell>
+    </DashboardLayout>
   )
 }
 

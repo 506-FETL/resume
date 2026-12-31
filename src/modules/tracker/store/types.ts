@@ -1,4 +1,3 @@
-import type { TrackerAccountScope } from '@/modules/tracker/contracts/account'
 import type {
   ApplicationStatus,
   JobApplication,
@@ -36,12 +35,7 @@ export interface TrackerStore
   correctJobStatus: TrackerPersistence['changeJobStatus']
   // 数据
   jobs: JobApplication[]
-  accountScope: TrackerAccountScope
   viewMode: ViewMode
-  loading: boolean
-  error: string | null
-  isInitialized: boolean
-
   // 看板 UI
   rejectedCollapsed: boolean
   boardTarget: { metric: TrackerMetricKey } | null
@@ -86,11 +80,10 @@ export interface TrackerStore
   enterSelectMode: () => void
   exitSelectMode: () => void
   toggleSelect: (id: string) => void
-  selectAll: () => Promise<void>
   openJobDrawer: (job: JobApplication) => void
   closeJobDrawer: () => void
   openAddDrawer: (sourceJob?: JobApplication) => void
   closeAddDrawer: () => void
   removeJobs: (ids: Iterable<string>) => void
-  prependJob: (job: JobApplication, scope: TrackerAccountScope) => void
+  prependJob: (job: JobApplication) => void
 }

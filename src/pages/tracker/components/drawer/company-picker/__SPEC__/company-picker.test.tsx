@@ -20,7 +20,13 @@ const fixtures = vi.hoisted(() => ({
 }))
 
 vi.mock('@/modules/tracker/flows/use-company-reads', () => ({
-  useCompanyOptions: () => fixtures,
+  useCompanyOptions: (_open: boolean, query: string) => ({
+    ...fixtures,
+    companies: (query === '第二页'
+      ? [{ id: 'page2', name: '第二页公司' }]
+      : fixtures.companies
+    ).filter(({ name }) => name.includes(query)),
+  }),
   useCompanyHints: () => fixtures.companyHints,
 }))
 
@@ -114,4 +120,29 @@ it('键盘可新建，编辑已选名称会取消确认，失焦保留输入', a
   await user.tab()
   expect(input).toHaveValue('新公司一')
   expect(screen.getByText(/请选择已有公司/)).toBeTruthy()
+})
+
+it('按关键词选中首屏外的公司后，关闭下拉仍显示公司名', async () => {
+  function Filter() {
+    const [value, setValue] = useState<string | null>(null)
+
+    return (
+      <CompanyPicker
+        id='filter'
+        value={value}
+        onChange={setValue}
+        allLabel='全部公司'
+      />
+    )
+  }
+
+  const user = userEvent.setup()
+
+  render(<Filter />)
+
+  const input = screen.getByRole('combobox') as HTMLInputElement
+
+  await user.type(input, '第二页')
+  await user.click(await screen.findByRole('option', { name: '第二页公司' }))
+  expect(input.value).toBe('第二页公司')
 })

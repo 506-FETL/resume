@@ -8,7 +8,6 @@ import {
   cloneResumeWithFreshEntryIds,
   collectMissingResumeEntryIdPatches,
   ensureResumeSectionEntryIds,
-  hasCompleteResumeEntryIds,
 } from '../entry-id'
 import { normalizeResumeFormData } from '../normalize'
 
@@ -29,8 +28,6 @@ test('旧条目的重复、空白或超长身份可稳定修复，重读不再�
   const source = legacyResume()
   const normalized = normalizeResumeFormData(source)
 
-  expect(hasCompleteResumeEntryIds(source)).toBe(false)
-  expect(hasCompleteResumeEntryIds(normalized)).toBe(true)
   expect(normalized.hobbies.hobbies[0].entryId).toBe('keep')
 
   expect(
@@ -67,8 +64,6 @@ test('补写旧身份仅触及仍存在的条目，不覆盖期间修改的正�
     null,
   ])
 
-  expect(hasCompleteResumeEntryIds(target)).toBe(false)
-
   for (const missing of [{}, { hobbies: { hobbies: null } }]) {
     const original = structuredClone(missing)
 
@@ -88,8 +83,8 @@ test('已有身份与待生成的旧身份相同，保留先出现的身份并�
   const result = normalizeResumeFormData(source)
 
   expect(result.hobbies.hobbies[0].entryId).toBe(reserved)
+  expect(result.hobbies.hobbies[2].entryId).toBeTruthy()
   expect(result.hobbies.hobbies[2].entryId).not.toBe(reserved)
-  expect(hasCompleteResumeEntryIds(result)).toBe(true)
 })
 
 test('创建独立副本时跨栏目换新身份，同一次创建重试可复现且不影响原件', () => {

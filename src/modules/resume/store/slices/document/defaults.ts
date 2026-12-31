@@ -14,7 +14,6 @@ export const documentDefaults: Pick<
   | 'cloudAppearanceStatus'
   | 'docHasPersistedAppearance'
   | 'appearanceDirty'
-  | 'entryIdMigrationReady'
   | 'documentChangeRevision'
   | 'documentWriteFailed'
   | 'documentSessionId'
@@ -32,7 +31,6 @@ export const documentDefaults: Pick<
   cloudAppearanceStatus: 'not_applicable',
   docHasPersistedAppearance: false,
   appearanceDirty: false,
-  entryIdMigrationReady: false,
   documentChangeRevision: 0,
   documentWriteFailed: false,
   documentSessionId: 0,

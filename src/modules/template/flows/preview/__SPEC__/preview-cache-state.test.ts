@@ -7,7 +7,7 @@ function request(resumeId: string, thumbnail = true) {
 }
 
 function paper(id: string) {
-  return { html: id, width: 210, height: 297, objectUrls: ['blob:' + id] }
+  return { html: id, width: 210, height: 297 }
 }
 
 it('可见卡片依次排版，离屏的排队项跳过，放大优先且复用同版正文', async () => {
@@ -66,9 +66,7 @@ it('放大失败可以重试，缩略图仍可用，更新内容后重新加载'
   expect(prepare).toHaveBeenCalledTimes(2)
 })
 
-it('保留最近使用的 20 张纸页，淘汰时释放图片，正在显示的纸页不淘汰', async () => {
-  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-
+it('保留最近使用的 20 张纸页，正在显示的纸页不淘汰', async () => {
   const state = createResumePreviewStore(
     async ({ resumeId }) =>
       async () =>
@@ -90,9 +88,12 @@ it('保留最近使用的 20 张纸页，淘汰时释放图片，正在显示的
   state().acquire(request('20'))
 
   await vi.waitFor(() =>
-    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:2'),
+    expect(state().entries[resumePreviewKey(request('20'))].status).toBe(
+      'ready',
+    ),
   )
 
   expect(Object.keys(state().entries)).toHaveLength(20)
-  revoke.mockRestore()
+  expect(state().entries[resumePreviewKey(request('2'))]).toBeUndefined()
+  expect(state().entries[resumePreviewKey(request('0'))].status).toBe('ready')
 })

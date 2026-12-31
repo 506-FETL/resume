@@ -1,92 +1,71 @@
 import { strict as assert } from 'node:assert'
 import type { AdminClient } from '../../types.ts'
-import { loadThreads } from '../../threads/queries.ts'
 import { loadShareCommentView } from '../share-privacy.ts'
+import { presentBootstrap } from '../../transport/presentation.ts'
 
 Deno.test(
-  '普通分享一次读取设置和可见正文，首次加载和增量都不带失联引用',
+  '普通分享从首次响应直接取得可见节点摘要，不再请求全文，剔除失联引用',
   async () => {
     const policy = {
-      purpose: 'review',
+      purpose: 'review' as const,
       show_phone: true,
       show_email: true,
       allow_comments: true,
-      version: { scopes: [{ anchor_document: { nodes: [] } }] },
     }
 
-    const query = {
-      select: (fields: string) => {
-        assert.match(fields, /anchor_document/)
+    const view = await loadShareCommentView(
+      {} as AdminClient,
+      's',
+      'bootstrap_scope',
+      {},
+      policy,
+      { nodes: [] },
+    )
 
-        return query
-      },
-      eq: () => query,
-      is: () => query,
-      maybeSingle: () => ({ data: policy, error: null }),
-    }
+    const result = view!.project({
+      scope: { anchor_document: { nodes: [] } },
+      threadReadStates: [],
+      profiles: [],
+      version: {},
+      threads: [
+        {
+          id: 't',
+          anchor_status: 'detached',
+          anchor: { exactQuote: '已隐藏的经历' },
+        },
+      ],
+    })
 
-    const admin = {
-      from(table: string) {
-        assert.equal(table, 'resume_shares')
+    const projected = presentBootstrap(result, { topic: 'topic' })
 
-        return query
-      },
-    } as unknown as AdminClient
-
-    const access = { scopeId: 's', shareId: 'l', releaseId: 'r', versionId: 1 }
-
-    const thread = {
-      id: 't',
-      anchor_status: 'detached',
-      anchor: { exactQuote: '已隐藏的经历', prefix: '上文', suffix: '下文' },
-    }
-
-    for (const op of ['bootstrap_scope'] as const) {
-      const view = await loadShareCommentView(admin, access, op, {})
-
-      const result = view?.project({
-        threads: [thread],
-        thread,
-        events: [{ event_seq: 7, type: 'anchor_detached', thread_id: 't' }],
-        throughEventSeq: 9,
-      })
-
-      assert.deepEqual(result?.threads, [])
-      assert.equal(result?.thread, null)
-
-      assert.deepEqual(result?.events, [
-        { event_seq: 7, type: 'thread_deleted', thread_id: 't' },
-      ])
-
-      assert.equal(result?.throughEventSeq, 9)
-    }
+    assert.deepEqual(projected.threads, [])
+    assert.ok(!('anchor_document' in projected.scope))
   },
 )
 
-Deno.test('增量加载时连同发言人一起取标记已解决的用户资料', async () => {
-  const threads = [
+Deno.test('首次读取使用作者和标记已解决的用户资料，返回页面字段', () => {
+  const result = presentBootstrap(
     {
-      comments: [{ author_user_id: 'a' }],
-      resolved_by_kind: 'user',
-      resolved_by_id: 'b',
+      scope: { anchor_document: { nodes: [{ nodeKey: 'k', text: '正文' }] } },
+      version: {},
+      threads: [
+        {
+          comments: [{ author_kind: 'user', author_user_id: 'a' }],
+          resolved_at: 'time',
+          resolved_by_kind: 'user',
+          resolved_by_id: 'b',
+        },
+      ],
+      profiles: [
+        { id: 'a', full_name: '作者' },
+        { id: 'b', full_name: '解决人' },
+      ],
     },
-    { comments: [], resolved_by_kind: 'anonymous', resolved_by_id: 'c' },
-  ]
+    { topic: 'topic' },
+  )
 
-  const query = {
-    select: () => query,
-    eq: () => query,
-    is: () => query,
-    order: () => ({ data: threads }),
-    in: (_field: string, ids: string[]) => {
-      assert.deepEqual(new Set(ids), new Set(['a', 'b']))
-
-      return { data: ids.map((id) => ({ id })) }
-    },
-  }
-
-  const admin = { from: () => query } as unknown as AdminClient
-  const { profiles } = await loadThreads(admin, 's')
-
-  assert.equal(profiles.length, 2)
+  assert.equal(result.threads[0].comments[0].author.displayName, '作者')
+  assert.equal(result.threads[0].resolvedBy?.displayName, '解决人')
+  assert.deepEqual(result.scope.nodeOrder, ['k'])
+  assert.ok(!JSON.stringify(result).includes('正文'))
 })

@@ -8,72 +8,25 @@ export function trackerLoginRequired(message = '用户未登录') {
   return new TrackerProcessError(message, null, 'authentication')
 }
 
-interface TrackerResponseError {
-  message: string
-  name?: string
-  details?: string
-  code?: string
-  status?: number
-}
-
-function responseError(cause: unknown): TrackerResponseError {
-  if (typeof cause === 'string') return { message: cause }
-  if (!cause || typeof cause !== 'object') return { message: '未知错误' }
-
-  const { message, name, code, status, details } = cause as Record<
-    string,
-    unknown
-  >
-
-  return {
-    message: typeof message === 'string' ? message : '未知错误',
-    name: typeof name === 'string' ? name : undefined,
-    code: typeof code === 'string' ? code : undefined,
-    status: typeof status === 'number' ? status : undefined,
-    details: typeof details === 'string' ? details : undefined,
-  }
-}
-
 function failureReason(
-  error: TrackerResponseError,
-  status = error.status,
+  message: string,
+  code = '',
+  status?: number,
 ): TrackerFailure {
   if (status === 401) return 'authentication'
   if (status === 403) return 'forbidden'
-  if (
-    error.code === 'PGRST301' ||
-    error.code === 'PGRST303' ||
-    error.code === '28000'
-  )
-    return 'authentication'
-  if (error.code === '42501') return 'forbidden'
-  if (
-    error.code === '42P01' ||
-    error.code === '42703' ||
-    error.code === 'PGRST205'
-  )
-    return 'database'
-  if (
-    status === 0 ||
-    error.name === 'FunctionsFetchError' ||
-    error.code === 'ECONNRESET' ||
-    error.code === 'ETIMEDOUT'
-  )
-    return 'network'
-  if (
-    status === 408 ||
-    status === 429 ||
-    status === 499 ||
-    (status !== undefined && status >= 500 && status < 600)
-  )
+  if (['PGRST301', 'PGRST303', '28000'].includes(code)) return 'authentication'
+  if (code === '42501') return 'forbidden'
+  if (['42P01', '42703', 'PGRST205'].includes(code)) return 'database'
+  if (status === 0) return 'network'
+  if (status && (status === 408 || status === 429 || status >= 500))
     return 'temporary'
 
-  // 旧会话和浏览器的连接失败有时只有消息，限定在此处兼容。
-  if (/未登[录陆]|请先登[录陆]|not authenticated/i.test(error.message))
+  if (/未登[录陆]|请先登[录陆]|not authenticated/i.test(message))
     return 'authentication'
-  if (/network|fetch/i.test(error.message)) return 'network'
-  if (/permission|policy/i.test(error.message)) return 'forbidden'
-  if (/database|relation/i.test(error.message)) return 'database'
+  if (/network|fetch/i.test(message)) return 'network'
+  if (/permission|policy/i.test(message)) return 'forbidden'
+  if (/database|relation/i.test(message)) return 'database'
 
   return 'unknown'
 }
@@ -86,15 +39,27 @@ export function trackerProcessError(
 ) {
   if (cause instanceof TrackerProcessError) return cause
 
-  const error = responseError(cause)
+  const error = (cause ?? {}) as {
+    message?: string
+    code?: string
+    details?: string
+    status?: number
+  }
 
-  if (code) error.code = code
+  const message =
+    typeof cause === 'string'
+      ? cause
+      : typeof error.message === 'string'
+        ? error.message
+        : '未知错误'
 
-  if (error.code === '55P03' || error.code === '40P01')
+  const reason = code ?? error.code
+
+  if (reason === '55P03' || reason === '40P01')
     return new TrackerProcessError(
       '相关记录正在更新，本次操作未完成，请稍后重试。',
     )
-  if (error.message === 'workflow_revision_conflict')
+  if (message === 'workflow_revision_conflict')
     return new WorkflowRevisionConflict(cause)
 
   const messages: Record<string, string> = {
@@ -115,11 +80,9 @@ export function trackerProcessError(
   }
 
   return new TrackerProcessError(
-    display ?? messages[error.message] ?? error.message,
-    error.message === 'active_process_conflict'
-      ? (error.details ?? null)
-      : null,
-    failureReason(error, status),
+    display ?? messages[message] ?? message,
+    message === 'active_process_conflict' ? (error.details ?? null) : null,
+    failureReason(message, reason, status ?? error.status),
     { cause },
   )
 }

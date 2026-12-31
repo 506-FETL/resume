@@ -26,7 +26,7 @@ it('摘要按页读取，指定数量时限制结果且不改写模板', async (
 })
 
 it('列表各筛选条件独立，搜索传正文，父简历分批取名称', async () => {
-  for (const filter of ['roots', 'variants', 'pending'] as const) {
+  for (const filter of ['all', 'roots', 'variants'] as const) {
     result([{ ...item, derived_match_rate: '80' }])
 
     expect(
@@ -36,7 +36,6 @@ it('列表各筛选条件独立，搜索传正文，父简历分批取名称', a
 
   expect(db.is).toHaveBeenCalledWith('parent_resume_id', null)
   expect(db.eq).toHaveBeenCalledWith('derived_status', 'ready')
-  expect(db.in).toHaveBeenCalledWith('derived_status', ['generating', 'failed'])
   expect(db.range).toHaveBeenLastCalledWith(20, 29)
   result([])
   await library.getResumeLibraryPage('owner', 'all', 10, 10, '经历')

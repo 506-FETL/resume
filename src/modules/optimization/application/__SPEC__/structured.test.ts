@@ -10,13 +10,13 @@ it('岗位解析通过注入的流能力转发更新与取消，必须收到完�
   })
 
   const { runJdVariantParse } = createStructuredRequests(stream, () => '')
-  const abortController = new AbortController()
+  const { signal } = new AbortController()
   const update = vi.fn()
 
   await expect(
     runJdVariantParse('编写验收用例', update, {
       throttleMs: 18,
-      abortController,
+      signal,
     }),
   ).rejects.toThrow('流中断')
 
@@ -31,28 +31,6 @@ it('岗位解析通过注入的流能力转发更新与取消，必须收到完�
   expect(options).toEqual({
     throttleMs: 18,
     requireComplete: true,
-    abortController,
+    signal,
   })
-})
-
-it('改写请求由优化域构造提示词，保留选区与岗位输入', async () => {
-  const result = { content: '{}', reasoning: '', finishReason: 'stop' }
-  const stream = vi.fn<StreamStructuredJson>(async () => result)
-  const { runBulletRewrite } = createStructuredRequests(stream, () => '')
-
-  await expect(
-    runBulletRewrite({
-      action: 'align_jd',
-      selectionText: '开发搜索',
-      selectionHtml: '<p>开发搜索</p>',
-      fieldContext: { sectionKey: 'work_experience', fieldLabel: '工作内容' },
-      jdDraft: '负责检索服务',
-    }),
-  ).resolves.toBe(result)
-
-  const prompt = stream.mock.calls[0][0].messages.at(-1)?.content
-
-  expect(prompt).toContain('<p>开发搜索</p>')
-  expect(prompt).toContain('负责检索服务')
-  expect(stream.mock.calls[0][2]).toMatchObject({ requireComplete: true })
 })

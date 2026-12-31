@@ -17,11 +17,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { updateJobSubmissionDetails } from '@/modules/tracker/adapters/material-service'
 import { DURATION } from '@/lib/motion'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
-import {
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import WorkflowDateField from '../workflow-date-field'
@@ -36,7 +31,6 @@ export default function SubmissionDetails({
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
   const [open, setOpen] = useState(true)
-  const [scope] = useState(getTrackerAccountScope)
   const [date, setDate] = useState(record.submitted_on)
   const [channel, setChannel] = useState(record.channel ?? '')
   const [note, setNote] = useState(record.note ?? '')
@@ -55,27 +49,18 @@ export default function SubmissionDetails({
       return
     }
 
-    if (
-      busy ||
-      !isTrackerAccountScopeCurrent(scope) ||
-      scope.userId !== record.user_id
-    )
-      return
+    if (busy) return
 
     setBusy(true)
     setError(null)
 
     try {
-      const updated = await updateJobSubmissionDetails(
-        record,
-        {
-          submittedOn: date,
-          channel: channel.trim() || null,
-          note: note.trim() || null,
-          reason: reason.trim(),
-        },
-        createTrackerAccountGuard(scope),
-      )
+      const updated = await updateJobSubmissionDetails(record, {
+        submittedOn: date,
+        channel: channel.trim() || null,
+        note: note.trim() || null,
+        reason: reason.trim(),
+      })
 
       useTrackerStore.getState().notifySubmissionChanged(updated)
       setOpen(false)
@@ -90,7 +75,7 @@ export default function SubmissionDetails({
     } catch (cause) {
       setError(getTrackerErrorMessage(cause))
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 

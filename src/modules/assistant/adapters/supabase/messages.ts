@@ -14,7 +14,6 @@ import {
   invalidateConversationSummary,
 } from '../../application/conversation-history'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 interface MessageRow {
   id: string
@@ -95,17 +94,12 @@ export async function listMessages(
   conversationId: string,
   options: MessagePageOptions = {},
 ): Promise<ListMessagesResult> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登录')
-
   const limit = options.limit ?? LATEST_MESSAGE_LIMIT
 
   let query = supabase
     .from('ai_messages')
     .select(MESSAGE_FIELDS)
     .eq('conversation_id', conversationId)
-    .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false }) // 同一 created_at 时以 id 做二级排序保证稳定性
     .limit(limit + 1) // 多取一条判断是否还有更早的
@@ -118,13 +112,6 @@ export async function listMessages(
     )
   }
 
-  if (options.after) {
-    const { createdAt, id } = options.after
-
-    query = query.or(
-      `created_at.gt.${createdAt},and(created_at.eq.${createdAt},id.gt.${id})`,
-    )
-  }
   if (options.signal) query = query.abortSignal(options.signal)
 
   const { data, error } = await query

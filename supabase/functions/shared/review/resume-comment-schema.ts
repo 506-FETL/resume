@@ -3,6 +3,15 @@ import {
   normalizeCommentText,
 } from '../resume-comment-core.ts'
 
+export interface VersionSnapshot {
+  ownerUserId: string
+  resumeId: string
+  versionId: number
+  documentRevision: number
+  snapshot: Record<string, unknown>
+  projectionReferenceDate: string
+}
+
 export const COMMENT_API_OPS = [
   'register_collaboration_session',
   'join_collaboration_session',

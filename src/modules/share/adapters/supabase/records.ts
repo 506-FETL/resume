@@ -1,6 +1,5 @@
 import supabase from '@/lib/transport/supabase/client'
 import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { readShareVersionSource } from '../../domain/version-source'
 import type {
   ResumeShareVersionSourceColumns,
@@ -124,14 +123,9 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
 export async function listResumeShares(
   resumeId: string,
 ): Promise<ResumeShareRecord[]> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
   const { data, error } = await supabase
     .from('resume_shares')
     .select(SHARE_SELECT)
-    .eq('user_id', user.id)
     .eq('resume_id', resumeId)
     .not('current_release_id', 'is', null)
     .order('created_at', { ascending: false })

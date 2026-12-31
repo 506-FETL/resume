@@ -97,7 +97,7 @@ test('列表加载完成后只处理一次定制意图，切换路由动作打�
   expect(api.share).toHaveBeenCalledWith('r', '开发简历')
 })
 
-test('缺少描述时提示补充，连续选择只写入最新目标，失败不改变原关联', async () => {
+test('缺少描述时提示补充，绑定失败保留原简历并允许重试', async () => {
   jobs.getState().setContext({ ...context, jdText: '' })
 
   const { result } = renderHook(() => useJobPreparation(false))
@@ -111,163 +111,53 @@ test('缺少描述时提示补充，连续选择只写入最新目标，失败�
   await act(() => result.current.prepareForJob('bad'))
   expect(result.current.jobContext?.resumeId).toBe('r')
   expect(toast.error).toHaveBeenCalledWith('关联失败')
-
-  await act(async () => {
-    await Promise.all([
-      result.current.prepareForJob('first'),
-      result.current.prepareForJob('second'),
-    ])
-  })
-
-  expect(api.bind.mock.calls.map(([, id]) => id)).toEqual(['bad', 'second'])
+  await act(() => result.current.prepareForJob('second'))
   expect(result.current.jobContext?.resumeId).toBe('second')
   expect(result.current.preparingResume).toBeNull()
 })
 
 test.each(['share', 'customize'])(
-  '连续选稿沿用队列内已确认的原绑定，只有最终选择触发 %s',
+  '绑定完成后才触发 %s，保存中不能重选或跳转',
   async (action) => {
     api.params.set('action', action)
     jobs.getState().setContext({ ...context, resumeId: null })
 
     const { result } = renderHook(() => useJobPreparation(false))
-    const first = deferred<typeof context>()
-    const last = deferred<typeof context>()
-    const openEditor = vi.fn()
+    const pending = deferred<typeof context>()
+    const edit = vi.fn()
 
-    api.bind
-      .mockReturnValueOnce(first.promise)
-      .mockReturnValueOnce(last.promise)
+    api.bind.mockReturnValueOnce(pending.promise)
 
-    let editing!: Promise<void>
-    let setting!: Promise<void>
+    let task!: Promise<void>
 
     await act(async () => {
-      editing = result.current.prepareForJob('first', openEditor)
+      task = result.current.prepareForJob('first')
     })
 
-    expect(api.bind).toHaveBeenCalledWith(
-      'job',
-      'first',
-      expect.any(Function),
-      null,
-    )
+    expect(result.current.preparingResume).toBe('first')
 
     await act(async () => {
-      setting = result.current.prepareForJob('last')
-      first.resolve({ ...context, resumeId: 'first' })
-      await editing
+      await result.current.prepareForJob('other', edit)
     })
 
-    expect(api.bind).toHaveBeenLastCalledWith(
-      'job',
-      'last',
-      expect.any(Function),
-      'first',
-    )
-
-    expect(openEditor).not.toHaveBeenCalled()
+    expect(api.bind).toHaveBeenCalledExactlyOnceWith('job', 'first', null)
     expect(api.share).not.toHaveBeenCalled()
     expect(api.derive).not.toHaveBeenCalled()
-    expect(result.current.preparingResume).not.toBeNull()
 
     await act(async () => {
-      last.resolve({ ...context, resumeId: 'last' })
-      await setting
+      pending.resolve({ ...context, resumeId: 'first' })
+      await task
     })
 
-    expect(result.current.jobContext?.resumeId).toBe('last')
-    expect(toast.success).toHaveBeenCalledOnce()
     expect(result.current.preparingResume).toBeNull()
+    expect(edit).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledOnce()
 
     if (action === 'share')
-      expect(api.share).toHaveBeenCalledExactlyOnceWith('last', '开发简历')
-    else expect(api.derive).toHaveBeenCalledExactlyOnceWith('last')
+      expect(api.share).toHaveBeenCalledExactlyOnceWith('first', '开发简历')
+    else expect(api.derive).toHaveBeenCalledExactlyOnceWith('first')
   },
 )
-
-test('第二笔失败保留第一笔已确认的关联，不补开旧弹窗或导航', async () => {
-  jobs.getState().setContext({ ...context, resumeId: null })
-
-  const { result } = renderHook(() => useJobPreparation(false))
-  const first = deferred<typeof context>()
-  const edit = vi.fn()
-
-  api.bind.mockReturnValueOnce(first.promise).mockRejectedValueOnce('失败')
-
-  await act(async () => {
-    result.current.prepareForJob('first')
-  })
-
-  await act(async () => {
-    const last = result.current.prepareForJob('last', edit)
-
-    first.resolve({ ...context, resumeId: 'first' })
-    await last
-  })
-
-  expect(toast.error).toHaveBeenCalledExactlyOnceWith('关联失败，请重试')
-  expect(result.current.jobContext?.resumeId).toBe('first')
-  expect(api.derive).not.toHaveBeenCalled()
-  expect(edit).not.toHaveBeenCalled()
-  expect(toast.success).not.toHaveBeenCalled()
-  expect(result.current.preparingResume).toBeNull()
-})
-
-test('排队期间外部更新岗位，不拿新绑定当作用户已确认的原值', async () => {
-  const { result } = renderHook(() => useJobPreparation(false))
-  const pending = deferred<typeof context>()
-  const edit = vi.fn()
-
-  api.bind.mockReturnValueOnce(pending.promise)
-
-  await act(async () => {
-    result.current.prepareForJob('first')
-  })
-
-  await act(async () => {
-    const last = result.current.prepareForJob('last', edit)
-
-    jobs.getState().setContext({ ...context, resumeId: 'external' })
-    pending.resolve({ ...context, resumeId: 'first' })
-    await last
-  })
-
-  expect(api.bind).toHaveBeenCalledOnce()
-  expect(edit).not.toHaveBeenCalled()
-  expect(result.current.jobContext?.resumeId).toBe('external')
-  expect(result.current.preparingResume).toBeNull()
-  expect(toast.error).toHaveBeenCalledWith('岗位已更新，请核对后重新选择。')
-})
-
-test('同一份稿先编辑再改为只设置，最终有效回执仍可触发深链', async () => {
-  jobs.getState().setContext({ ...context, resumeId: null })
-
-  const { result, rerender } = renderHook(() => useJobPreparation(false))
-  const pending = deferred<typeof context>()
-  const edit = vi.fn()
-
-  api.bind
-    .mockReturnValueOnce(pending.promise)
-    .mockResolvedValueOnce({ ...context })
-
-  await act(async () => {
-    result.current.prepareForJob('r', edit)
-  })
-
-  await act(async () => {
-    const last = result.current.prepareForJob('r')
-
-    pending.resolve(context)
-    await last
-  })
-
-  expect(edit).not.toHaveBeenCalled()
-  expect(api.derive).toHaveBeenCalledExactlyOnceWith('r')
-  api.params.set('action', 'share')
-  rerender()
-  expect(api.share).toHaveBeenCalledExactlyOnceWith('r', '开发简历')
-})
 
 test('同一岗位外部刷新后不再提示旧编辑的失败', async () => {
   const { result } = renderHook(() => useJobPreparation(false))
@@ -293,74 +183,8 @@ test('同一岗位外部刷新后不再提示旧编辑的失败', async () => {
   expect(result.current.jobContext?.resumeId).toBe('external')
 })
 
-test('编辑回执到达前切换深链动作，不能为中间或编辑结果弹窗', async () => {
-  jobs.getState().setContext({ ...context, resumeId: null })
-
-  const { result, rerender } = renderHook(() => useJobPreparation(false))
-  const first = deferred<typeof context>()
-  const last = deferred<typeof context>()
-  const edit = vi.fn()
-
-  api.bind.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise)
-
-  await act(async () => {
-    result.current.prepareForJob('first')
-  })
-
-  let task!: Promise<void>
-
-  await act(async () => {
-    task = result.current.prepareForJob('last', edit)
-  })
-
-  api.params.set('action', 'share')
-  rerender()
-  await act(async () => first.resolve({ ...context, resumeId: 'first' }))
-  expect(api.share).not.toHaveBeenCalled()
-  expect(edit).not.toHaveBeenCalled()
-
-  await act(async () => {
-    last.resolve({ ...context, resumeId: 'last' })
-    await task
-  })
-
-  expect(api.share).not.toHaveBeenCalled()
-  expect(api.derive).not.toHaveBeenCalled()
-  expect(edit).toHaveBeenCalledExactlyOnceWith('job')
-})
-
-test('切号再回来后可立即设置，旧回执不会清除新选择的忙碌状态', async () => {
-  const { result } = renderHook(() => useJobPreparation(false))
-  const first = deferred<typeof context>()
-  const last = deferred<typeof context>()
-
-  api.bind.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise)
-
-  await act(async () => {
-    result.current.prepareForJob('first')
-  })
-
-  act(() => {
-    user.getState().setCurrentUser({ id: 'another' } as SupabaseUser)
-    user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
-  })
-
-  await act(async () => {
-    result.current.prepareForJob('last')
-  })
-
-  expect(api.bind).toHaveBeenCalledTimes(2)
-  await act(async () => first.resolve({ ...context, resumeId: 'first' }))
-  expect(jobs.getState().context).toBe(context)
-  expect(result.current.preparingResume).toBe('last')
-  expect(toast.success).not.toHaveBeenCalled()
-  await act(async () => last.resolve({ ...context, resumeId: 'last' }))
-  expect(result.current.preparingResume).toBeNull()
-  expect(toast.success).toHaveBeenCalledOnce()
-})
-
-test.each(['换岗', '切号再回来', '离页'])(
-  '%s后迟到的编辑回执不能更新上下文、导航或提示',
+test.each(['换岗', '离页'])(
+  '等待绑定时%s，回执不能更改下一页或自动进入编辑器',
   async (mode) => {
     const { result, rerender, unmount } = renderHook(() =>
       useJobPreparation(false),
@@ -383,11 +207,6 @@ test.each(['换岗', '切号再回来', '离页'])(
     else if (mode === '换岗') {
       api.params.set('jobId', 'another')
       rerender()
-    } else {
-      act(() => {
-        user.getState().setCurrentUser({ id: 'another' } as SupabaseUser)
-        user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
-      })
     }
 
     await act(async () => {
@@ -447,12 +266,7 @@ test.each([null, 'elsewhere'])(
     api.bind.mockResolvedValueOnce({ ...context, resumeId: 'chosen' })
     await act(() => result.current.prepareForJob('chosen'))
 
-    expect(api.bind).toHaveBeenCalledExactlyOnceWith(
-      'job',
-      'chosen',
-      expect.any(Function),
-      resumeId,
-    )
+    expect(api.bind).toHaveBeenCalledExactlyOnceWith('job', 'chosen', resumeId)
 
     expect(api.derive).toHaveBeenCalledOnce()
   },

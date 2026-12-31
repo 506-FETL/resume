@@ -4,6 +4,11 @@ declare
   entry regprocedure;
 begin
   foreach entry in array array[
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,uuid)'::regprocedure,
+    'public.sync_live_resume_share_document(uuid,timestamptz,uuid,bigint,uuid,jsonb,jsonb,text,integer,date,jsonb)'::regprocedure,
+    'public.create_resume_comment_anonymous_identity_v2(uuid,bigint,uuid,text)'::regprocedure,
+    'public.revoke_resume_comment_collaboration_session_v2(text,uuid,uuid)'::regprocedure,
+    'public.begin_delete_experience_source(uuid,uuid,uuid,uuid)'::regprocedure,
     'public.mark_resume_comment_read(uuid,uuid,text,uuid,bigint)'::regprocedure,
     'public.create_share_once(uuid,jsonb,text)'::regprocedure,
     'public.save_share_settings(uuid,uuid,bigint,jsonb)'::regprocedure,
@@ -22,10 +27,12 @@ begin
     'public.delete_history_version(bigint)'::regprocedure,
     'public.set_ats_suggestions(bigint,uuid,jsonb)'::regprocedure,
     'public.write_ai_message(uuid,uuid,text,jsonb,uuid,uuid,uuid,text)'::regprocedure,
-    'private.can_use_editor_caret(text)'::regprocedure,
-    'public.change_share_state(uuid,bigint,text,boolean)'::regprocedure,
-    'public.send_automerge_sync_batch(uuid,jsonb[])'::regprocedure,
-    'public.send_resume_yjs_packet(uuid,jsonb)'::regprocedure,
+    'private.can_join_collaboration(text)'::regprocedure,
+    'public.list_experience_sources(text,text,integer)'::regprocedure,
+    'public.change_share_state(uuid,bigint,text)'::regprocedure,
+    'public.restore_resume_version(uuid,uuid,bigint,timestamptz,boolean,jsonb,text[],jsonb)'::regprocedure,
+    'public.prepare_resume_deletion(uuid[])'::regprocedure,
+    'public.delete_confirmed_resumes(uuid[])'::regprocedure,
     'public.write_tracker_workflow(uuid,bigint,jsonb)'::regprocedure
   ] loop
     assert has_function_privilege('authenticated',entry,'execute')
@@ -33,6 +40,10 @@ begin
   end loop;
   assert not exists (
     select from pg_proc where pronamespace='public'::regnamespace and proname in (
+      'open_resume_editor_inbox','refresh_automerge_peer','send_automerge_sync_batch','send_resume_yjs_packet',
+      'resolve_job_submission','pending_deleted_submission_files','begin_delete_archived_source',
+      'claim_resume_comment_request','sync_resume_version_comment_document_v3','resolve_resume_comment_access_v2',
+      'consume_resume_comment_rate_limit_bucket','get_resume_comment_thread_counts',
       'mark_resume_comment_thread_read_v1','execute_resume_version_comment_write',
       'truncate_ai_messages','get_share_management_page',
       'freeze_share_version','create_resume_share_release','publish_resume_share_release',
@@ -51,22 +62,27 @@ begin
   assert to_regclass('private.backend_edge_dispatches') is null;
   assert to_regclass('private.resume_restore_receipts') is null;
   assert to_regclass('private.resume_yjs_resets') is null;
-  assert has_column_privilege('authenticated','public.resume_config','display_name','update')
+  assert to_regclass('public.resume_yjs_states') is null;
+  assert to_regclass('private.automerge_peers') is null;
+  assert to_regclass('public.resume_comment_requests') is null;
+  assert to_regclass('public.experience_source_operations') is null;
+  assert to_regclass('private.deleted_submission_files') is null;
+  assert to_regclass('private.retired_submission_corrections') is null;
+  assert to_regclass('public.ai_context_checkpoints') is null;
+  assert to_regclass('private.resume_rate_limits') is not null;
+  assert has_column_privilege('authenticated','public.company','resume_id','update')
+    and has_column_privilege('authenticated','public.resume_config','display_name','update')
     and has_column_privilege('authenticated','public.resume_config_versions','version_name','update')
     and has_column_privilege('authenticated','public.company','position','update')
     and has_column_privilege('authenticated','public.ai_conversations','title','update')
-    and has_column_privilege('authenticated','public.ai_messages','parts','update')
-    and has_table_privilege('authenticated','public.ai_context_checkpoints','insert,update,delete'),
+    and has_column_privilege('authenticated','public.ai_messages','parts','update'),
     '普通编辑权限不完整';
   assert to_regclass('public.github_stars') is null;
   assert to_regprocedure('public.get_app_github_stars()') is null;
   assert to_regprocedure('private.refresh_github_stars()') is null;
   assert (select array_agg(jobname::text order by jobname) from cron.job where jobname like 'resume-%') = array[
-    'resume-backend-ai-reconcile','resume-backend-transient-cleanup',
-    'resume-submission-cleanup'
+    'resume-backend-ai-reconcile','resume-backend-transient-cleanup'
   ], '维护任务清单不符';
-  assert exists (select from cron.job where jobname='resume-submission-cleanup' and schedule='17 * * * *'),
-    '投递附件清理计划不符';
   assert to_regprocedure('private.guard_profile_edit()') is null;
   assert pg_get_function_result('public.publish_share_revision'::regproc) like '%record jsonb%';
   if to_regclass('private.ats_progress_receipts') is not null then
@@ -77,7 +93,7 @@ begin
 end
 $contracts$;
 
--- 房主刷新时只向其他成员请求正文，光标频道也只允许当前房间的编辑者。
+-- 正文、光标和在线成员使用同一私有频道，未加入或已撤权就无法连接。
 do $sync$
 declare
   own uuid := auth.uid();
@@ -85,33 +101,26 @@ declare
   resume uuid;
   scope uuid;
   room text := 'upgrade-private-room';
-  host_lease uuid := gen_random_uuid();
-  guest_lease uuid := gen_random_uuid();
-  guest_box uuid;
-  host_box uuid;
 begin
   select resume_id into strict resume from public.resume_config where user_id=own and parent_resume_id is null;
   insert into auth.users(id) values(guest);
   insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date)
     values('working',own,resume,'{"nodes":[]}',repeat('a',64),current_date) returning id into scope;
-  insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,host_lease_id,protocol_version,expires_at)
-    values(room,resume,scope,own,host_lease,2,now()+interval '1 hour');
-  insert into public.resume_comment_collaboration_members(session_id,user_id,role,protocol_version,member_lease_id,expires_at)
-    values(room,guest,'editor',2,guest_lease,now()+interval '1 hour');
+  insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,protocol_version,expires_at)
+    values(room,resume,scope,own,2,now()+interval '1 hour');
   set local role authenticated;
-  host_box := (public.open_resume_editor_inbox(room,resume,'old',2::smallint,host_lease)->>'inboxId')::uuid;
-  perform public.refresh_automerge_peer(host_box);
+  assert private.can_join_collaboration('collab:'||room) and not private.can_join_collaboration('collab:other');
   perform set_config('request.jwt.claim.sub',guest::text,true);
-  guest_box := (public.open_resume_editor_inbox(room,resume,'guest',2::smallint,guest_lease)->>'inboxId')::uuid;
-  perform public.refresh_automerge_peer(guest_box);
-  perform set_config('request.jwt.claim.sub',own::text,true);
-  host_box := (public.open_resume_editor_inbox(room,resume,'new',2::smallint,host_lease)->>'inboxId')::uuid;
-  perform public.refresh_automerge_peer(host_box);
-  assert private.can_use_editor_caret('editor-caret:'||room)
-    and not private.can_use_editor_caret('editor-caret:other');
-  perform public.send_resume_yjs_packet(host_box,'{"kind":"step1","data":"vector"}');
+  assert not private.can_join_collaboration('collab:'||room);
   reset role;
-  assert (select topic from realtime.messages where event='yjs-packet' and payload->>'sessionId'=room)
-    = 'automerge:inbox:'||guest_box, '重连首包没有发给另一位编辑者';
+  insert into public.resume_comment_collaboration_members(session_id,user_id,role,protocol_version,member_lease_id,expires_at)
+    values(room,guest,'editor',2,gen_random_uuid(),now()+interval '1 hour');
+  set local role authenticated;
+  assert private.can_join_collaboration('collab:'||room);
+  reset role;
+  update public.resume_comment_collaboration_sessions set revoked_at=now() where session_id=room;
+  assert not private.can_join_collaboration('collab:'||room);
+  assert exists(select from realtime.messages where topic='collab:'||room and private
+    and event='automerge-control' and payload->>'type'='share-ended'), '协作结束时未通知同伴';
 end
 $sync$;

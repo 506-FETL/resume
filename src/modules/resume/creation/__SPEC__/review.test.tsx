@@ -20,7 +20,6 @@ import { CreationJob } from '../components/job-step'
 
 const { library, job, catalog, info } = vi.hoisted(() => ({
   library: {
-    libraryAccountId: 'user',
     libraryOptions: [
       {
         resume_id: 'r',
@@ -32,11 +31,6 @@ const { library, job, catalog, info } = vi.hoisted(() => ({
         resume_id: 'failed',
         display_name: '失败副本',
         derived_status: 'failed',
-      },
-      {
-        resume_id: 'pending',
-        display_name: '生成中',
-        derived_status: 'generating',
       },
     ],
     loadLibraryOptions: vi.fn(),
@@ -275,7 +269,7 @@ test.each([true, false])(
   },
 )
 
-test('按岗位改写排除生成中和失败的副本，岗位缺少描述时保留选择器', async () => {
+test('按岗位改写排除失败的副本，岗位缺少描述时保留选择器', async () => {
   const close = vi.fn()
 
   library.loadLibraryOptions.mockRejectedValueOnce(new Error('暂时离线'))
@@ -289,7 +283,6 @@ test('按岗位改写排除生成中和失败的副本，岗位缺少描述时�
   await click('重新加载')
   await screen.findByText('开发简历')
   expect(library.loadLibraryOptions).toHaveBeenCalledTimes(2)
-  expect(screen.queryByText('生成中')).toBeNull()
   expect(screen.queryByText('失败副本')).toBeNull()
   await enter('搜索简历', 'missing')
   await waitFor(() => expect(screen.queryByText('开发简历')).toBeNull())

@@ -196,6 +196,17 @@ test('更换邮箱保留已验证地址，切换主题不丢草稿', async ({ pa
 
     requested = route.request().postDataJSON().email
 
+    if (requested === 'used@example.com')
+      return route.fulfill({
+        status: 422,
+        headers: { 'x-supabase-api-version': '2024-01-01' },
+        json: {
+          code: 'email_exists',
+          error_code: 'email_exists',
+          msg: 'Email already registered',
+        },
+      })
+
     return route.fulfill({ json: { ...testUser, new_email: requested } })
   })
 
@@ -209,6 +220,10 @@ test('更换邮箱保留已验证地址，切换主题不丢草稿', async ({ pa
   await input.press('Enter')
   await expect(page.getByText('请输入有效的邮箱地址')).toBeVisible()
   expect(requested).toBe('')
+  await input.fill('used@example.com')
+  await input.press('Enter')
+  await expect(page.getByText(/邮箱已注册/)).toBeVisible()
+  await expect(input).toBeFocused()
   await input.fill('new@example.com')
   await page.getByText('浅色', { exact: true }).click()
   await page.keyboard.press('ArrowRight')

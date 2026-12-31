@@ -32,7 +32,7 @@ function setup() {
   return { ...ports, ...createRunSources(ports) }
 }
 
-it('历史摘要与发送复用资料版本检查，显式选择只绑定发送时指定的版本', async () => {
+it('显式选择只绑定发送时指定的版本', async () => {
   const session = setup()
 
   const sources = await session.prepareRunSources(
@@ -99,17 +99,8 @@ it('读资料时停止本轮不会继续写入', async () => {
   expect(session.link).not.toHaveBeenCalled()
 })
 
-it('替换前只读显式引用，生成前重新检查已被删除的资料，不写关联', async () => {
+it('生成前只查一次选用资料，删除后不写关联', async () => {
   const session = setup()
-
-  await session.checkRewriteSources([reference], 'thread', signal)
-
-  expect(session.metadata).toHaveBeenCalledExactlyOnceWith(
-    [source.sourceId],
-    signal,
-  )
-
-  expect(session.link).not.toHaveBeenCalled()
 
   session.metadata.mockResolvedValue({ items: [] })
 
@@ -117,10 +108,10 @@ it('替换前只读显式引用，生成前重新检查已被删除的资料，�
     session.prepareRunSources([relation], [reference], 'thread', signal),
   ).rejects.toThrow('资料已不可用')
 
-  expect(session.metadata).toHaveBeenCalledTimes(2)
-  expect(session.link).not.toHaveBeenCalled()
+  expect(session.metadata).toHaveBeenCalledExactlyOnceWith(
+    [source.sourceId],
+    signal,
+  )
 
-  await expect(
-    session.checkRewriteSources([reference], 'thread', signal),
-  ).rejects.toThrow('资料已不可用')
+  expect(session.link).not.toHaveBeenCalled()
 })

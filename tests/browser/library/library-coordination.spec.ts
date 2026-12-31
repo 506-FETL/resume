@@ -13,7 +13,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 })
 
 for (const entry of ['封面', '菜单'])
-  test(`上一笔绑定已发出时经${entry}编辑另一份稿件，沿用真实绑定且只进入最后选择的编辑器`, async ({
+  test(`绑定期间禁用其他入口，完成后经${entry}选择另一份可正确进入编辑器`, async ({
     page,
   }) => {
     const { templateBinding, ...data } = await page.evaluate(() =>
@@ -48,8 +48,6 @@ for (const entry of ['封面', '菜单'])
       jd_text: '开发岗位',
     })
 
-    await page.route(rest + '/company?*', (r) => r.fulfill({ json: job() }))
-
     await page.route(rest + '/rpc/get_automerge_snapshot?*', (r) =>
       r.fulfill({ json: [] }),
     )
@@ -71,11 +69,7 @@ for (const entry of ['封面', '菜单'])
       const id = query.get('resume_id')
       const matched = rows.filter((row) => !id || id.includes(row.resume_id))
 
-      if (query.get('select') === 'resume_id') {
-        expect(query.get('user_id')).toBe('eq.' + ownerId)
-
-        return r.fulfill({ json: { resume_id: matched[0].resume_id } })
-      }
+      expect(query.get('select')).not.toBe('resume_id')
 
       return r.fulfill({
         json: r.request().headers().accept?.includes('object')
@@ -90,51 +84,57 @@ for (const entry of ['封面', '菜单'])
       release = resolve
     })
 
-    await page.route(rest + '/rpc/write_tracker_fields*', async (r) => {
-      const { p_expected, p_patch, p_job_id } = r.request().postDataJSON()
+    await page.route(rest + '/company?*', async (r) => {
+      if (r.request().method() !== 'PATCH') return r.fulfill({ json: job() })
 
-      expect(p_job_id).toBe(jobId)
-      expect(p_expected).toEqual({ resume_id: selected?.resume_id ?? null })
-      writes.push(p_patch.resume_id)
+      const { resume_id } = r.request().postDataJSON()
+      const query = new URL(r.request().url()).searchParams
+
+      expect(query.get('id')).toBe('eq.' + jobId)
+      expect(query.get('user_id')).toBe('eq.' + ownerId)
+
+      expect(query.get('resume_id')).toBe(
+        selected ? 'eq.' + selected.resume_id : 'is.null',
+      )
+
+      writes.push(resume_id)
 
       if (writes.length === 1) await wait
 
-      selected = rows.find((row) => row.resume_id === p_patch.resume_id)
+      selected = rows.find((row) => row.resume_id === resume_id)
       await r.fulfill({ json: job() })
     })
 
     await page.goto('/resume?jobId=' + jobId)
 
     try {
-      if (entry === '封面')
-        await page
-          .locator(`[data-resume-row="${first.resume_id}"]`)
-          .getByRole('button', { name: '设为准备简历' })
-          .click()
-      else await page.getByRole('button', { name: '编辑第一份' }).click()
+      await page
+        .locator(`[data-resume-row="${first.resume_id}"]`)
+        .getByRole('button', { name: '设为准备简历' })
+        .click()
 
       await expect.poll(() => writes.length).toBe(1)
 
-      if (entry === '封面')
-        await page.getByRole('button', { name: '编辑第二份' }).click()
-      else {
-        await page.addStyleTag({
-          content:
-            '[role=menu][data-state=closed]{animation-duration: 2s !important}',
-        })
+      await expect(
+        page.getByRole('button', { name: '编辑第二份' }),
+      ).toBeDisabled()
 
-        await page
-          .locator(`[data-resume-row="${second.resume_id}"]`)
-          .getByRole('button', { name: '简历更多操作' })
-          .click()
-
-        await page.getByRole('menuitem', { name: '继续编辑' }).click()
-      }
-
-      expect(writes).toEqual([first.resume_id])
       expect(page.url()).not.toContain('/editor')
     } finally {
       release()
+    }
+
+    await expect(page.getByRole('button', { name: '编辑第二份' })).toBeEnabled()
+
+    if (entry === '封面')
+      await page.getByRole('button', { name: '编辑第二份' }).click()
+    else {
+      await page
+        .locator(`[data-resume-row="${second.resume_id}"]`)
+        .getByRole('button', { name: '简历更多操作' })
+        .click()
+
+      await page.getByRole('menuitem', { name: '继续编辑' }).click()
     }
 
     await expect(page).toHaveURL(

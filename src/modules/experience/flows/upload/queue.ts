@@ -1,14 +1,9 @@
-import {
-  archiveCommand,
-  archiveTitle,
-} from '@/modules/experience/domain/archive-write'
 import { createStore } from 'zustand/vanilla'
 import { observe } from '@/lib/data/observers'
 import { record } from '@/lib/diagnostics'
 import {
   ExperienceSourceError,
   type ExperienceSourceReference,
-  type ExtractedExperienceFile,
 } from '@/modules/experience/contracts/types'
 import { experienceError } from '../library/utils'
 import type { persistExperienceUpload } from './persist'
@@ -21,11 +16,9 @@ export interface UploadJob {
   name: string
   archiveName?: string
   revisionConflict?: boolean
-  expectedRevision?: string
-  expectedName?: string
+  expectedVersionId?: string
   file?: File
   text?: string
-  extracted?: ExtractedExperienceFile
   status: 'queued' | 'uploading' | 'done' | 'error'
   error?: string
 }
@@ -35,8 +28,6 @@ interface QueueState {
   saving: boolean
   title: string
   text: string
-  originalName?: string
-  originalRevision?: string
 }
 
 interface UploadQueueOptions {
@@ -56,29 +47,15 @@ export function createUploadQueue({
     jobs: [],
     saving: false,
     title: sourceName ?? '',
-    originalName: sourceName,
     text: '',
   }))
 
-  function pasteTitle(draft: QueueState) {
-    return archiveTitle(sourceId, draft.title, draft.originalName)
-  }
-
-  function matchesDraft(job: UploadJob, draft: QueueState) {
-    const { name, expectedName } = pasteTitle(draft)
-
-    return (
-      job.tab === 'paste' &&
-      job.text === draft.text &&
-      job.name === name &&
-      job.expectedName === expectedName
-    )
-  }
+  let baseVersion: string | null | undefined
 
   function addFiles(
     files: File[],
     archiveName = sourceName,
-    revision?: string | null,
+    versionId = baseVersion,
   ) {
     const added = files.map(
       (file): UploadJob => ({
@@ -86,8 +63,8 @@ export function createUploadQueue({
         operationId: crypto.randomUUID(),
         name: file.name.slice(0, 160),
         archiveName,
-        expectedRevision: revision ?? store.getState().originalRevision,
         file,
+        expectedVersionId: versionId ?? undefined,
         status: 'queued',
       }),
     )
@@ -95,96 +72,51 @@ export function createUploadQueue({
     store.setState(({ jobs }) => ({ jobs: [...jobs, ...added] }))
   }
 
-  function select(tab: UploadTab): UploadJob[] {
-    const draft = store.getState()
-
-    if (tab === 'files')
-      return draft.jobs.filter((job) => job.file && job.status !== 'done')
-
-    if (!draft.text.trim()) return []
-
-    const pending = draft.jobs.find(
-      (job) => job.status !== 'done' && matchesDraft(job, draft),
+  function refresh(id: string) {
+    observe(
+      () => invalidate(id),
+      () => record('projection', 'failed'),
     )
-
-    if (pending) return [pending]
-
-    const job: UploadJob = {
-      tab,
-      operationId: crypto.randomUUID(),
-      ...pasteTitle(draft),
-      expectedRevision: draft.originalRevision,
-      text: draft.text,
-      status: 'queued',
-    }
-
-    const retained = draft.jobs.filter((item) => item.tab !== 'paste')
-
-    store.setState({ jobs: [...retained, job] })
-
-    return [job]
   }
 
   async function run(
     job: UploadJob,
   ): Promise<ExperienceSourceReference | undefined> {
-    const { operationId } = job
-
-    let extracted = job.extracted
-
     function update(patch: Partial<UploadJob>) {
       store.setState(({ jobs }) => ({
         jobs: jobs.map((item) =>
-          item.operationId === operationId ? { ...item, ...patch } : item,
+          item.operationId === job.operationId ? { ...item, ...patch } : item,
         ),
       }))
     }
 
-    update({
-      status: 'uploading',
-      error: undefined,
-      revisionConflict: false,
-    })
+    update({ status: 'uploading' })
 
     try {
-      const command = archiveCommand(operationId, sourceId, {
-        name: job.archiveName ?? job.name,
-        expectedRevision: job.expectedRevision,
-        ...(job.file
-          ? { file: job.file }
-          : { text: job.text ?? '', expectedName: job.expectedName }),
-      })
+      if (sourceId && !job.expectedVersionId)
+        throw new Error('请刷新后重新选择要更新的版本。')
+
+      const name = job.archiveName ?? job.name
 
       const result = await persist({
-        ...command,
-        extracted,
-        onExtracted: (value) => {
-          extracted = value
-        },
+        operationId: job.operationId,
+        name,
+        ...(job.file ? { file: job.file } : { text: job.text ?? '' }),
+        ...(sourceId
+          ? {
+              target: 'replace',
+              sourceId,
+              expectedVersionId: job.expectedVersionId!,
+              rename: !job.file && name !== sourceName,
+            }
+          : { target: 'create' }),
       })
 
-      if (matchesDraft(job, store.getState())) {
-        const originalName = sourceId ? result.source.name : undefined
+      if (job.text && store.getState().text === job.text)
+        store.setState({ text: '', title: sourceId ? result.source.name : '' })
 
-        store.setState({
-          text: '',
-          title: originalName ?? '',
-          originalName,
-        })
-      }
-
-      update({
-        status: 'done',
-        file: undefined,
-        extracted: undefined,
-        text: undefined,
-      })
-
-      // 刷新列表失败不能将已收到回执的写入退回待重试状态。
-      observe(
-        () => invalidate(result.source.id),
-        () => record('projection', 'failed'),
-      )
+      update({ status: 'done', file: undefined, text: undefined })
+      refresh(result.source.id)
 
       return {
         sourceId: result.source.id,
@@ -196,73 +128,89 @@ export function createUploadQueue({
         cause instanceof ExperienceSourceError &&
         cause.code === 'source_version_conflict'
 
-      if (sourceId && revisionConflict)
-        observe(
-          () => invalidate(sourceId),
-          () => record('projection', 'failed'),
-        )
+      if (sourceId && revisionConflict) refresh(sourceId)
 
       update({
         status: 'error',
         revisionConflict,
-        extracted,
         error: experienceError(cause),
       })
     }
   }
 
-  async function save(tab: UploadTab, revision?: string | null) {
-    const draft = store.getState()
+  async function save(tab: UploadTab, versionId?: string | null) {
+    const { saving, jobs, text, title } = store.getState()
 
-    if (draft.saving) return
+    if (saving) return
 
-    const conflict = draft.jobs.find(
-      (job) => job.tab === tab && job.revisionConflict,
+    let selected = jobs.filter(
+      (job) => job.tab === tab && job.status !== 'done',
     )
 
-    if (conflict) {
-      if (!revision || conflict.expectedRevision === revision) return
+    if (tab === 'paste') {
+      if (!text.trim()) return
 
-      store.setState({
-        originalRevision: revision,
-        jobs: draft.jobs.map((job) =>
-          job === conflict
-            ? {
-                ...job,
-                operationId: crypto.randomUUID(),
-                expectedRevision: revision,
-              }
-            : job,
-        ),
-      })
+      const name = title.trim().slice(0, 160) || sourceName || '职业背景与经历'
+
+      if (selected[0]?.text !== text || selected[0].name !== name)
+        selected = [
+          {
+            tab,
+            operationId: crypto.randomUUID(),
+            name,
+            text,
+            expectedVersionId: baseVersion ?? undefined,
+            status: 'queued',
+          },
+        ]
     }
-
-    const selected = select(tab)
 
     if (!selected.length) return
 
-    store.setState({ saving: true })
+    const conflict = selected.find((job) => job.revisionConflict)
+
+    if (conflict) {
+      if (!versionId || versionId === conflict.expectedVersionId) return
+
+      baseVersion = versionId
+    }
+
+    const batch = selected.map(
+      (job): UploadJob => ({
+        ...job,
+        ...(job.revisionConflict && {
+          expectedVersionId: versionId!,
+          operationId: crypto.randomUUID(),
+        }),
+        status: 'queued',
+        error: undefined,
+        revisionConflict: false,
+      }),
+    )
+
+    store.setState({
+      saving: true,
+      jobs: [
+        ...jobs.filter((job) => job.tab !== tab || job.status === 'done'),
+        ...batch,
+      ],
+    })
 
     try {
-      const queue = selected.entries()
+      const queue = batch.entries()
       const completed: (ExperienceSourceReference | undefined)[] = []
 
       async function processFiles() {
-        for (const [index, job] of queue) {
-          completed[index] = await run(job)
-        }
+        for (const [index, job] of queue) completed[index] = await run(job)
       }
 
-      // 两个执行者共享同一迭代器，按选择顺序回传本批成功的引用。
       await Promise.all(
-        Array.from({ length: Math.min(2, selected.length) }, processFiles),
+        Array.from({ length: Math.min(2, batch.length) }, processFiles),
       )
 
-      const references = completed.filter(
-        (reference) => reference !== undefined,
-      )
+      const references = completed.filter((value) => value !== undefined)
 
-      return { references, complete: references.length === selected.length }
+      return { references, complete: references.length === batch.length }
     } finally {
       store.setState({ saving: false })
     }
@@ -283,22 +231,18 @@ export function createUploadQueue({
         ),
       }))
     },
-    reopen(nextName = sourceName, revision?: string | null) {
-      store.setState(
-        ({ jobs, text, title, originalName, originalRevision }) => ({
-          jobs: jobs.filter((job) => job.status !== 'done'),
-          originalRevision:
-            text && originalRevision
-              ? originalRevision
-              : (revision ?? undefined),
-          ...(!text && title === (originalName ?? '')
-            ? {
-                title: nextName ?? '',
-                originalName: nextName,
-              }
-            : {}),
-        }),
-      )
+    reopen(nextName = sourceName, versionId?: string | null) {
+      const { jobs, text } = store.getState()
+
+      if (!text) {
+        sourceName = nextName
+        baseVersion = versionId
+      }
+
+      store.setState({
+        jobs: jobs.filter((job) => job.status !== 'done'),
+        ...(!text && { title: nextName ?? '' }),
+      })
     },
   }
 }

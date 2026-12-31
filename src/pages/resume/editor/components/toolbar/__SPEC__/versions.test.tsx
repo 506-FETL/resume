@@ -18,11 +18,17 @@ const io = vi.hoisted(() => ({
     isInitialized: true,
     documentParentResumeId: null as string | null,
   },
+  session: { resumeId: 'r', role: null as string | null },
   current: { resumeId: 'r', setCurrentResume: vi.fn() },
 }))
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => io.navigate }))
+
+vi.mock('@/modules/collaboration/store/session', () => ({
+  useCollaborationStore: (select: (s: typeof io.session) => unknown) =>
+    select(io.session),
+}))
 
 vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: typeof io.current) => unknown) => select(io.current),
@@ -44,10 +50,8 @@ vi.mock('@/modules/resume/library/store/library/queries', () => ({
     id === 'parent' ? { type: 'modern' } : undefined,
 }))
 
-vi.mock('@/modules/resume/library/store', () => ({
-  default: {
-    getState: () => ({ libraryAccountId: 'user' }),
-  },
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'user' }) },
 }))
 
 vi.mock(
@@ -97,6 +101,7 @@ const trigger = () => screen.getByRole('button', { name: '历史版本' })
 beforeEach(() => {
   vi.resetAllMocks()
   current.resumeId = 'r'
+  io.session.role = null
   io.create.mockResolvedValue({ versionId: 4, replayed: false })
 
   Object.assign(form, {
@@ -108,7 +113,7 @@ beforeEach(() => {
   })
 })
 
-test('保存新版本前等待同步，期间拒绝重复提交，成功后通知当前简历', async () => {
+test('保存新版本前等待同步，期间拒绝重复提交，成功后关闭弹窗', async () => {
   form.pendingChanges = true
 
   let finish!: () => void
@@ -122,12 +127,6 @@ test('保存新版本前等待同步，期间拒绝重复提交，成功后通�
         }
       }),
   )
-
-  const event = vi.fn()
-
-  window.addEventListener('resume-active-version-created', event, {
-    once: true,
-  })
 
   open()
 
@@ -150,7 +149,6 @@ test('保存新版本前等待同步，期间拒绝重复提交，成功后通�
     expect.any(String),
   )
 
-  expect(event.mock.calls[0][0].detail).toEqual({ resumeId: 'r' })
   expect(close).toHaveBeenCalledWith(false)
 })
 
@@ -185,6 +183,7 @@ test('离线、历史审阅和未初始化时禁用版本入口，恢复后可�
 
   expect(trigger()).toBeDisabled()
   current.resumeId = 'r'
+  io.session.role = null
   rerender(<Menu reviewActive />)
   expect(trigger()).toBeDisabled()
   form.isInitialized = false
@@ -194,6 +193,20 @@ test('离线、历史审阅和未初始化时禁用版本入口，恢复后可�
   rerender(<Menu />)
   await user.click(trigger())
   await user.click(await screen.findByText('查看历史版本'))
+  expect(io.navigate).toHaveBeenCalledWith('/history')
+})
+
+test('协作期间只禁止切换工作版本，仍可浏览历史', async () => {
+  const user = userEvent.setup()
+
+  io.session.role = 'host'
+  render(<Menu />)
+  await user.click(trigger())
+
+  const quick = await screen.findByRole('menuitem', { name: /快速保存/ })
+
+  expect(quick).toHaveAttribute('aria-disabled', 'true')
+  await user.click(screen.getByText('查看历史版本'))
   expect(io.navigate).toHaveBeenCalledWith('/history')
 })
 

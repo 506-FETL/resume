@@ -28,12 +28,10 @@ export function RouteSkeleton({
   label = '正在加载页面',
   guest = false,
   location,
-  shellPending = false,
 }: {
   pathname: string
   label?: string
   guest?: boolean
-  shellPending?: boolean
   location?: { search: string; state: ExperienceLocationState | null }
 }) {
   const path = normalizePath(pathname)
@@ -60,8 +58,7 @@ export function RouteSkeleton({
   if (path === paths.history) return <HistoryPageSkeleton />
   if (path === '/profile' || path === '/settings')
     return <ProfilePageSkeleton />
-  if (path.startsWith(paths.assistant))
-    return <AssistantPageSkeleton shellPending={shellPending} />
+  if (path.startsWith(paths.assistant)) return <AssistantPageSkeleton />
 
   if (path.startsWith(paths.share + '/view/')) {
     return <ReadingSkeleton />

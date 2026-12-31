@@ -7,7 +7,7 @@ import { CollaborationOperationError } from '../../contracts/errors'
 import supabase from '@/lib/transport/supabase/client'
 import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 
-export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
+import { COLLABORATION_CONNECTION_TIMEOUT_MS } from '../../contracts/session'
 
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
@@ -51,24 +51,16 @@ async function callCollaborationCommentOperation<T>(
   input: {
     sessionId: string
     resumeId: string
-    hostLeaseId?: string
     memberLeaseId?: string
   },
 ): Promise<T> {
-  const { data: sessionResult } = await supabase.auth.getSession()
-
-  if (!sessionResult.session) {
-    throw new Error('请先登录后再使用实时协作评论')
-  }
-
   const { data, error } = await supabase.functions.invoke('resume-comments', {
     region: getDatabaseFunctionRegion('resume-comments'),
     body: {
       op,
       ...input,
-      protocolVersion: 2,
     },
-    timeout: COLLABORATION_EDGE_OPERATION_TIMEOUT_MS,
+    timeout: COLLABORATION_CONNECTION_TIMEOUT_MS,
   })
 
   if (error) {
@@ -83,12 +75,6 @@ async function callCollaborationCommentOperation<T>(
     )
   }
 
-  if (data.data?.protocolVersion !== 2) {
-    throw new CollaborationOperationError('协作服务协议版本不匹配', {
-      code: 'collaboration_protocol_mismatch',
-    })
-  }
-
   return data.data as T
 }
 
@@ -96,7 +82,7 @@ export async function registerCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
 }) {
-  return callCollaborationCommentOperation<{ hostLeaseId: string }>(
+  return callCollaborationCommentOperation<{ expiresAt: string }>(
     'register_collaboration_session',
     input,
   )
@@ -106,19 +92,6 @@ interface MemberIdentity {
   sessionId: string
   resumeId: string
   memberLeaseId: string
-}
-
-function requireMember(
-  access: CollaborationCommentAccess,
-  expected: MemberIdentity,
-) {
-  if (access.memberLeaseId !== expected.memberLeaseId) {
-    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
-      code: 'collaboration_member_lease_mismatch',
-    })
-  }
-
-  return access
 }
 
 export async function joinCollaborationCommentSession(
@@ -134,13 +107,12 @@ export async function joinCollaborationCommentSession(
     })
   }
 
-  return { commentAccess: requireMember(access, input), bootstrap }
+  return { commentAccess: access, bootstrap }
 }
 
 export async function leaveCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
-  hostLeaseId?: string
   memberLeaseId?: string
 }) {
   const result = await callCollaborationCommentOperation<{

@@ -1,18 +1,22 @@
 import { backgroundFailure } from '@/lib/diagnostics'
-import type {
-  ConversationCursor,
-  ConversationPage,
-} from '@/modules/assistant/contracts/history'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
-  loadAssistantConversations,
+  collectConversations,
+  collectMessages,
+  getConversations,
+  upsertConversation,
+} from '@/modules/assistant/application/conversation-history'
+import {
+  conversationListQuery,
+  conversationMessagesQuery,
+  loadConversationSummary,
   readLatestMessages,
 } from '@/modules/assistant/application/conversations-service'
-import useUserStore from '@/modules/identity/store'
-import useAssistantStore from '@/modules/assistant/store'
-import { mergeConversations } from '@/modules/assistant/store/slices/history-slice'
-import { readLastConversationId } from '@/modules/assistant/store'
-
-let appliedPage: ConversationPage | undefined
+import { accountIdentity } from '@/modules/identity/store/account'
+import useAssistantStore, {
+  readLastConversationId,
+} from '@/modules/assistant/store'
 
 function preloadAssistantText() {
   import('../../components/message-bubble/text-part')
@@ -20,118 +24,72 @@ function preloadAssistantText() {
     .catch(backgroundFailure.request)
 }
 
-export function loadAssistantMessages(id: string, restore = false) {
-  const owner = useUserStore.getState().currentUser?.id
+// 首屏预取和导航按需发起首读。翻页、重试和写入始终使用同一份查询数据。
+export function useConversationList() {
+  const owner = accountIdentity.getState().userId ?? ''
 
-  if (!owner) return Promise.reject(new Error('用户未登录'))
+  return useInfiniteQuery(
+    {
+      ...conversationListQuery(owner),
+      enabled: false,
+      select: collectConversations,
+    },
+    client,
+  )
+}
 
-  return readLatestMessages(owner, id, restore, preloadAssistantText)
+export function useConversationMessages() {
+  const owner = accountIdentity.getState().userId ?? ''
+  const id = useAssistantStore((s) => s.activeConversationId)
+
+  return useInfiniteQuery(
+    {
+      ...conversationMessagesQuery(owner, id, preloadAssistantText),
+      enabled: false,
+      select: collectMessages,
+    },
+    client,
+  )
+}
+
+export async function loadAssistantMessages(
+  owner: string,
+  id: string,
+  restore = false,
+) {
+  const known = getConversations().find((row) => row.id === id)
+
+  const page = await readLatestMessages(
+    owner,
+    id,
+    restore || !known,
+    preloadAssistantText,
+  )
+
+  const conversation =
+    page.conversation === undefined
+      ? (known ?? (await loadConversationSummary(owner, id)))
+      : page.conversation
+
+  if (!conversation) return null
+  if (!known || restore) upsertConversation(conversation)
+
+  return page
 }
 
 export function preloadAssistantHistory() {
-  const owner = useUserStore.getState().currentUser?.id
+  const owner = accountIdentity.getState().userId
 
   if (!owner) return
 
-  const active = useAssistantStore.getState()
+  const target =
+    useAssistantStore.getState().activeConversationId ??
+    readLastConversationId()
 
-  const target = !active.bootstrapped
-    ? readLastConversationId()
-    : active.activeConversationId
+  client.prefetchInfiniteQuery(conversationListQuery(owner))
 
-  Promise.allSettled([
-    loadAssistantConversations(owner),
-    ...(target ? [loadAssistantMessages(target, true)] : []),
-  ])
-}
-
-export async function loadMoreConversations(cursor: ConversationCursor) {
-  const owner = useUserStore.getState().currentUser?.id
-  const state = useAssistantStore.getState()
-
-  if (!owner || state.loadingMoreConversations) return
-
-  useAssistantStore.setState({ loadingMoreConversations: true })
-
-  try {
-    const page = await loadAssistantConversations(owner, cursor)
-
-    if (owner !== useUserStore.getState().currentUser?.id) return
-
-    useAssistantStore.setState((current) => {
-      if (current.nextConversationCursor !== cursor) return {}
-
-      return {
-        conversations: mergeConversations(
-          current.conversations,
-          page.conversations,
-        ),
-        nextConversationCursor: page.next,
-      }
-    })
-  } finally {
-    if (owner === useUserStore.getState().currentUser?.id)
-      useAssistantStore.setState({ loadingMoreConversations: false })
-  }
-}
-
-export function applyAssistantConversationPage(
-  page: ConversationPage,
-  preserve: boolean,
-) {
-  if (appliedPage !== page || !preserve) {
-    const state = useAssistantStore.getState()
-
-    const visibleIds = new Set(page.conversations.map((item) => item.id))
-
-    const retained = state.conversations.filter(
-      (item) =>
-        item.id === state.activeConversationId || visibleIds.has(item.id),
+  if (target)
+    client.prefetchInfiniteQuery(
+      conversationMessagesQuery(owner, target, preloadAssistantText, true),
     )
-
-    const conversations = mergeConversations(retained, page.conversations)
-
-    useAssistantStore.setState({
-      conversations,
-      nextConversationCursor: page.next,
-    })
-
-    appliedPage = page
-  }
-
-  useAssistantStore.setState({
-    loadingConversations: false,
-    conversationListError: false,
-  })
-}
-
-export async function retryAssistantConversationList() {
-  const owner = useUserStore.getState().currentUser?.id
-  const state = useAssistantStore.getState()
-
-  if (!owner || state.loadingConversations) return
-  if (
-    !state.bootstrapped &&
-    state.bootstrapError &&
-    !state.bootstrapError.conversationId
-  ) {
-    useAssistantStore.setState({ bootstrapAttempt: state.bootstrapAttempt + 1 })
-
-    return
-  }
-
-  useAssistantStore.setState({ loadingConversations: true })
-
-  try {
-    const page = await loadAssistantConversations(owner)
-
-    if (owner === useUserStore.getState().currentUser?.id)
-      applyAssistantConversationPage(page, true)
-  } catch {
-    if (owner === useUserStore.getState().currentUser?.id)
-      useAssistantStore.setState({
-        loadingConversations: false,
-        conversationListError: true,
-      })
-  }
 }

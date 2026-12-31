@@ -1,8 +1,3 @@
-import { deleteConfirmedResumes } from '@/modules/resume/library/application/commands'
-import type {
-  ResumeDeletionTarget,
-  ResumeDeletionReceipt,
-} from '@/modules/resume/contracts/deletion'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import type { StoreApi } from 'zustand'
 import type { ResumeListState } from '../types'
@@ -12,97 +7,65 @@ import { toast } from 'sonner'
 export async function deleteResumes(
   set: StoreApi<ResumeListState>['setState'],
   get: StoreApi<ResumeListState>['getState'],
-  targets: ResumeDeletionTarget[],
+  ids: string[],
 ) {
-  const { libraryAccountId } = get()
-  const current = () => get().libraryAccountId === libraryAccountId
-  const cloud = targets.filter(({ id }) => !isOfflineResumeId(id))
-
   const { syncingIds, _localDeletingIds } = get()
 
-  const busy = targets.filter(
-    ({ id }) => syncingIds.has(id) || _localDeletingIds.has(id),
+  const available = [...new Set(ids)].filter(
+    (id) => !syncingIds.has(id) && !_localDeletingIds.has(id),
   )
 
-  const available = targets.filter((t) => !busy.includes(t))
+  const local = available.filter(isOfflineResumeId)
+  const cloud = available.filter((id) => !isOfflineResumeId(id))
 
-  const receipts = busy.map(({ id }) => ({
-    id,
-    status: 'busy' as const,
-  })) as ResumeDeletionReceipt[]
+  if (available.length < ids.length)
+    toast.error('正在更新的简历未删除，请稍后重试')
+  if (!available.length) return []
 
-  set({
-    _localDeletingIds: new Set([
-      ..._localDeletingIds,
-      ...available.map((t) => t.id),
-    ]),
-  })
+  set({ _localDeletingIds: new Set([..._localDeletingIds, ...available]) })
 
-  try {
-    receipts.push(
-      ...(await deleteConfirmedResumes(available, {
-        ownerId: libraryAccountId,
-        current,
-        syncing: (id) => get().syncingIds.has(id),
-        removeCloud: async (owner, items, active) => {
-          const { deleteOwnedResumes } =
-            await import('@/modules/resume/adapters/supabase/deletion')
+  const [backups, deleted] = await Promise.all([
+    local.length
+      ? import('@/modules/resume/adapters/indexeddb/mutations')
+          .then((db) => db.deleteOfflineResumes(local))
+          .catch(() => {
+            toast.error('本地简历删除失败，请重试')
 
-          return deleteOwnedResumes(owner, items, active)
-        },
-        removeLocal: async (targets, available) => {
-          const { deleteOfflineResumes } =
-            await import('@/modules/resume/adapters/indexeddb/mutations')
+            return []
+          })
+      : [],
+    cloud.length
+      ? import('@/modules/resume/adapters/supabase/deletion')
+          .then((db) => db.deleteOwnedResumes(cloud))
+          .catch(() => {
+            toast.error('云端简历删除结果未知，请刷新核对')
 
-          return deleteOfflineResumes(targets, { available })
-        },
-      })),
-    )
-  } finally {
-    const pending = new Set(get()._localDeletingIds)
+            return null
+          })
+      : [],
+  ])
 
-    for (const { id } of available) pending.delete(id)
-    set({ _localDeletingIds: pending })
-  }
+  const pending = new Set(get()._localDeletingIds)
 
-  const result = {
-    removed: [] as string[],
-    changed: [] as string[],
-    unavailable: [] as string[],
-    unknown: [] as string[],
-    busy: [] as string[],
-  }
+  for (const id of available) pending.delete(id)
+  set({ _localDeletingIds: pending })
 
-  const backups: NonNullable<ResumeDeletionReceipt['backup']>[] = []
+  const removed = [...backups.map((row) => row.resume_id), ...(deleted ?? [])]
 
-  for (const receipt of receipts) {
-    result[receipt.status].push(receipt.id)
-
-    if (receipt.status === 'removed' && receipt.backup)
-      backups.push(receipt.backup)
-  }
-
-  if (!current()) return result
-
-  if (result.removed.length) removeLibraryRows(new Set(result.removed))
+  if (removed.length) removeLibraryRows(new Set(removed))
 
   await get()
     .invalidateLibrary()
-    .catch(() => {
-      if (current()) toast.error('简历列表刷新失败，请重新加载')
-    })
-
-  if (!current()) return result
+    .catch(() => toast.error('简历列表刷新失败，请重新加载'))
 
   async function undo() {
     const { undoOfflineDeletion } =
       await import('@/modules/resume/adapters/indexeddb/mutations')
 
-    if (!current()) throw new Error('登录状态已改变')
-
     const results = await Promise.allSettled(backups.map(undoOfflineDeletion))
 
-    if (current()) await get().invalidateLibrary()
+    await get().invalidateLibrary()
+
     if (results.some((r) => r.status === 'rejected'))
       throw new Error('部分简历恢复失败')
   }
@@ -127,21 +90,9 @@ export async function deleteResumes(
       },
     )
   }
-  if (result.removed.length > backups.length)
-    toast.success(`已删除 ${result.removed.length - backups.length} 份云端简历`)
+  if (deleted?.length) toast.success('已删除 ' + deleted.length + ' 份云端简历')
+  if (deleted && deleted.length < cloud.length)
+    toast.error('部分云端简历已不存在或暂不可删除')
 
-  const failures = [
-    result.changed.length &&
-      `${result.changed.length} 份简历已更新，请核对后重新选择`,
-    result.unavailable.length &&
-      `${result.unavailable.length} 份简历已不存在或暂不可删除`,
-    result.busy.length &&
-      `${result.busy.length} 份简历正在更新，本次未删除，请稍后重试`,
-    result.unknown.length &&
-      `${result.unknown.length} 份简历删除结果未知，请刷新核对`,
-  ].filter(Boolean)
-
-  if (failures.length) toast.error(failures.join('。'))
-
-  return result
+  return removed
 }

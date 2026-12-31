@@ -11,8 +11,6 @@ import type {
   ResumeTemplateBinding,
   ResolveTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
-import { accountIdentity } from '@/modules/identity/store/account'
 import {
   prepareCloudDocument,
   projectOpenedDocument,
@@ -48,26 +46,6 @@ export async function readOfflineDocument(
     parentResumeId: record.parent_resume_id ?? null,
     updatedAt: record.updated_at,
     hasPersistedAppearance: hasPersistedAppearance(data),
-  }
-}
-
-export async function watchDocumentOwner(assertCurrent: () => void) {
-  const user = await getCurrentUser()
-
-  assertCurrent()
-
-  if (!user) throw new Error('用户未登录')
-
-  let changed = false
-
-  const stop = accountIdentity.subscribe((current, previous) => {
-    if (current.userId !== previous.userId) changed = true
-  })
-
-  return {
-    id: user.id,
-    isCurrent: () => !changed && accountIdentity.getState().userId === user.id,
-    stop,
   }
 }
 

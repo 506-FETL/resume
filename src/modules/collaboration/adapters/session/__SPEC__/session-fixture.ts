@@ -22,7 +22,6 @@ const { invoke, form, rich, adapter } = vi.hoisted(() => {
       getDocumentUrl: () => 'automerge:test',
       enableCollaboration: vi.fn(
         async (_id: string, _callbacks: CollaborationCallbacks) => ({
-          activationId: 7,
           adapter,
         }),
       ),
@@ -80,9 +79,9 @@ beforeEach(() => {
   invoke.mockImplementation(async (_name, { body }) =>
     ok({
       ...body,
-      protocolVersion: 2,
+      expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
       revoked: true,
-      hostLeaseId: 'host-key',
+      role: 'editor',
       accessToken: 'lease',
       bootstrap: { documentData: 'cv' },
     }),
@@ -96,11 +95,8 @@ afterEach(async () => {
 })
 
 export async function connectGuest() {
-  const prepared = await get().prepareGuestSession(invite)
-
-  get().markGuestSessionHydrating(prepared)
   doc.canPersist.mockReturnValue(false)
-  await get().connectPreparedGuestSession(prepared)
+  await get().joinSession(invite, async () => {})
 }
 
 export {

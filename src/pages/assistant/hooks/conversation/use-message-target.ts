@@ -16,7 +16,6 @@ export function useMessageTarget(
 ) {
   const {
     activeConversationId,
-    conversationViewVersion,
     messages,
     setTargetMessageId,
     targetMessageId,
@@ -33,7 +32,7 @@ export function useMessageTarget(
     if (!isPresent || !targetMessageId) return
 
     const ownsTarget = () =>
-      isCurrentMessageView(conversationViewVersion, activeConversationId) &&
+      isCurrentMessageView(activeConversationId) &&
       useAssistantStore.getState().targetMessageId === targetMessageId
 
     if (!ownsTarget()) return
@@ -106,7 +105,6 @@ export function useMessageTarget(
     }
   }, [
     activeConversationId,
-    conversationViewVersion,
     isPresent,
     messages,
     setTargetMessageId,
@@ -120,16 +118,11 @@ export function useMessageTarget(
   return highlightedMessageId
 }
 
-export function isCurrentMessageView(
-  version: number,
-  conversationId: string | null,
-) {
+export function isCurrentMessageView(conversationId: string | null) {
   const current = useAssistantStore.getState()
 
   return (
-    current.conversationViewVersion === version &&
     current.activeConversationId === conversationId &&
-    !current.initializing &&
-    !current.loadingMessages
+    current.pendingConversationId === null
   )
 }

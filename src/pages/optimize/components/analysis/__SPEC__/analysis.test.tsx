@@ -80,9 +80,12 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
 function commitBasics(basics: typeof resume.basics) {
   api.sync.mockImplementationOnce(async (_id, _plan, commit) => {
-    await commit({ p_user_id: 'reader', p_resume_id: 'resume' })
+    const { progress } = await commit({
+      p_user_id: 'reader',
+      p_resume_id: 'resume',
+    })
 
-    return { basics }
+    return { patch: { basics }, progress }
   })
 }
 
@@ -114,10 +117,7 @@ beforeEach(() => {
   api.saveWithProgress.mockImplementation(async (_input, report, changes) => ({
     data: {},
     error: null,
-    progress: {
-      status: 'saved',
-      findings: await appliedFindings(report, changes),
-    },
+    progress: await appliedFindings(report, changes),
   }))
 
   api.update.mockImplementation(appliedFindings)
@@ -180,9 +180,15 @@ it('从原文批注定位对应建议，取消后回焦标题，保存后切到�
       }),
     ])
 
-    await commit({ p_user_id: 'reader', p_resume_id: 'resume' })
+    const { progress } = await commit({
+      p_user_id: 'reader',
+      p_resume_id: 'resume',
+    })
 
-    return { basics: { ...resume.basics, email: 'changed@example.test' } }
+    return {
+      patch: { basics: { ...resume.basics, email: 'changed@example.test' } },
+      progress,
+    }
   })
 
   fireEvent.click(button('应用修改'))
@@ -212,7 +218,6 @@ it('从原文批注定位对应建议，取消后回焦标题，保存后切到�
     { p_user_id: 'reader', p_resume_id: 'resume' },
     expect.objectContaining({ id: 1, user_id: 'reader' }),
     changes,
-    expect.any(Function),
   )
 
   expect(api.update).not.toHaveBeenCalled()
@@ -407,6 +412,5 @@ it('同一问题中部分建议已完成，应用剩余建议时保留报告中�
         ],
       }),
     ],
-    expect.any(Function),
   )
 })

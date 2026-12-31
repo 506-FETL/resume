@@ -38,8 +38,7 @@ export function renderCollectionsNode(
   presentation: NodePresentation,
   renderNodes: RenderNodes,
 ): ReactNode {
-  const { definition, environment, additionalProfileFields, chargeNodes } =
-    context
+  const { definition, environment, additionalProfileFields } = context
 
   const { style, common, paint } = presentation
 
@@ -49,7 +48,6 @@ export function renderCollectionsNode(
 
       if (!node.decoration?.length && children.every((child) => child === null))
         return null
-      if (node.decoration?.length) chargeNodes(1 + node.decoration.length)
 
       return (
         <div
@@ -107,10 +105,6 @@ export function renderCollectionsNode(
 
       if (!renderedItems.length) return null
 
-      chargeNodes(renderedItems.length)
-
-      if (node.separator) chargeNodes(Math.max(0, renderedItems.length - 1))
-
       return (
         <div
           key={node.id}
@@ -153,8 +147,6 @@ export function renderCollectionsNode(
     case 'sections':
       if (!(scope.sections ?? []).length) return null
 
-      chargeNodes((scope.sections ?? []).length)
-
       return (
         <div
           key={node.id}
@@ -187,8 +179,6 @@ export function renderCollectionsNode(
       )
     case 'blocks':
       if (!scope.section?.blocks.length) return null
-
-      chargeNodes(scope.section?.blocks.length ?? 0)
 
       return (
         <div

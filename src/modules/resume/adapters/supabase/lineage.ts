@@ -1,6 +1,5 @@
 import type { DerivedStatus } from '@/modules/resume/contracts/schema/variant/types'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 import type {
   ReadResumeTree,
   ResumeLineageEntry,
@@ -48,11 +47,10 @@ function toTreeNode(row: RawNode, excerptLength: number): ResumeLineageEntry {
   }
 }
 
-async function readParentNode(owner: string, id: string) {
+async function readParentNode(id: string) {
   const { data, error } = await supabase
     .from('resume_config')
     .select(LINEAGE_SELECTOR)
-    .eq('user_id', owner)
     .eq('resume_id', id)
     .maybeSingle<RawNode>()
 
@@ -67,12 +65,6 @@ export const readCloudResumeTree: ReadResumeTree = async (
   currentResumeId,
   { maxDepth, excerptLength },
 ) => {
-  const user = await readSessionOwner()
-
-  if (!user) {
-    throw new Error('用户未登陆')
-  }
-
   const visited = new Set<string>()
   let walker: string | null = currentResumeId
   let rootRow: RawNode | null = null
@@ -80,7 +72,7 @@ export const readCloudResumeTree: ReadResumeTree = async (
   while (walker && !visited.has(walker)) {
     visited.add(walker)
 
-    const data = await readParentNode(user.id, walker)
+    const data = await readParentNode(walker)
 
     // 查不到行（如协作者受 RLS 限制读不到所有者的 resume_config）：返回仅含当前节点的最小血缘，
     // 避免 .single() 的 0 行 406 报错在控制台刷红，同时血缘按钮已在协作者场景禁用。
@@ -120,7 +112,6 @@ export const readCloudResumeTree: ReadResumeTree = async (
     const { data, error } = await supabase
       .from('resume_config')
       .select(LINEAGE_SELECTOR)
-      .eq('user_id', user.id)
       .in('parent_resume_id', layerIds)
       .overrideTypes<RawNode[], { merge: false }>()
 

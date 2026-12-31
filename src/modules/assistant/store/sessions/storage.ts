@@ -27,13 +27,9 @@ export function createConversationStorage(
     return `${ASSISTANT_LAST_CONVERSATION_STORAGE_KEY}:${currentOwner()}`
   }
 
-  function readLastConversationId(allowLegacy = false): string | null {
+  function readLastConversationId(): string | null {
     try {
-      const stored =
-        localStorage.getItem(lastConversationKey()) ??
-        (allowLegacy
-          ? localStorage.getItem(ASSISTANT_LAST_CONVERSATION_STORAGE_KEY)
-          : null)
+      const stored = localStorage.getItem(lastConversationKey())
 
       return stored &&
         /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(stored)
@@ -47,7 +43,6 @@ export function createConversationStorage(
   function writeLastConversationId(id: string): void {
     try {
       localStorage.setItem(lastConversationKey(), id)
-      localStorage.removeItem(ASSISTANT_LAST_CONVERSATION_STORAGE_KEY)
     } catch {
       // Storage may be unavailable in private or restricted browser contexts.
     }
@@ -62,7 +57,6 @@ export function createConversationStorage(
         return
 
       localStorage.removeItem(lastConversationKey())
-      localStorage.removeItem(ASSISTANT_LAST_CONVERSATION_STORAGE_KEY)
     } catch {
       // Storage may be unavailable in private or restricted browser contexts.
     }

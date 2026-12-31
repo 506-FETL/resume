@@ -1,5 +1,4 @@
 import { loadComponent } from '@/lib/loading/load-component'
-import useUserStore from '@/modules/identity/store'
 import { createResumePreviewStore } from './preview-cache-state'
 import { readResumePreviewSource } from './preview-source'
 
@@ -40,9 +39,4 @@ export const useResumePreviewStore = createResumePreviewStore(
         request.referenceDate,
       )
   },
-  useUserStore.getState().currentUser?.id ?? null,
 )
-
-useUserStore.subscribe((state) => {
-  useResumePreviewStore.getState().resetAccount(state.currentUser?.id ?? null)
-})

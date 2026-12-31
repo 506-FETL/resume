@@ -44,12 +44,7 @@ test.each([
       .mockReturnValue(offset)
 
     try {
-      store
-        .getState()
-        .prependJob(
-          job('local', { has_submission: true }),
-          store.getState().accountScope,
-        )
+      store.getState().prependJob(job('local', { has_submission: true }))
 
       update.mockImplementation(async (id, patch) => job(id, patch))
       await store.getState().changeJobStatus('local', 'applied')

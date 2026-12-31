@@ -7,7 +7,6 @@ import type { ResumeProfile } from '@/modules/resume/creation/contracts/drafts'
 import type { WorkExperienceItem } from '@/modules/resume/contracts/schema/form/experience/workExperience'
 import type { ProjectExperienceItem } from '@/modules/resume/contracts/schema/form/experience/projectExperience'
 import useResumeStore from '@/modules/resume/store/form'
-import useUserStore from '@/modules/identity/store'
 
 type PreparationExample =
   | { section: 'work_experience'; item: WorkExperienceItem }
@@ -61,11 +60,9 @@ export async function addPreparationExample({
   const { docHandle } = useResumeStore.getState()
 
   const canWrite = () => {
-    const user = useUserStore.getState()
     const editor = useResumeStore.getState()
 
     return (
-      (user.currentUser?.id ?? null) === ownerId &&
       editor.isInitialized &&
       editor.currentResumeId === resumeId &&
       editor.docHandle === docHandle &&
@@ -78,7 +75,7 @@ export async function addPreparationExample({
   const { section, item } = buildExample(profile)
   const evidence = collectSectionEvidence(section, { items: [item] }, 'example')
 
-  // 先落实来源，等待期间若切换文档或账号，只留下已保存的来源。
+  // 先落实来源，等待期间若切换文档，只留下已保存的来源。
   await updatePreparation(resumeId, ownerId, (record) => ({
     ...record,
     profile,

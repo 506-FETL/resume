@@ -1,4 +1,4 @@
-import { captureJobActions } from '../../job-actions'
+import { jobsPort } from '../../job-actions'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
@@ -16,13 +16,10 @@ registerTool({
   policy: { scope: 'account', confirmation: 'required' },
   execute: async (args, context) => {
     const jobId = String(args.jobId ?? '')
-    const jobsPort = captureJobActions()
 
     if (!jobId) return { error: '缺少 jobId' }
 
     const job = await jobsPort.summary(jobId)
-
-    jobsPort.assertCurrent()
 
     if (!job) return { error: '未找到该职位' }
 

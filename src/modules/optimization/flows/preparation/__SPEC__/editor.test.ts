@@ -82,12 +82,6 @@ test('来源保存失败不追加，重试确认后从最新表单追加并返�
 
 test.each([
   [
-    '切换账号',
-    () => {
-      state.currentUser.id = 'other'
-    },
-  ],
-  [
     '切换简历',
     () => {
       state.currentResumeId = 'other'

@@ -36,25 +36,6 @@ export async function listShareVersionOptions(
   return data as ResumeHistoryShareOption[]
 }
 
-export async function getShareVersionOption(
-  ownerId: string,
-  resumeId: string,
-  id: number,
-) {
-  const { data, error } = await supabase
-    .from('resume_config_versions')
-    .select('id,version_no,version_name,milestone_name,created_at')
-    .eq('user_id', ownerId)
-    .eq('resume_id', resumeId)
-    .eq('id', id)
-    .eq('status', 'frozen')
-    .maybeSingle<ResumeHistoryShareOption>()
-
-  if (error) throw error
-
-  return data
-}
-
 export async function listRecentResumeOptions(owner: string, offset: number) {
   const { data, error } = await supabase
     .from('resume_config')

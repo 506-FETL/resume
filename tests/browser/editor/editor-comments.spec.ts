@@ -62,19 +62,19 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
           ? {
               scope: {
                 id: scopeId,
-                version_id: 12,
-                document_revision: 1,
-                document_hash: documentHash,
-                projection_reference_date: reference,
-                anchor_document: document,
+                versionId: 12,
+                documentRevision: 1,
+                documentHash: documentHash,
+                projectionReferenceDate: reference,
+                nodeOrder: document.nodes.map((node) => node.nodeKey),
               },
-              version: { id: 12, version_no: 1, status: 'active' },
+              version: { versionId: 12, versionNo: 1, status: 'active' },
               threads: [
                 {
                   id: threadId,
-                  scope_id: scopeId,
+                  scopeId: scopeId,
                   revision: 1,
-                  anchor_status: 'anchored',
+                  anchorStatus: 'anchored',
                   anchor: {
                     nodeKey,
                     startGraphemeOffset: 0,
@@ -86,36 +86,38 @@ test('查看纸面评论不收起编辑栏，独立打开评论也不展开已�
                     nodeTextHash: node.nodeTextHash,
                     createdAtContentHash: documentHash,
                   },
-                  created_at: now,
-                  last_activity_at: now,
+                  createdAt: now,
+                  lastActivityAt: now,
                   comments: [
                     {
                       id: randomUUID(),
-                      thread_id: threadId,
-                      author_kind: 'user',
-                      author_user_id: ownerId,
+                      threadId: threadId,
+                      author: {
+                        kind: 'user',
+                        userId: ownerId,
+                        displayName: '作者',
+                      },
                       body: '建议补充项目结果',
-                      created_at: now,
+                      createdAt: now,
                     },
                   ],
                 },
               ],
-              profiles: [],
+
               threadReadStates: [],
-              counts: { unresolved: 1 },
-              accessibleScopes: [],
+
               lastReadEventSeq: 0,
               scopeRealtime: {
                 topic: 'test',
                 expiresAt: new Date(Date.now() + 900000).toISOString(),
               },
             }
-          : { threads: [], events: [], hasMore: false, throughEventSeq: 0 }
+          : {}
 
       return route.fulfill({
         json: {
           ok: true,
-          protocolVersion: 1,
+
           eventSeq: 0,
           meta: { authMode: 'local_jwks', repair: false, coldStart: false },
           data,

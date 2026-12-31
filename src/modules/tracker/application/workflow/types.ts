@@ -1,6 +1,4 @@
 import type { JobFieldsPatch } from '../../contracts/commands'
-import type { FollowUpPeriod } from '../../contracts/follow-up'
-import type { TrackerLane } from '../../contracts/reads'
 import type {
   JobApplication,
   ViewMode,
@@ -29,7 +27,6 @@ export type { JobFieldsPatch } from '../../contracts/commands'
 export type WorkflowField = 'stage_details' | 'interview_sub_stages'
 
 export interface PersistenceState {
-  queryPeriod: FollowUpPeriod | null
   viewMode: ViewMode
   showArchived: boolean
   filterCompanyId: string | null
@@ -41,21 +38,14 @@ export interface PersistenceState {
   isSelectMode: boolean
   sortBy: TrackerSortBy
   sortDir: TrackerSortDir
-  viewJobIds: Set<string>
-  scopeComplete: boolean
-  pageMore: Partial<Record<TrackerLane, boolean>>
-  pageLoading: Partial<Record<TrackerLane, boolean>>
-  pageErrors: Partial<Record<TrackerLane, string>>
+  findCard(id: string): JobApplication | undefined
   resetCompanyOptions: () => void
-  rememberJob: (job: JobApplication) => void
+  refreshJobPages: () => Promise<void>
   refreshJobCounts: () => Promise<void>
   jobs: JobApplication[]
   drawerOpen: boolean
   selectedJob: JobApplication | null
   saveStates: Record<string, WorkflowSaveState>
-  loading: boolean
-  error: string | null
-  isInitialized: boolean
   removeJobs: (ids: Iterable<string>) => void
 }
 

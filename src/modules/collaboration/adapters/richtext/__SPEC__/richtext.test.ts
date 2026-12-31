@@ -309,11 +309,16 @@ it('房主重连未就绪时不向新访客发送旧正文，普通增量不能�
     ['step1', 'awareness'],
   )
 
-  const failed = expect(start).rejects.toThrow('未能同步协作正文')
-
-  await vi.advanceTimersByTimeAsync(3000)
-  await failed
+  await vi.advanceTimersByTimeAsync(3500)
   expect(get().ready).toBe(false)
+
+  room.emit('yjs-packet', {
+    payload: { kind: 'step2', data: 'AAA=', vector: 'AA==', clientId: 1 },
+  })
+
+  await start
+  expect(get().ready).toBe(true)
+  get().stop()
   expect(get().session).toBeNull()
 })
 

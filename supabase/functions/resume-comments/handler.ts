@@ -1,3 +1,4 @@
+import { presentMutation } from './transport/presentation.ts'
 import { createCommentResponses } from './transport/response.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
 import {
@@ -61,9 +62,6 @@ export async function handleCommentRequest(req: Request) {
   const anonymousPepper =
     Deno.env.get('RESUME_COMMENT_ANONYMOUS_PEPPER') ?? tokenSecret
 
-  const realtimeSecret =
-    Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ?? tokenSecret
-
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
 
   try {
@@ -107,7 +105,6 @@ export async function handleCommentRequest(req: Request) {
           body,
           tokenSecret,
           anonymousPepper,
-          realtimeSecret,
           json,
         }),
       )
@@ -123,6 +120,7 @@ export async function handleCommentRequest(req: Request) {
     const resolvedAccess = await resolveCommentAccessRpc(
       admin,
       accessInput.rpcInput,
+      op,
     )
 
     await assertResolvedSharePasswordGeneration({
@@ -137,19 +135,19 @@ export async function handleCommentRequest(req: Request) {
       access.kind === 'share'
         ? await loadShareCommentView(
             admin,
-            {
-              shareId: access.share?.id ?? null,
-              releaseId: access.releaseId,
-              versionId: access.versionId,
-              scopeId: access.scope.id,
-            },
+            access.scope.id,
             op,
             body,
+            resolvedAccess.policy,
+            resolvedAccess.document,
           )
         : null
 
-    const send = (data: unknown, eventSeq: number) =>
-      success(view ? view.project(data) : data, eventSeq)
+    const send = (data: unknown, eventSeq: number) => {
+      const payload = view ? view.project(data) : data
+
+      return success(presentMutation(payload), eventSeq)
+    }
 
     if (op === 'create_anonymous_identity') {
       return finalize(
@@ -167,13 +165,10 @@ export async function handleCommentRequest(req: Request) {
     if (op === 'sync_working_document') {
       return finalize(
         await syncCommentDocument({
-          req,
           admin,
           body,
           access,
-          op,
-          anonymousPepper,
-          realtimeSecret,
+          working: resolvedAccess.working,
           success,
         }),
       )
@@ -187,7 +182,6 @@ export async function handleCommentRequest(req: Request) {
         access,
         op,
         anonymousPepper,
-        realtimeSecret,
         success: send,
       }),
     )

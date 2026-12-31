@@ -8,7 +8,6 @@ import {
   useDerivedMetadata,
   usePreparationRecord,
 } from '@/modules/optimization/flows/preparation/hooks'
-import { useEditorSnapshot } from '../document/use-editor-snapshot'
 import useResumeStore from '@/modules/resume/store/form'
 import useUserStore from '@/modules/identity/store'
 import { cancelProofreading } from '../../utils/check-actions'
@@ -24,44 +23,39 @@ export function useResumeChecks() {
 
   const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const resumeId = useResumeStore((state) => state.currentResumeId)
-  const identity = `${ownerId ?? 'guest'}:${resumeId}`
+  const sessionId = useResumeStore((state) => state.documentSessionId)
+
+  const snapshotRevision = useResumeStore(
+    (state) => state.documentChangeRevision,
+  )
+
   const preparation = usePreparationRecord(resumeId, initialized)
   const derived = useDerivedMetadata(resumeId, initialized)
   const revision = useResumeCheckStore((state) => state.revision)
   const proofreadIssues = useResumeCheckStore((state) => state.proofreadIssues)
   const layoutIssues = useResumeCheckStore((state) => state.layoutIssues)
 
-  const layoutSignature = useResumeCheckStore(
-    (state) => state.layoutSnapshotSignature,
-  )
+  const layoutRevision = useResumeCheckStore((state) => state.layoutRevision)
 
   const review = useResumeReviewStore((state) => state.active)
 
-  const snapshot = useEditorSnapshot(initialized)
-
-  const settled = useDebouncedValue(snapshot, INPUT_CHECK_DELAY)
-
-  const snapshotSignature = useMemo(
-    () => (settled ? JSON.stringify(settled) : ''),
-    [settled],
-  )
+  const settled = useDebouncedValue(snapshotRevision, INPUT_CHECK_DELAY)
 
   useEffect(() => {
     const state = useResumeCheckStore.getState()
 
     if (
-      state.identity !== identity ||
-      !state.proofreadSignature ||
+      state.sessionId !== sessionId ||
+      state.proofreadRevision === null ||
       state.proofreadStatus === 'stale' ||
       state.proofreadStatus === 'idle' ||
-      state.proofreadSignature ===
-        (snapshot === settled ? snapshotSignature : JSON.stringify(snapshot))
+      state.proofreadRevision === snapshotRevision
     )
       return
 
     if (state.proofreadStatus === 'running') cancelProofreading('stale')
     else useResumeCheckStore.setState({ proofreadStatus: 'stale' })
-  }, [identity, snapshot, settled, snapshotSignature])
+  }, [sessionId, snapshotRevision])
 
   useEffect(() => {
     if (review) cancelProofreading()
@@ -71,12 +65,12 @@ export function useResumeChecks() {
     if (!resumeId) return
 
     cancelProofreading()
-    useResumeCheckStore.getState().reset(identity, resumeId, ownerId)
+    useResumeCheckStore.getState().reset(sessionId, resumeId, ownerId)
 
     return () => {
       cancelProofreading()
     }
-  }, [identity, ownerId, resumeId])
+  }, [sessionId, ownerId, resumeId])
 
   useEffect(() => {
     if (!revision) return
@@ -88,12 +82,13 @@ export function useResumeChecks() {
   }, [revision])
 
   const checked = useMemo(() => {
-    if (!resumeId || !initialized || !snapshot || snapshot !== settled)
-      return null
+    if (!resumeId || !initialized || snapshotRevision !== settled) return null
 
     const base = preparation.record ?? emptyRecord
 
     try {
+      const snapshot = useResumeStore.getState().getPersistedSnapshot()
+
       const record = {
         ...base,
         evidence: [
@@ -117,7 +112,8 @@ export function useResumeChecks() {
   }, [
     resumeId,
     initialized,
-    snapshot,
+    snapshotRevision,
+    sessionId,
     settled,
     preparation.record,
     derived.metadata,
@@ -127,7 +123,7 @@ export function useResumeChecks() {
   useEffect(() => {
     const state = useResumeCheckStore.getState()
 
-    if (!checked || state.identity !== identity) return
+    if (!checked || state.sessionId !== sessionId) return
 
     const sourceError = preparation.error ?? derived.error
 
@@ -139,7 +135,7 @@ export function useResumeChecks() {
 
     if (!checked.result) {
       useResumeCheckStore.setState({
-        snapshotSignature,
+        snapshotRevision,
         issues: [],
         aiEvidence: [],
         ruleStatus: 'error',
@@ -154,8 +150,8 @@ export function useResumeChecks() {
     const { result, record } = checked
 
     const outdated =
-      !!state.proofreadSignature &&
-      state.proofreadSignature !== snapshotSignature
+      state.proofreadRevision !== null &&
+      state.proofreadRevision !== snapshotRevision
 
     const aiIssues = outdated
       ? []
@@ -184,7 +180,7 @@ export function useResumeChecks() {
     const issues = [
       ...result.issues,
       ...distinctAiIssues,
-      ...(layoutSignature === snapshotSignature ? layoutIssues : []).map(
+      ...(layoutRevision === snapshotRevision ? layoutIssues : []).map(
         (issue) => ({
           ...issue,
           resolved: record.resolutions[issue.id]?.signature === issue.signature,
@@ -193,7 +189,7 @@ export function useResumeChecks() {
     ]
 
     useResumeCheckStore.setState({
-      snapshotSignature,
+      snapshotRevision,
       issues: isEqual(issues, state.issues) ? state.issues : issues,
       aiEvidence: result.aiEvidence,
       record,
@@ -203,8 +199,8 @@ export function useResumeChecks() {
       ruleError: null,
     })
   }, [
-    identity,
-    snapshotSignature,
+    sessionId,
+    snapshotRevision,
     checked,
     preparation.loading,
     preparation.error,
@@ -212,6 +208,6 @@ export function useResumeChecks() {
     derived.error,
     proofreadIssues,
     layoutIssues,
-    layoutSignature,
+    layoutRevision,
   ])
 }

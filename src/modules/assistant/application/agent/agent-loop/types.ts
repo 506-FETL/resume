@@ -7,7 +7,6 @@ import type {
   AiMessagePart,
 } from '@/modules/assistant/contracts/types'
 import type { UserContext } from '../context/build-context'
-import type { ContextCompactionEvent } from '../context/context-events'
 import type { AgentTool, AgentToolContext } from '../tool-registry'
 
 export interface AgentUsage {
@@ -22,16 +21,13 @@ export interface AgentRunOptions {
   thinking?: boolean
   maxSteps?: number
   context?: UserContext
-  summary?: string
   conversationId?: string
   sources?: ExperienceSourceReference[]
   target?: AgentToolContext['target']
-  skipCompaction?: boolean
   callbacks?: {
     onParts?: (parts: AiMessagePart[]) => void
     onUsage?: (usage: AgentUsage) => void
     onContextUsage?: (usage: AiContextUsage) => void
-    onCompaction?: (event: ContextCompactionEvent) => void
   }
 }
 

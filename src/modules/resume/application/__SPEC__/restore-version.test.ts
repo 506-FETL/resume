@@ -74,9 +74,6 @@ function setup() {
     readFrozenVersion: vi
       .fn<Parameters<typeof restoreVersion>[0]['readFrozenVersion']>()
       .mockResolvedValue({ ...input.targetVersion, snapshot: target }),
-    createResumeSnapshotHash: vi.fn(
-      async (snapshot: typeof saved) => snapshot.type,
-    ),
     prepareRestore: vi.fn(async () => ({ snapshot: saved, commit })),
   }
 
@@ -92,10 +89,9 @@ it('备份和恢复只提交一次，采用实际准备的协作文档和数据�
 
   expect(commit).toHaveBeenCalledExactlyOnceWith({
     operationId: input.operationId,
-    target: { id: 2, version_no: 2, updated_at: now },
+    targetId: 2,
     currentUpdatedAt: now,
-    contentHash: saved.type,
-    backupHash: original.type,
+    withBackup: true,
   })
 
   expect(result).toMatchObject({
@@ -106,13 +102,10 @@ it('备份和恢复只提交一次，采用实际准备的协作文档和数据�
   })
 })
 
-it.each([
-  null,
-  { ...input.targetVersion, updated_at: 'changed', snapshot: target },
-])('未提交且目标不存在或修订过期，不能覆盖当前简历', async (row) => {
+it('目标已删除时不能覆盖当前简历', async () => {
   const { ports, commit } = setup()
 
-  ports.readFrozenVersion.mockResolvedValueOnce(row)
+  ports.readFrozenVersion.mockResolvedValueOnce(null)
 
   expect(await restoreVersion(ports, input, vi.fn())).toMatchObject({
     status: 'rejected',
@@ -122,7 +115,7 @@ it.each([
   expect(commit).not.toHaveBeenCalled()
 })
 
-it('事务冲突不宣称已备份，不备份不计算当前摘要，未确认时不认定已提交', async () => {
+it('事务冲突不宣称已备份，未确认时不认定已提交', async () => {
   const { ports, commit } = setup()
 
   const conflict = {
@@ -133,19 +126,7 @@ it('事务冲突不宣称已备份，不备份不计算当前摘要，未确认�
 
   commit.mockResolvedValueOnce(conflict)
 
-  expect(
-    await restoreVersion(
-      ports,
-      { ...input, currentContentHash: '已有' },
-      vi.fn(),
-    ),
-  ).toEqual(conflict)
-
-  expect(ports.createResumeSnapshotHash).toHaveBeenCalledOnce()
-
-  expect(commit).toHaveBeenCalledWith(
-    expect.objectContaining({ backupHash: '已有' }),
-  )
+  expect(await restoreVersion(ports, input, vi.fn())).toEqual(conflict)
 
   commit.mockResolvedValueOnce({ status: 'unconfirmed', error: Error('断网') })
 
@@ -167,10 +148,8 @@ it('事务冲突不宣称已备份，不备份不计算当前摘要，未确认�
   ).toMatchObject({ status: 'unconfirmed' })
 
   expect(commit).toHaveBeenLastCalledWith(
-    expect.objectContaining({ backupHash: null }),
+    expect.objectContaining({ withBackup: false }),
   )
-
-  expect(ports.createResumeSnapshotHash).toHaveBeenCalledTimes(2)
 })
 
 it('读取或准备恢复稿时切换账号，不能发出恢复写入', async () => {

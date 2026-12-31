@@ -1,6 +1,6 @@
 import { ComponentLoadError } from '@/lib/loading/load-component'
 import type { useJobPreparation } from '../../hooks/use-job-preparation'
-import { isVariantSource } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
 import { prepareEditor } from '@/routes/resume/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
@@ -32,6 +32,7 @@ const CardDialog = deferDialog(
 )
 
 export interface EditAction {
+  disabled: boolean
   label: string
   run: () => void
 }
@@ -120,8 +121,6 @@ function ResumeCard({
     templateBinding: resume.templateBinding,
   }
 
-  const isGenerating = resume.derived_status === 'generating'
-
   function openEditor(jobId?: string) {
     try {
       useCurrentResumeStore
@@ -141,6 +140,7 @@ function ResumeCard({
   }
 
   const edit: EditAction = {
+    disabled: !!job.preparingResume,
     label: '继续编辑',
     run: () => job.edit(resume, openEditor),
   }
@@ -215,6 +215,7 @@ function ResumeCard({
               aria-label={`编辑${name}`}
               data-resume-edit-trigger={resume.resume_id}
               className='resume-edit absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+              disabled={edit.disabled}
               onClick={edit.run}
             />
             <div className='resume-paper pointer-events-none'>
@@ -252,6 +253,7 @@ function ResumeCard({
                   type='button'
                   title={name}
                   className='line-clamp-2 cursor-pointer text-left text-balance underline-offset-4 [overflow-wrap:anywhere] hover:underline'
+                  disabled={edit.disabled}
                   onClick={edit.run}
                 >
                   {name}
@@ -306,10 +308,8 @@ function ResumeCard({
               {resume.description}
             </p>
           )}
-          {(isVariant ||
-            isGenerating ||
-            resume.derived_status === 'failed') && (
-            <VariantDetails resume={resume} onEdit={edit.run} />
+          {(isVariant || resume.derived_status === 'failed') && (
+            <VariantDetails resume={resume} edit={edit} />
           )}
           {job.jobContext && !resume.isOffline && (
             <Button

@@ -10,10 +10,10 @@ import {
   getNextActionBadge,
   isJobPendingFollowUp,
 } from '@/modules/tracker/domain/process/follow-up'
-import useTrackerStore from '../store'
+import { useTrackerPages } from '../hooks/use-tracker-jobs'
 
 export function useTrackerRules() {
-  const period = useTrackerStore((state) => state.queryPeriod)
+  const { period } = useTrackerPages()
 
   return useMemo(
     () =>

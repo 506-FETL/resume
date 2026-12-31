@@ -8,14 +8,14 @@ import { useRealtimeCursors } from '@/modules/collaboration/adapters/connections
 const THROTTLE_MS = 12
 
 interface RealtimeCursorsProps {
-  roomName: string
+  room: import('@/modules/collaboration/contracts/ui').CollaborationRoom
   identity: CollaborationIdentity
 }
 
 export const RealtimeCursors = memo(
-  ({ roomName, identity }: RealtimeCursorsProps) => {
+  ({ room, identity }: RealtimeCursorsProps) => {
     const { cursors } = useRealtimeCursors({
-      roomName,
+      room,
       username: identity.userName,
       color: identity.color,
       throttleMs: THROTTLE_MS,

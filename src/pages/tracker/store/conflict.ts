@@ -1,5 +1,4 @@
 import { toast } from 'sonner'
-import { isTrackerAccountScopeError } from '@/modules/tracker/store/account-scope'
 import {
   TrackerProcessError,
   getTrackerErrorMessage,
@@ -7,10 +6,9 @@ import {
 import { openTrackerTarget } from './open-target'
 
 export function reportWorkflowDialogFailure(error: unknown) {
-  if (!isTrackerAccountScopeError(error))
-    toast.error('暂时无法继续操作', {
-      description: getTrackerErrorMessage(error),
-    })
+  toast.error('暂时无法继续操作', {
+    description: getTrackerErrorMessage(error),
+  })
 }
 
 export function getTrackerConflictAction(

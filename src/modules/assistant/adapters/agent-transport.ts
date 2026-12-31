@@ -78,7 +78,6 @@ export const streamAgent: AgentTransport = async function* ({
         stopWhen: stepCountIs(maxSteps),
         maxRetries: 0,
         maxOutputTokens,
-        prepareStep: ({ messages }) => turn.prepareStep({ messages }),
         ...(!thinking ? { temperature: 0 } : {}),
         onStepFinish: ({ usage }) =>
           turn.onUsage({

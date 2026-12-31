@@ -8,10 +8,8 @@ import { useState } from 'react'
 import { ChevronRight, FileText, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  prepareVariantInput,
-  isVariantSource,
-} from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
+import { prepareVariantInput } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import {

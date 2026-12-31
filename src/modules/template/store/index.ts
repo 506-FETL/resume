@@ -69,11 +69,9 @@ export function linkedTemplateQuery(params: URLSearchParams, visit: string) {
     queryKey: ['template-link', id, visit] as const,
     queryFn: id
       ? async () => {
-          const entry = await resumeTemplateSource.getTemplateCatalogEntry(id, {
-            force: true,
-          })
+          const entry = await resumeTemplateSource.getTemplateCatalogEntry(id)
 
-          if (!entry?.listed || entry.item.templateId !== id) return null
+          if (!entry?.listed) return null
 
           return entry.item
         }

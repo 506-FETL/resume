@@ -7,11 +7,7 @@ import library from '@/modules/resume/library/store'
 const state = library.getState
 
 export async function syncResumes(selectedIds: string[]) {
-  const { libraryAccountId, isSyncing } = state()
-
-  if (isSyncing || !libraryAccountId || !selectedIds.length) return
-
-  const current = () => state().libraryAccountId === libraryAccountId
+  if (state().isSyncing || !selectedIds.length) return
 
   const ids = new Set(selectedIds)
 
@@ -30,8 +26,6 @@ export async function syncResumes(selectedIds: string[]) {
       import('@/modules/optimization/adapters/transfer-service'),
     ])
 
-    if (!current()) return
-
     const items = await migrate(
       (id) => {
         if (!allowed.has(id)) throw new Error('本地简历正在删除，请稍后重试')
@@ -40,8 +34,6 @@ export async function syncResumes(selectedIds: string[]) {
       },
       async (resume, owner) => {
         const check = () => {
-          if (!current() || owner !== libraryAccountId)
-            throw new Error('同步账号已变更')
           if (hasOfflineActivity(resume.resume_id))
             throw new Error('简历仍在编辑或保存，请稍后重试')
         }
@@ -66,8 +58,6 @@ export async function syncResumes(selectedIds: string[]) {
       },
       [...ids],
       (id, targetId) => {
-        if (!current()) return
-
         const selected = useCurrentResumeStore.getState()
 
         if (selected.resumeId === id)
@@ -77,24 +67,19 @@ export async function syncResumes(selectedIds: string[]) {
       },
     )
 
-    if (!current()) return
-
     // 同名稿可能有不同结果。列表和批次提示共用文案，不能直接展示底层错误。
     const failedMessage = '简历未能上传'
     const issues = new Map<string, string>()
-    const warnings = new Map<string, number>()
+    const cleanupMessage = '已上传，请核对本地副本和检查记录后重试'
     const successIds: string[] = []
     const missingIds: string[] = []
-    let refreshCloud = false
+    let cleanup = 0
     let failed = 0
 
     for (const item of items) {
-      let message: string
-
       switch (item.status) {
         case 'synced':
           successIds.push(item.id)
-          refreshCloud = true
           continue
         case 'missing':
           missingIds.push(item.id)
@@ -104,16 +89,9 @@ export async function syncResumes(selectedIds: string[]) {
           issues.set(item.id, failedMessage)
           continue
         case 'cleanup-pending':
-          refreshCloud = true
-          message = '已上传，请核对本地副本和检查记录后重试'
-          break
-        case 'deferred':
-          message = '简历仍在生成，请完成后再同步'
-          break
+          cleanup++
+          issues.set(item.id, cleanupMessage)
       }
-
-      issues.set(item.id, message)
-      warnings.set(message, (warnings.get(message) ?? 0) + 1)
     }
 
     // 批次期间翻页或重开弹窗，旧缓存可能再次展示已清理项。
@@ -123,27 +101,21 @@ export async function syncResumes(selectedIds: string[]) {
     if (successIds.length)
       toast.success(`已同步 ${successIds.length} 个简历到云端`)
 
-    for (const [message, count] of warnings)
-      toast.warning(`${count} 份${message}`)
-
+    if (cleanup) toast.warning(`${cleanup} 份${cleanupMessage}`)
     if (failed) toast.error(`${failed} 份${failedMessage}`)
 
-    const missing = missingIds.length > 0
-
-    if (!refreshCloud && !missing) return issues
+    if (!successIds.length && !cleanup && !missingIds.length) return issues
 
     try {
       await state().invalidateLibrary()
-
-      if (!current()) return
     } catch {
-      if (current()) toast.error('云端列表刷新失败，请刷新页面查看已同步简历')
+      toast.error('云端列表刷新失败，请刷新页面查看已同步简历')
     }
 
-    if (current()) return issues
+    return issues
   } catch {
-    if (current()) toast.error('同步失败，请刷新页面后重试')
+    toast.error('同步失败，请刷新页面后重试')
   } finally {
-    if (current()) library.setState({ isSyncing: false, syncingIds: new Set() })
+    library.setState({ isSyncing: false, syncingIds: new Set() })
   }
 }

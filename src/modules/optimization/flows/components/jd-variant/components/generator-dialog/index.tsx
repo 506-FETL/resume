@@ -197,7 +197,6 @@ export function JdVariantDialog({
         const context = await bindJobResume(
           bindingJobId,
           state.draftResumeId,
-          isCurrent,
           original.resumeId,
         )
 

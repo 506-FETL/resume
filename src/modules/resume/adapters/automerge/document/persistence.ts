@@ -146,9 +146,7 @@ export class AutomergeDocumentPersistence {
     const { template_binding, updated_at, ...snapshot } =
       data as unknown as Record<string, unknown>
 
-    // 空配置的首次写入不会更新表单修订。生成中不可用旧正文创建另一份持久文档。
-    if (snapshot.derived_status === 'generating')
-      throw new Error('岗位副本正在生成，请完成后再打开')
+    // 空配置的首次写入不会更新表单修订。
     if (snapshot.derived_status) {
       if (typeof updated_at !== 'string')
         throw new Error('未取得岗位副本的修订，请重新打开')

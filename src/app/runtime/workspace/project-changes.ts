@@ -1,11 +1,7 @@
 import { record } from '@/lib/diagnostics'
 import { resumeChanges } from '@/modules/resume/application/changes'
-import { accountIdentity } from '@/modules/identity/store/account'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import {
-  clearRecentCards,
-  readRecentCards,
-} from '@/modules/resume/library/application/recent-cards'
+import { clearRecentCards } from '@/modules/resume/library/application/recent-cards'
 import {
   onResumeReadFailure,
   subscribeResumeReadChanges,
@@ -14,28 +10,21 @@ import { jobChanges } from '@/modules/tracker/application/changes'
 import { analysisChanges } from '@/modules/optimization/application/changes'
 import { notifyWorkspaceChanges } from '@/modules/workspace/adapters/changes'
 
-// 从其他页面退出或换账号时，首页可能还没有加载。
-function projectAccount({
-  userId,
-  authStatus,
-}: ReturnType<typeof accountIdentity.getState>) {
-  if (userId) readRecentCards(userId)
-  else if (authStatus === 'anonymous') clearRecentCards()
-}
-
 export function projectWorkspaceChanges() {
   const failed = () => record('projection', 'failed')
 
-  projectAccount(accountIdentity.getState())
+  async function invalidateJobs(owner: string) {
+    const { workspaceQueryClient } = await import('@/lib/data/query-client')
+
+    for (const key of ['job-context', 'tracker-pages', 'tracker-board-head']) {
+      workspaceQueryClient.invalidateQueries({
+        queryKey: [key, owner],
+        refetchType: 'none',
+      })
+    }
+  }
 
   const stop = [
-    accountIdentity.subscribe((current, previous) => {
-      if (
-        current.userId !== previous.userId ||
-        current.authStatus !== previous.authStatus
-      )
-        projectAccount(current)
-    }),
     subscribeResumeReadChanges((id) => {
       if (!isOfflineResumeId(id)) clearRecentCards()
     }),
@@ -44,7 +33,11 @@ export function projectWorkspaceChanges() {
     jobChanges.onFailure(failed),
     analysisChanges.onFailure(failed),
     resumeChanges.subscribe(notifyWorkspaceChanges),
+    resumeChanges.subscribe((owner, change) => {
+      if (change === 'deleted') return invalidateJobs(owner)
+    }),
     jobChanges.subscribe(notifyWorkspaceChanges),
+    jobChanges.subscribe(invalidateJobs),
     analysisChanges.subscribe(notifyWorkspaceChanges),
   ]
 

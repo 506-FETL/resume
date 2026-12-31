@@ -1,24 +1,3 @@
-export const VERSION_SELECTOR = `
-  id,
-  created_at,
-  updated_at,
-  user_id,
-  resume_id,
-  version_no,
-  version_name,
-  description,
-  milestone_name,
-  source_type,
-  tags,
-  content_hash,
-  base_updated_at,
-  company_id,
-  submitted_at,
-  status,
-  document_revision,
-  projection_reference_date
-`
-
 // 列表用：不含 snapshot（侧边栏渲染用不到），大幅减小载荷
 export const VERSION_LIST_SELECTOR =
   'id,version_no,version_name,description,milestone_name,source_type,tags,created_at,updated_at,company_id,submitted_at,projection_reference_date'

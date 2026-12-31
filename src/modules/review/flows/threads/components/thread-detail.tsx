@@ -86,9 +86,7 @@ export function ThreadDetail({
 }) {
   const actions = useCommentActions()
 
-  const [deleteTarget, setDeleteTarget] = useState<ResumeCommentThread | null>(
-    null,
-  )
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
 
   const [replyTarget, setReplyTarget] = useState<{
     commentId: string
@@ -152,14 +150,13 @@ export function ThreadDetail({
           </Button>
         ) : null}
         {permissions.canModerateAll ? (
-          deleteTarget?.id === thread.id &&
-          deleteTarget.revision === thread.revision ? (
+          deleteTarget === thread.id ? (
             <div className='flex items-center gap-1'>
               <Button
                 size='xs'
                 variant='destructive'
                 disabled={deleting}
-                onClick={() => actions.deleteThread(deleteTarget)}
+                onClick={() => actions.deleteThread(thread)}
               >
                 确认删除
               </Button>
@@ -177,7 +174,7 @@ export function ThreadDetail({
               variant='ghost'
               aria-label='删除评论线程'
               disabled={deleting}
-              onClick={() => setDeleteTarget(thread)}
+              onClick={() => setDeleteTarget(thread.id)}
             >
               <Trash2 />
             </Button>

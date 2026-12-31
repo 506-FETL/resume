@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Link, useLocation } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { JobContextBar, JobContextGate } from '..'
 import useUserStore from '@/modules/identity/store'
 import { useJobContextStore } from '@/modules/tracker/store/job-context'
@@ -62,7 +63,10 @@ function show(path: string) {
   )
 }
 
-afterEach(() => vi.resetAllMocks())
+afterEach(() => {
+  workspaceQueryClient.clear()
+  vi.resetAllMocks()
+})
 
 it.each([
   ['/history', api.history],
@@ -161,7 +165,14 @@ it('简历库退场晚于编辑器读取时，旧页不重读岗位，卸载后�
 
   const view = render(pages(true))
 
-  fireEvent.click(await screen.findByText('编辑第二份'))
+  const edit = await screen.findByText('编辑第二份')
+
+  await workspaceQueryClient.invalidateQueries({
+    queryKey: ['job-context'],
+    refetchType: 'none',
+  })
+
+  fireEvent.click(edit)
   expect(await screen.findByText('编辑器')).toBeInTheDocument()
   expect(useJobContextStore.getState().context).toEqual(bound)
   view.rerender(pages(false))
@@ -206,44 +217,25 @@ it('同一路径改选岗位后取消旧读取，上一份结果不会替换当�
   expect(api.set).toHaveBeenCalledExactlyOnceWith('second', 'default')
 })
 
-it('保留岗位参数返回跟进页时不重读，快速回到编辑页重新核验', async () => {
-  const viewed = vi.fn()
-
-  function Content() {
-    viewed()
-
-    return <JobContextBar />
-  }
-
-  let finish!: (value: typeof context) => void
-
-  api.load.mockResolvedValueOnce(context).mockReturnValue(
-    new Promise((resolve) => {
-      finish = resolve
-    }),
-  )
+it('保留岗位参数返回跟进页时不重读，回到同一岗位复用新鲜结果', async () => {
+  api.load.mockResolvedValueOnce(context)
 
   render(
     <MemoryRouter initialEntries={['/resume/editor?jobId=job']}>
       <Link to='/resume/editor?jobId=job'>返回编辑</Link>
       <JobContextGate>
-        <Content />
+        <JobContextBar />
       </JobContextGate>
     </MemoryRouter>,
   )
 
   expect(await screen.findByText('甲 · 研发')).toBeInTheDocument()
   fireEvent.click(screen.getByText('返回岗位'))
-  expect(api.load.mock.calls[0][1].aborted).toBe(true)
   expect(api.load).toHaveBeenCalledTimes(1)
   expect(useJobContextStore.getState().context).toBeNull()
-  viewed.mockClear()
   fireEvent.click(screen.getByText('返回编辑'))
-  expect(screen.getByText('正在加载岗位信息')).toBeInTheDocument()
-  expect(viewed).not.toHaveBeenCalled()
-  expect(api.load).toHaveBeenCalledTimes(2)
-  await act(async () => finish({ ...context, company: '乙' }))
-  expect(screen.getByText('乙 · 研发')).toBeInTheDocument()
+  expect(await screen.findByText('甲 · 研发')).toBeInTheDocument()
+  expect(api.load).toHaveBeenCalledTimes(1)
 })
 
 it('同一路径切换账户后，旧回执不能替换新账户的岗位和简历', async () => {

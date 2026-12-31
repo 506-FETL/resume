@@ -7,11 +7,10 @@ import {
   FORM_DATA_KEYS,
 } from '@/modules/resume/contracts/fields'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { isCloudResumeId } from '@/modules/resume/contracts/identity'
 import type { ResumeAppearanceConfig } from '../../contracts/schema/config/appearance'
 import { DEFAULT_RESUME_APPEARANCE } from '@/modules/resume/contracts/schema/config/appearance'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { RENDER_FIELDS } from '../../contracts/persisted-fields'
 import type { VariantPersistedFields } from '../../contracts/schema/variant/types'
 
@@ -88,13 +87,13 @@ export async function uploadOfflineResumeToCloud(
       ? ['resume_id', 'display_name', 'updated_at', ...FORM_DATA_KEYS].join(',')
       : 'resume_id'
 
-  const user = await readSessionOwner()
+  const { userId } = accountIdentity.getState()
 
-  if (!user) throw new Error('用户未登陆')
-  if (options && user.id !== options.expectedOwner)
+  if (!userId) throw new Error('用户未登录')
+  if (options && userId !== options.expectedOwner)
     throw new Error('登录状态已改变，请使用发起同步时的账号重试')
 
-  const payload = uploadFields(resumeData, info, type, user.id, sync)
+  const payload = uploadFields(resumeData, info, type, userId, sync)
 
   if (sync && payload.order === undefined) payload.order = DEFAULT_ORDER
 
@@ -111,7 +110,7 @@ export async function uploadOfflineResumeToCloud(
       const existing = await supabase
         .from('resume_config')
         .select('resume_id')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .eq('resume_id', sync.resumeId)
         .maybeSingle()
 
@@ -121,7 +120,7 @@ export async function uploadOfflineResumeToCloud(
     throw error
   }
 
-  resumeChanges.publish(user.id, 'created')
+  resumeChanges.publish(userId, 'created')
   notifyResumeReadChanged(data.resume_id)
 
   return data
@@ -144,24 +143,21 @@ export async function createNewResume(
     sections?: Partial<Record<(typeof FORM_DATA_KEYS)[number], unknown>>
   },
 ) {
-  const user = await readSessionOwner()
+  const { userId } = accountIdentity.getState()
 
-  if (!user) throw new Error('用户未登陆')
+  if (!userId) throw new Error('用户未登录')
 
-  if (options?.expectedOwner && user.id !== options.expectedOwner)
+  if (options?.expectedOwner && userId !== options.expectedOwner)
     throw new Error('登录账号已改变，请重新确认创建简历')
 
   const { binding, appearance } = await loadDefaults(options?.templateBinding)
 
-  if ((await readSessionOwner())?.id !== user.id)
-    throw new Error('登录账号已改变，请重新确认创建简历')
-
-  const { data, error } = await supabase
+  const { data, error, status } = await supabase
     .from('resume_config')
     .insert({
       ...options?.sections,
       ...(options?.operationId && { resume_id: options.operationId }),
-      user_id: user.id,
+      user_id: userId,
       type,
       template_binding: binding,
       ...appearance,
@@ -170,18 +166,25 @@ export async function createNewResume(
     .select('resume_id')
     .single()
 
+  let id = data?.resume_id
+
   if (error) {
-    throw error
+    if (!options?.operationId || status !== 0) throw error
+
+    const existing = await supabase
+      .from('resume_config')
+      .select('resume_id')
+      .eq('user_id', userId)
+      .eq('resume_id', options.operationId)
+      .maybeSingle()
+
+    id = existing.data?.resume_id
   }
 
-  if (
-    !isCloudResumeId(data?.resume_id) ||
-    (options?.operationId && data.resume_id !== options.operationId)
-  )
-    throw new Error('未收到新简历的编号，请在简历库中核对')
+  if (!id) throw new Error('未收到新简历的编号，请在简历库中核对')
 
-  resumeChanges.publish(user.id, 'created')
-  notifyResumeReadChanged(data.resume_id)
+  resumeChanges.publish(userId, 'created')
+  notifyResumeReadChanged(id)
 
-  return { resume_id: data.resume_id }
+  return { resume_id: id }
 }

@@ -20,13 +20,8 @@ import {
   failure,
 } from '@/modules/review/flows/threads/__SPEC__/fixtures'
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({ data: { session: null } }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 afterEach(() => {
@@ -100,25 +95,30 @@ test('初始化保留正文顺序、旧版里程碑和作者信息，后续请�
   expect(body(2)).not.toHaveProperty('requestId')
 })
 
-test('区分响应协议、重复已读记录、限流、无效正文和网络中断', async () => {
+test('版本列表重读时同一简历仍接收已请求的新活动评论范围', async () => {
+  const { fetch, body } = network()
+  const client = new ResumeCommentClient(owner)
+
+  fetch.mockResolvedValueOnce(response(raw)).mockResolvedValueOnce(response({}))
+
+  const loading = client.bootstrapScope()
+
+  client.setAccessContext({ ...owner })
+  await loading
+  await client.markRead(1)
+  expect(body(1)).toMatchObject({ scopeId: 'scope' })
+})
+
+test('区分响应不完整、限流、无效正文和网络中断', async () => {
   const { fetch } = network()
   const client = new ResumeCommentClient(owner)
 
   fetch
-    .mockResolvedValueOnce(
-      Response.json({ ok: true, protocolVersion: 2, data: raw }),
-    )
-    .mockResolvedValueOnce(
-      response({
-        ...raw,
-        threadReadStates: [...raw.threadReadStates, ...raw.threadReadStates],
-      }),
-    )
+    .mockResolvedValueOnce(Response.json({ ok: true, data: {} }))
     .mockResolvedValueOnce(failure('rate_limited'))
     .mockResolvedValueOnce(new Response('invalid'))
 
-  await expect(client.bootstrapScope()).rejects.toThrow('评论服务协议不兼容')
-  await expect(client.bootstrapScope()).rejects.toThrow('已读状态协议不兼容')
+  await expect(client.bootstrapScope()).rejects.toThrow('数据不完整')
 
   await expect(client.bootstrapScope()).rejects.toMatchObject({
     code: 'rate_limited',
@@ -144,6 +144,7 @@ test('匿名身份按版本复用，凭据轮换保留同链接身份，损坏�
   const identity = await ensureAnonymousCommentIdentity(client, 3)
 
   expect(body().anonymousSecret).toBe(identity.secret)
+  expect(body()).not.toHaveProperty('requestId')
   expect(identity.secret).toMatch(/^[\w-]{43}$/)
   expect(await ensureAnonymousCommentIdentity(client, 3)).toEqual(identity)
   expect(fetch).toHaveBeenCalledTimes(1)

@@ -38,6 +38,14 @@ export async function createExample(
 
   const name = page.getByRole('textbox', { name: /姓名/ })
 
+  const edit = page.getByRole('button', { name: '编辑简历', exact: true })
+
+  await expect(name.or(edit).filter({ visible: true }).first()).toBeVisible({
+    timeout: 15000,
+  })
+
+  if (!(await name.isVisible())) await edit.click()
+
   await expect(name).toHaveValue('示例用户', { timeout: 15000 })
 
   return name

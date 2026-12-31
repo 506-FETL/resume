@@ -6,7 +6,8 @@ import type {
 import {
   IMPORT_BASIC_FIELD_LIMITS,
   IMPORT_ENTRY_FIELD_LIMITS,
-  validateImportMapping,
+  IMPORT_ENTRY_SECTIONS,
+  IMPORT_TEXT_SECTIONS,
 } from '../shared/resume-import-contract.ts'
 
 import { modelProfile, type ModelProfile } from '../shared/model-profile.ts'
@@ -56,88 +57,118 @@ function convertFields(
   value: unknown,
   limits: Record<string, number>,
   lines: readonly string[],
-): Record<string, SourceSpan> | null {
-  if (!isRecord(value)) return null
-
+  first = 0,
+  last = lines.length - 1,
+) {
   const fields: Record<string, SourceSpan> = {}
 
-  for (const [key, source] of Object.entries(value)) {
+  if (!isRecord(value)) return fields
+
+  for (const [key, limit] of Object.entries(limits)) {
+    const source = value[key]
+
+    if (!isRecord(source) || typeof source.text !== 'string') continue
+
+    const { line } = source
+    const text = source.text.trim()
+
     if (
-      !Object.hasOwn(limits, key) ||
-      !isRecord(source) ||
-      Object.keys(source).some((key) => key !== 'line' && key !== 'text') ||
-      !Number.isSafeInteger(source.line) ||
-      typeof source.text !== 'string' ||
-      !source.text ||
-      source.text.trim() !== source.text ||
-      source.text.length > limits[key]
+      typeof line !== 'number' ||
+      !Number.isInteger(line) ||
+      line < first ||
+      line > last ||
+      !text ||
+      text.length > limit ||
+      /[\uD800-\uDFFF]/u.test(text)
     )
-      return null
+      continue
 
-    const line = source.line as number
+    // 同一行先找起始日期之后的结束日期。只有一个年份时两者可以共用。
+    const offset =
+      key === 'endDate' && fields.startDate?.line === line
+        ? fields.startDate.end
+        : 0
 
-    const repeatsStartDate =
-      key === 'endDate' &&
-      isRecord(value.startDate) &&
-      value.startDate.line === line &&
-      value.startDate.text === source.text
+    let start = lines[line].indexOf(text, offset)
 
-    // Identical start/end dates can appear twice on one line. Preserve the
-    // ending occurrence; a date written only once intentionally shares a span.
-    const start = repeatsStartDate
-      ? (lines[line]?.lastIndexOf(source.text) ?? -1)
-      : (lines[line]?.indexOf(source.text) ?? -1)
+    if (start < 0 && offset) start = lines[line].indexOf(text)
 
-    if (start < 0) return null
-
-    fields[key] = { line, start, end: start + source.text.length }
+    if (start >= 0) fields[key] = { line, start, end: start + text.length }
   }
 
   return fields
 }
 
-/** Only copied fields present in their exact source line become stored spans. */
+/** 只缓存原文位置。丢弃无依据的字段时，不影响其他可核对的内容。 */
 export function convertModelMapping(
   value: unknown,
   lines: readonly string[],
 ): ImportMapping | null {
-  if (
-    !isRecord(value) ||
-    Object.keys(value).some(
-      (key) => !['basics', 'entries', 'sections'].includes(key),
-    ) ||
-    !Array.isArray(value.entries) ||
-    !Array.isArray(value.sections)
-  )
-    return null
+  if (!isRecord(value)) return null
 
   const basics = convertFields(value.basics, IMPORT_BASIC_FIELD_LIMITS, lines)
+  const entries: ImportMapping['entries'] = []
+  const sections: ImportMapping['sections'] = []
 
-  if (!basics) return null
+  for (const kind of ['entries', 'sections'] as const) {
+    const ranges = value[kind]
 
-  const entries = []
+    if (!Array.isArray(ranges)) continue
 
-  for (const entry of value.entries) {
-    if (!isRecord(entry)) return null
+    for (const range of ranges) {
+      if (kind === 'entries' ? entries.length === 40 : sections.length === 20)
+        break
+      if (!isRecord(range)) continue
 
-    const fields = convertFields(entry.fields, IMPORT_ENTRY_FIELD_LIMITS, lines)
+      const { start, end } = range
 
-    if (!fields) return null
+      if (
+        typeof start !== 'number' ||
+        typeof end !== 'number' ||
+        !Number.isInteger(start) ||
+        !Number.isInteger(end) ||
+        start < 0 ||
+        end < start ||
+        end >= lines.length ||
+        [...entries, ...sections].some(
+          (prev) => prev.start <= end && prev.end >= start,
+        )
+      )
+        continue
 
-    entries.push({ ...entry, fields })
+      if (kind === 'entries') {
+        const section = IMPORT_ENTRY_SECTIONS.find(
+          (name) => name === range.section,
+        )
+
+        if (!section) continue
+
+        const fields = convertFields(
+          range.fields,
+          IMPORT_ENTRY_FIELD_LIMITS,
+          lines,
+          start,
+          end,
+        )
+
+        if (!fields.title) continue
+
+        entries.push({ section, start, end, fields })
+      } else {
+        const section = IMPORT_TEXT_SECTIONS.find(
+          (name) => name === range.section,
+        )
+
+        if (!section) continue
+
+        sections.push({ section, start, end })
+      }
+    }
   }
 
-  const mapping = { basics, entries, sections: value.sections }
-
-  if (!validateImportMapping(mapping, lines)) return null
-  if (
-    Object.keys(mapping.basics).length === 0 &&
-    mapping.entries.length === 0 &&
-    mapping.sections.length === 0
-  )
-    return null
-
-  return mapping
+  return Object.keys(basics).length || entries.length || sections.length
+    ? { basics, entries, sections }
+    : null
 }
 
 export async function hashImportLines(
@@ -169,18 +200,13 @@ export async function requestImportMapping(params: {
   fetcher: typeof fetch
   timeoutMs?: number
 }): Promise<ImportMapping> {
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-
-  const timer = setTimeout(
-    abort,
-    params.timeoutMs ?? IMPORT_UPSTREAM_TIMEOUT_MS,
-  )
-
-  params.signal.addEventListener('abort', abort, { once: true })
+  const signal = AbortSignal.any([
+    params.signal,
+    AbortSignal.timeout(params.timeoutMs ?? IMPORT_UPSTREAM_TIMEOUT_MS),
+  ])
 
   try {
-    params.signal.throwIfAborted()
+    signal.throwIfAborted()
 
     const profile = params.profile ?? modelProfile()
 
@@ -192,7 +218,7 @@ export async function requestImportMapping(params: {
         Authorization: `Bearer ${params.apiKey}`,
       },
       body: JSON.stringify(buildImportModelRequest(params.lines, profile)),
-      signal: controller.signal,
+      signal,
     })
 
     if (!upstream.ok) {
@@ -201,11 +227,7 @@ export async function requestImportMapping(params: {
       throw new ImportError('unavailable')
     }
 
-    const payload = await readBoundedJson(
-      upstream.body,
-      64_000,
-      controller.signal,
-    )
+    const payload = await readBoundedJson(upstream.body, 64_000, signal)
 
     const choice =
       isRecord(payload) && Array.isArray(payload.choices)
@@ -233,8 +255,5 @@ export async function requestImportMapping(params: {
   } catch {
     // Neither provider errors nor model text may escape into logs/responses.
     throw new ImportError('unavailable')
-  } finally {
-    clearTimeout(timer)
-    params.signal.removeEventListener('abort', abort)
   }
 }

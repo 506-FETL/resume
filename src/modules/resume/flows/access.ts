@@ -14,7 +14,7 @@ import {
   readCloudVariantMetadata,
   readCloudResumeSection,
 } from '@/modules/resume/adapters/supabase/cloud-reads'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 import { createLibraryQueries } from '@/modules/resume/library/application/access'
 import { createLibraryCommands } from '@/modules/resume/library/application/commands'
@@ -32,7 +32,7 @@ export const {
   getAccessibleResumeDerivedMetadata,
   getAccessibleResumeSection,
 } = createLibraryQueries({
-  getCurrentUser,
+  signedIn: () => !!accountIdentity.getState().userId,
   getResumeSummaries,
   getOfflineResumeById,
   getOfflineResumeSummaries,

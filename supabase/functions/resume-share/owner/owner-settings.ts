@@ -2,10 +2,7 @@ import type { AdminClient, ShareJson } from '../types.ts'
 import type { createRequestContext } from '../../shared/http/request-context.ts'
 import type { readShareRequest } from '../transport/input.ts'
 import { authenticateSupabaseUser } from '../../shared/auth/supabase-auth.ts'
-import {
-  verifyShareOwnership,
-  consumeOwnerWriteLimit,
-} from '../transport/repository.ts'
+import { consumeOwnerWriteLimit } from '../transport/repository.ts'
 import { passwordError, passwordPatch } from './owner-password.ts'
 import { scheduleBackground } from '../../shared/http/background.ts'
 import { notifyShareCommentSettings } from './notifications.ts'
@@ -14,7 +11,6 @@ export async function updateShareSettings({
   req,
   admin,
   supabaseUrl,
-  serviceRoleKey,
   context,
   json,
   input,
@@ -22,7 +18,6 @@ export async function updateShareSettings({
   req: Request
   admin: AdminClient
   supabaseUrl: string
-  serviceRoleKey: string
   context: ReturnType<typeof createRequestContext>
   json: ShareJson
   input: Awaited<ReturnType<typeof readShareRequest>>
@@ -44,22 +39,20 @@ export async function updateShareSettings({
   })
 
   if (!userId) return json({ error: 'unauthorized' }, 401)
-  if (input.op === 'create_release') {
-    const { ownerId, command } = settingsBody
 
-    if (ownerId !== userId) return json({ error: 'account_changed' }, 403)
+  const creating = input.op === 'create_release'
+  const invalidPassword = passwordError(settingsBody.password, creating)
 
-    const invalidPassword = passwordError(settingsBody.password, true)
+  if (invalidPassword) return json({ error: invalidPassword }, 400)
+  // 仅计算密码哈希需要限制调用频率。
+  if (password && !(await consumeOwnerWriteLimit(admin, userId)))
+    return json({ error: 'rate_limited' }, 429)
 
-    if (
-      invalidPassword ||
-      !command ||
-      typeof command !== 'object' ||
-      Array.isArray(command)
-    )
-      return json({ error: invalidPassword ?? 'invalid_command' }, 400)
-    if (!(await consumeOwnerWriteLimit(admin, userId)))
-      return json({ error: 'rate_limited' }, 429)
+  if (creating) {
+    const { command } = settingsBody
+
+    if (!command || typeof command !== 'object' || Array.isArray(command))
+      return json({ error: 'invalid_command' }, 400)
 
     const { password_hash } = await passwordPatch(password)
 
@@ -93,8 +86,7 @@ export async function updateShareSettings({
   }
   if (!shareId) return json({ error: 'missing shareId' }, 400)
 
-  const { expectedRevision, activationOperationId, activate } = settingsBody
-  const passwordOnly = input.op === 'set_password'
+  const { expectedRevision } = settingsBody
 
   if (
     typeof expectedRevision !== 'number' ||
@@ -103,53 +95,40 @@ export async function updateShareSettings({
   )
     return json({ error: 'revision_required' }, 409)
 
-  const invalidPassword = passwordError(settingsBody.password, passwordOnly)
-
-  if (invalidPassword) return json({ error: invalidPassword }, 400)
-  if (activate !== undefined || activationOperationId !== undefined)
-    return json({ error: 'invalid_activation' }, 400)
-
   const patch: Record<string, unknown> = {}
 
-  if (!passwordOnly) {
-    if (Object.hasOwn(settingsBody, 'label')) {
-      if (settingsBody.label !== null && typeof settingsBody.label !== 'string')
-        return json({ error: 'invalid_label' }, 400)
-      if (label && label.length > 120)
-        return json({ error: 'label_too_long' }, 400)
+  if (Object.hasOwn(settingsBody, 'label')) {
+    if (settingsBody.label !== null && typeof settingsBody.label !== 'string')
+      return json({ error: 'invalid_label' }, 400)
+    if (label && label.length > 120)
+      return json({ error: 'label_too_long' }, 400)
 
-      patch.label = label
-    }
-    if (Object.hasOwn(settingsBody, 'expiresAt')) {
-      if (
-        settingsBody.expiresAt !== null &&
-        (!expiresAt || Number.isNaN(Date.parse(expiresAt)))
-      )
-        return json({ error: 'invalid_expiry' }, 400)
+    patch.label = label
+  }
+  if (Object.hasOwn(settingsBody, 'expiresAt')) {
+    if (
+      settingsBody.expiresAt !== null &&
+      (!expiresAt || Number.isNaN(Date.parse(expiresAt)))
+    )
+      return json({ error: 'invalid_expiry' }, 400)
 
-      patch.expires_at = expiresAt
-    }
+    patch.expires_at = expiresAt
+  }
 
-    for (const [key, column] of [
-      ['showPhone', 'show_phone'],
-      ['showEmail', 'show_email'],
-      ['allowComments', 'allow_comments'],
-    ] as const) {
-      if (!Object.hasOwn(settingsBody, key)) continue
-      if (typeof settingsBody[key] !== 'boolean')
-        return json({ error: 'invalid_contact_policy' }, 400)
+  for (const [key, column] of [
+    ['showPhone', 'show_phone'],
+    ['showEmail', 'show_email'],
+    ['allowComments', 'allow_comments'],
+  ] as const) {
+    if (!Object.hasOwn(settingsBody, key)) continue
+    if (typeof settingsBody[key] !== 'boolean')
+      return json({ error: 'invalid_contact_policy' }, 400)
 
-      patch[column] = settingsBody[key]
-    }
+    patch[column] = settingsBody[key]
   }
 
   if (!passwordProvided && !Object.keys(patch).length)
     return json({ error: 'missing_settings' }, 400)
-  if (passwordProvided && !(await verifyShareOwnership(admin, shareId, userId)))
-    return json({ error: 'not_found' }, 404)
-  if (!(await consumeOwnerWriteLimit(admin, userId)))
-    return json({ error: 'rate_limited' }, 429)
-
   if (passwordProvided) {
     try {
       Object.assign(patch, await passwordPatch(password))
@@ -175,7 +154,6 @@ export async function updateShareSettings({
 
   if (error?.code === 'PS409')
     return json({ error: 'share_settings_conflict' }, 409)
-  if (error?.code === 'PS401') return json({ error: 'password_required' }, 409)
   if (error) {
     context.log({
       level: 'error',
@@ -194,17 +172,11 @@ export async function updateShareSettings({
     'show_phone' in patch ||
     'show_email' in patch
   ) {
-    const realtimeSecret =
-      Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ??
-      Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ??
-      serviceRoleKey
-
     scheduleBackground(
       notifyShareCommentSettings({
         admin,
         share: savedShare,
         userId,
-        realtimeSecret,
       }).catch(() => {
         context.log({
           level: 'warn',

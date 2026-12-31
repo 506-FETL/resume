@@ -144,32 +144,22 @@ it.each([local, args])('丢失 $parentResumeId 时不生成副本', async (input
 })
 
 it('取消正在改写的云端任务会中断请求，不创建副本', async () => {
-  io.rewrite.mockImplementation(() => new Promise(() => {}))
+  io.rewrite.mockImplementation(
+    (_input, _notify, { signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
 
   const task = state().startGenerate(args)
 
   await vi.waitFor(() => expect(io.rewrite).toHaveBeenCalled())
   state().abortTask('parent')
   await task
-  expect(io.rewrite.mock.calls[0][2].abortController.signal.aborted).toBe(true)
+  expect(io.rewrite.mock.calls[0][2].signal.aborted).toBe(true)
   expect(state().tasks.parent.phase).toBe('aborted')
 
   expect(io.cloudSave).not.toHaveBeenCalled()
-})
-
-it('切换账号中断解析，旧任务不能在新账号下创建草稿', async () => {
-  io.parse.mockImplementation(() => new Promise(() => {}))
-
-  const task = state().startGenerate(args)
-
-  await vi.waitFor(() => expect(io.parse).toHaveBeenCalled())
-  login('another')
-  await task
-
-  expect(state().tasks).toEqual({})
-  expect(io.parse.mock.calls[0][2].abortController.signal.aborted).toBe(true)
-
-  expect(io.rewrite).not.toHaveBeenCalled()
 })
 
 it('任务记录发起时的岗位和原始 JD，用户编辑的内容才用于生成', async () => {
@@ -195,17 +185,4 @@ it('同一原稿生成中又提交其他岗位，不中止或重复请求模型'
   expect(io.parse).toHaveBeenCalledOnce()
   expect(io.rewrite).toHaveBeenCalledOnce()
   expect(state().tasks.parent).toMatchObject({ job, phase: 'success' })
-})
-
-it('同账号更新会话保留任务，切号再回来不恢复任何成功或失败的旧任务', async () => {
-  await state().startGenerate(local)
-  io.parse.mockRejectedValueOnce(new Error('解析失败'))
-  await state().startGenerate(args)
-  login('owner')
-  expect(state().tasks.parent.phase).toBe('error')
-  expect(state().tasks[local.parentResumeId].phase).toBe('success')
-  login('other')
-  expect(state().tasks).toEqual({})
-  login('owner')
-  expect(state().tasks).toEqual({})
 })

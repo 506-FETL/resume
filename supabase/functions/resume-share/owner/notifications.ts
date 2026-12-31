@@ -5,12 +5,10 @@ export async function notifyShareCommentSettings({
   admin,
   share,
   userId,
-  realtimeSecret,
 }: {
   admin: AdminClient
   share: SavedShareSettings
   userId: string
-  realtimeSecret: string
 }) {
   if (!share.current_release_id || !share.version_id)
     throw new Error('Current share release not found')
@@ -42,8 +40,6 @@ export async function notifyShareCommentSettings({
   await broadcastCommentInvalidation({
     admin,
     scopeId: scope.id,
-    versionId: share.version_id,
-    secret: realtimeSecret,
     eventSeq: Number(eventSeqValue),
     type: 'settings_changed',
   })

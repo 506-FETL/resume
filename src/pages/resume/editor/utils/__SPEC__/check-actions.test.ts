@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   patch: vi.fn(),
   snapshot: vi.fn(),
   updateForm: vi.fn(),
+  documentChangeRevision: 0,
   signature: vi.fn(),
 }))
 
@@ -40,14 +41,12 @@ vi.mock('@/modules/resume/store/form', () => ({
     getState: () => ({
       isInitialized: true,
       currentResumeId: 'r',
+      documentSessionId: 1,
+      documentChangeRevision: api.documentChangeRevision,
       getPersistedSnapshot: api.snapshot,
       updateForm: api.updateForm,
     }),
   },
-}))
-
-vi.mock('@/modules/identity/store', () => ({
-  default: { getState: () => ({ currentUser: { id: 'owner' } }) },
 }))
 
 vi.mock('sonner', () => ({
@@ -73,7 +72,8 @@ const state = checks.getState
 
 beforeEach(() => {
   vi.resetAllMocks()
-  state().reset('owner:r', 'r', 'owner')
+  state().reset(1, 'r', 'owner')
+  api.documentChangeRevision = 0
   checks.setState({ issues: [issue] })
   api.snapshot.mockReturnValue({ basics: before })
   api.patch.mockReturnValue([{ section: 'basics', before, after }])
@@ -89,6 +89,7 @@ afterEach(() => {
 test('校对共用运行状态，输入改变后旧建议过期，重试采纳新结果', async () => {
   api.proofread
     .mockImplementationOnce(async () => {
+      api.documentChangeRevision++
       api.snapshot.mockReturnValue({ basics: after })
 
       return [issue]

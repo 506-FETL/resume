@@ -98,7 +98,6 @@ it.each([appearance, null])('旧条目迁移后只有所有者需要回写 %#', 
 
   expect(work.items[0].entryId).toBeTruthy()
   expect(projection.requiresSave).toBe(config !== null)
-  expect(projection.entryIdMigrationReady).toBe(false)
 
   expect(projection.snapshot.work_experience.items[0].entryId).toBe(
     work.items[0].entryId,

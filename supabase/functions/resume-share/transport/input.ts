@@ -11,7 +11,6 @@ export async function readShareRequest(req: Request) {
   let shareId: string | null = null
   let label: string | null = null
   let expiresAt: string | null = null
-  let allowComments: boolean | undefined
   let refreshOnly = false
   let accessToken: string | null = null
   let knownContentRevision: string | null = null
@@ -23,9 +22,7 @@ export async function readShareRequest(req: Request) {
     settingsBody = body
     op = typeof body.op === 'string' ? body.op : null
     operation =
-      op === 'set_password' ||
-      op === 'update_settings' ||
-      op === 'create_release'
+      op === 'update_settings' || op === 'create_release'
         ? 'owner_write'
         : 'share_access'
 
@@ -38,8 +35,6 @@ export async function readShareRequest(req: Request) {
     if (typeof body.shareId === 'string') shareId = body.shareId
     if (typeof body.label === 'string') label = body.label
     if (typeof body.expiresAt === 'string') expiresAt = body.expiresAt
-    if (typeof body.allowComments === 'boolean')
-      allowComments = body.allowComments
 
     refreshOnly = body.refresh === true
     accessToken =
@@ -60,7 +55,6 @@ export async function readShareRequest(req: Request) {
     shareId,
     label,
     expiresAt,
-    allowComments,
     refreshOnly,
     accessToken,
     knownContentRevision,

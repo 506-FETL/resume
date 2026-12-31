@@ -9,21 +9,13 @@ test.beforeEach(async ({ page, baseURL }) => {
   await openAssistant(page, baseURL)
 })
 
-const targetRevision = '2026-11-20T00:00:00.000Z'
-
 function restore(
   page: Page,
   currentUpdatedAt: string,
   operationId = crypto.randomUUID(),
 ) {
   return page.evaluate(
-    async ({
-      ownerId,
-      resumeId,
-      operationId,
-      currentUpdatedAt,
-      targetRevision,
-    }) => {
+    async ({ ownerId, resumeId, operationId, currentUpdatedAt }) => {
       const { history, snapshot } = window.assistant
       const { restoreResumeHistoryVersion } = await history()
 
@@ -33,7 +25,7 @@ function restore(
           resumeId,
           operationId,
           currentUpdatedAt,
-          targetVersion: { id: 3, version_no: 3, updated_at: targetRevision },
+          targetVersion: { id: 3 },
           strategy: 'with_backup',
           currentSnapshot: snapshot('原文'),
         },
@@ -49,7 +41,7 @@ function restore(
         version: receipt.restored.version_no,
       }
     },
-    { ownerId, resumeId, operationId, currentUpdatedAt, targetRevision },
+    { ownerId, resumeId, operationId, currentUpdatedAt },
   )
 }
 
@@ -70,7 +62,7 @@ async function serveHistory(page: Page) {
       expect(route.request().method()).toBe('GET')
 
       return route.fulfill({
-        json: [{ id: 3, version_no: 3, updated_at: targetRevision, snapshot }],
+        json: [{ snapshot }],
       })
     },
   )
@@ -83,12 +75,9 @@ async function serveHistory(page: Page) {
       const body = route.request().postDataJSON()
 
       expect(body).toMatchObject({
-        p_owner: ownerId,
         p_resume_id: resumeId,
         p_with_backup: true,
         p_target_id: 3,
-        p_target_no: 3,
-        p_target_revision: targetRevision,
         p_expected_heads: null,
       })
 
@@ -127,8 +116,6 @@ async function serveHistory(page: Page) {
         json: {
           operation_id: body.p_operation,
           resume_id: resumeId,
-          target_id: 3,
-          target_no: 3,
           replayed: false,
           current: cloud.summary,
           restored: {
@@ -136,14 +123,14 @@ async function serveHistory(page: Page) {
             id: 5,
             version_no: 5,
             source_type: 'restore',
-            content_hash: body.p_content_hash,
+            content_hash: null,
           },
           backup: {
             ...row,
             id: 4,
             version_no: 4,
             source_type: 'autosave',
-            content_hash: body.p_backup_hash,
+            content_hash: null,
           },
         },
       })

@@ -4,13 +4,12 @@ import { currentRichTextSession } from '@/modules/resume/application/document/ri
 import {
   assertDocumentSource,
   openCloudDocument,
-  watchDocumentOwner,
   type WorkingDocument,
 } from '@/modules/resume/adapters/open-document'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
-import { hasCompleteResumeEntryIds } from '@/modules/resume/contracts/schema/entry-id'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { toast } from 'sonner'
 import type { StoreApi } from 'zustand'
 import type { DocHandleChangePayload } from '@automerge/automerge-repo'
@@ -65,10 +64,7 @@ export function createDocumentSlice(
       assertDocumentSource(resumeId, source)
 
       const requestId = ++latestLoadRequestId
-      let owner: Awaited<ReturnType<typeof watchDocumentOwner>> | undefined
-
-      const isCurrentRequest = () =>
-        requestId === latestLoadRequestId && (!owner || owner.isCurrent())
+      const isCurrentRequest = () => requestId === latestLoadRequestId
 
       const assertCurrentRequest = () => {
         if (!isCurrentRequest()) throw new ResumeLoadSupersededError()
@@ -102,7 +98,6 @@ export function createDocumentSlice(
         isInitialized: false,
         cloudAppearanceStatus:
           source.kind === 'collaboration' ? 'not_applicable' : 'error',
-        entryIdMigrationReady: false,
         documentChangeRevision: 0,
         documentWriteFailed: false,
         documentSessionId: get().documentSessionId + 1,
@@ -117,12 +112,14 @@ export function createDocumentSlice(
         )
       }
 
-      owner = await watchDocumentOwner(assertCurrentRequest)
+      const owner = accountIdentity.getState().userId
+
+      if (!owner) throw new Error('用户未登录')
 
       try {
         return await openCloudDocument({
           id: resumeId,
-          owner: owner.id,
+          owner,
           source,
           readAppearance: getCloudAppearanceSource,
           assertCurrent: assertCurrentRequest,
@@ -152,11 +149,7 @@ export function createDocumentSlice(
                 ...updates,
                 isInitialized: true,
                 pendingChanges: canPersist ? true : prev.pendingChanges,
-                documentChangeRevision: canPersist
-                  ? prev.documentChangeRevision + 1
-                  : prev.documentChangeRevision,
-                entryIdMigrationReady:
-                  prev.entryIdMigrationReady && hasCompleteResumeEntryIds(doc),
+                documentChangeRevision: prev.documentChangeRevision + 1,
               }))
 
               if (canPersist) {
@@ -201,7 +194,6 @@ export function createDocumentSlice(
               cloudAppearanceStatus: view.cloudAppearanceStatus,
               docHasPersistedAppearance: view.docHasPersistedAppearance,
               appearanceDirty: false,
-              entryIdMigrationReady: view.entryIdMigrationReady,
               documentChangeRevision: 0,
               documentWriteFailed: false,
             })
@@ -216,12 +208,9 @@ export function createDocumentSlice(
           mode: 'online',
           cloudAppearanceStatus:
             source.kind === 'collaboration' ? 'not_applicable' : 'error',
-          entryIdMigrationReady: false,
         })
 
         throw error
-      } finally {
-        owner.stop()
       }
     },
 
@@ -255,7 +244,6 @@ export function createDocumentSlice(
         cloudAppearanceStatus: 'not_applicable',
         docHasPersistedAppearance: false,
         appearanceDirty: false,
-        entryIdMigrationReady: false,
         documentChangeRevision: 0,
         documentWriteFailed: false,
         documentSessionId: get().documentSessionId + 1,

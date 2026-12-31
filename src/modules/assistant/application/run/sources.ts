@@ -40,22 +40,6 @@ export function createRunSources(ports: SourcePorts) {
     )
   }
 
-  // 只预检明确选用的来源。提交后仍要重读，不能用提交前的目录决定哪些资料可交给模型。
-  async function checkRewriteSources(
-    references: AiUserReference[],
-    conversationId: string,
-    signal: AbortSignal,
-  ) {
-    const selected = selectedSourceVersions(references)
-
-    if (!selected.size) return
-
-    const available = await readMetadata([...selected.keys()], signal)
-
-    requireSelectedSources(selected, available, conversationId)
-  }
-
-  // 压缩与发送共用资料版本和更新时间，避免下一次请求把刚保存的摘要判为过期。
   async function loadRunSources(
     frozenSources: ExperienceSourceRelation[],
     conversationId: string,
@@ -119,5 +103,5 @@ export function createRunSources(ports: SourcePorts) {
     return runSources
   }
 
-  return { loadRunSources, prepareRunSources, checkRewriteSources }
+  return { prepareRunSources }
 }

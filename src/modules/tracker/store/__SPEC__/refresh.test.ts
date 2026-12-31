@@ -4,11 +4,18 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import useUserStore, { type SupabaseUser } from '@/modules/identity/store'
 import { workflowReads } from '@/modules/tracker/adapters/jobs-service'
 import store from '..'
+import { cleanup, renderHook, waitFor } from '@testing-library/react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { job } from './jobs'
+import {
+  companyFactsQuery,
+  companyMembersQuery,
+  groupFactsQuery,
+} from '../company-reads'
 
 vi.mock('@/modules/tracker/adapters/jobs-service', () => ({
   workflowReads: { getTrackerJobCounts: vi.fn(), getTrackerJobPage: vi.fn() },
-  workflowCommands: {},
+  workflowCommands: { deleteCompany: vi.fn() },
 }))
 
 const state = store.getState
@@ -21,7 +28,6 @@ const totals = {
   pendingByStage: {},
   historicalApplied: 19,
   responded: 10,
-  unresolvedSubmissions: 1,
   archivedTotal: 5,
 }
 
@@ -32,6 +38,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  cleanup()
+  state().invalidateJobs(['a', 'b'])
+  client.clear()
   useUserStore.getState().setCurrentUser(null)
   store.setState(store.getInitialState(), true)
 })
@@ -52,15 +61,48 @@ test('刷新保留当前输入，未修改的职位按服务端新版重新加�
     job('c'),
   ])
 
-  await state().ensureJobsView('list')
-  expect(state().viewJobIds).toEqual(new Set(['a', 'b', 'c']))
+  const { result } = renderHook(() =>
+    useInfiniteQuery(state().jobPages('list', 'list'), client),
+  )
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(state().findJob('c')?.id).toBe('c')
+  expect(state().jobs).toHaveLength(2)
 
   expect(state().jobs[0].stage_details).toContainEqual(
     expect.objectContaining({ notes: '本地草稿' }),
   )
 
-  expect(state().jobs[1].jd_text).toBeUndefined()
-  expect(state().jobs[1].workflowLoaded).toBe(false)
+  expect(state().findJob('b')?.jd_text).toBeUndefined()
+  expect(state().findJob('b')?.workflowLoaded).toBe(false)
+})
+
+test('删除没有打开详情的职位也会刷新同公司岗位、流程数和分组', async () => {
+  vi.mocked(workflowReads.getTrackerJobPage)
+    .mockResolvedValueOnce([
+      job('a', { status: 'applied', workflowLoaded: false }),
+    ])
+    .mockResolvedValueOnce([])
+
+  const { result } = renderHook(() =>
+    useInfiniteQuery(state().jobPages('list', 'list'), client),
+  )
+
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(state().jobs).toHaveLength(0)
+
+  const keys = [
+    companyMembersQuery('account', 'company').queryKey,
+    companyFactsQuery('account', 'company').queryKey,
+    groupFactsQuery('account', ['company']).queryKey,
+  ]
+
+  for (const key of keys) client.setQueryData([...key], [])
+  await state().deleteJobs([state().findJob('a')!])
+
+  for (const key of keys)
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  await waitFor(() => expect(state().findJob('a')).toBeUndefined())
 })
 
 test('同一个筛选只读一次统计，批量操作结束后再刷新', async () => {

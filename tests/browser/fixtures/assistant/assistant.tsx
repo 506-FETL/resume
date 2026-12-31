@@ -1,3 +1,4 @@
+import { saveThread } from '@/modules/assistant/application/conversation-history'
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
@@ -9,7 +10,8 @@ import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/index
 import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
 import { getOrderedOfflineResumeIds } from '@/modules/resume/adapters/indexeddb/library-index'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { readSessionUser as getCurrentUser } from '@/lib/transport/supabase/session'
+import AuthSession from '@/modules/identity/flows/components/auth-session'
+import { SignOut } from '@/modules/identity/adapters/supabase/auth'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
@@ -104,6 +106,11 @@ async function showChangeLog() {
     activeConversationId: 'test',
     runPhase: 'idle',
     pendingConfirm: null,
+    pendingConversationId: null,
+  })
+
+  saveThread('test', {
+    hasMore: false,
     messages: [
       {
         id: crypto.randomUUID(),
@@ -163,7 +170,7 @@ const fixture = {
   comments: () => import('@/modules/review/flows/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,
-  signOut: () => useUserStore.getState().setCurrentUser(null),
+  signOut: SignOut,
   editor,
   createLocal,
   async localRows() {
@@ -207,18 +214,18 @@ function Assistant() {
 
   useWriteConfirmBridge()
 
+  const ready = useUserStore((state) => state.authStatus !== 'unknown')
+
   useEffect(() => {
-    getCurrentUser().then((user) => {
-      useUserStore.getState().setCurrentUser(user)
-      window.assistant = fixture
-    })
-  }, [])
+    if (ready) window.assistant = fixture
+  }, [ready])
 
   return model.hasWrites ? <ChangeLog model={model} /> : <ConfirmCard />
 }
 
 createRoot(document.getElementById('assistant-root')!).render(
   <MotionProvider>
+    <AuthSession />
     <Assistant />
     <Toaster />
   </MotionProvider>,

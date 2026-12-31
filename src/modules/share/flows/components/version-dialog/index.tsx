@@ -1,15 +1,10 @@
-import { backgroundFailure } from '@/lib/diagnostics'
 import {
   ShareChangeUnconfirmed,
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
 import type { VersionDialogSelection } from '../../types'
-import type { ResumeHistoryShareOption } from '@/modules/resume/contracts/catalog-options'
 import type { CurrentResumeShareSnapshotProvider } from '@/modules/share/contracts/share.types'
-import { useEffect, useEffectEvent, useLayoutEffect, useState } from 'react'
-import useUserStore from '@/modules/identity/store'
-import { getShareVersionOption } from '@/modules/resume/adapters/supabase/catalog/share'
-import { invalidateVersionPages } from '@/modules/resume/flows/options/pages'
+import { useLayoutEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -29,7 +24,6 @@ import {
   toVersionDialogSelection,
 } from '@/modules/share/flows/presentation'
 import VersionSelector from '../version-selector'
-import { getDeletedSelection, checkShareVersionOption } from './source-option'
 
 interface VersionDialogProps {
   returnFocusTo?: HTMLElement | null
@@ -66,68 +60,11 @@ export default function VersionDialog({
 
   const busy = submitting || pending
 
-  const ownerId = useUserStore((state) => state.currentUser?.id)
-  const [checkFailed, setCheckFailed] = useState(false)
-  const [checkAttempt, setCheckAttempt] = useState(0)
-  const [picked, setPicked] = useState<ResumeHistoryShareOption | null>(null)
-
   useLayoutEffect(() => {
     if (!versionDialogOpen || !renderedShare) return
 
     setSelection(toVersionDialogSelection(renderedShare.source))
-    setPicked(null)
   }, [renderedShare, versionDialogOpen])
-
-  const source = renderedShare?.source
-  const resumeId = renderedShare?.resume_id
-  const sourceId = source?.kind === 'history' ? source.versionId : null
-
-  const applySourceCheck = useEffectEvent(
-    (checkedId: number, existing: ResumeHistoryShareOption | null) => {
-      if (existing) {
-        setPicked((previous) => previous ?? existing)
-
-        return
-      }
-      if (!renderedShare) return
-
-      const deleted = getDeletedSelection(checkedId, null, renderedShare)
-
-      if (deleted)
-        setSelection((previous) =>
-          previous.kind === 'history' && previous.versionId === checkedId
-            ? deleted
-            : previous,
-        )
-    },
-  )
-
-  useEffect(() => {
-    if (!versionDialogOpen || !ownerId || !resumeId || sourceId == null) return
-
-    let active = true
-
-    setCheckFailed(false)
-
-    checkShareVersionOption(ownerId, resumeId, sourceId)
-      .then((existing) => {
-        if (active) applySourceCheck(sourceId, existing)
-      })
-      .catch(() => {
-        if (active) setCheckFailed(true)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [
-    ownerId,
-    versionDialogOpen,
-    versionShareId,
-    resumeId,
-    sourceId,
-    checkAttempt,
-  ])
 
   const handlePublish = async () => {
     if (busy || !renderedShare || !isPublishableVersionSelection(selection))
@@ -142,8 +79,6 @@ export default function VersionDialog({
       return
     }
 
-    const submittedSelection = selection
-
     setSubmitting(true)
 
     try {
@@ -153,7 +88,7 @@ export default function VersionDialog({
       const release = await resolveResumeShareRelease({
         resumeId: renderedShare.resume_id,
         displayName: renderedShare.display_name,
-        selection: submittedSelection,
+        selection,
         getCurrentSource: getCurrentSnapshot,
       })
 
@@ -169,27 +104,6 @@ export default function VersionDialog({
         toast.error(error.message)
 
         return
-      }
-      if (submittedSelection.kind === 'history' && ownerId) {
-        const deleted = getDeletedSelection(
-          submittedSelection.versionId,
-          picked,
-          renderedShare,
-        )
-
-        const existing = await getShareVersionOption(
-          ownerId,
-          renderedShare.resume_id,
-          submittedSelection.versionId,
-        ).catch(backgroundFailure.request)
-
-        if (deleted && existing === null) {
-          invalidateVersionPages(renderedShare.resume_id)
-          setSelection(deleted)
-          toast.error('所选历史版本已删除，请重新选择')
-
-          return
-        }
       }
 
       toast.error(error instanceof Error ? error.message : '发布失败，请重试')
@@ -221,33 +135,11 @@ export default function VersionDialog({
             value={selection}
             currentDisabled={renderedShare?.purpose === 'application'}
             key={renderedShare?.id}
-            resumeId={resumeId ?? null}
-            selectedVersion={picked}
-            source={source}
+            resumeId={renderedShare?.resume_id ?? null}
+            source={renderedShare?.source}
             disabled={!versionDialogOpen || !renderedShare || busy}
-            onChange={(next, version) => {
-              setSelection(next)
-              setPicked(version ?? null)
-            }}
+            onChange={setSelection}
           />
-          {checkFailed &&
-            selection.kind === 'history' &&
-            selection.versionId === sourceId && (
-              <div
-                role='alert'
-                className='flex items-center justify-between gap-2 text-sm text-muted-foreground'
-              >
-                暂时无法确认所选版本是否仍然可用。
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={() => setCheckAttempt((n) => n + 1)}
-                >
-                  重试
-                </Button>
-              </div>
-            )}
           {selection.kind === 'deleted-history' && (
             <p className='rounded-md bg-destructive/8 px-3 py-2 text-sm text-destructive'>
               原历史版本已删除，当前链接仍保留发布时的快照。请选择新的版本后再发布。

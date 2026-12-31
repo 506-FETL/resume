@@ -47,7 +47,6 @@ test('投递失败保留表单，可原位修改后重试', async ({ page }) => 
               job_id: recorded.jobId,
               user_id: ownerId,
               channel: recorded.channel,
-              is_primary: true,
               material_kind: 'pending',
             },
           ]
@@ -65,7 +64,7 @@ test('投递失败保留表单，可原位修改后重试', async ({ page }) => 
               activities: [],
               stage_details: [],
               interview_sub_stages: [],
-              job_submissions: [{ id: recorded.id, is_primary: true }],
+              job_submissions: { id: recorded.id },
             },
           ],
         })
@@ -75,14 +74,9 @@ test('投递失败保留表单，可原位修改后重试', async ({ page }) => 
   await page.route('**/functions/v1/job-submissions*', async (route) => {
     const request = route.request()
 
-    const body = new Response(new Uint8Array(request.postDataBuffer()!), {
-      headers: request.headers(),
-    })
+    const input = request.postDataJSON()
 
-    const form = await body.formData()
-
-    const input = JSON.parse(String(form.get('input')))
-
+    expect(request.headers()['content-type']).toContain('application/json')
     attempts.push(input.id)
 
     if (attempts.length === 1)
@@ -96,7 +90,6 @@ test('投递失败保留表单，可原位修改后重试', async ({ page }) => 
         job_id: input.jobId,
         user_id: ownerId,
         channel: input.channel,
-        is_primary: true,
         material_kind: 'pending',
       },
     })
@@ -146,7 +139,6 @@ test('窄屏更正原件失败可直接重试，上传的文件字节不变', as
           id,
           job_id: params.get('job_id')?.slice(3),
           user_id: ownerId,
-          is_primary: true,
           material_kind: 'file',
           file_name: '旧原件.pdf',
           file_mime: 'application/pdf',
@@ -181,7 +173,6 @@ test('窄屏更正原件失败可直接重试，上传的文件字节不变', as
         id,
         job_id: input.jobId,
         user_id: ownerId,
-        is_primary: true,
         material_kind: 'file',
         file_name: '新原件.pdf',
         file_mime: 'application/pdf',

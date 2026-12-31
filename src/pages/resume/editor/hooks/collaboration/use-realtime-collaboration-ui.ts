@@ -7,17 +7,14 @@ import type {
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useThrottledCallback } from '@/hooks/timing/use-throttled-callback'
-import {
-  createRealtimeUserId,
-  openCollaborationChannel,
-} from '@/modules/collaboration/adapters/connections'
+import { openCollaborationChannel } from '@/modules/collaboration/adapters/connections'
 import {
   mergeRemoteUIState,
   removeRemoteUIUser,
 } from '@/modules/collaboration/domain/ui-state'
 
 interface UseRealtimeCollaborationUIOptions {
-  roomName: string
+  room: import('@/modules/collaboration/contracts/ui').CollaborationRoom
   userName: string
   color: string
   actionBroadcastEnabled: boolean
@@ -33,7 +30,7 @@ interface UseRealtimeCollaborationUIResult {
 }
 
 export function useRealtimeCollaborationUI({
-  roomName,
+  room,
   userName,
   color,
   actionBroadcastEnabled,
@@ -42,7 +39,7 @@ export function useRealtimeCollaborationUI({
   onRemoteAction,
   throttleMs = 100,
 }: UseRealtimeCollaborationUIOptions): UseRealtimeCollaborationUIResult {
-  const [connectionId] = useState(createRealtimeUserId)
+  const connectionId = room.id
 
   const [remoteUsersById, setRemoteUsersById] = useState<
     Record<number, RemoteUserUIState>
@@ -84,10 +81,9 @@ export function useRealtimeCollaborationUI({
 
   useEffect(() => {
     const channel = openCollaborationChannel({
-      roomName,
+      room,
       identity: { userId: connectionId, userName, color },
       broadcastState,
-      onDisconnect: () => setRemoteUsersById({}),
       onRemoteUserLeave: (userId) => {
         setRemoteUsersById((current) => removeRemoteUIUser(current, userId))
       },
@@ -98,13 +94,14 @@ export function useRealtimeCollaborationUI({
     })
 
     channelRef.current = channel
+    broadcastState()
 
     return () => {
       channel.close()
       channelRef.current = null
       setRemoteUsersById({})
     }
-  }, [roomName, connectionId, userName, color, broadcastState])
+  }, [room, connectionId, userName, color, broadcastState])
 
   return {
     broadcastUIAction,

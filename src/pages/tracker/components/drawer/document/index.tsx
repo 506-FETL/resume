@@ -4,7 +4,7 @@ import PreparationActions from './preparation-actions'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import type { ResumePreviewData } from '../types'
 import { FileText } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -15,7 +15,6 @@ import { AnimatedContent } from '@/components/motion/animated-content'
 import { Spinner } from '@/components/ui/spinner'
 import ResourcePicker from '../resource-picker'
 import { useTrackerResumePreview } from '../../../lib/resume-resources'
-import { getTrackerAccountScope } from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -39,7 +38,6 @@ export default function DrawerDocument() {
   const navigate = useNavigate()
 
   const {
-    scope,
     data: currentPreview,
     error: currentPreviewError,
     retry: retryPreview,
@@ -50,20 +48,9 @@ export default function DrawerDocument() {
   }, [resumeId])
 
   const [binding, setBinding] = useState(false)
-  const bindingVersionRef = useRef(0)
-
-  useEffect(() => {
-    setBinding(false)
-
-    return () => {
-      bindingVersionRef.current += 1
-    }
-  }, [jobId, scope])
 
   const handleResumeChange = async (value: string) => {
     if (!jobId || binding) return
-
-    const version = ++bindingVersionRef.current
 
     setBinding(true)
 
@@ -72,25 +59,13 @@ export default function DrawerDocument() {
         .getState()
         .saveJobFields(jobId, { resume_id: value })
 
-      if (
-        version === bindingVersionRef.current &&
-        scope === getTrackerAccountScope()
-      )
-        toast.success('已绑定准备简历')
+      toast.success('已绑定准备简历')
     } catch (error) {
-      if (
-        version === bindingVersionRef.current &&
-        scope === getTrackerAccountScope()
-      )
-        toast.error('绑定简历失败', {
-          description: getTrackerErrorMessage(error),
-        })
+      toast.error('绑定简历失败', {
+        description: getTrackerErrorMessage(error),
+      })
     } finally {
-      if (
-        version === bindingVersionRef.current &&
-        scope === getTrackerAccountScope()
-      )
-        setBinding(false)
+      setBinding(false)
     }
   }
 

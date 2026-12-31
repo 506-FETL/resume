@@ -7,21 +7,15 @@ import { applyAtsSuggestions } from '@/modules/optimization/adapters/ats'
 
 export function bindSuggestionAdoption(session: ReportSession) {
   return createSuggestionAdoption(session, {
-    async saveFields(target, changes, current, report, progress) {
+    async saveFields(target, changes, report, progress) {
       const { bindResumeFieldWriter } =
         await import('@/modules/resume/adapters/sync-changes')
 
-      let receipt: Awaited<ReturnType<typeof saveWithProgress>>['progress']
+      const writeResumeFields = bindResumeFieldWriter((input) =>
+        saveWithProgress(input, report, progress),
+      )
 
-      const writeResumeFields = bindResumeFieldWriter(async (input) => {
-        const result = await saveWithProgress(input, report, progress, current)
-
-        receipt = result.progress
-
-        return result
-      })
-
-      const resume = await writeResumeFields(
+      return writeResumeFields(
         target,
         changes.map(({ locate, before, after }) => ({
           path: locate.path,
@@ -30,10 +24,7 @@ export function bindSuggestionAdoption(session: ReportSession) {
           before,
           after,
         })),
-        current,
       )
-
-      return resume && { resume, progress: receipt }
     },
     saveFindings: applyAtsSuggestions,
   })

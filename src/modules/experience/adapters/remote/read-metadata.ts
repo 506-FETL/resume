@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 import {
   ExperienceSourceError,
   type ExperienceSourceMetadata,
@@ -15,11 +15,11 @@ export async function readExperienceSourceMetadata(
 ): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
   if (!sourceIds.length) return { items: [], missingIds: [] }
 
-  const owner = await readSessionOwner()
+  const owner = expectedOwner ?? accountIdentity.getState().userId
 
   signal?.throwIfAborted()
 
-  if (!owner || (expectedOwner && owner.id !== expectedOwner))
+  if (!owner)
     throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
 
   if (!sourceBatch.safeParse(sourceIds).success)
@@ -30,7 +30,7 @@ export async function readExperienceSourceMetadata(
   const request = supabase
     .from('experience_sources')
     .select('id,conversation_id,name,status,current_version_id,updated_at')
-    .eq('owner_id', owner.id)
+    .eq('owner_id', owner)
     .in('id', ids)
     .retry(false)
 

@@ -9,6 +9,10 @@ begin
   assert exists (select 1 from public.resume_shares where user_id=old.owner_id
     and creation_operation_id=old.activation_id and id=old.pending_link and has_password);
   assert to_regclass('private.share_creation_checkpoints') is null;
+  assert to_regprocedure('private.require_share_password()') is null;
+  assert to_regprocedure('public.change_share_state(uuid,bigint,text,boolean)') is null;
+  assert not exists (select from information_schema.columns where table_schema='public'
+    and table_name='resume_shares' and column_name='password_pending');
   assert to_regclass('private.share_freeze_receipts') is null;
   assert not exists (
     select 1 from pg_proc where pronamespace in ('public'::regnamespace,'private'::regnamespace)
@@ -104,7 +108,7 @@ begin
   rev := rev + 1;
   result := public.change_share_state(link,rev+1,'disable');
   assert result->>'is_active'='false';
-  assert public.change_share_state(link,rev+2,'enable',true)->>'is_active'='true';
+  assert public.change_share_state(link,rev+2,'enable')->>'is_active'='true';
   result := public.change_share_state(link,rev+3,'archive');
   assert result->>'archived_at' is not null and result->>'is_active'='false';
   reset role;

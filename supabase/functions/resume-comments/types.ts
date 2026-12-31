@@ -1,39 +1,13 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
-import type { ResumeCommentRelocationResult } from '../shared/resume-comment-core.ts'
+import type { AccessKind, ActorKind } from './bootstrap/bootstrap-types.ts'
+import type { VersionCommentScope } from '../shared/review/version-scope.ts'
 
 export type AdminClient = SupabaseClient
 
-export type ActorKind = 'user' | 'anonymous'
-
-export type AccessKind = 'owner' | 'collaborator' | 'share'
-
-export type SyncRelocation = ResumeCommentRelocationResult & {
-  threadId: string
-}
-
-export interface AccessScopeRow {
-  id: string
+export interface AccessScopeRow extends VersionCommentScope {
   kind: 'version'
-  owner_user_id: string
-  resume_id: string
-  version_id: number
-  document_hash: string
-  document_revision: number
-  projection_reference_date: string
   next_event_seq: number
   archived_at: null
-}
-
-export interface ShareRow {
-  id: string
-  user_id: string
-  current_release_id: string | null
-  allow_comments: boolean
-  is_active: boolean
-  archived_at: string | null
-  expires_at: string | null
-  password_hash: string | null
-  version_id: number
 }
 
 export interface CollaborationDocumentRow {
@@ -50,8 +24,7 @@ export interface ResolvedAccess {
   actorKind: ActorKind | null
   actorId: string | null
   actorKey: string | null
-  legacyAnonymousId: string | null
-  share: ShareRow | null
+  share: { id: string } | null
   releaseId: string | null
   versionId: number
   canWrite: boolean

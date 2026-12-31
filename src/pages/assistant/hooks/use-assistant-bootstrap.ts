@@ -1,239 +1,119 @@
 import { useEffect } from 'react'
-import useUserStore from '@/modules/identity/store'
-import type { AiConversation } from '@/modules/assistant/contracts/types'
-import type { ListMessagesResult } from '@/modules/assistant/contracts/history'
+import { accountIdentity } from '@/modules/identity/store/account'
 import {
-  loadAssistantConversations,
-  loadConversationSummary,
-} from '@/modules/assistant/application/conversations-service'
-import { getErrorMessage } from '@/utils/error'
+  getConversations,
+  removeConversationLocal,
+  upsertConversation,
+} from '@/modules/assistant/application/conversation-history'
+import { loadAssistantConversations } from '@/modules/assistant/application/conversations-service'
 import useAssistantStore, {
   cancelActiveAssistantRun,
-} from '@/modules/assistant/store'
-import {
+  clearLastConversationId,
   readLastConversationId,
   writeLastConversationId,
 } from '@/modules/assistant/store'
-import {
-  applyAssistantConversationPage,
-  loadAssistantMessages,
-} from './conversation/conversation-reads'
+import { getErrorMessage } from '@/utils/error'
+import { loadAssistantMessages } from './conversation/conversation-reads'
 
-export function useAssistantBootstrap() {
-  const owner = useUserStore((s) => s.currentUser?.id)
-  const attempt = useAssistantStore((state) => state.bootstrapAttempt)
+export async function loadAssistantHistory() {
+  const owner = accountIdentity.getState().userId
 
-  useEffect(() => {
-    const initial = useAssistantStore.getState()
-    let live = true
+  if (!owner) return
 
-    const ownsAccount = () =>
-      live && owner === useUserStore.getState().currentUser?.id
+  const initial = useAssistantStore.getState()
+  const retry = initial.bootstrapError
 
-    const ownsView = () =>
-      ownsAccount() &&
-      initial.conversationViewVersion ===
-        useAssistantStore.getState().conversationViewVersion
+  let target =
+    retry?.conversationId ??
+    initial.activeConversationId ??
+    readLastConversationId()
 
-    const preserve =
-      initial.bootstrapped &&
-      (!initial.loadingMessages ||
-        initial.pendingConversationId === initial.activeConversationId) &&
-      (!initial.bootstrapError || initial.bootstrapError.preserveView === true)
+  const list = retry?.conversationId
+    ? undefined
+    : loadAssistantConversations(owner)
 
-    const retry = initial.bootstrapError?.conversationId
+  // 恢复已知会话不等侧栏；侧栏错误由列表独立展示和重试。
+  list?.catch(() => {})
 
-    let target =
-      retry ?? initial.activeConversationId ?? readLastConversationId()
+  if (!retry && !target && initial.pendingConversationId === null) return
 
-    const keepBlank = preserve && !retry && !initial.activeConversationId
-    let failedTarget: string | null = null
+  const ownsView = () =>
+    useAssistantStore.getState().pendingConversationId === (target ?? undefined)
 
-    useAssistantStore.setState({
-      bootstrapError: null,
-      initializing: !preserve,
-      ...(!preserve && { messages: [], historicalMatch: null }),
-      loadingConversations: !retry,
-      ...(!retry && { conversationListError: false }),
-    })
+  useAssistantStore.setState({
+    bootstrapError: null,
+    pendingConversationId: target ?? undefined,
+  })
 
-    async function readList() {
-      if (!owner) throw new Error('用户未登录')
-
-      const page = await loadAssistantConversations(owner)
-
-      if (!ownsAccount()) return page
-
-      applyAssistantConversationPage(page, preserve)
-
-      if (
-        target &&
-        ownsView() &&
-        useAssistantStore.getState().initializing &&
-        page.conversations.some((item) => item.id === target)
-      )
-        useAssistantStore.setState({
-          pendingConversationId: target,
-          loadingMessages: true,
-        })
-
-      return page
-    }
-
-    const list = retry ? undefined : readList()
-
-    list?.catch(() => {
-      if (ownsAccount())
-        useAssistantStore.setState({
-          loadingConversations: false,
-          conversationListError: true,
-        })
-    })
-
-    const complete = () => {
-      useAssistantStore.setState({
-        initializing: false,
-        bootstrapped: true,
-      })
-    }
-
-    async function show(
-      conversation: AiConversation,
-      page?: ListMessagesResult,
-    ) {
-      if (!ownsView() || !owner) return
-
-      failedTarget = conversation.id
-
-      if (!useAssistantStore.getState().conversations.includes(conversation))
-        useAssistantStore.getState().upsertConversation(conversation)
-
-      useAssistantStore.setState({
-        pendingConversationId: conversation.id,
-        loadingMessages: true,
-      })
-
-      const { messages, hasMore } =
-        page ?? (await loadAssistantMessages(conversation.id))
+  try {
+    if (target) {
+      const page = await loadAssistantMessages(owner, target, true)
 
       if (!ownsView()) return
+      if (page) {
+        if (page.conversation && list) {
+          const current = page.conversation
 
-      const current = useAssistantStore.getState()
+          list.then(
+            () => {
+              if (
+                useAssistantStore.getState().activeConversationId ===
+                  current.id &&
+                !getConversations().some((item) => item.id === current.id)
+              )
+                upsertConversation(current)
+            },
+            () => {},
+          )
+        }
 
-      const unchanged = messages.length
-        ? initial.messages.at(-messages.length) === messages[0]
-        : initial.messages.length === 0
-
-      if (
-        preserve &&
-        conversation.id === initial.activeConversationId &&
-        (current.streaming ||
-          current.messages !== initial.messages ||
-          unchanged)
-      ) {
-        useAssistantStore.setState({
-          loadingMessages: false,
-          pendingConversationId: null,
-        })
-      } else {
-        current.setConversationView(conversation.id, messages, { hasMore })
-      }
-
-      writeLastConversationId(conversation.id)
-      complete()
-    }
-
-    async function load() {
-      if (!owner) throw new Error('用户未登录')
-      if (keepBlank) {
-        complete()
+        initial.setConversationView(target)
+        writeLastConversationId(target)
 
         return
       }
 
-      // 已记录在本账户下的 ID 可一次取到 RLS 核对过的会话和正文，空会话也有父行。
-      if (target) {
-        failedTarget = target
-
-        const known = initial.conversations.find((item) => item.id === target)
-
-        if (known) {
-          useAssistantStore.setState({
-            pendingConversationId: known.id,
-            loadingMessages: true,
-          })
-        }
-
-        const page = await loadAssistantMessages(target, true)
-
-        if (!ownsView()) return
-
-        const conversation =
-          page.conversation === undefined
-            ? (known ?? (await loadConversationSummary(owner, target)))
-            : page.conversation
-
-        if (conversation) {
-          await show(conversation, page)
-
-          return
-        }
-
-        if (ownsView())
-          useAssistantStore.getState().removeConversationLocal(target)
-      }
-
-      failedTarget = null
-
-      const page = await (list ?? readList())
-
-      if (!ownsView()) return
-
-      // 旧版只保存一个全局 ID，先在当前账户内验证归属。
-      target = !target ? readLastConversationId(true) : null
-
-      let restored = page.conversations.find((item) => item.id === target)
-
-      if (!restored && target && page.next) {
-        failedTarget = target
-        restored = (await loadConversationSummary(owner, target)) ?? undefined
-      }
-
-      if (!ownsView()) return
-
-      restored ??= page.conversations[0]
-
-      if (restored) {
-        await show(restored)
-
-        return
-      }
-
-      useAssistantStore.getState().setConversationView(null, [], {})
-      complete()
+      clearLastConversationId(target)
+      removeConversationLocal(target)
+      target = null
+      useAssistantStore.setState({ pendingConversationId: undefined })
     }
 
-    load().catch((error: unknown) => {
+    const first = await (list ?? loadAssistantConversations(owner))
+
+    if (!ownsView()) return
+
+    target = first.conversations[0]?.id ?? null
+
+    if (target) {
+      useAssistantStore.setState({ pendingConversationId: target })
+      await loadAssistantMessages(owner, target)
+
       if (!ownsView()) return
 
+      writeLastConversationId(target)
+    }
+
+    initial.setConversationView(target)
+  } catch (error) {
+    if (ownsView())
       useAssistantStore.setState({
-        initializing: false,
-        loadingMessages: false,
         pendingConversationId: null,
         bootstrapError: {
+          conversationId: target,
           message: getErrorMessage(error),
-          conversationId: failedTarget,
-          preserveView: Boolean(
-            preserve &&
-            (!failedTarget || initial.activeConversationId === failedTarget),
-          ),
+          preserveView:
+            !!initial.activeConversationId &&
+            initial.activeConversationId === target,
         },
       })
-    })
+  }
+}
 
-    return () => {
-      live = false
-      cancelActiveAssistantRun()
-    }
-  }, [owner, attempt])
+export function useAssistantBootstrap() {
+  useEffect(() => {
+    loadAssistantHistory()
+
+    return cancelActiveAssistantRun
+  }, [])
 }

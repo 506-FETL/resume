@@ -1,3 +1,4 @@
+import type { EditAction } from '..'
 import { useLibraryParent } from '@/modules/resume/library/store/library/parents'
 import { GitBranch } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -13,10 +14,10 @@ import { VariantBadge } from '../variant-badge'
 
 export function VariantDetails({
   resume,
-  onEdit,
+  edit,
 }: {
   resume: ResumeItem
-  onEdit: () => void
+  edit: EditAction
 }) {
   const parentId = resume.parent_resume_id
 
@@ -26,18 +27,16 @@ export function VariantDetails({
     refetch,
   } = useLibraryParent(parentId)
 
-  const status = resume.derived_status
-
   return (
     <div className='mt-2 flex min-w-0 flex-wrap items-center gap-2'>
-      {status === 'generating' || status === 'failed' ? (
-        <Badge variant='outline' className={RESUME_BADGE_COLORS[status]}>
+      {resume.derived_status === 'failed' ? (
+        <Badge variant='outline' className={RESUME_BADGE_COLORS.failed}>
           <GitBranch aria-hidden />
-          {status === 'generating' ? '生成中' : '生成失败'}
+          生成失败
         </Badge>
       ) : parentId ? (
         <VariantBadge
-          onEdit={onEdit}
+          edit={edit}
           parentName={parent ? parent.display_name || '未命名简历' : null}
           matchRate={
             resume.derived_match_rate ??

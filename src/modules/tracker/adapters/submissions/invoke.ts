@@ -1,16 +1,14 @@
 import { jobChanges } from '../../application/changes'
 import supabase from '@/lib/transport/supabase/client'
 import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
-import type { TrackerRequestGuard } from '../../contracts/account'
 import { trackerProcessError } from '../process-error'
-import { submissionOwner } from './owner'
+import { trackerOwner } from '../owner'
 
 export async function invokeSubmission(
   input: Record<string, unknown>,
   file?: File,
-  assertUser?: TrackerRequestGuard,
 ) {
-  const owner = await submissionOwner(assertUser)
+  const owner = trackerOwner()
   const reading = input.action === 'material' || input.action === 'download'
 
   const fallback =
@@ -20,11 +18,13 @@ export async function invokeSubmission(
         ? '无法读取投递原件，请重试'
         : '未能确认保存结果'
 
-  const body = new FormData()
+  let body: Record<string, unknown> | FormData = input
 
-  body.set('input', JSON.stringify(input))
-
-  if (file) body.set('file', file)
+  if (file) {
+    body = new FormData()
+    body.set('input', JSON.stringify(input))
+    body.set('file', file)
+  }
 
   const { data, error } = await supabase.functions
     .invoke('job-submissions', {
@@ -32,12 +32,8 @@ export async function invokeSubmission(
       body,
     })
     .catch((cause: unknown) => {
-      assertUser?.(owner)
-
       throw trackerProcessError(cause, undefined, fallback)
     })
-
-  assertUser?.(owner)
 
   if (error) {
     const status = error.context?.status ?? error.status

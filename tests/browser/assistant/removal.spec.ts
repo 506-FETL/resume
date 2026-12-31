@@ -47,12 +47,7 @@ for (const width of [1280, 390]) {
         async (route) => {
           const req = route.request()
 
-          const form = await new Response(
-            new Uint8Array(req.postDataBuffer()!),
-            { headers: { 'content-type': req.headers()['content-type'] } },
-          ).formData()
-
-          writes.push(JSON.parse(String(form.get('input'))))
+          writes.push(req.postDataJSON())
 
           return route.fulfill({ json: { deleted: true } })
         },
@@ -91,7 +86,6 @@ for (const width of [1280, 390]) {
         {
           action: 'remove-confirmed-conversation',
           conversationId: id,
-          ownerId,
         },
       ])
     },

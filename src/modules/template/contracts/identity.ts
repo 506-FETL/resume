@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const templateAssetHashSchema = z.string().regex(/^[a-f0-9]{64}$/)
+
 export const templateIdSchema = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)

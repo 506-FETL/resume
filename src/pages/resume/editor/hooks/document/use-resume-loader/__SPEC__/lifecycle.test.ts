@@ -144,7 +144,7 @@ test.each(['visibilitychange', 'beforeunload'])(
 test('只有当前云端简历被删除时才退出编辑器，离线文档和匿名访问均不订阅', async () => {
   const unsubscribe = vi.fn()
 
-  io.subscribe.mockResolvedValue(unsubscribe)
+  io.subscribe.mockReturnValue(unsubscribe)
 
   const { rerender, unmount } = renderHook(
     ({ id, owner }: { id: string; owner: SupabaseUser }) =>
@@ -158,7 +158,9 @@ test('只有当前云端简历被删除时才退出编辑器，离线文档和�
   await act(async () => rerender({ id: 'cloud', owner: user }))
   expect(io.subscribe).toHaveBeenCalledOnce()
 
-  const notify = io.subscribe.mock.calls[0][0]
+  expect(io.subscribe.mock.calls[0][0]).toBe(user?.id)
+
+  const notify = io.subscribe.mock.calls[0][1]
 
   notify({ eventType: 'UPDATE', old: { resume_id: 'cloud' } })
   notify({ eventType: 'DELETE', old: { resume_id: 'other' } })
@@ -179,19 +181,11 @@ test('只有当前云端简历被删除时才退出编辑器，离线文档和�
   expect(unsubscribe).toHaveBeenCalledOnce()
 })
 
-test('切换文档后才建立的旧订阅立即释放，迟到的删除事件不影响新文档', async () => {
+test('切换文档释放旧订阅，卸载时释放新订阅', () => {
   const unsubscribe = vi.fn()
   const active = vi.fn()
-  let finish!: () => void
 
-  io.subscribe
-    .mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = () => resolve(unsubscribe)
-        }),
-    )
-    .mockResolvedValue(active)
+  io.subscribe.mockReturnValueOnce(unsubscribe).mockReturnValueOnce(active)
 
   const { rerender, unmount } = renderHook(
     (id: string) => useResumeDeletion(id, user),
@@ -199,31 +193,17 @@ test('切换文档后才建立的旧订阅立即释放，迟到的删除事件�
   )
 
   rerender('b')
-  await act(async () => finish())
   expect(unsubscribe).toHaveBeenCalledOnce()
   expect(active).not.toHaveBeenCalled()
-
-  io.subscribe.mock.calls[0][0]({
-    eventType: 'DELETE',
-    old: { resume_id: 'a' },
-  })
-
-  expect(io.navigate).not.toHaveBeenCalled()
   unmount()
   expect(active).toHaveBeenCalledOnce()
 })
 
-test('已离开的编辑器不再报告订阅失败，只提示当前文档的错误', async () => {
-  io.subscribe
-    .mockRejectedValueOnce(new Error('旧错误'))
-    .mockRejectedValueOnce(new Error('新错误'))
-
-  const { rerender } = renderHook((id: string) => useResumeDeletion(id, user), {
-    initialProps: 'a',
+test('订阅失败提示当前文档的错误', () => {
+  io.subscribe.mockImplementationOnce(() => {
+    throw new Error('连接失败')
   })
 
-  rerender('b')
-  await act(async () => {})
-  expect(toast.error).toHaveBeenCalledOnce()
-  expect(toast.error).toHaveBeenCalledWith('监听简历更新失败, 新错误')
+  renderHook(() => useResumeDeletion('a', user))
+  expect(toast.error).toHaveBeenCalledWith('监听简历更新失败，连接失败')
 })

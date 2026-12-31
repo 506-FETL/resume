@@ -1,72 +1,45 @@
 import {
   createCompany,
-  getCompanyById,
+  workflowReads,
   getCompanySummaryById,
   listAssistantJobs,
 } from '@/modules/tracker/adapters/jobs-service'
-import {
-  assertTrackerAccountScope,
-  captureJobDeletion,
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
 import useTrackerStore from '@/modules/tracker/store'
-import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
+import type {
+  ApplicationStatus,
+  JobApplication,
+} from '@/modules/tracker/contracts/jobs'
 import type {
   CreateJobInput,
   EditableJobFields,
   JobDeletionTarget,
 } from '@/modules/tracker/contracts/commands'
 
-// 每次工具调用捕获当时的账户代次，确认卡返回后仍用同一个守卫。
-export function captureJobActions() {
-  const scope = getTrackerAccountScope()
-  const guard = createTrackerAccountGuard(scope)
-  const assertCurrent = () => assertTrackerAccountScope(scope)
+export const jobsPort = {
+  list: listAssistantJobs,
+  read: workflowReads.readJobWorkflow,
+  summary: getCompanySummaryById,
+  async create(input: CreateJobInput) {
+    const job = await createCompany(input)
 
-  async function prepare(id: string) {
-    assertCurrent()
-    await useTrackerStore.getState().ensureJobLoaded(id)
-    assertCurrent()
-  }
+    useTrackerStore.getState().prependJob(job)
 
-  return {
-    assertCurrent,
-    list: () => listAssistantJobs(guard),
-    read: (id: string) => getCompanyById(id, guard),
-    summary: (id: string) => getCompanySummaryById(id, guard),
-    async create(input: CreateJobInput) {
-      const result = await createCompany(input, guard)
+    return job
+  },
+  async update(
+    job: JobApplication,
+    status: ApplicationStatus | undefined,
+    fields: EditableJobFields,
+  ) {
+    const store = useTrackerStore.getState()
 
-      useTrackerStore.getState().prependJob(result, scope)
+    const { id } = job
 
-      return result
-    },
-    async update(
-      original: NonNullable<Awaited<ReturnType<typeof getCompanyById>>>,
-      status: ApplicationStatus | undefined,
-      fields: EditableJobFields,
-      expectedRevision?: number,
-    ) {
-      const { id } = original
+    store.acceptJobDetail(job)
 
-      await prepare(id)
-
-      if (status !== undefined)
-        await useTrackerStore
-          .getState()
-          .changeJobStatus(id, status, fields, expectedRevision)
-      else if (Object.keys(fields).length)
-        await useTrackerStore
-          .getState()
-          .saveJobFields(id, fields, expectedRevision)
-    },
-    async remove(job: Omit<JobDeletionTarget, 'scope'>) {
-      await prepare(job.id)
-
-      await useTrackerStore
-        .getState()
-        .deleteJobs([captureJobDeletion(job, scope)])
-    },
-  }
+    if (status !== undefined) await store.changeJobStatus(id, status, fields)
+    else await store.saveJobFields(id, fields)
+  },
+  remove: (job: JobDeletionTarget) =>
+    useTrackerStore.getState().deleteJobs([job]),
 }

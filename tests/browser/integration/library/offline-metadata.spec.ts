@@ -242,3 +242,70 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
   expect(result.last).toBe('local-0')
   expect(result.changed).toEqual(['local-1'])
 })
+
+test('首次升级旧本地库保留正文、其他存储和正常副本，只结束中断的生成任务', async ({
+  page,
+  baseURL,
+}) => {
+  await setupNetwork(page, baseURL)
+  await page.goto('/tests/browser/fixtures/options/options.html')
+
+  const result = await page.evaluate(async () => {
+    const dir = '/src/modules/resume/adapters/indexeddb'
+
+    const { getDB, DB_NAME } = (await import(
+      dir + '/storage/database.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
+
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 12)
+
+      request.onupgradeneeded = () => {
+        const old = request.result
+
+        old.createObjectStore('preferences')
+
+        const store = old.createObjectStore('resumes', { keyPath: 'resume_id' })
+
+        store.createIndex('created_at', 'created_at')
+
+        for (const status of ['generating', 'completed']) {
+          store.add({
+            resume_id: status,
+            derived_status: status,
+            data: { basics: { name: '保留' } },
+          })
+        }
+      }
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+
+    const db = await getDB()
+
+    return {
+      kept: [...db.objectStoreNames],
+      rows: await db.getAll('resumes'),
+      index: [...db.transaction('resumes').store.indexNames],
+    }
+  })
+
+  expect(result.kept).toContain('preferences')
+  expect(result.index).toContain('option_metadata')
+
+  expect(result.rows).toEqual([
+    {
+      resume_id: 'completed',
+      derived_status: 'completed',
+      data: { basics: { name: '保留' } },
+    },
+    {
+      resume_id: 'generating',
+      derived_status: 'failed',
+      data: { basics: { name: '保留' } },
+    },
+  ])
+})

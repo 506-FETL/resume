@@ -13,20 +13,32 @@ export function createWorkflowRuntime(
   set: PersistenceSet,
   ports: WorkflowPorts,
 ) {
-  const { getTrackerAccountScope, assertTrackerAccountScope } = ports
-
   const runtimes = new Map<string, Runtime>()
 
-  const find = (id: string) =>
-    get().jobs.find(
-      (job) => job.id === id && job.user_id === getTrackerAccountScope().userId,
+  function find(id?: string | null) {
+    if (!id) return
+
+    const state = get()
+    const detail = state.jobs.find((job) => job.id === id)
+    const runtime = runtimes.get(id)
+
+    if (detail && (runtime?.draft || runtime?.saving || runtime?.deleting))
+      return detail
+
+    const card = state.findCard(id)
+
+    if (!detail) return card
+    if (
+      card &&
+      ((card.updated_at ?? '') > (detail.updated_at ?? '') ||
+        (card.workflow_revision ?? 0) > (detail.workflow_revision ?? 0))
     )
+      return card
+
+    return detail
+  }
 
   const runtimeFor = (id: string) => {
-    const job = find(id)
-
-    if (!job) throw new Error('该职位已删除或不可用')
-
     let runtime = runtimes.get(id)
 
     if (!runtime) {
@@ -51,9 +63,13 @@ export function createWorkflowRuntime(
     const current = find(id)
 
     set((state) => ({
-      jobs: state.jobs.map((job) =>
-        job.id === id ? { ...job, ...patch } : job,
-      ),
+      jobs: state.jobs.some((j) => j.id === id)
+        ? state.jobs.map((job) =>
+            job.id === id ? ({ ...current, ...patch } as typeof job) : job,
+          )
+        : current
+          ? [{ ...current, ...patch }, ...state.jobs]
+          : state.jobs,
       selectedJob:
         state.selectedJob?.id === id
           ? { ...state.selectedJob, ...patch }
@@ -63,7 +79,7 @@ export function createWorkflowRuntime(
     if (!current || initialRead) return
 
     const merged = { ...current, ...patch }
-    const now = get().queryPeriod ?? ports.now()
+    const now = ports.now()
 
     const pendingChanged =
       isJobPendingFollowUp(now, current) !== isJobPendingFollowUp(now, merged)
@@ -80,13 +96,12 @@ export function createWorkflowRuntime(
       'next_action_date',
     ] as const
 
-    if (patch.updated_at) get().rememberJob(merged)
+    if (patch.updated_at) get().refreshJobPages()
     if (
       patch.updated_at &&
       (pendingChanged ||
         filterFields.some((field) => field in patch) ||
         'has_submission' in patch ||
-        'unresolved_submissions' in patch ||
         (merged.has_submission &&
           ('activities' in patch || 'stage_details' in patch)))
     )
@@ -120,7 +135,6 @@ export function createWorkflowRuntime(
     id: string,
     operation: (runtime: Runtime) => Promise<T>,
   ): Promise<T> => {
-    const scope = getTrackerAccountScope()
     const runtime = runtimeFor(id)
 
     if (runtime.deleting) throw new Error('该职位正在删除')
@@ -128,15 +142,9 @@ export function createWorkflowRuntime(
     const task = runtime.tail
       .catch(() => undefined)
       .then(async () => {
-        assertTrackerAccountScope(scope)
-
         if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
 
-        try {
-          return await operation(runtime)
-        } finally {
-          assertTrackerAccountScope(scope)
-        }
+        return operation(runtime)
       })
 
     runtime.tail = task

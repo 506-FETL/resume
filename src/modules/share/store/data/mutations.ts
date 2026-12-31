@@ -1,24 +1,20 @@
 import { getQuickResumeId } from '../quick-dialog'
 import {
   IncompleteShareCreation,
-  SharePasswordRequired,
   ShareChangeUnconfirmed,
   ShareSettingsConflict,
 } from '@/modules/share/contracts/publication'
 import { changeShareLink } from '@/modules/share/application/manage-link'
 import type { LinkCommand } from '@/modules/share/domain/link'
-import type { ResumeShareRecord } from '@/modules/share/contracts/share.types'
+import type {
+  ResolvedResumeShareRelease,
+  ResumeShareRecord,
+} from '@/modules/share/contracts/share.types'
 import type { ShareDataSlice, ShareSlice } from '../types'
-import { addPending, removePending } from './lists'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
-import { getCurrentPage, updateCurrentPage } from './management'
-import { dialogKey, getDialogRows } from './readers'
+import { updateCurrentPage } from './management'
+import { dialogKey } from './readers'
 import type { SharePorts } from '../ports'
-import {
-  deriveShareStatus,
-  findShareById,
-  matchesManagementPage,
-} from '@/modules/share/domain/status'
 
 export const createShareMutations =
   ({
@@ -40,57 +36,13 @@ export const createShareMutations =
   > =>
   (set, get) => {
     const creating = new Set<string>()
-    const pendingCreations = new Map<string, string>()
 
-    function applyShareUpdate(
-      shareId: string,
-      update: (share: ResumeShareRecord) => ResumeShareRecord,
+    async function change(
+      previous: ResumeShareRecord,
+      command:
+        | LinkCommand
+        | { kind: 'publish'; release: ResolvedResumeShareRelease },
     ) {
-      const state = get()
-      const owner = currentOwner()
-
-      if (!owner) return
-
-      const previous = findShareById(
-        getCurrentPage(owner, state)?.shares ?? [],
-        getDialogRows(owner, getQuickResumeId()),
-        shareId,
-      )
-
-      if (!previous) {
-        state.invalidateManagement()
-
-        return
-      }
-
-      const record = update(previous)
-
-      const now = Date.now()
-
-      client.cancelQueries({ queryKey: dialogKey(owner, record.resume_id) })
-      updateCurrentPage(owner, state, record, 'update')
-
-      client.setQueryData<ResumeShareRecord[]>(
-        dialogKey(owner, record.resume_id),
-        (rows) => rows?.map((row) => (row.id === shareId ? record : row)),
-      )
-
-      const cards =
-        matchesManagementPage(state, previous, now) !==
-        matchesManagementPage(state, record, now)
-
-      const stats =
-        cards ||
-        matchesManagementPage(state, previous, now, 'all') !==
-          matchesManagementPage(state, record, now, 'all') ||
-        deriveShareStatus(previous, now) !== deriveShareStatus(record, now) ||
-        previous.expires_at !== record.expires_at ||
-        previous.view_count !== record.view_count
-
-      get().invalidateManagement({ cards, stats })
-    }
-
-    async function change(previous: ResumeShareRecord, command: LinkCommand) {
       const shareId = previous.id
 
       if (get().pendingShareIds.includes(shareId))
@@ -102,33 +54,45 @@ export const createShareMutations =
         throw new Error('登录状态已变更，请重新加载')
 
       set((state) => ({
-        pendingShareIds: addPending(state.pendingShareIds, shareId),
+        pendingShareIds: [...state.pendingShareIds, shareId],
       }))
 
       try {
-        const actions = await loadOwnerActions()
+        const saved =
+          command.kind === 'publish'
+            ? await (
+                await loadPublication()
+              ).publishResumeShareRelease(previous, command.release)
+            : await changeShareLink(await loadOwnerActions(), previous, command)
 
-        const saved = await changeShareLink(actions, previous, command)
+        const key = dialogKey(ownerId, previous.resume_id)
+
+        client.cancelQueries({ queryKey: key })
+
+        client.setQueryData<ResumeShareRecord[]>(key, (rows) =>
+          rows?.flatMap((row) => (row.id !== shareId ? row : (saved ?? []))),
+        )
+
+        const state = get()
+
+        updateCurrentPage(
+          ownerId,
+          state,
+          saved ?? previous,
+          saved ? 'update' : 'delete',
+        )
+
+        // 以写入结果立即更新可操作的链接。删行或有筛选时，重新取数补齐分页。
+        state.invalidateManagement({
+          cards: !saved || !!state.pageKeyword || state.statusFilter !== 'all',
+        })
 
         if (saved) {
-          applyShareUpdate(shareId, () => saved)
-
-          if (command.kind === 'archive' && get().archiveShareId === shareId)
+          if (command.kind === 'archive' && state.archiveShareId === shareId)
             set({ archiveDialogOpen: false })
 
           return
         }
-
-        client.cancelQueries({
-          queryKey: dialogKey(ownerId, previous.resume_id),
-        })
-
-        updateCurrentPage(ownerId, get(), previous, 'delete')
-
-        client.setQueryData<ResumeShareRecord[]>(
-          dialogKey(ownerId, previous.resume_id),
-          (rows) => rows?.filter((row) => row.id !== shareId),
-        )
 
         set((state) => ({
           settingsDialogOpen:
@@ -142,14 +106,10 @@ export const createShareMutations =
           versionDialogOpen:
             state.versionShareId === shareId ? false : state.versionDialogOpen,
         }))
-
-        get().invalidateManagement()
       } catch (error) {
         if (
           error instanceof ShareChangeUnconfirmed ||
-          error instanceof ShareSettingsConflict ||
-          (command.kind === 'set-active' &&
-            error instanceof SharePasswordRequired)
+          error instanceof ShareSettingsConflict
         ) {
           get().invalidateManagement()
 
@@ -161,7 +121,7 @@ export const createShareMutations =
         throw error
       } finally {
         set((state) => ({
-          pendingShareIds: removePending(state.pendingShareIds, shareId),
+          pendingShareIds: state.pendingShareIds.filter((id) => id !== shareId),
         }))
       }
     }
@@ -185,7 +145,6 @@ export const createShareMutations =
             options,
             {
               ownerId,
-              pendingCreations,
               invalidateVersions: () => invalidateVersionPages(resumeId),
             },
           )
@@ -227,43 +186,7 @@ export const createShareMutations =
         change(share, { kind: 'settings', settings }),
       archive: (share) => change(share, { kind: 'archive' }),
       remove: (share) => change(share, { kind: 'remove' }),
-      publishRelease: async (share, release) => {
-        const shareId = share.id
-
-        if (get().pendingShareIds.includes(shareId))
-          throw new Error('操作正在进行中')
-
-        if (currentOwner() !== share.user_id)
-          throw new Error('登录状态已变更，请重新加载')
-
-        set((state) => ({
-          pendingShareIds: addPending(state.pendingShareIds, shareId),
-        }))
-
-        try {
-          const { publishResumeShareRelease } = await loadPublication()
-
-          const record = await publishResumeShareRelease(share, release)
-
-          applyShareUpdate(shareId, () => record)
-        } catch (error) {
-          if (
-            error instanceof ShareSettingsConflict ||
-            error instanceof ShareChangeUnconfirmed
-          ) {
-            get().invalidateManagement()
-
-            const resumeId = getQuickResumeId()
-
-            if (resumeId) get().loadDialogShares(resumeId)
-          }
-
-          throw error
-        } finally {
-          set((state) => ({
-            pendingShareIds: removePending(state.pendingShareIds, shareId),
-          }))
-        }
-      },
+      publishRelease: (share, release) =>
+        change(share, { kind: 'publish', release }),
     }
   }

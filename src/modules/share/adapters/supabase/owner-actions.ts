@@ -8,6 +8,7 @@ import {
   ShareChangeUnconfirmed,
   ShareSettingsConflict,
 } from '../../contracts/publication'
+import type { ResumeShareRecord } from '../../contracts/share.types'
 import type { ShareSettingsWrite } from '../../contracts/management'
 import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 
@@ -20,10 +21,8 @@ async function changeState(
     p_share_id: id,
     p_expected_revision: expectedRevision,
     p_action: action,
-    p_require_password: action === 'enable' && hasLegacyPasswordIntent(id),
   })
 
-  if (error?.code === 'PS401') throw new SharePasswordRequired()
   if (error?.code === 'PS409') throw new ShareSettingsConflict()
   if (error && (!status || status === 408 || status >= 500))
     throw new ShareChangeUnconfirmed(error)
@@ -33,21 +32,20 @@ async function changeState(
 }
 
 export async function setResumeShareActive(
-  id: string,
+  share: ResumeShareRecord,
   active: boolean,
-  revision: number,
 ) {
-  const saved = await changeState(id, revision, active ? 'enable' : 'disable')
+  const { id, settings_revision } = share
 
-  // 旧客户端只有本机标记。服务端接管后保持停用，用户仍需主动设密。
-  if (active && saved?.password_pending === true) {
-    if (saved.id !== id || saved.is_active !== false)
-      throw new ShareChangeUnconfirmed()
-
-    clearLegacyPasswordIntent(id)
-
+  // 更早的客户端只在本机记录待设密意图，数据库迁移无法识别这部分未完成链接。
+  if (active && !share.has_password && hasLegacyPasswordIntent(id))
     throw new SharePasswordRequired()
-  }
+
+  const saved = await changeState(
+    id,
+    settings_revision,
+    active ? 'enable' : 'disable',
+  )
 
   if (
     saved?.is_active !== active ||
@@ -62,7 +60,6 @@ export async function setResumeShareActive(
 export async function updateResumeShareSettings(
   shareId: string,
   command: ShareSettingsWrite,
-  ownerId: string,
 ) {
   const {
     data: { session },
@@ -71,8 +68,6 @@ export async function updateResumeShareSettings(
   const token = session?.access_token
 
   if (!session || !token) throw new Error('用户未登录')
-
-  if (session.user.id !== ownerId) throw new Error('登录状态已变更，请重新加载')
 
   const response = await fetch(getDatabaseFunctionUrl('resume-share'), {
     method: 'POST',
@@ -99,8 +94,6 @@ export async function updateResumeShareSettings(
       (response.status === 404 && payload?.error === 'not_found')
     )
       throw new ShareSettingsConflict()
-    if (response.status === 409 && payload?.error === 'password_required')
-      throw new SharePasswordRequired()
 
     if (response.status >= 500 || response.status === 408)
       throw new ShareChangeUnconfirmed()

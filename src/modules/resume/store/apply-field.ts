@@ -2,10 +2,6 @@ import {
   planSectionChange,
   type SectionChange,
 } from '@/modules/resume/domain/section-change'
-import { planRemoteFormSync } from '@/modules/resume/application/document/form-remote-sync'
-import { classifyLeaf } from '@/modules/resume/application/document/classify-leaf'
-import { buildWriteOps } from '@/modules/resume/application/document/write-plan'
-import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import type { FormDataMap } from '../contracts/fields'
 import isEqual from 'es-toolkit/compat/isEqual'
 import useResumeStore from './form'
@@ -16,78 +12,47 @@ export async function applyResumeFieldToDocument<K extends keyof FormDataMap>(
   sectionKey: K,
   change: SectionChange,
 ) {
-  const initial = useResumeStore.getState()
+  let target = useResumeStore.getState()
 
-  if (initial.currentResumeId !== resumeId)
-    await initial.loadResumeData(resumeId)
-
-  const target = useResumeStore.getState()
-
-  if (target.currentResumeId !== resumeId)
-    throw new Error('账号或简历已切换，请重新确认修改')
-
-  const offline = target.mode === 'offline'
-  const doc = target.docHandle?.doc()
+  if (target.currentResumeId !== resumeId) {
+    await target.loadResumeData(resumeId)
+    target = useResumeStore.getState()
+  }
 
   if (
+    target.currentResumeId !== resumeId ||
     !target.isInitialized ||
-    (!offline && (!target.docManager?.canPersist() || !doc))
+    (target.mode !== 'offline' &&
+      (!target.docManager?.canPersist() || !target.docHandle?.doc()))
   )
     throw new Error('简历尚未就绪，请重新打开后再修改')
 
   const current = target[sectionKey]
   const { proposed, changed } = planSectionChange(sectionKey, change, current)
 
-  if (
-    doc &&
-    !isEqual(normalizeResumeSection(sectionKey, doc[sectionKey]), current)
-  )
-    throw new Error('协作内容已变化，请核对最新简历后重试。')
+  if (changed) {
+    const patch = Object.fromEntries(
+      Object.entries(proposed).filter(
+        ([key, value]) => !isEqual(current[key as keyof typeof current], value),
+      ),
+    )
 
-  // 重放已经应用的修改时保留原来的文档版本，只等待尚未确认的保存。
-  if (!changed && !target.pendingChanges) {
+    target.updateForm(sectionKey, patch as Partial<FormDataMap[K]>)
+  } else if (!target.pendingChanges) {
     if (target.syncError) throw new Error(target.syncError)
 
     return { written: false }
   }
 
-  if (changed) {
-    const plan = planRemoteFormSync(
-      current,
-      proposed,
-      [],
-      ['photo'],
-      sectionKey,
-    )
-
-    target.updateFormFields(
-      sectionKey,
-      proposed,
-      buildWriteOps(plan, sectionKey, classifyLeaf),
-    )
-  }
-
-  const updated = useResumeStore.getState()
-
-  if ((changed && updated.syncError) || !updated.pendingChanges)
-    throw new Error(updated.syncError ?? '简历修改未写入，请重试')
-
-  // 手动保存按钮只更新编辑器状态，助手需要等待队列并向确认卡传播失败。
-  await updated.flushPendingChanges()
+  // 写入失败后，确认卡可以只重试未落盘的保存。
+  await target.flushPendingChanges()
 
   const saved = useResumeStore.getState()
 
-  if (
-    saved.currentResumeId !== resumeId ||
-    saved.documentSessionId !== target.documentSessionId
-  )
-    throw new Error('账号或简历已切换，请核对保存结果')
-
+  if (saved.documentSessionId !== target.documentSessionId)
+    throw new Error('简历已切换，请核对保存结果')
   if (saved.syncError || saved.pendingChanges || !saved.isInitialized)
     throw new Error(saved.syncError ?? '未能确认简历已保存，请重试')
-
-  if (planSectionChange(sectionKey, change, saved[sectionKey]).changed)
-    throw new Error('保存期间简历发生变化，请核对当前内容。')
 
   return { written: true }
 }

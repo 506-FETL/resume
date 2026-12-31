@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
 import { UpdatePasswordDialog } from '../update-password-dialog'
 
 const { auth, toast } = vi.hoisted(() => ({
@@ -43,9 +47,10 @@ const submit = () =>
 beforeEach(() => {
   vi.clearAllMocks()
 
-  auth.getUser.mockResolvedValue({
-    data: { user: { id: 'owner', email: 'test@example.invalid' } },
-  })
+  useUserStore.getState().setCurrentUser({
+    id: 'owner',
+    email: 'test@example.invalid',
+  } as SupabaseUser)
 
   auth.signInWithPassword.mockResolvedValue({
     data: { user: { id: 'owner' } },
@@ -79,7 +84,10 @@ it.each([
 
 it('账户缺失或校验失败均不更新密码，表单允许重试', async () => {
   fill()
-  auth.getUser.mockResolvedValueOnce({ data: { user: null } })
+
+  const { currentUser, setCurrentUser } = useUserStore.getState()
+
+  setCurrentUser(null)
 
   await act(async () => {
     submit()
@@ -87,6 +95,7 @@ it('账户缺失或校验失败均不更新密码，表单允许重试', async (
 
   expect(toast.error).toHaveBeenCalledWith('无法获取用户信息')
   expect(auth.signInWithPassword).not.toHaveBeenCalled()
+  setCurrentUser(currentUser)
 
   auth.signInWithPassword.mockResolvedValueOnce({
     error: { code: 'invalid_credentials' },
@@ -101,10 +110,9 @@ it('账户缺失或校验失败均不更新密码，表单允许重试', async (
   expect(screen.getByLabelText('旧密码')).toBeEnabled()
 })
 
-it('旧密码验证返回其他账号时终止修改', async () => {
+it('旧密码验证服务拒绝时终止，不把失败当成密码错误', async () => {
   auth.signInWithPassword.mockResolvedValueOnce({
-    data: { user: { id: 'another' } },
-    error: null,
+    error: new Error('服务不可用'),
   })
 
   fill()
@@ -114,8 +122,11 @@ it('旧密码验证返回其他账号时终止修改', async () => {
   })
 
   expect(auth.updateUser).not.toHaveBeenCalled()
-  expect(auth.signOut).not.toHaveBeenCalled()
-  expect(toast.error).toHaveBeenCalledWith('无法获取用户信息')
+
+  expect(toast.error).toHaveBeenCalledWith(
+    '密码修改未确认，请核对登录状态后重试',
+  )
+
   expect(screen.getByLabelText('旧密码')).toBeEnabled()
 })
 
@@ -127,6 +138,8 @@ it('提交中禁止关闭及重复保存，验证通过后更新密码并清空�
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(screen.getByRole('dialog')).toBeInTheDocument()
   await act(async () => {})
+
+  expect(auth.getUser).not.toHaveBeenCalled()
 
   expect(auth.signInWithPassword).toHaveBeenCalledExactlyOnceWith({
     email: 'test@example.invalid',

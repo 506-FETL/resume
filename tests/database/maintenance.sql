@@ -7,23 +7,50 @@ begin
   assert to_regprocedure('private.refresh_github_stars()') is null;
   assert not has_function_privilege('service_role','private.cleanup_expired_data()','execute');
   assert (select array_agg(jobname order by jobname) from cron.job) = array[
-    'other-job','resume-backend-ai-reconcile','resume-backend-transient-cleanup',
-    'resume-submission-cleanup'
+    'other-job','resume-backend-ai-reconcile','resume-backend-transient-cleanup'
   ];
   assert (select not active and command='select private.cleanup_expired_data(), private.cleanup_expired_imports();'
     from cron.job where jobname='resume-backend-transient-cleanup');
+  assert to_regclass('private.deleted_submission_files') is null;
+  assert to_regprocedure('private.dispatch_submission_cleanup()') is null;
+  assert to_regprocedure('private.has_deleted_submission_files()') is null;
+  assert to_regprocedure('public.pending_deleted_submission_files(uuid)') is null;
   perform private.cleanup_expired_data();
   assert (
     select array_agg(d.jobid) from cron.job_run_details d left join cron.job j using (jobid)
     where j.jobid is null
-  ) = array[999::bigint], '仅删除本次下线的四个任务的日志';
+  ) = array[999::bigint], '仅删除本次下线任务的日志';
   assert (select count(*)=3 from cron.job_run_details join cron.job using(jobid)
           where jobname='other-job'), '不能清理其他应用的日志';
-  assert (select count(*)=6 from cron.job_run_details join cron.job using(jobid)
+  assert (select count(*)=4 from cron.job_run_details join cron.job using(jobid)
           where jobname<>'other-job' and (end_time is null or end_time=now()));
-  assert (select count(*)=10 from cron.job_run_details);
+  assert (select count(*)=8 from cron.job_run_details);
 end
 $test$;
+
+do $rate$
+declare
+  link uuid := (select owner_id from submission_upgrade);
+  thread uuid := (select submission_id from submission_upgrade);
+begin
+  assert to_regclass('public.resume_share_rate_limits') is null;
+  assert to_regclass('public.resume_share_owner_rate_limits') is null;
+  assert to_regclass('public.resume_comment_rate_limits') is null;
+  assert not public.consume_resume_share_password_attempt(link,'ip',1,900,900);
+  assert not public.consume_resume_share_owner_write(link,1,60,60);
+  assert public.consume_resume_share_password_attempt(link,'link',1,900,900);
+  perform public.clear_resume_share_password_attempts(link,'ip');
+  assert public.consume_resume_share_password_attempt(link,'ip',1,900,900);
+  assert not public.consume_resume_share_password_attempt(link,'link',1,900,900);
+  for i in 2..5 loop
+    assert public.check_resume_comment_rate_limit('anonymous:guest','network',link,thread)=0;
+  end loop;
+  assert public.check_resume_comment_rate_limit('anonymous:guest','network',link,thread)>0;
+  assert public.check_resume_comment_rate_limit('anonymous:guest','network',link,null)=0;
+  assert not has_function_privilege('authenticated','public.check_resume_comment_rate_limit(text,text,uuid,uuid)','execute');
+  assert not has_table_privilege('authenticated','private.resume_rate_limits','select');
+end
+$rate$;
 
 do $settlement$
 declare

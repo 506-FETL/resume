@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CommentBody } from '../components/comment-body'
 import { CommentSourceSelector } from '../components/composer/comment-source-selector'
-import { ResumeCommentContext } from '../comment-context'
+import { ResumeCommentContext } from '../comment-actions-provider'
 import { createCommentSession } from '@/modules/review/adapters/comments-service'
 import { createResumeCommentStore } from '@/modules/review/ui/store/create-store'
 import { bootstrap, date, owner } from './fixtures'
@@ -14,15 +14,8 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => media.reduced,
 }))
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({
-        data: { session: { user: { id: 'me' }, access_token: null } },
-      }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 const finish = vi.fn()
@@ -79,7 +72,7 @@ test('长评论只在超过六行时折叠，键盘进入链接自动展开，�
   expect(site.parentElement).toHaveClass('line-clamp-6')
 })
 
-test('历史版本未读提示按版本隔离，切换后重新加载期间禁止继续操作', async () => {
+test('历史版本按来源选择，切换后重新加载期间禁止继续操作', async () => {
   const store = createResumeCommentStore()
 
   store.getState().replaceScope(bootstrap())
@@ -128,8 +121,12 @@ test('历史版本未读提示按版本隔离，切换后重新加载期间禁�
     await screen.findByRole('option', { name: '历史版5' }),
   ).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('option', { name: /历史版4.*新/ }))
+  fireEvent.click(screen.getByRole('option', { name: '历史版4' }))
   expect(onChange).toHaveBeenCalledWith('history:4')
   rerender(selector(true))
   expect(screen.getByRole('combobox')).toBeDisabled()
 })
+
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: () => ({ userId: 'me' }), subscribe: vi.fn() },
+}))

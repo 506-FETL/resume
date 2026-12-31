@@ -50,5 +50,4 @@ export interface DeliveryContext {
   context: RequestContext
   reservationHeaders: Headers
   ledger: ReturnType<typeof createQuotaLedger>
-  cleanupUpstream: () => void
 }

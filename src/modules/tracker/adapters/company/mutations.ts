@@ -6,10 +6,9 @@ import type {
 } from '@/modules/tracker/contracts/jobs'
 import { normalizeJobWorkflow } from '@/modules/tracker/domain/process/workflow'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { trackerOwner } from '../owner'
 import { trackerLoginRequired, trackerProcessError } from '../process-error'
 import { TrackerProcessError } from '../../contracts/errors'
-import type { TrackerRequestGuard } from '../../contracts/account'
 import {
   isWorkflowWrite,
   workflowRevision,
@@ -20,13 +19,8 @@ import {
 // 创建新公司/职位
 export async function createCompany(
   jobData: CreateJobInput,
-  assertUser?: TrackerRequestGuard,
 ): Promise<JobApplication> {
-  const user = await readSessionOwner()
-
-  assertUser?.(user?.id ?? null)
-
-  if (!user) throw trackerLoginRequired()
+  const owner = trackerOwner()
 
   const { data, error, status } = await supabase.rpc('create_tracker_process', {
     p_job: normalizeJobWorkflow(jobData),
@@ -36,9 +30,7 @@ export async function createCompany(
     throw trackerProcessError(error, status)
   }
 
-  assertUser?.(user.id)
-  workflowRevision(data)
-  jobChanges.publish(user.id)
+  jobChanges.publish(owner)
 
   return normalizeJobWorkflow(data)
 }
@@ -46,14 +38,11 @@ export async function createCompany(
 export async function updateCompany(
   id: string,
   updates: JobFieldsPatch,
-  assertUser: TrackerRequestGuard,
   current: JobApplication,
 ): Promise<JobApplication> {
-  const user = await readSessionOwner()
+  const owner = trackerOwner()
 
-  assertUser(user?.id ?? null)
-
-  if (!user || user.id !== current.user_id || current.id !== id)
+  if (owner !== current.user_id || current.id !== id)
     throw trackerLoginRequired()
 
   const workflow = isWorkflowWrite(updates)
@@ -77,49 +66,28 @@ export async function updateCompany(
         p_job_id: id,
         p_patch: updates,
       })
-    : supabase
-        .from('company')
-        .update(updates)
-        .eq('id', id)
-        .eq('user_id', user.id)
+    : supabase.from('company').update(updates).eq('id', id).eq('user_id', owner)
 
   const { data, error, status } = await query
     .select(fields)
     .single<JobApplication>()
 
-  assertUser(user.id)
-
   if (error) throw trackerProcessError(error, status)
-  if (workflow) workflowRevision(data)
 
-  jobChanges.publish(user.id)
+  jobChanges.publish(owner)
 
   return normalizeJobWorkflow({ ...current, ...data })
 }
 
-export async function deleteCompany(
-  ids: string[],
-  assertUser: TrackerRequestGuard,
-) {
-  const result = await invokeSubmission(
-    { action: 'delete-jobs', ids },
-    undefined,
-    assertUser,
-  )
+export async function deleteCompany(ids: string[]) {
+  const result = await invokeSubmission({ action: 'delete-jobs', ids })
 
   if (result?.deleted !== ids.length)
     throw new TrackerProcessError('无法确认删除结果，请刷新后核对。')
 }
 
-export async function reopenTrackerProcess(
-  input: ReopenProcessInput,
-  assertUser?: TrackerRequestGuard,
-) {
-  const user = await readSessionOwner()
-
-  assertUser?.(user?.id ?? null)
-
-  if (!user) throw trackerLoginRequired()
+export async function reopenTrackerProcess(input: ReopenProcessInput) {
+  const owner = trackerOwner()
 
   const { data, error, status } = await supabase
     .rpc('reopen_tracker_process', {
@@ -146,12 +114,9 @@ export async function reopenTrackerProcess(
       >
     >()
 
-  assertUser?.(user.id)
-
   if (error) throw trackerProcessError(error, status)
 
-  workflowRevision(data)
-  jobChanges.publish(user.id)
+  jobChanges.publish(owner)
 
   return normalizeJobWorkflow(data)
 }

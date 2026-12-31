@@ -37,16 +37,12 @@ import { formatDateTime } from '@/utils/date'
 interface VersionSelectorProps {
   value: VersionDialogSelection
   resumeId: string | null
-  selectedVersion?: ResumeHistoryShareOption | null
   source?: ShareVersionSource
   freezeCurrent?: boolean
   currentDisabled?: boolean
   id?: string
   disabled?: boolean
-  onChange: (
-    value: ShareVersionSelection,
-    version?: ResumeHistoryShareOption,
-  ) => void
+  onChange: (value: ShareVersionSelection) => void
 }
 
 function getVersionLabel(version: ResumeHistoryShareOption) {
@@ -77,7 +73,6 @@ function getSelectedLabel(
 export default function VersionSelector({
   value,
   resumeId,
-  selectedVersion,
   source,
   disabled,
   currentDisabled,
@@ -104,13 +99,7 @@ export default function VersionSelector({
   const selectedLabel =
     value.kind === 'current' && freezeCurrent
       ? '固定版本 · 最新云端内容'
-      : getSelectedLabel(
-          value,
-          value.kind === 'history' && picked?.id === value.versionId
-            ? picked
-            : selectedVersion,
-          source,
-        )
+      : getSelectedLabel(value, picked, source)
 
   const search = result.search.trim().toLocaleLowerCase()
   const currentLabel = freezeCurrent ? '固定版本 · 最新云端内容' : '随编辑更新'
@@ -279,10 +268,7 @@ export default function VersionSelector({
                       onSelect={() => {
                         setPicked(version)
 
-                        onChange(
-                          { kind: 'history', versionId: version.id },
-                          version,
-                        )
+                        onChange({ kind: 'history', versionId: version.id })
 
                         setOpen(false)
                       }}

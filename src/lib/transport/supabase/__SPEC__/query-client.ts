@@ -1,3 +1,7 @@
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
 import { projectWorkspaceChanges } from '@/app/runtime/workspace/project-changes'
 import { beforeEach, vi } from 'vitest'
 
@@ -30,6 +34,7 @@ const { db, bucket, notify, changed, resolveRequest } = vi.hoisted(() => {
     update: chain(),
     delete: chain(),
     eq: chain(),
+    ilike: chain(),
     is: chain(),
     not: chain(),
     in: chain(),
@@ -85,6 +90,10 @@ export const reject = (message: string, extra: Record<string, unknown> = {}) =>
   result(null, { message, ...extra })
 
 beforeEach(() => {
+  useUserStore
+    .getState()
+    .setCurrentUser(user().data.session.user as unknown as SupabaseUser)
+
   vi.clearAllMocks()
   resolveRequest.mockReset()
   db.auth.getSession.mockResolvedValue(user())

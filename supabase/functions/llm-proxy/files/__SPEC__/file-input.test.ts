@@ -1,24 +1,28 @@
 import { strict as assert } from 'node:assert'
 import { prepareFileMessages } from '../file-input.ts'
 
-function request(conversation?: string) {
+function request(conversation?: string, original?: Blob) {
+  const controller = new AbortController()
   const tables: string[] = []
 
   const rows: Record<string, unknown> = {
     experience_sources: [{ id: 'source', conversation_id: conversation }],
-    experience_model_files: { file_id: 'cached' },
+    experience_model_files: original ? null : { file_id: 'cached' },
     experience_source_versions: [
       {
         source_id: 'source',
         id: 'version',
         file_name: '示例.pdf',
-        file_size: 300,
+        file_size: original?.size ?? 300,
         object_key: 'path',
       },
     ],
   }
 
   const admin = {
+    storage: {
+      from: () => ({ download: async () => ({ data: original }) }),
+    },
     from(table: string) {
       tables.push(table)
 
@@ -52,10 +56,11 @@ function request(conversation?: string) {
       messages: [{ role: 'user', content: '问题' }],
       lastUser: 0,
       apiKey: 'unused',
-      signal: new AbortController().signal,
+      signal: controller.signal,
+      uploadUrl: 'https://model.invalid/files',
     })
 
-  return { prepare, tables }
+  return { prepare, tables, controller }
 }
 
 Deno.test('命中模型文件缓存只核对一次会话和资料权限', async () => {
@@ -79,4 +84,27 @@ Deno.test('其他会话的附件不能复用模型缓存', async () => {
 
   await assert.rejects(prepare(), /会话/)
   assert.equal(tables.includes('experience_model_files'), false)
+})
+
+Deno.test('首次上传保留原件字节，整批取消时中止模型附件上传', async () => {
+  const bytes = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0, 128, 255)
+  const { prepare, controller } = request(undefined, new Blob([bytes]))
+  const previous = globalThis.fetch
+
+  globalThis.fetch = async (_, init) => {
+    const file = (init?.body as FormData).get('file') as File
+
+    assert.equal(file.name, '示例.pdf')
+    assert.deepEqual(new Uint8Array(await file.arrayBuffer()), bytes)
+    assert.equal(init?.signal, controller.signal)
+    controller.abort()
+
+    throw init.signal.reason
+  }
+
+  try {
+    await assert.rejects(prepare, { name: 'AbortError' })
+  } finally {
+    globalThis.fetch = previous
+  }
 })

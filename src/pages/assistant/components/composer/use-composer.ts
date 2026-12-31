@@ -19,14 +19,11 @@ export function useComposer() {
     pendingConfirm,
     confirmationFeedback,
     runPhase,
-    draftStorageFailed,
-    initializing,
     bootstrapError,
     loadingMessages,
     deepThinking,
     setDeepThinking,
     activeConversationId,
-    queuedMessages,
   } = useAssistantStore(
     useShallow((state) => ({
       streaming: state.streaming,
@@ -35,18 +32,15 @@ export function useComposer() {
       pendingConfirm: state.pendingConfirm,
       confirmationFeedback: state.confirmationFeedback,
       runPhase: state.runPhase,
-      draftStorageFailed: state.draftStorageFailed,
-      initializing: state.initializing,
       bootstrapError: state.bootstrapError,
-      loadingMessages: state.loadingMessages,
+      loadingMessages: state.pendingConversationId !== null,
       deepThinking: state.deepThinking,
       setDeepThinking: state.setDeepThinking,
       activeConversationId: state.activeConversationId,
-      queuedMessages: state.queuedMessages,
     })),
   )
 
-  const { sendMessage, stopStreaming, compactContext } = useChatStream()
+  const { sendMessage, stopStreaming } = useChatStream()
   const uploads = useComposerUploads()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sendStatusId = useId()
@@ -64,17 +58,11 @@ export function useComposer() {
 
   const reduceMotion = useReducedMotion()
 
-  const disabled = initializing || loadingMessages || Boolean(bootstrapError)
+  const disabled = loadingMessages || Boolean(bootstrapError)
 
   const running =
     streaming ||
-    [
-      'preparing',
-      'generating',
-      'confirming',
-      'applying',
-      'compacting',
-    ].includes(runPhase)
+    ['preparing', 'generating', 'confirming', 'applying'].includes(runPhase)
 
   const awaiting = pendingConfirm?.status === 'pending'
   const asNewTask = awaiting && newTaskProposalId === pendingConfirm.id
@@ -96,14 +84,6 @@ export function useComposer() {
     !disabled && (canSend || (toolsOpen && Boolean(activeConversationId))),
   )
 
-  const compactDisabled =
-    disabled ||
-    runPhase !== 'idle' ||
-    !activeConversationId ||
-    !sourceScope.ready ||
-    Boolean(pendingConfirm) ||
-    queuedMessages.length > 0
-
   const tools = ASSISTANT_TOOLS.filter((tool) => {
     const searchable = [
       tool.name,
@@ -118,11 +98,7 @@ export function useComposer() {
         value?.toLowerCase().includes(query.toLowerCase()),
       )
     )
-  }).map((tool) =>
-    tool.action === 'compact-context'
-      ? { ...tool, disabled: compactDisabled }
-      : tool,
-  )
+  })
 
   const sendBlockedReason = uploads.tasks.length
     ? uploads.tasks.some((task) => task.status === 'error')
@@ -162,9 +138,7 @@ export function useComposer() {
     closeTools()
     focusDraft()
 
-    if (tool.action === 'compact-context') {
-      if (!compactContext()) return
-    } else if (tool.skillId)
+    if (tool.skillId)
       state.addComposerReferences(createSkillReferences('', [tool.skillId]))
     else {
       const command = ASSISTANT_COMMANDS.find(
@@ -255,7 +229,6 @@ export function useComposer() {
     references,
     pendingConfirm,
     runPhase,
-    draftStorageFailed,
     deepThinking,
     setDeepThinking,
     stopStreaming,

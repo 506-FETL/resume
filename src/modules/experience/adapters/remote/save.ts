@@ -24,44 +24,15 @@ function verifySavedSource(options: SaveOptions, result: ExperienceSaveResult) {
 export async function saveExperienceSource(
   options: SaveOptions,
 ): Promise<ExperienceSaveResult> {
-  const { ownerId, file, signal, target, operationId, sourceId } = options
+  const { file, signal, target, ...input } = options
 
-  try {
-    const action = target === 'create' ? 'save-archive' : 'replace-archive'
+  const result = await request<ExperienceSaveResult>(
+    {
+      ...input,
+      action: target === 'create' ? 'save-archive' : 'replace-archive',
+    },
+    { file, signal },
+  )
 
-    const result = await request<ExperienceSaveResult>(
-      {
-        action,
-        operationId,
-        sourceId,
-        expectedRevision: options.expectedRevision,
-        conversationId: options.conversationId,
-        name: options.name,
-        expectedName: options.expectedName,
-        extracted: options.extracted,
-      },
-      { file, signal, ownerId },
-    )
-
-    return verifySavedSource(options, result)
-  } catch (error) {
-    if (
-      !(error instanceof ExperienceSourceError) ||
-      error.outcome !== 'unknown'
-    )
-      throw error
-
-    const saved = await request<ExperienceSaveResult | null>(
-      { action: 'operation', operationId },
-      { ownerId, signal },
-    ).catch(() => null)
-
-    if (saved) return verifySavedSource(options, saved)
-
-    throw new ExperienceSourceError(
-      '保存结果暂未确认，请核对资料后重试。',
-      'save_unknown',
-      'unknown',
-    )
-  }
+  return verifySavedSource(options, result)
 }

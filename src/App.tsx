@@ -1,5 +1,5 @@
 import { AuthRequired } from '@/app/auth-required'
-import { DashboardOpening } from '@/app/layout/workspace/dashboard-opening'
+import { DashboardLayout } from '@/app/layout/workspace/dashboard-layout'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
 import { RouteSkeleton } from '@/app/route-skeleton'
 import { MotionProvider } from '@/components/motion/motion-provider'
@@ -69,17 +69,13 @@ function App() {
     selectWorkspaceVisit(route, owner)
   }, [route, owner, location.key])
 
-  const assistantPage = route.path === paths.assistant
-
   const isAssistantRoute =
-    assistantPage || route.path.startsWith(paths.assistant + '/')
+    route.path === paths.assistant ||
+    route.path.startsWith(paths.assistant + '/')
 
   const isShareViewRoute = route.isShareView
 
-  const DashboardShell = usePreloadedComponent(
-    dashboardShell,
-    !isShareViewRoute,
-  )
+  const shell = usePreloadedComponent(dashboardShell, !isShareViewRoute)
 
   const accountPage = ACCOUNT_PAGES[route.path]
 
@@ -101,6 +97,14 @@ function App() {
     <RecoveryGate>{page}</RecoveryGate>
   ) : (
     page
+  )
+
+  const skeleton = (
+    <RouteSkeleton
+      pathname={location.pathname}
+      location={location}
+      guest={authStatus === 'anonymous'}
+    />
   )
 
   return (
@@ -127,48 +131,19 @@ function App() {
               className='h-dvh w-full'
             >
               {isShareViewRoute ? (
-                <Suspense
-                  fallback={
-                    <RouteSkeleton
-                      pathname={location.pathname}
-                      guest={authStatus === 'anonymous'}
-                    />
-                  }
-                >
-                  {guardedPage}
-                </Suspense>
-              ) : DashboardShell ? (
-                <DashboardShell
+                <Suspense fallback={skeleton}>{guardedPage}</Suspense>
+              ) : (
+                <DashboardLayout
+                  shell={shell}
                   routeKey={location.pathname}
                   fullBleed={isAssistantRoute && authStatus !== 'anonymous'}
                 >
-                  <Suspense
-                    fallback={
-                      <RouteSkeleton
-                        pathname={location.pathname}
-                        location={location}
-                        guest={authStatus === 'anonymous'}
-                      />
-                    }
-                  >
-                    {guardedPage}
+                  <Suspense fallback={skeleton}>
+                    {shell || (accountPage && authStatus === 'anonymous')
+                      ? guardedPage
+                      : skeleton}
                   </Suspense>
-                </DashboardShell>
-              ) : (
-                <DashboardOpening
-                  fullBleed={assistantPage && authStatus !== 'anonymous'}
-                >
-                  {accountPage && authStatus === 'anonymous' ? (
-                    guardedPage
-                  ) : (
-                    <RouteSkeleton
-                      shellPending
-                      pathname={location.pathname}
-                      location={location}
-                      guest={authStatus === 'anonymous'}
-                    />
-                  )}
-                </DashboardOpening>
+                </DashboardLayout>
               )}
             </PresencePage>
           </AnimatePresence>

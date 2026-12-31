@@ -1,6 +1,32 @@
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import type {
+  CommentApiSuccess,
+  CommentScopeSnapshot,
+} from '../../../contracts/protocol'
+import type { ResumeCommentThread } from '../../../contracts/threads'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types'
-import { applyCommentEventsToThreadReadStates } from '../read-state'
-import { threadView } from './thread-view'
+import { orderThreads } from './order-threads'
+
+function updateThreads(
+  state: ResumeCommentStoreState,
+  threads: ResumeCommentThread[],
+  eventSeq = state.lastEventSeq,
+) {
+  workspaceQueryClient.setQueryData<CommentApiSuccess<CommentScopeSnapshot>>(
+    state.queryKey,
+    (old) =>
+      old && {
+        ...old,
+        eventSeq,
+        data: {
+          ...old.data,
+          scope: state.scope!,
+          version: state.version!,
+          threads: orderThreads(threads, state.scope),
+        },
+      },
+  )
+}
 
 export function createThreadActions(
   set: ResumeCommentStore['setState'],
@@ -9,10 +35,8 @@ export function createThreadActions(
   'applyMutation' | 'applyDocumentSync' | 'removeComment'
 > {
   return {
-    applyMutation: (input) =>
+    applyMutation: ({ thread, eventSeq }) =>
       set((state) => {
-        const { thread, event, eventSeq } = input
-
         if (
           !thread ||
           thread.scopeId !== state.scope?.id ||
@@ -20,45 +44,52 @@ export function createThreadActions(
         )
           return state
 
-        return {
-          ...threadView(
-            { ...state.threadsById, [thread.id]: thread },
-            state.scope,
-          ),
-          lastEventSeq: eventSeq,
-          threadReadStateById: applyCommentEventsToThreadReadStates(
-            state.threadReadStateById,
-            [{ ...event, eventSeq }],
-          ),
-        }
+        updateThreads(
+          state,
+          [...state.threads().filter((item) => item.id !== thread.id), thread],
+          eventSeq,
+        )
+
+        return { lastEventSeq: eventSeq }
       }),
     removeComment: (threadId, commentId) =>
       set((state) => {
-        const threads = { ...state.threadsById }
-        const thread = threads[threadId]
+        const threads = state.threads()
 
-        if (!thread) return state
         if (commentId) {
-          threads[threadId] = {
-            ...thread,
-            comments: thread.comments.map((comment) =>
-              comment.id === commentId
-                ? { ...comment, body: '', deletedAt: new Date().toISOString() }
-                : comment,
+          updateThreads(
+            state,
+            threads.map((thread) =>
+              thread.id === threadId
+                ? {
+                    ...thread,
+                    comments: thread.comments.map((comment) =>
+                      comment.id === commentId
+                        ? {
+                            ...comment,
+                            body: '',
+                            deletedAt: new Date().toISOString(),
+                          }
+                        : comment,
+                    ),
+                  }
+                : thread,
             ),
-          }
+          )
 
-          return threadView(threads, state.scope)
+          return {}
         }
 
-        delete threads[threadId]
+        updateThreads(
+          state,
+          threads.filter((item) => item.id !== threadId),
+        )
 
         const reads = { ...state.threadReadStateById }
 
         delete reads[threadId]
 
         return {
-          ...threadView(threads, state.scope),
           threadReadStateById: reads,
           activeThreadId:
             state.activeThreadId === threadId ? null : state.activeThreadId,
@@ -66,35 +97,40 @@ export function createThreadActions(
             state.hoveredThreadId === threadId ? null : state.hoveredThreadId,
         }
       }),
-    applyDocumentSync: (input) =>
+    applyDocumentSync: ({
+      documentHash,
+      documentRevision,
+      eventSeq,
+      changes,
+    }) =>
       set((state) => {
-        if (
-          !state.scope ||
-          input.documentRevision < state.scope.documentRevision
-        )
+        if (!state.scope || documentRevision < state.scope.documentRevision)
           return state
-
-        const { documentHash, documentRevision } = input
 
         const scope = {
           ...state.scope,
           documentHash,
           documentRevision,
-          nextEventSeq: Math.max(state.scope.nextEventSeq, input.eventSeq),
+          nextEventSeq: Math.max(state.scope.nextEventSeq, eventSeq),
         }
 
-        const threads = { ...state.threadsById }
+        const version = state.version
+          ? { ...state.version, documentHash, documentRevision }
+          : null
 
-        if (input.eventSeq >= state.lastEventSeq)
-          for (const thread of input.threads) threads[thread.id] = thread
+        const updated = new Map(changes.map((item) => [item.id, item]))
 
-        return {
-          ...threadView(threads, scope),
-          scope,
-          version: state.version
-            ? { ...state.version, documentHash, documentRevision }
-            : null,
-        }
+        const threads = state
+          .threads()
+          .map((thread) =>
+            updated.has(thread.id) && eventSeq >= state.lastEventSeq
+              ? { ...thread, ...updated.get(thread.id) }
+              : thread,
+          )
+
+        updateThreads({ ...state, scope, version }, threads)
+
+        return { scope, version }
       }),
   }
 }

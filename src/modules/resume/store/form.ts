@@ -11,7 +11,6 @@ import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/
 import type { ResumeAppearancePatch } from '@/modules/resume/contracts/schema/config/appearance'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
-import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import { create } from 'zustand'
 import { DEFAULT_VISIBILITY } from '@/modules/resume/contracts/schema/visibility'
 import { RESUME_FORM_DEFAULTS } from '@/modules/resume/contracts/schema/normalize'
@@ -49,10 +48,6 @@ interface FormSlice extends FormDataMap {
   setSectionOpen: (id: ORDERType, open: boolean) => void
   getResumeFormData: () => FormDataMap
   getPersistedSnapshot: () => PersistedResumeSnapshot
-  getHistoryRestoreSource: () => {
-    snapshot: ResumeSnapshot
-    updatedAt: string | null
-  }
   updateForm: <K extends keyof FormDataMap>(
     key: K,
     data: Partial<FormDataMap[K]>,
@@ -90,15 +85,6 @@ const useResumeStore = create<ResumeState>()((set, get) => ({
   getResumeFormData: () => readFormData(get()),
 
   getPersistedSnapshot: () => getPersistedSnapshot(get()),
-
-  getHistoryRestoreSource: () => {
-    const state = get()
-
-    return {
-      snapshot: sanitizeDeep(getPersistedSnapshot(state)),
-      updatedAt: state.docHandle?.doc()?._metadata?.updatedAt ?? null,
-    }
-  },
 
   updateActiveTabId: (newActiveTab) => set({ activeTabId: newActiveTab }),
 

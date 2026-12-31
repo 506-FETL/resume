@@ -16,17 +16,12 @@ interface MoveConfirmationProps {
   pendingMove: {
     jobId: string
     newStatus: ApplicationStatus
-    expectedRevision?: number
   } | null
   setPendingMove: (value: null) => void
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
   pendingMoveJobIdRef: React.RefObject<string | null>
   focusCancel: RefCallback<HTMLButtonElement>
-  commitMove: (
-    jobId: string,
-    status: ApplicationStatus,
-    expectedRevision?: number,
-  ) => void
+  commitMove: (jobId: string, status: ApplicationStatus) => void
 }
 
 export function MoveConfirmation({
@@ -78,11 +73,7 @@ export function MoveConfirmation({
           <AlertDialogAction
             onClick={() => {
               if (pendingMove)
-                commitMove(
-                  pendingMove.jobId,
-                  pendingMove.newStatus,
-                  pendingMove.expectedRevision,
-                )
+                commitMove(pendingMove.jobId, pendingMove.newStatus)
 
               setPendingMove(null)
             }}

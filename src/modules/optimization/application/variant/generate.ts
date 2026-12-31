@@ -113,8 +113,6 @@ export async function generateVariant(
 
   // 副本已经保存，附属检查记录失败不应让用户重新生成。
   try {
-    await preparation.flush(parentResumeId, ownerId)
-
     const original = await preparation.load(parentResumeId, ownerId)
 
     const evidence = new Map(

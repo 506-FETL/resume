@@ -1,4 +1,6 @@
 import { useSearchParams } from 'react-router-dom'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { preloadTrackerView } from './lib/preload-view'
 import { memo, useState, useEffect, useMemo, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PageLayout, PageTitle } from '@/components/layout/page-layout'
@@ -25,19 +27,27 @@ import {
 import { Agenda } from './components/agenda'
 import TrackerToolbar from './components/toolbar'
 import ViewTransition from './components/view-transition'
-import { useTrackerJobs } from './hooks/use-tracker-jobs'
+import {
+  useTrackerJobs,
+  useTrackerPages,
+  TrackerPagesContext,
+} from './hooks/use-tracker-jobs'
 import useTrackerStore, { showFocusedTrackerJobs } from './store'
-import { selectTrackerListJobs } from './store/selectors'
 import { useTrackerRules } from './utils/current'
 import { getTrackerLoadErrorMeta } from '@/modules/tracker/ui/load-error'
 
 function TrackerContent() {
   const {
     jobs,
-    viewMode: preferredViewMode,
     loading,
     error,
     isInitialized,
+    reload,
+    complete,
+    mode: viewMode,
+  } = useTrackerPages()
+
+  const {
     showArchived,
     filterStatus,
     metricFilter,
@@ -46,11 +56,6 @@ function TrackerContent() {
     focusedOnly,
   } = useTrackerStore(
     useShallow((state) => ({
-      jobs: selectTrackerListJobs(state),
-      viewMode: state.viewMode,
-      loading: state.loading,
-      error: state.error,
-      isInitialized: state.isInitialized,
       showArchived: state.showArchived,
       filterStatus: state.filterStatus,
       metricFilter: state.metricFilter,
@@ -62,7 +67,6 @@ function TrackerContent() {
 
   const [routeParams] = useSearchParams()
   const isMobile = useIsMobile()
-  const viewMode = isMobile ? 'list' : preferredViewMode
   const routeJobId = routeParams.get('jobId')
   const routeTab = routeParams.get('tab')
   const routeFocus = routeParams.get('focus')
@@ -81,12 +85,11 @@ function TrackerContent() {
     }
 
     const store = useTrackerStore.getState()
-    const scope = store.accountScope
-    const key = JSON.stringify([scope.userId, routeJobId, routeTab])
+    const key = JSON.stringify([routeJobId, routeTab])
 
-    if (!scope.userId || openedRouteRef.current === key) return
+    if (openedRouteRef.current === key) return
 
-    const known = store.jobs.find((job) => job.id === routeJobId)
+    const known = store.findJob(routeJobId)
 
     if (known) {
       openedRouteRef.current = key
@@ -102,9 +105,9 @@ function TrackerContent() {
       .then(() => {
         const state = useTrackerStore.getState()
 
-        if (!current || state.accountScope !== scope) return
+        if (!current) return
 
-        const job = state.jobs.find((row) => row.id === routeJobId)
+        const job = state.findJob(routeJobId)
 
         if (job) {
           openedRouteRef.current = key
@@ -112,7 +115,7 @@ function TrackerContent() {
         }
       })
       .catch((error: unknown) => {
-        if (current && useTrackerStore.getState().accountScope === scope) {
+        if (current) {
           const { message, description } = getTrackerLoadErrorMeta(error)
 
           toast.error(message, { description })
@@ -124,7 +127,6 @@ function TrackerContent() {
     }
   }, [routeJobId, routeTab])
 
-  const { reload } = useTrackerJobs(viewMode)
   const ListView = isMobile ? MobileList : DesktopList
   const busy = !isInitialized && (loading || !error)
   const showRefreshing = useDelayedBusy(isInitialized && loading)
@@ -154,7 +156,6 @@ function TrackerContent() {
     ],
   )
 
-  const complete = useTrackerStore((state) => state.scopeComplete)
   const overview = useTrackerOverview()
 
   const noArchives = overview.archivedCount === 0 && !overview.countsError
@@ -169,9 +170,7 @@ function TrackerContent() {
           ? overview.stats[metricFilter]
           : overview.stats.total
 
-  const more = useTrackerStore((state) =>
-    Object.values(state.pageMore).some(Boolean),
-  )
+  const more = !complete
 
   const filtering = Boolean(
     filterStatus ||
@@ -339,10 +338,19 @@ function TrackerContent() {
 }
 
 function Tracker() {
-  const scope = useTrackerStore((state) => state.accountScope)
+  const preferred = useTrackerStore((s) => s.viewMode)
+  const mode = useIsMobile() ? 'list' : preferred
+  const pages = useTrackerJobs(mode)
 
-  // 账号切换时丢弃局部表单、确认框和退出动画中的旧内容。
-  return <TrackerContent key={scope.userId} />
+  useEffect(() => {
+    preloadTrackerView(mode).catch(backgroundFailure.script)
+  }, [mode])
+
+  return (
+    <TrackerPagesContext value={pages}>
+      <TrackerContent />
+    </TrackerPagesContext>
+  )
 }
 
 export default memo(Tracker)

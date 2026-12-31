@@ -29,9 +29,7 @@ export default function TemplateSwitchDialog({
   origin?: 'toolbar' | 'layout'
   triggerRef: RefObject<HTMLButtonElement | null>
 }) {
-  const open = useTemplateSwitchStore(
-    (state) => state.open && state.origin === origin,
-  )
+  const open = useTemplateSwitchStore((state) => state.open === origin)
 
   const close = useTemplateSwitchStore((state) => state.closeDialog)
   const reduceMotion = useReducedMotion()

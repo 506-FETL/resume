@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/playwright/test'
 import { setupNetwork } from '../../support/playwright/network'
-import { signIn } from '../../support/playwright/auth'
+import { signIn, ownerId } from '../../support/playwright/auth'
 
 test('提问被拒后能修改再发，断线后手动重试复用消息编号', async ({
   page,
@@ -73,4 +73,94 @@ test('提问被拒后能修改再发，断线后手动重试复用消息编号',
   await page.getByRole('button', { name: '立即发送这条消息' }).click()
   await expect.poll(() => writes.length).toBe(3)
   expect(writes[2].p_message_id).toBe(writes[1].p_message_id)
+})
+
+test('恢复保存的会话不掩盖侧栏加载失败，重试只刷新列表', async ({
+  page,
+  baseURL,
+}) => {
+  const id = '10000000-0000-4000-8000-000000000004'
+  const now = new Date().toISOString()
+
+  const current = {
+    id,
+    title: '上次会话',
+    user_id: ownerId,
+    created_at: now,
+    updated_at: now,
+    resume_id: null,
+  }
+
+  await signIn(page)
+  await setupNetwork(page, baseURL)
+
+  await page.addInitScript(
+    ({ id, user }) =>
+      localStorage.setItem('gresume:assistant:last-conversation:' + user, id),
+    { id, user: ownerId },
+  )
+
+  let failed = true
+  let lists = 0
+  let reads = 0
+  let release!: () => void
+
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+
+  await page.route(
+    'https://p0.invalid/rest/v1/ai_conversations?*',
+    async (route) => {
+      if (new URL(route.request().url()).searchParams.has('id')) {
+        reads++
+        await wait
+
+        return route.fulfill({
+          json: [
+            {
+              ...current,
+              ai_messages: [
+                {
+                  id: 'q',
+                  role: 'user',
+                  user_id: ownerId,
+                  conversation_id: id,
+                  parts: [{ type: 'text', text: '待修改的问题' }],
+                  created_at: now,
+                  revision: 0,
+                },
+              ],
+            },
+          ],
+        })
+      }
+      if (failed)
+        return route.fulfill({ status: 400, json: { message: '暂不可用' } })
+
+      lists++
+
+      return route.fulfill({ json: [current] })
+    },
+  )
+
+  await page.goto('/assistant')
+  await page.getByRole('button', { name: /切换对话/ }).click()
+
+  const failure = page.getByText('对话列表加载失败')
+
+  await expect(failure).toBeVisible()
+  release()
+  await expect(page.getByText('待修改的问题')).toBeVisible()
+  await expect(failure).toBeVisible()
+  failed = false
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(failure).toHaveCount(0)
+
+  await expect(
+    page.getByRole('button', { name: '切换对话：上次会话' }),
+  ).toBeVisible()
+
+  expect(reads).toBe(1)
+  expect(lists).toBe(1)
 })

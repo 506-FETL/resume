@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useSyncExternalStore } from 'react'
+import useUserStore from '@/modules/identity/store'
 import {
   refreshQueries,
   workspaceQueryClient as client,
@@ -7,15 +7,8 @@ import {
 import { readOwnedResumeName } from '@/modules/resume/adapters/supabase/owned-metadata'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
-import {
-  getTrackerAccountScope,
-  subscribeTrackerAccountScope,
-  type TrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
 
 const root = 'tracker-resume'
-
-subscribeTrackerAccountScope(() => client.removeQueries({ queryKey: [root] }))
 
 subscribeResumeReadChanges((id) =>
   refreshQueries({ queryKey: id ? [root, id] : [root] }),
@@ -25,18 +18,15 @@ function useResumeResource<T>(
   id: string,
   enabled: boolean,
   kind: 'name' | 'preview',
-  read: (scope: TrackerAccountScope) => Promise<T>,
+  read: (owner: string) => Promise<T>,
 ) {
-  const scope = useSyncExternalStore(
-    subscribeTrackerAccountScope,
-    getTrackerAccountScope,
-  )
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
   const { data, error, isLoading, refetch } = useQuery(
     {
-      queryKey: [root, id, scope, kind],
-      enabled: enabled && !!id && !!scope.userId,
-      queryFn: () => read(scope),
+      queryKey: [root, id, owner, kind],
+      enabled: enabled && !!id && !!owner,
+      queryFn: () => read(owner!),
       staleTime: 60_000,
     },
     client,
@@ -49,13 +39,12 @@ function useResumeResource<T>(
     retry: () => {
       refetch()
     },
-    scope,
   }
 }
 
 export function useTrackerResumeName(id: string, enabled: boolean) {
-  return useResumeResource(id, enabled, 'name', (scope) =>
-    readOwnedResumeName(id, scope.userId!),
+  return useResumeResource(id, enabled, 'name', (owner) =>
+    readOwnedResumeName(id, owner),
   )
 }
 
@@ -65,18 +54,18 @@ export function useTrackerResumePreview(
 ) {
   const id = resumeId ?? ''
 
-  return useResumeResource(id, enabled, 'preview', async (scope) => {
+  return useResumeResource(id, enabled, 'preview', async (owner) => {
     const { readSavedResumePreview } =
       await import('@/modules/resume/library/adapters/cloud-documents')
 
     const data = await readSavedResumePreview(id)
 
     if (!data) throw new Error('这份简历暂时无法查看')
-    if (scope === getTrackerAccountScope())
-      client.setQueryData(
-        [root, id, scope, 'name'],
-        data.display_name || '未命名简历',
-      )
+
+    client.setQueryData(
+      [root, id, owner, 'name'],
+      data.display_name || '未命名简历',
+    )
 
     return data
   })

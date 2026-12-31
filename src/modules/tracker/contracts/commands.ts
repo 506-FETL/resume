@@ -1,11 +1,10 @@
-import type { TrackerAccountScope } from './account'
 import { WorkflowRevisionConflict } from './errors'
 import type { JobApplication } from './jobs'
 
 export type JobDeletionTarget = Pick<
   JobApplication,
-  'id' | 'user_id' | 'company' | 'position'
-> & { scope: TrackerAccountScope }
+  'id' | 'user_id' | 'tracker_company_id' | 'status' | 'company' | 'position'
+>
 
 export type JobFieldsPatch = Partial<
   Omit<JobApplication, 'id' | 'created_at' | 'user_id'>
@@ -57,8 +56,6 @@ export const WORKFLOW_FIELDS = [
   'activities',
   'stage_details',
   'interview_sub_stages',
-  'next_action',
-  'next_action_date',
 ] as const
 
 export function isWorkflowWrite(patch: JobFieldsPatch) {

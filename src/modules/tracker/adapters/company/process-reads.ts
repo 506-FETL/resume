@@ -33,14 +33,8 @@ export async function readCompanyFacts(owner: string, group: string[]) {
   return results
 }
 
-export async function listCompanyMembers(
-  owner: string,
-  id: string,
-  assertCurrent: () => void,
-) {
+export async function listCompanyMembers(owner: string, id: string) {
   return collectPages<CompanyMember>(async (from, to) => {
-    assertCurrent()
-
     const { data, error } = await supabase
       .from('company')
       .select('id,position,recruitment_batch,status,archived')

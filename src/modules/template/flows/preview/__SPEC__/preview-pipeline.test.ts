@@ -2,15 +2,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { useResumePreviewStore } from '../preview-cache'
 import { resumePreviewKey, type ResumePreviewPaper } from '../preview-types'
 
-const { read, subscribe, loadDefinition, generate } = vi.hoisted(() => ({
+const { read, loadDefinition, generate } = vi.hoisted(() => ({
   read: vi.fn(),
-  subscribe: vi.fn(),
   loadDefinition: vi.fn(),
   generate: vi.fn(),
-}))
-
-vi.mock('@/modules/identity/store', () => ({
-  default: { getState: () => ({ currentUser: { id: 'owner' } }), subscribe },
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/owned-content', () => ({
@@ -24,10 +19,6 @@ vi.mock('@/modules/template/adapters/source', () => ({
 vi.mock('../components/resume-focus-preview/generate-preview', () => ({
   generateResumePreview: generate,
 }))
-
-const onUserChange = subscribe.mock.calls[0][0] as (state: {
-  currentUser: { id: string } | null
-}) => void
 
 const state = useResumePreviewStore.getState
 
@@ -47,19 +38,17 @@ const paper = {
   html: '',
   width: 210,
   height: 297,
-  objectUrls: ['blob:preview'],
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
   loadDefinition.mockResolvedValue(template)
-  onUserChange({ currentUser: { id: 'owner' } })
   read.mockResolvedValue({ template_binding: template })
   generate.mockResolvedValue(paper)
 })
 
 afterEach(() => {
-  onUserChange({ currentUser: null })
+  useResumePreviewStore.setState({ entries: {} })
   vi.restoreAllMocks()
 })
 
@@ -94,8 +83,7 @@ test('缩略图和放大各排版一次，只读一次正文和已绑定的模�
   releaseThumb()
 })
 
-test('切换账户后旧排版任务迟到只释放图片，未开始的离屏卡片不读取正文', async () => {
-  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+test('不同账户不共用预览，离屏卡片取消排版或跳过读取正文', async () => {
   let finish!: (value: ResumePreviewPaper) => void
 
   generate.mockReturnValueOnce(
@@ -106,13 +94,15 @@ test('切换账户后旧排版任务迟到只释放图片，未开始的离屏�
 
   read.mockResolvedValue({ template_binding: template })
 
-  const other = { ...request, updatedAt: '2026-12-19' }
+  const other = { ...request, accountId: 'other' }
   const queued = { ...request, updatedAt: '2026-12-20' }
 
-  state().acquire(request)
+  const releaseCurrent = state().acquire(request)
+
   await vi.dynamicImportSettled()
   expect(generate).toHaveBeenCalledOnce()
-  state().acquire(other)
+
+  const releaseOther = state().acquire(other)
 
   const release = state().acquire(queued)
 
@@ -120,13 +110,21 @@ test('切换账户后旧排版任务迟到只释放图片，未开始的离屏�
   release()
   expect(state().entries[resumePreviewKey(queued)]).toBeUndefined()
   expect(read).toHaveBeenCalledTimes(1)
-  onUserChange({ currentUser: { id: 'other' } })
+  releaseCurrent()
   expect(generate.mock.calls[0][2].aborted).toBe(true)
   finish(paper)
 
   await vi.waitFor(() =>
-    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:preview'),
+    expect(state().entries[resumePreviewKey(other)].status).toBe('ready'),
   )
 
-  expect(state()).toMatchObject({ accountId: 'other', entries: {} })
+  expect(state().entries[resumePreviewKey(request)]).toBeUndefined()
+
+  expect(read).toHaveBeenLastCalledWith(
+    request.resumeId,
+    'other',
+    expect.any(AbortSignal),
+  )
+
+  releaseOther()
 })

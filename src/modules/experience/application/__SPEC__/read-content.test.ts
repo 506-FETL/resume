@@ -133,7 +133,7 @@ it('共享原件解析，一个读者取消不影响另一个，失效段落必�
   expect(bytes).toHaveBeenCalledOnce()
 })
 
-it('资料变化终止在途原件解析，失败不缓存', async () => {
+it('其他资料变化不影响已选版本的在途解析，结果仍可复用', async () => {
   store.read.mockResolvedValue(page(0, 0))
 
   const blob: Blob = await store.original()
@@ -143,11 +143,11 @@ it('资料变化终止在途原件解析，失败不缓存', async () => {
     .mockImplementationOnce(async () => {
       listeners.forEach((fn) => fn({ ...store, revision: 2 }))
 
-      return new ArrayBuffer(0)
+      return new TextEncoder().encode('甲\n\n乙\n\n丙').buffer
     })
 
-  await expect(read(target)).rejects.toMatchObject({ name: 'AbortError' })
+  expect((await read(target)).blocks).toHaveLength(3)
   await vi.waitFor(() => expect(listeners.size).toBe(0), { interval: 1 })
   expect((await read(target)).blocks).toHaveLength(3)
-  expect(bytes).toHaveBeenCalledTimes(2)
+  expect(bytes).toHaveBeenCalledOnce()
 })

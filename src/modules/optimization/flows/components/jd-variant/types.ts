@@ -52,8 +52,6 @@ export interface VariantStepConfig {
   icon: LucideIcon
 }
 
-export type ResumeFilterMode = 'all' | 'originals' | 'variants'
-
 export interface VariantApplyContext {
   snapshot: PersistedResumeSnapshot
 }

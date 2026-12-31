@@ -1,3 +1,4 @@
+import type { EditAction } from '.'
 import { GitBranch } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -6,13 +7,13 @@ import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 export interface VariantBadgeProps {
   parentName: string | null
   matchRate: number | null
-  onEdit: () => void
+  edit: EditAction
 }
 
 export function VariantBadge({
   parentName,
   matchRate,
-  onEdit,
+  edit,
 }: VariantBadgeProps) {
   const pct = matchRate == null ? null : `${Math.round(matchRate * 100)}%`
   const source = parentName ? `，派生自 ${parentName}` : ''
@@ -25,7 +26,8 @@ export function VariantBadge({
     >
       <button
         type='button'
-        onClick={onEdit}
+        disabled={edit.disabled}
+        onClick={edit.run}
         aria-label={`编辑岗位定制简历${source}${pct ? `，关键词匹配度 ${pct}` : ''}`}
       >
         <GitBranch aria-hidden /> {pct ? `匹配 ${pct}` : '岗位定制'}

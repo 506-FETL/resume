@@ -11,6 +11,7 @@ import { useResumeCommentContext } from '@/modules/review/flows/threads/comment-
 import { useCommentActions } from '@/modules/review/flows/threads/hooks/use-comment-actions'
 import {
   comment,
+  selection,
   id,
   owner,
   share,
@@ -31,13 +32,10 @@ const sdk = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('@/lib/transport/supabase/client', () => ({ default: sdk }))
-
-vi.mock('../client/transport/auth-token', () => ({
-  getCommentAuthToken: async () =>
-    user.getState().currentUser ? 'session' : null,
-  get cachedAuthUserId() {
-    return user.getState().currentUser?.id
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: {
+    ...sdk,
+    ...(await import('@/modules/review/flows/threads/__SPEC__/client')),
   },
 }))
 
@@ -63,11 +61,8 @@ function channel(index = 0) {
 
   return {
     status: (value: string) => subscribe.mock.calls[0][0](value),
-    broadcast: (
-      eventSeq: number,
-      type = 'comment_replied',
-      schemaVersion = 1,
-    ) => on.mock.calls[0][2]({ payload: { type, eventSeq, schemaVersion } }),
+    broadcast: (eventSeq: number, type = 'create_reply') =>
+      on.mock.calls[0][2]({ payload: { type, eventSeq } }),
   }
 }
 
@@ -160,14 +155,19 @@ test.each([
 
     fetch.mockResolvedValueOnce(
       response({
-        removedCommentId: id,
-        event: { type: 'comment_deleted', event_seq: 9, thread_id: 'thread' },
-        counts: raw.counts,
+        thread: null,
       }),
     )
 
     expect(
-      await act(() => actions.deleteComment(state().threadsById.thread, id)),
+      await act(() =>
+        actions.deleteComment(
+          state()
+            .threads()
+            .find((t) => t.id === 'thread')!,
+          id,
+        ),
+      ),
     ).toBeTruthy()
 
     await flush()
@@ -201,7 +201,7 @@ test.each(['comments_disabled', 'share_unavailable'])(
     const { fetch, invalid, state } = await start(share, refresh)
 
     fetch.mockResolvedValueOnce(failure(code))
-    channel().status('SUBSCRIBED')
+    channel().broadcast(9)
     await flush(5000)
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(state().lastError).toBe(code)
@@ -231,7 +231,7 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
     .mockResolvedValueOnce(failure('unauthorized'))
     .mockResolvedValueOnce(response(raw, 9))
 
-  channel().status('SUBSCRIBED')
+  channel().broadcast(9)
   await flush(3000)
   expect(state().lastError).toBe('unauthorized')
 
@@ -248,6 +248,44 @@ test('未授权后仅在用户令牌刷新时恢复，卸载后释放订阅', as
   ).toHaveBeenCalledOnce()
 })
 
+test('快速保存后按简历重读活动版本，草稿留在原讨论，新评论写入新范围', async () => {
+  const { fetch, body, state, actions, unmount } = await start(owner)
+
+  state().setDraft('reply:thread:root', '仍在补充')
+
+  const next = {
+    ...raw,
+    scope: { ...raw.scope, id: 'next', version_id: 4, next_event_seq: 0 },
+    scopeRealtime: { ...raw.scopeRealtime, topic: 'next-topic' },
+    version: { ...raw.version, id: 4, version_no: 2 },
+    threads: [],
+    threadReadStates: [],
+  }
+
+  fetch.mockResolvedValueOnce(response(next, 0))
+  await act(() => actions.refreshThreads())
+  await flush()
+  expect(body(1)).toMatchObject({ op: 'bootstrap_scope', resumeId: 'resume' })
+  expect(body(1)).not.toHaveProperty('scopeId')
+  expect(state().threads()).toEqual([])
+
+  expect(
+    state().draftsByScopeId.scope.draftsByThreadKey['reply:thread:root'],
+  ).toBe('仍在补充')
+
+  expect(sdk.channel).toHaveBeenLastCalledWith('next-topic')
+
+  state().setSelection(selection)
+
+  fetch.mockResolvedValueOnce(
+    response({ thread: { ...thread, scope_id: 'next' } }, 1),
+  )
+
+  await act(() => actions.createThread('新版本评论'))
+  expect(body(2)).toMatchObject({ op: 'create_thread', scopeId: 'next' })
+  unmount()
+})
+
 test('通知与断线重连重读当前可见范围，不回放旧事件，不覆盖草稿', async () => {
   const { fetch, body, state, unmount } = await start(owner)
 
@@ -257,6 +295,12 @@ test('通知与断线重连重读当前可见范围，不回放旧事件，不�
   const updates = channel()
 
   updates.status('SUBSCRIBED')
+  await flush()
+  expect(fetch).toHaveBeenCalledOnce()
+  updates.broadcast(-1)
+  await flush()
+  expect(fetch).toHaveBeenCalledOnce()
+  updates.broadcast(9)
   await flush()
   expect(body(1).op).toBe('bootstrap_scope')
   expect(state().lastEventSeq).toBe(9)
@@ -269,14 +313,20 @@ test('通知与断线重连重读当前可见范围，不回放旧事件，不�
 
   updates.broadcast(519)
   await flush()
-  expect(state().threadsById).toEqual({})
+  expect(state().threads()).toEqual([])
   expect(state().draftsByThreadKey['new-thread']).toBe('未发送')
   updates.status('CHANNEL_ERROR')
   expect(state().connection).toBe('offline')
   fetch.mockResolvedValueOnce(response(raw, 520))
   updates.status('SUBSCRIBED')
   await flush()
-  expect(state().threadsById.thread).toBeTruthy()
+
+  expect(
+    state()
+      .threads()
+      .find((t) => t.id === 'thread')!,
+  ).toBeTruthy()
+
   expect(fetch).toHaveBeenCalledTimes(4)
   unmount()
   updates.broadcast(521)
@@ -300,7 +350,7 @@ test('离线进入不读旧正文，重新联网后加载，长期在线不轮�
   unmount()
 })
 
-test('网络故障按查询策略重试，协议异常重新读完整快照', async () => {
+test('网络故障按查询策略重试，收到较新的通知重读完整快照', async () => {
   const { fetch, state, unmount } = await start(
     owner,
     undefined,
@@ -311,7 +361,7 @@ test('网络故障按查询策略重试，协议异常重新读完整快照', as
   await flush(1200)
   expect(state().scope?.id).toBe('scope')
   fetch.mockResolvedValueOnce(response(raw, 9))
-  channel().broadcast(10, 'thread_created', 2)
+  channel().broadcast(10, 'create_thread')
   await flush()
   expect(state().lastEventSeq).toBe(9)
   unmount()
@@ -326,8 +376,14 @@ test('同一版本的不同分享链接不共用评论，两次卸载后不保�
     response({ ...raw, threads: [] }, 8),
   )
 
-  expect(first.state().threadsById.thread).toBeTruthy()
-  expect(second.state().threadsById).toEqual({})
+  expect(
+    first
+      .state()
+      .threads()
+      .find((t) => t.id === 'thread')!,
+  ).toBeTruthy()
+
+  expect(second.state().threads()).toEqual([])
   first.unmount()
   second.unmount()
   await flush(10)

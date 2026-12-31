@@ -14,7 +14,6 @@ import {
 } from './source'
 
 export const createResumeShareRelease = bindReleaseCreation({
-  issueOperationId: () => crypto.randomUUID(),
   readJob: readJobContext,
   async freeze(resumeId, versionName) {
     const { snapshot, displayName } = await readSavedSnapshot(resumeId)

@@ -4,10 +4,6 @@ import type {
 } from '../contracts/submissions'
 import { correctJobSubmissionMaterial } from '../adapters/material-service'
 import useTrackerStore from '../store'
-import {
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-} from '../store/account-scope'
 
 export interface SubmissionDraft {
   kind: SubmissionMaterialKind
@@ -55,8 +51,6 @@ export async function saveSubmission(
 
   if (typeof material === 'string') throw new Error(material)
 
-  const scope = getTrackerAccountScope()
-  const guard = createTrackerAccountGuard(scope)
   const store = useTrackerStore.getState()
   let saved
 
@@ -64,15 +58,11 @@ export async function saveSubmission(
     if (material.materialKind === 'pending')
       throw new Error('请选择更正后的原件')
 
-    saved = await correctJobSubmissionMaterial(
-      correctingRecord.id,
-      {
-        ...material,
-        jobId,
-        reason: draft.reason.trim(),
-      },
-      guard,
-    )
+    saved = await correctJobSubmissionMaterial(correctingRecord.id, {
+      ...material,
+      jobId,
+      reason: draft.reason.trim(),
+    })
   } else {
     saved = await store.recordSubmission({
       ...material,
@@ -84,6 +74,5 @@ export async function saveSubmission(
     })
   }
 
-  guard(saved.user_id)
   store.notifySubmissionChanged(saved)
 }

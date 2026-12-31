@@ -38,15 +38,21 @@ import { workspaceQueryClient } from '@/lib/data/query-client'
 import { fullCatalogQuery } from '@/modules/template/store'
 import { facetsQuery, useCatalog } from '@/modules/template/store/catalog'
 import type { CatalogQuery } from '@/modules/template/contracts/source'
-import { useTemplateSwitchStore } from '../../template-switch/store'
 import { sameTemplateBinding } from '../../template-switch/utils'
 
+interface Selection {
+  selected?: ResumeTemplateBinding
+  select: (binding: ResumeTemplateBinding) => void
+}
+
 function TemplateCard({
+  selected,
+  select,
   binding,
   item,
   index,
   disabled,
-}: {
+}: Selection & {
   binding: ResumeTemplateBinding
   item?: TemplateCatalogItem | null
   index: number
@@ -54,9 +60,6 @@ function TemplateCard({
 }) {
   const reduceMotion = useReducedMotion()
   const currentBinding = useResumeStore((state) => state.templateBinding)
-  const selected = useTemplateSwitchStore((state) => state.selectedBinding)
-  const select = useTemplateSwitchStore((state) => state.selectTemplate)
-
   const current = sameTemplateBinding(binding, currentBinding)
   const active = sameTemplateBinding(binding, selected)
   const { ref, inRange } = useTemplateIntersection('160px', true)
@@ -173,7 +176,7 @@ function TemplateCard({
   )
 }
 
-export default function TemplateSwitchGallery() {
+export default function TemplateSwitchGallery(selection: Selection) {
   const [query, setQuery] = useState<CatalogQuery>({})
   const state = useCatalog(fullCatalogQuery(query))
 
@@ -325,6 +328,7 @@ export default function TemplateSwitchGallery() {
             {state.ready && currentBinding && currentMatches && (
               <TemplateCard
                 key={templateKey(currentBinding)}
+                {...selection}
                 binding={currentBinding}
                 item={current.item}
                 index={0}
@@ -334,6 +338,7 @@ export default function TemplateSwitchGallery() {
             {entries.map(({ binding, item }, index) => (
               <TemplateCard
                 key={templateKey(binding)}
+                {...selection}
                 binding={binding}
                 item={item}
                 index={index + 1}

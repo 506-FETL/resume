@@ -23,39 +23,40 @@ export interface CommentThreadInput {
   originalPageIndex: number | null
 }
 
-type ThreadRevision = Pick<ResumeCommentThread, 'id' | 'revision'>
+type ThreadTarget = Pick<ResumeCommentThread, 'id'>
 
 export type CommentMutationReceipt = CommentApiSuccess<CommentMutationResult>
 
 export interface CommentClient {
   getAccessContext(): CommentAccessContext
   setAccessContext(access: CommentAccessContext): void
-  getAuthenticatedUserId(): Promise<string | null>
+  getAuthenticatedUserId(): string | null
   bootstrapScope(): Promise<CommentApiSuccess<CommentBootstrapResult>>
   syncWorkingDocument(
     input: CommentDocumentSyncInput,
   ): Promise<CommentApiSuccess<CommentDocumentSyncResult>>
   createThread(input: CommentThreadInput): Promise<CommentMutationReceipt>
   createReply(
-    thread: ThreadRevision,
+    thread: ThreadTarget,
     body: string,
     parentCommentId: string,
     requestId: string,
   ): Promise<CommentMutationReceipt>
   editComment(
-    thread: ThreadRevision,
+    thread: ThreadTarget,
     commentId: string,
     body: string,
+    expectedUpdatedAt: string,
   ): Promise<CommentMutationReceipt>
   deleteComment(
-    thread: ThreadRevision,
+    thread: ThreadTarget,
     commentId: string,
   ): Promise<CommentMutationReceipt>
-  deleteThread(thread: ThreadRevision): Promise<CommentMutationReceipt>
-  resolveThread(thread: ThreadRevision): Promise<CommentMutationReceipt>
-  reopenThread(thread: ThreadRevision): Promise<CommentMutationReceipt>
+  deleteThread(thread: ThreadTarget): Promise<CommentMutationReceipt>
+  resolveThread(thread: ThreadTarget): Promise<CommentMutationReceipt>
+  reopenThread(thread: ThreadTarget): Promise<CommentMutationReceipt>
   relinkAnchor(
-    thread: ThreadRevision,
+    thread: Pick<ResumeCommentThread, 'id' | 'revision'>,
     anchor: CommentAnchor,
     documentHash: string,
   ): Promise<CommentMutationReceipt>
@@ -67,14 +68,12 @@ export interface CommentClient {
 }
 
 export interface CommentRealtimeInvalidation {
-  schemaVersion: 1
   eventSeq: number
   type: string
 }
 
 export interface CommentRealtimeCallbacks {
   onInvalidation: (event: CommentRealtimeInvalidation) => void
-  onProtocolMismatch: () => void
   onStatusChange: (status: 'connecting' | 'live' | 'offline') => void
 }
 

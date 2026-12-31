@@ -1,13 +1,17 @@
+import { presentBootstrap } from '../transport/presentation.ts'
 import type { AdminClient } from '../types.ts'
 import { buildBootstrapInput } from './bootstrap-input.ts'
 import {
   bootstrapResumeComments,
   assertResolvedSharePasswordGeneration,
-  repairBootstrapScope,
 } from './bootstrap-rpc.ts'
-import { bootstrapProtocolError } from './bootstrap-errors.ts'
+import { createVersionScope } from '../../shared/review/version-scope.ts'
+import {
+  bootstrapProtocolError,
+  mapBootstrapRepairError,
+} from './bootstrap-errors.ts'
 import { loadShareCommentView } from '../access/share-privacy.ts'
-import { deriveScopeRealtimeTopic } from '../../shared/review/resume-comment-events.ts'
+import { commentTopic } from '../../shared/review/resume-comment-events.ts'
 
 export async function handleBootstrapScope({
   admin,
@@ -15,7 +19,6 @@ export async function handleBootstrapScope({
   body,
   tokenSecret,
   anonymousPepper,
-  realtimeSecret,
   json,
 }: {
   admin: AdminClient
@@ -23,7 +26,6 @@ export async function handleBootstrapScope({
   body: Record<string, unknown>
   tokenSecret: string
   anonymousPepper: string
-  realtimeSecret: string
   json: (body: unknown, status?: number) => Response
 }): Promise<Response> {
   const { rpcInput, shareTokenSecret } = await buildBootstrapInput({
@@ -49,7 +51,11 @@ export async function handleBootstrapScope({
 
   // 历史版本可能还没有评论范围。按该版本快照补建后，重新核实分享权限。
   if (result.status === 'scope_missing') {
-    const id = await repairBootstrapScope(admin, result.repair)
+    const { id } = await createVersionScope(admin, result.repair).catch(
+      (error) => {
+        throw mapBootstrapRepairError(error)
+      },
+    )
 
     result = await load(
       rpcInput.p_access_kind === 'share'
@@ -65,21 +71,23 @@ export async function handleBootstrapScope({
 
   const view =
     access.kind === 'share'
-      ? await loadShareCommentView(admin, access, 'bootstrap_scope', body)
+      ? await loadShareCommentView(
+          admin,
+          access.scopeId,
+          'bootstrap_scope',
+          body,
+          result.policy,
+          result.document,
+        )
       : null
 
-  const scopeRealtime = await deriveScopeRealtimeTopic({
-    scopeId: bootstrap.scope.id,
-    versionId: access.versionId,
-    secret: realtimeSecret,
-  })
+  const scopeRealtime = { topic: commentTopic(bootstrap.scope.id) }
 
   const payload = view ? view.project(bootstrap) : bootstrap
 
   return json({
     ok: true,
-    protocolVersion: 1,
-    data: { ...payload, scopeRealtime },
+    data: presentBootstrap(payload, scopeRealtime),
     eventSeq,
   })
 }

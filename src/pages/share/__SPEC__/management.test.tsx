@@ -70,7 +70,6 @@ vi.mock('@/modules/resume/contracts/catalog-options', () => ({
 
 vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
   listShareResumeOptions: options,
-  getShareVersionOption: async () => version,
   listShareVersionOptions: async () => [version],
 }))
 
@@ -379,7 +378,7 @@ test('折叠行复制失败可重试，展开行可预览、编辑，关闭链�
     )
   }
 
-  expect(toggle).toHaveBeenCalledWith(share.id, false, share.settings_revision)
+  expect(toggle).toHaveBeenCalledWith(share, false)
 })
 
 test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置'])(

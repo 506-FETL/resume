@@ -3,7 +3,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import useResumeListStore from '@/modules/resume/library/store'
 import type { ResumeLibraryCounts } from '@/modules/resume/library/store/library/queries'
 import { getFilterTotal } from '@/modules/resume/library/store/listing/queries'
-import type { ResumeFilterMode } from '@/modules/resume/library/store/selection/resume-ui'
+import type { ResumeLibraryFilter } from '@/modules/resume/contracts/catalog'
 
 import { libraryFilters } from '@/app/first-open/library-layout'
 
@@ -24,7 +24,7 @@ export function LibraryFilters({
   return (
     <Tabs
       value={filterMode}
-      onValueChange={(value) => setLibraryFilter(value as ResumeFilterMode)}
+      onValueChange={(value) => setLibraryFilter(value as ResumeLibraryFilter)}
       className='min-w-0'
     >
       <TabsList className='max-w-full' aria-label='简历分类'>

@@ -1,3 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import useUserStore from '@/modules/identity/store'
+import { resumeChanges } from '@/modules/resume/application/changes'
 import type { CommentAccessContext } from '@/modules/review/contracts/protocol'
 import type { CommentSourceOption } from '@/modules/review/flows/threads/components/composer/comment-source-selector'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
@@ -48,15 +52,53 @@ export function useCommentReviewMode({
     { kind: 'collaborator' }
   > | null
 }): CommentReviewMode {
-  const [sources, setSources] = useState<CommentSourceOption[]>([
-    {
-      key: 'working',
-      kind: 'working',
-      label: '当前工作版本',
-    },
-  ])
+  const owner = useUserStore((state) => state.currentUser?.id)
+  const active = enabled && !!resumeId && !collaboratorMode && !!owner
 
-  const [sourcesLoading, setSourcesLoading] = useState(false)
+  const {
+    data: versions,
+    isLoading: sourcesLoading,
+    error: listError,
+    refetch,
+  } = useQuery(
+    {
+      queryKey: ['comment-versions', owner, resumeId],
+      queryFn: () => listResumeVersions(resumeId!),
+      enabled: active,
+      refetchOnWindowFocus: 'always',
+    },
+    workspaceQueryClient,
+  )
+
+  const sources = useMemo<CommentSourceOption[]>(
+    () => [
+      {
+        key: 'working',
+        kind: 'working',
+        label: '当前工作版本',
+        versionId: versions?.find((version) => version.status === 'active')?.id,
+      },
+      ...(collaboratorMode ? [] : (versions ?? []))
+        .filter((version) => version.status === 'frozen')
+        .map((version) => ({
+          key: `history:${version.id}` as const,
+          kind: 'history' as const,
+          historyVersionId: version.id,
+          label: historyLabel(version),
+          versionNo: version.version_no,
+          projectionReferenceDate: version.projection_reference_date,
+        })),
+    ],
+    [versions, collaboratorMode],
+  )
+
+  useEffect(() => {
+    if (active)
+      return resumeChanges.subscribe((userId, kind) => {
+        if (userId === owner && kind === 'version') return refetch()
+      })
+  }, [active, owner, refetch])
+
   const [switching, setSwitching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -66,72 +108,16 @@ export function useCommentReviewMode({
   const [snapshotOverride, setSnapshotOverride] =
     useState<PersistedResumeSnapshot | null>(null)
 
-  const [definitionOverride, setDefinitionOverride] =
-    useState<TemplateDefinition | null>(null)
-
   const [projectionReferenceDate, setProjectionReferenceDate] =
     useState<string>()
 
   useEffect(() => {
     setSelectedKey('working')
     setSnapshotOverride(null)
-    setDefinitionOverride(null)
     setProjectionReferenceDate(undefined)
-    setSources([{ key: 'working', kind: 'working', label: '当前工作版本' }])
-    setSourcesLoading(false)
     setSwitching(false)
     setError(null)
-  }, [collaboratorMode, resumeId])
-
-  useEffect(() => {
-    if (!enabled || !resumeId || collaboratorMode) return
-
-    let cancelled = false
-
-    setSourcesLoading(true)
-    setError(null)
-
-    listResumeVersions(resumeId)
-      .then((versions) => {
-        if (cancelled) return
-
-        const active = versions.find((version) => version.status === 'active')
-
-        const histories = versions.filter(
-          (version) => version.status === 'frozen',
-        )
-
-        setSources([
-          {
-            key: 'working',
-            kind: 'working',
-            label: '当前工作版本',
-            versionId: active?.id,
-          },
-          ...histories.map((version) => ({
-            key: `history:${version.id}` as const,
-            kind: 'history' as const,
-            historyVersionId: version.id,
-            label: historyLabel(version),
-            versionNo: version.version_no,
-            projectionReferenceDate: version.projection_reference_date,
-          })),
-        ])
-      })
-      .catch((reason) => {
-        if (!cancelled)
-          setError(
-            reason instanceof Error ? reason.message : '评论来源加载失败',
-          )
-      })
-      .finally(() => {
-        if (!cancelled) setSourcesLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [collaboratorMode, enabled, resumeId])
+  }, [collaboratorMode, resumeId, owner])
 
   const selectSource = useCallback(
     async (key: CommentSourceOption['key']) => {
@@ -148,7 +134,6 @@ export function useCommentReviewMode({
       try {
         if (source.kind === 'working') {
           setSnapshotOverride(null)
-          setDefinitionOverride(null)
           setProjectionReferenceDate(undefined)
         } else {
           const version = await getResumeVersionForShare(
@@ -157,7 +142,6 @@ export function useCommentReviewMode({
           )
 
           setSnapshotOverride(mapSourceToPersistedSnapshot(version.snapshot))
-          setDefinitionOverride(null)
           setProjectionReferenceDate(source.projectionReferenceDate)
         }
 
@@ -176,61 +160,18 @@ export function useCommentReviewMode({
   )
 
   useEffect(() => {
-    const leaveDeletedHistory = (historyVersionId: number) => {
-      setSources((current) =>
-        current.filter(
-          (source) =>
-            source.kind !== 'history' ||
-            source.historyVersionId !== historyVersionId,
-        ),
-      )
+    if (
+      !active ||
+      !versions ||
+      sources.some((source) => source.key === selectedKey)
+    )
+      return
 
-      if (selectedKey !== `history:${historyVersionId}`) return
-
-      setSelectedKey('working')
-      setSnapshotOverride(null)
-      setDefinitionOverride(null)
-      setProjectionReferenceDate(undefined)
-      setError('正在审阅的历史版本已删除，已切回当前工作版本')
-    }
-
-    const handleWindowEvent = (event: Event) => {
-      const historyVersionId = Number(
-        (event as CustomEvent).detail?.historyVersionId,
-      )
-
-      if (Number.isInteger(historyVersionId))
-        leaveDeletedHistory(historyVersionId)
-    }
-
-    window.addEventListener('resume-history-version-deleted', handleWindowEvent)
-
-    const channel =
-      typeof BroadcastChannel !== 'undefined'
-        ? new BroadcastChannel('resume-history-events')
-        : null
-
-    if (channel) {
-      channel.onmessage = (event) => {
-        const historyVersionId = Number(event.data?.historyVersionId)
-
-        if (
-          event.data?.type === 'history-version-deleted' &&
-          Number.isInteger(historyVersionId)
-        )
-          leaveDeletedHistory(historyVersionId)
-      }
-    }
-
-    return () => {
-      window.removeEventListener(
-        'resume-history-version-deleted',
-        handleWindowEvent,
-      )
-
-      channel?.close()
-    }
-  }, [selectedKey])
+    setSelectedKey('working')
+    setSnapshotOverride(null)
+    setProjectionReferenceDate(undefined)
+    setError('正在审阅的历史版本已删除，已切回当前工作版本')
+  }, [active, selectedKey, sources, versions])
 
   const selected =
     sources.find((source) => source.key === selectedKey) ?? sources[0]!
@@ -247,11 +188,11 @@ export function useCommentReviewMode({
     sources,
     sourcesLoading,
     switching,
-    error,
+    error: error ?? listError?.message ?? null,
     selectedKey,
     access,
     snapshotOverride,
-    definitionOverride,
+    definitionOverride: null,
     projectionReferenceDate,
     sourceLabel: selected.kind === 'working' ? workingLabel : selected.label,
     isWorking: selected.kind === 'working',

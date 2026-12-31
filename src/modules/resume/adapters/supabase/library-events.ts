@@ -11,14 +11,19 @@ import {
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
+import { accountIdentity } from '@/modules/identity/store/account'
 
 export async function updateResumeLibraryMeta(
   resumeId: string,
   fields: ResumeLabels,
   original: ResumeLabels,
 ) {
-  const userId = await getResumeOwnerId(resumeId)
+  if (!isCloudResumeId(resumeId)) throw new ResumeNotFoundError()
+
+  const { userId } = accountIdentity.getState()
+
+  if (!userId) throw new Error('用户未登录')
+
   const changes = libraryEdits(original, fields)
 
   if (!Object.keys(changes).length) return null
@@ -50,16 +55,6 @@ export async function updateResumeLibraryMeta(
   return data
 }
 
-async function getResumeOwnerId(resumeId: string) {
-  if (!isCloudResumeId(resumeId)) throw new ResumeNotFoundError()
-
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  return user.id
-}
-
 type ResumeConfigRow = Pick<
   ResumeListItem,
   | 'resume_id'
@@ -70,27 +65,20 @@ type ResumeConfigRow = Pick<
   | 'description'
 > & { template_binding: unknown }
 
-export async function subscribeToResumeConfigUpdates(
+export function subscribeToResumeConfigUpdates(
+  owner: string,
   callback: (payload: RealtimePostgresChangesPayload<ResumeConfigRow>) => void,
   onStatus?: (status: REALTIME_SUBSCRIBE_STATES) => void,
-  expectedOwner?: string | null,
 ) {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  if (expectedOwner && expectedOwner !== user.id)
-    throw new Error('订阅账号已变化')
-
   const channel = supabase
-    .channel(`resume_config_changes:${user.id}:${crypto.randomUUID()}`)
+    .channel(`resume_config_changes:${owner}:${crypto.randomUUID()}`)
     .on<ResumeConfigRow>(
       'postgres_changes',
       {
         event: '*',
         schema: 'public',
         table: 'resume_config',
-        filter: `user_id=eq.${user.id}`,
+        filter: `user_id=eq.${owner}`,
       },
       callback,
     )

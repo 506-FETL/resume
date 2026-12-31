@@ -163,13 +163,22 @@ test('旧记录从状态变更恢复结束来源，忽略普通备注和明确�
   const job: JobWorkflow = {
     ...legacy,
     activities: [
-      { id: '1', at: date, type: 'status_change', label: '推进到「筛选中」' },
+      {
+        id: '1',
+        at: date,
+        type: 'status_change',
+        from_stage: 'applied',
+        to_stage: 'screen',
+        label: '推进到「筛选中」',
+      },
       {
         id: '2',
         at: date,
         type: 'status_change',
         label: '已结束',
         note: '结束于：笔试中',
+        from_stage: 'written',
+        to_stage: 'rejected',
       },
       { id: '3', at: date, type: 'note', label: '推进到「面试中」' },
     ],
@@ -340,7 +349,7 @@ test('恢复后再结束，终态之间的纠正不遮盖恢复目标，也不�
   ).toBe('screen')
 })
 
-test('纠正录用结果时以结构化前后态为准，只有缺少字段的旧事件才读取文案', () => {
+test('纠正录用结果只看结构化前后态，不从备注和标题推断', () => {
   const old = {
     id: 'accepted',
     at: date,
@@ -359,7 +368,7 @@ test('纠正录用结果时以结构化前后态为准，只有缺少字段的�
       ),
     )
 
-  expect(correct([old])).toBe('interview')
+  expect(correct([old])).toBeNull()
 
   expect(correct([{ ...old, from_stage: 'screen', to_stage: 'offer' }])).toBe(
     'screen',

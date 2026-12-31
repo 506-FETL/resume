@@ -5,8 +5,10 @@ import {
   preparationScope,
 } from '@/lib/data/preparation-database'
 
-const listeners = new Set<() => void>()
-let revision = 0
+import { workspaceQueryClient } from '@/lib/data/query-client'
+
+export const preparationKey = (id: string | null, owner: string | null) =>
+  ['preparation', owner, id] as const
 
 export function recordKey(resumeId: string, ownerId: string | null) {
   if (!isOfflineResumeId(resumeId) && !ownerId)
@@ -14,19 +16,6 @@ export function recordKey(resumeId: string, ownerId: string | null) {
 
   return `${preparationScope(ownerId)}:${resumeId}`
 }
-
-export function notifyPreparationChange() {
-  revision += 1
-  listeners.forEach((listener) => listener())
-}
-
-export const subscribePreparation = (listener: () => void) => {
-  listeners.add(listener)
-
-  return () => listeners.delete(listener)
-}
-
-export const getPreparationRevision = () => revision
 
 export async function findPreparation(
   resumeId: string,
@@ -42,10 +31,12 @@ export async function loadPreparation(
   resumeId: string,
   ownerId: string | null,
 ): Promise<PreparationRecord> {
-  const key = recordKey(resumeId, ownerId)
-  const db = await database()
-
-  return (await db.get('records', key)) ?? { evidence: [], resolutions: {} }
+  return (
+    (await findPreparation(resumeId, ownerId)) ?? {
+      evidence: [],
+      resolutions: {},
+    }
+  )
 }
 
 export async function updatePreparation(
@@ -57,8 +48,9 @@ export async function updatePreparation(
   const db = await database()
   const tx = db.transaction('records', 'readwrite')
 
-  await Promise.all([tx.done, write()])
-  notifyPreparationChange()
+  const [, next] = await Promise.all([tx.done, write()])
+
+  workspaceQueryClient.setQueryData(preparationKey(resumeId, ownerId), next)
 
   async function write() {
     const record: PreparationRecord = (await tx.store.get(key)) ?? {
@@ -66,6 +58,10 @@ export async function updatePreparation(
       resolutions: {},
     }
 
-    await tx.store.put(update(record), key)
+    const next = update(record)
+
+    await tx.store.put(next, key)
+
+    return next
   }
 }

@@ -5,7 +5,6 @@ import { getDatabaseFunctionUrl } from '@/lib/transport/supabase/edge-functions'
 export async function request<T>(
   input: Record<string, unknown>,
   options: {
-    ownerId?: string
     file?: File
     signal?: AbortSignal
     download?: boolean
@@ -19,17 +18,15 @@ export async function request<T>(
   if (error || !session)
     throw new ExperienceSourceError('请先登录后使用职业档案。', 'unauthorized')
 
-  if (options.ownerId && session.user.id !== options.ownerId)
-    throw new ExperienceSourceError(
-      '账号已切换，请重新操作。',
-      'account_changed',
-    )
+  let body: string | FormData = JSON.stringify(input)
 
-  const form = new FormData()
+  if (options.file) {
+    const form = new FormData()
 
-  form.set('input', JSON.stringify(input))
-
-  if (options.file) form.set('file', options.file)
+    form.set('input', body)
+    form.set('file', options.file)
+    body = form
+  }
 
   let response: Response
 
@@ -37,10 +34,11 @@ export async function request<T>(
     response = await fetch(getDatabaseFunctionUrl('experience-sources'), {
       method: 'POST',
       headers: {
+        ...(!options.file && { 'Content-Type': 'application/json' }),
         Authorization: `Bearer ${session.access_token}`,
         apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       },
-      body: form,
+      body,
       signal: options.signal,
     })
   } catch (cause) {

@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { cn } from '@/lib/utils'
 import useCurrentResumeStore from '@/modules/resume/store/current'
@@ -26,6 +27,11 @@ export function ResumeHistoryVersionDropdown({
   const navigate = useNavigate()
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
   const isInitialized = useResumeStore((state) => state.isInitialized)
+
+  // 快速保存会冻结当前评论，协作中的访客仍在使用这个版本。
+  const collaborating = useCollaborationStore(
+    (state) => state.resumeId === resumeId && Boolean(state.role),
+  )
 
   const parentId = useResumeStore((state) =>
     state.currentResumeId === resumeId ? state.documentParentResumeId : null,
@@ -110,7 +116,7 @@ export function ResumeHistoryVersionDropdown({
           <DropdownMenuContent
             align='start'
             side='bottom'
-            className='w-44'
+            className='w-max min-w-44'
             onCloseAutoFocus={(event) => {
               if (lineageOpen) {
                 event.preventDefault()
@@ -136,9 +142,9 @@ export function ResumeHistoryVersionDropdown({
               <History data-icon='inline-start' />
               查看历史版本
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={openQuickSave}>
+            <DropdownMenuItem disabled={collaborating} onSelect={openQuickSave}>
               <Save data-icon='inline-start' />
-              快速保存
+              {collaborating ? '协作结束后可快速保存' : '快速保存'}
             </DropdownMenuItem>
             {parentId && (
               <DropdownMenuItem onSelect={() => setLineageOpen(true)}>

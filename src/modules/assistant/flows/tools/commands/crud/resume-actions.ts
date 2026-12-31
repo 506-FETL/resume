@@ -1,9 +1,8 @@
-import { resumeDeletionTarget } from '@/modules/resume/contracts/deletion'
 import {
   getAccessibleResumeMetadata,
   updateAccessibleResumeMeta,
 } from '@/modules/resume/flows/access'
-import { captureResumeAccount, openDocument } from '../../document-actions'
+import { openDocument } from '../../document-actions'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 import { captureResumeBinding } from './resume-context'
@@ -75,21 +74,6 @@ registerTool({
           after,
         },
         apply: async () => {
-          const latest = await getAccessibleResumeMetadata(resumeId)
-
-          if (
-            Object.keys(patch).some(
-              (key) =>
-                latest[key as keyof typeof latest] !==
-                current[key as keyof typeof current],
-            )
-          )
-            return {
-              error:
-                '这些简历信息在等待确认时已被修改。请读取最新内容，重新生成差异并请用户确认。',
-              conflict: true,
-            }
-
           await updateAccessibleResumeMeta(resumeId, patch, current)
 
           return { ok: true, resumeId, before, after }
@@ -117,8 +101,6 @@ registerTool({
 
     if (!resumeId) return { error: '缺少 resumeId' }
 
-    const account = captureResumeAccount()
-
     let current: Awaited<ReturnType<typeof getAccessibleResumeMetadata>>
 
     try {
@@ -129,29 +111,17 @@ registerTool({
       }
     }
 
-    const active = () =>
-      account.current() &&
-      (!context?.target || context.target.ownerId === account.ownerId)
-
-    if (!active())
-      return { cancelled: true, message: '账户已改变，请重新选择简历。' }
-
-    const target = resumeDeletionTarget(current)
-
-    if (target.id !== resumeId || !target.revision)
-      return { error: '无法核对简历版本，请重新读取后确认。' }
+    if (current.resume_id !== resumeId)
+      return { error: '无法核对简历编号，请重新读取后确认。' }
 
     const displayName = String(current.display_name || '未命名简历')
 
     const { prepareLibraryDeletion, deleteLibraryResumes } =
       await import('@/modules/resume/flows/delete-library-resumes')
 
-    const { targets, consequence } = await prepareLibraryDeletion([target])
+    const { targets, consequence } = await prepareLibraryDeletion([resumeId])
 
     context?.signal?.throwIfAborted()
-
-    if (!active())
-      return { cancelled: true, message: '账户已改变，请重新选择简历。' }
 
     return requestConfirm(
       {
@@ -167,27 +137,10 @@ registerTool({
         apply: async () => {
           context?.signal?.throwIfAborted()
 
-          if (!active())
-            return { cancelled: true, message: '账户已改变，未执行删除。' }
+          const removed = await deleteLibraryResumes(targets)
 
-          const result = await deleteLibraryResumes(targets)
-
-          if (!active())
-            return {
-              cancelled: true,
-              message: '账户已变化，请在原账户核对删除结果。',
-            }
-          if (result.changed.includes(resumeId))
-            return {
-              conflict: true,
-              error: '简历或关联数据已更新，请核对后重新确认删除。',
-            }
-          if (result.busy.includes(resumeId))
-            return { error: '简历正在更新，本次未删除，请稍后重试。' }
-          if (result.unavailable.includes(resumeId))
-            return { error: '简历已不存在或暂不可删除。' }
-          if (!result.removed.includes(resumeId))
-            return { error: '删除结果未知，请先刷新核对。' }
+          if (!removed.includes(resumeId))
+            return { error: '未确认删除，请先刷新核对。' }
 
           return {
             ok: true,
@@ -228,12 +181,6 @@ registerTool({
       const type = normalizeResumeType(resume.type)
 
       context?.signal?.throwIfAborted()
-
-      if (
-        context?.target &&
-        captureResumeAccount().ownerId !== context.target.ownerId
-      )
-        return { cancelled: true, message: '账户已改变，本轮不再打开简历。' }
 
       const opened = await bind(resumeId)
 

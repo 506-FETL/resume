@@ -13,7 +13,7 @@ import {
   restoreResumeHistoryVersion,
 } from '@/modules/template/application/resume-history'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import { captureResumeAccount } from '../../document-actions'
+import { accountIdentity } from '@/modules/identity/store/account'
 import { requestConfirm } from '@/modules/assistant/flows/confirmation'
 import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
 
@@ -44,24 +44,12 @@ registerTool({
     if (isOfflineResumeId(resumeId))
       return { error: '本地简历暂不支持历史版本，请先同步到云端。' }
 
-    const account = captureResumeAccount()
-
-    if (
-      !account.ownerId ||
-      (context?.target && context.target.ownerId !== account.ownerId)
-    )
-      return { error: '账号已切换，请重新选择简历。' }
-
-    const assertCurrent = (ownerId = account.ownerId) => {
-      context?.signal?.throwIfAborted()
-
-      if (ownerId !== account.ownerId || !account.current())
-        throw new Error('账号已切换，请回到原账号核对历史版本')
-    }
+    const assertCurrent = () => context?.signal?.throwIfAborted()
+    const operationId = crypto.randomUUID()
 
     return requestConfirm(
       {
-        id: crypto.randomUUID(),
+        id: operationId,
         toolName: 'save_current_resume_version',
         preview: {
           kind: 'version-save',
@@ -82,6 +70,7 @@ registerTool({
           const created = await createResumeHistoryVersion(
             {
               resume_id: resumeId,
+              operation_id: operationId,
               version_name: args.versionName ? String(args.versionName) : null,
               description: args.description ? String(args.description) : null,
               source_type: 'ai_optimize',
@@ -135,18 +124,12 @@ registerTool({
 
     if (!Number.isFinite(versionId)) return { error: 'versionId 必须是数字' }
 
-    const account = captureResumeAccount()
-    const ownerId = account.ownerId
+    const ownerId =
+      context?.target?.ownerId ?? accountIdentity.getState().userId
 
-    if (!ownerId || (context?.target && context.target.ownerId !== ownerId))
-      return { error: '账号已切换，请重新选择简历。' }
+    if (!ownerId) return { error: '请登录后操作。' }
 
-    const assertCurrent = () => {
-      context?.signal?.throwIfAborted()
-
-      if (!account.current())
-        throw new Error('账号已切换，请回到原账号核对恢复结果')
-    }
+    const assertCurrent = () => context?.signal?.throwIfAborted()
 
     const strategy = args.backup === false ? 'without_backup' : 'with_backup'
 
@@ -212,18 +195,10 @@ registerTool({
 
     if (!Number.isFinite(versionId)) return { error: 'versionId 必须是数字' }
 
-    const account = captureResumeAccount()
-
-    if (
-      !account.ownerId ||
-      (context?.target && context.target.ownerId !== account.ownerId)
-    )
-      return { error: '账号已切换，请重新选择简历。' }
-
     const target = await readHistoryDeletionSummary(versionId)
 
-    if (!account.current() || account.ownerId !== target.ownerId)
-      return { error: '账号已切换，请重新选择简历。' }
+    if (context?.target && context.target.ownerId !== target.ownerId)
+      return { error: '该版本不属于当前账号。' }
 
     const label = target.name?.trim() ? `「${target.name.trim()}」` : ''
 
@@ -238,8 +213,6 @@ registerTool({
         },
         apply: async () => {
           context?.signal?.throwIfAborted()
-
-          if (!account.current()) return { error: '账号已切换，请重新确认。' }
 
           await deleteResumeHistoryVersion(target)
 

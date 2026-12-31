@@ -21,11 +21,13 @@ it.each([{}, { password: '临时密码' }])(
   async (options) => {
     const { ports, submit } = fixture()
 
+    const command = { ...options, operationId: crypto.randomUUID() }
+
     ports.insert.mockRejectedValueOnce(Error('读取超时'))
-    await expect(submit(options)).rejects.toThrow('尚未确认创建结果')
+    await expect(submit(command)).rejects.toThrow('尚未确认创建结果')
     ports.issueToken.mockReturnValueOnce('new-address')
 
-    await expect(submit(options)).resolves.toMatchObject({
+    await expect(submit(command)).resolves.toMatchObject({
       token: 'new-address',
     })
 

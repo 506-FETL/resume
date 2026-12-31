@@ -18,21 +18,12 @@ interface UseCollaborationPanelValueParams {
 
 function getConnectionPhaseLabel(phase: CollaborationPhase): string | null {
   switch (phase) {
-    case 'authenticating':
-      return '正在确认登录状态'
-    case 'authorizing':
-      return '正在验证协作权限'
-    case 'hydrating':
-      return '正在加载共享简历'
     case 'connecting':
       return '正在连接协作服务'
-    case 'syncing':
-      return '正在同步当前简历'
     case 'stopping':
       return '正在停止共享'
     case 'idle':
     case 'connected':
-    case 'ended':
     case 'error':
       return null
     default: {

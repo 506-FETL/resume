@@ -1,12 +1,12 @@
 import type { StateCreator } from 'zustand'
-import type { listExperienceSources } from '@/modules/experience/adapters/remote/api'
+import type { listArchivePage } from '@/modules/experience/adapters/remote/list-page'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
   ExperienceSourceMetadata,
 } from '@/modules/experience/contracts/types'
 
-export type SourcePage = Awaited<ReturnType<typeof listExperienceSources>>
+export type SourcePage = Awaited<ReturnType<typeof listArchivePage>>
 
 export type SourceMetadataState =
   | { status: 'loading' }
@@ -16,8 +16,6 @@ export type SourceMetadataState =
 
 export interface ExperienceStore {
   ownerId: string | null
-  // 仅供写操作和引用更新识别切号与版本变化。
-  revision: number
   read: (
     sourceId: string,
     versionId?: string,
@@ -36,7 +34,7 @@ export interface ExperienceStore {
   ) => Promise<ExperienceSource>
   remove: (
     sourceId: string,
-    revision: string,
+    versionId: string | null,
     signal?: AbortSignal,
   ) => Promise<void>
 }

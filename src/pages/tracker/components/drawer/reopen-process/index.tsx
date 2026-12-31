@@ -29,10 +29,6 @@ import {
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
-import {
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/modules/tracker/store/account-scope'
 import { openTrackerTarget } from '../../../store/open-target'
 import WorkflowDateField from '../workflow-date-field'
 
@@ -64,8 +60,6 @@ function ReopenForm({
   const save = async () => {
     if (!date) return setError(new Error('请选择恢复日期'))
 
-    const scope = getTrackerAccountScope()
-
     setBusy(true)
     setError(null)
 
@@ -74,11 +68,11 @@ function ReopenForm({
         .getState()
         .reopenProcess({ ...request, target, date, reason: reason.trim() })
 
-      if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
+      setOpen(false)
     } catch (cause) {
-      if (isTrackerAccountScopeCurrent(scope)) setError(cause)
+      setError(cause)
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 

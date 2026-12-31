@@ -6,7 +6,8 @@ import {
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
 import { UUID, BUCKET } from './constants.ts'
-import { cleanupDeletedSubmissionFiles, readCleanupOwner } from './cleanup.ts'
+import { deleteTrackerJobs } from './delete.ts'
+import { readFileRequest } from '../shared/http/file-request.ts'
 import { readSubmissionMaterial } from './read.ts'
 import { validateSubmissionFile } from '../shared/submission/submission-file.ts'
 
@@ -43,35 +44,6 @@ export async function handleSubmissionRequest(request: Request) {
     },
   )
 
-  const cleanup = (owner: string) =>
-    cleanupDeletedSubmissionFiles(
-      owner,
-      async () => {
-        const { data, error } = await admin.rpc(
-          'pending_deleted_submission_files',
-          { p_owner: owner },
-        )
-
-        if (error) throw error
-
-        return data
-      },
-      (paths) => admin.storage.from(BUCKET).remove(paths),
-    )
-
-  if (new URL(request.url).pathname.endsWith('/cleanup')) {
-    const owner = await readCleanupOwner(
-      request,
-      Deno.env.get('BACKEND_MAINTENANCE_TOKEN') ?? '',
-    )
-
-    if (!owner) return respond({ error: '请求无效' }, 403)
-
-    const ok = await cleanup(owner)
-
-    return respond({ ok }, ok ? 200 : 503)
-  }
-
   try {
     const { userId } = await authenticateSupabaseUser({
       request,
@@ -81,48 +53,19 @@ export async function handleSubmissionRequest(request: Request) {
 
     if (!userId) return respond({ error: '请先登录' }, 401)
 
-    // Stream-bound multipart before parsing, including clients without Content-Length.
-    const reader = request.body?.getReader()
-    const chunks: Uint8Array[] = []
-    let size = 0
+    if (Number(request.headers.get('content-length')) > 11 * 1024 * 1024)
+      return respond({ error: '文件须为 10 MB 以内' }, 413)
 
-    if (!reader) return respond({ error: '请求为空' }, 400)
+    const body = await readFileRequest(request).catch(() => null)
 
-    while (true) {
-      const { done, value } = await reader.read()
-
-      if (done) break
-
-      size += value.byteLength
-
-      if (size > 11 * 1024 * 1024) {
-        await reader.cancel()
-
-        return respond({ error: '文件须为 10 MB 以内' }, 413)
-      }
-
-      chunks.push(value)
-    }
-
-    const bodyRequest = new Request(request.url, {
-      method: 'POST',
-      headers: request.headers,
-      body: new Blob(chunks.map((chunk) => new Uint8Array(chunk).buffer)),
-    })
-
-    const form = await bodyRequest.formData()
-
-    let input: Record<string, unknown>
-
-    try {
-      input = JSON.parse(String(form.get('input') ?? '{}'))
-    } catch {
-      return respond({ error: '请求内容无效' }, 400)
-    }
-
-    if (!input || typeof input !== 'object' || Array.isArray(input))
+    if (
+      !body?.input ||
+      typeof body.input !== 'object' ||
+      Array.isArray(body.input)
+    )
       return respond({ error: '请求内容无效' }, 400)
 
+    const input = body.input as Record<string, unknown>
     const id = String(input.id ?? '')
     const action = input.action
 
@@ -136,15 +79,7 @@ export async function handleSubmissionRequest(request: Request) {
       )
         return respond({ error: '岗位编号无效' }, 400)
 
-      const { data, error } = await admin.rpc('delete_tracker_jobs', {
-        p_owner: userId,
-        p_job_ids: ids,
-      })
-
-      if (error) throw error
-      if (data.queued) await cleanup(userId)
-
-      return respond({ deleted: data.deleted })
+      return respond(await deleteTrackerJobs(admin, userId, ids))
     }
 
     if (!UUID.test(id)) return respond({ error: '记录编号无效' }, 400)
@@ -162,28 +97,12 @@ export async function handleSubmissionRequest(request: Request) {
 
     if (
       typeof action !== 'string' ||
-      !['record', 'correct-material', 'correct-details', 'resolve'].includes(
-        action,
-      )
+      !['record', 'correct-material', 'correct-details'].includes(action)
     )
       return respond({ error: '操作无效' }, 400)
 
     const jobId = String(input.jobId ?? '')
     const kind = input.materialKind
-
-    if (action === 'resolve') {
-      if (!UUID.test(jobId)) return respond({ error: '岗位编号无效' }, 400)
-
-      const { data, error } = await admin.rpc('resolve_job_submission', {
-        p_user_id: userId,
-        p_job_id: jobId,
-        p_id: id,
-      })
-
-      if (error) throw error
-
-      return respond(data)
-    }
 
     const isCorrection =
       action === 'correct-material' || action === 'correct-details'
@@ -268,9 +187,9 @@ export async function handleSubmissionRequest(request: Request) {
         versionId: input.versionId ?? null,
       }
     } else if (kind === 'file') {
-      const file = form.get('file')
+      const { file } = body
 
-      if (!(file instanceof File) || file.name.length > 255)
+      if (!file || file.name.length > 255)
         return respond({ error: '请选择有效原文件' }, 400)
 
       const checked = await validateSubmissionFile(file)
@@ -341,8 +260,6 @@ export async function handleSubmissionRequest(request: Request) {
         '这家公司已有进行中的岗位，请先结束该流程，或修改公司的并行规则。',
       submission_already_recorded:
         '这个岗位已经记录过投递，请刷新后查看或更正原记录。',
-      submission_needs_resolution: '请先从历史记录中选择本岗位的投递留档。',
-      submission_already_selected: '已经选定其他投递留档，请刷新后查看。',
       material_original_missing: '这条投递没有原件可更正。',
     }
 

@@ -1,5 +1,5 @@
 import type { ResumeItem } from '../items/item'
-import type { ResumeFilterMode } from '../selection/resume-ui'
+import type { ResumeLibraryFilter } from '@/modules/resume/contracts/catalog'
 import type { ResumeLibraryCounts } from '../library/queries'
 
 // 保留微秒，只统一 REST 与 Realtime 表示同一 UTC 时间时的格式差异。
@@ -9,7 +9,7 @@ export function resumeVersion(value?: string) {
 
 export function getFilterTotal(
   counts: ResumeLibraryCounts,
-  filter: ResumeFilterMode,
+  filter: ResumeLibraryFilter,
 ) {
   return filter === 'roots'
     ? counts.roots

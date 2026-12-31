@@ -72,10 +72,8 @@ vi.mock('@/modules/template/ui/pagination/canonical-paged-document', () => ({
       <div ref={sourceRef} data-source='' />
       {settings.page && (
         <div data-resume-page='' style={{ width: 700, height: 990 }}>
-          <img src='blob:one' alt='头像' title='示例 blob:one' />
-          <span title='blob:说明'>简历</span>
-          <img src='blob:one' alt='头像副本' />
-          <img src='blob:two' alt='图标' />
+          <img src='data:image/png;base64,YWJj' alt='头像' />
+          <img src='https://template.test/logo' alt='图标' />
           <div data-resume-comment-ui=''>不应出现的评论</div>
         </div>
       )}
@@ -95,13 +93,10 @@ const key = resumePreviewKey(request)
 const props = () => ({
   projectionReferenceDate: '2026-12-23',
   snapshot: {} as PersistedResumeSnapshot,
-  signal: new AbortController().signal,
   retry: true,
   onReady: vi.fn(),
   onError: vi.fn(),
 })
-
-const revoke = vi.fn()
 
 beforeEach(() => {
   settings.definition = {}
@@ -109,17 +104,6 @@ beforeEach(() => {
   settings.page = true
   settings.resumeId = 'r'
   preview.entries = {}
-
-  vi.stubGlobal(
-    'URL',
-    class extends URL {
-      static createObjectURL = vi
-        .fn()
-        .mockReturnValueOnce('blob:owned1')
-        .mockReturnValueOnce('blob:owned2')
-      static revokeObjectURL = revoke
-    },
-  )
 })
 
 afterEach(() => {
@@ -127,7 +111,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-test('只捕获一次纸张，去掉评论并按原地址去重，缓存独立持有图片和尺寸', async () => {
+test('只捕获一次纸张，去掉评论，保留头像和官方素材地址，不重复下载或复制', async () => {
   const fetch = vi.fn(async () => new Response('abc'))
 
   vi.stubGlobal('fetch', fetch)
@@ -148,15 +132,12 @@ test('只捕获一次纸张，去掉评论并按原地址去重，缓存独立�
   expect(paper).toMatchObject({
     width: 700,
     height: 990,
-    objectUrls: ['blob:owned1', 'blob:owned2'],
   })
 
   expect(paper.html).not.toContain('评论')
-  expect(paper.html).toContain('title="示例 blob:one"')
-  expect(paper.html).toContain('title="blob:说明"')
-  expect(paper.html.match(/blob:owned1/g)).toHaveLength(2)
-  expect(fetch).toHaveBeenCalledTimes(2)
-  expect(revoke).not.toHaveBeenCalled()
+  expect(paper.html).toContain('data:image/png;base64,YWJj')
+  expect(paper.html).toContain('https://template.test/logo')
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 test('预览分页不序列化模板正文', () => {
@@ -210,24 +191,6 @@ test('只读预览的样式类变化复用分页，正文、外观、日期和�
   }
 
   expect(toJSON).not.toHaveBeenCalled()
-})
-
-test('第二张图片读取失败只释放已经复制的第一张，不缓存不完整预览', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(new Response('a'))
-      .mockRejectedValueOnce(new Error('读取失败')),
-  )
-
-  const input = props()
-
-  render(<PreviewGenerator {...input} />)
-  fireEvent.click(screen.getByText('就绪'))
-  await waitFor(() => expect(input.onError).toHaveBeenCalledOnce())
-  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:owned1')
-  expect(input.onReady).not.toHaveBeenCalled()
 })
 
 test('模板自动重试仅一次，区分模板、排版和缺失纸页', () => {

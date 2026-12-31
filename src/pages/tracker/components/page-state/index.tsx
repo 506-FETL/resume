@@ -10,7 +10,7 @@ import {
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import { Button } from '@/components/ui/button'
 import { useTrackerFilterActions } from '../../hooks/use-tracker-filter-actions'
-import useTrackerStore from '../../store'
+import { useTrackerPages } from '../../hooks/use-tracker-jobs'
 
 interface TrackerPageStateProps {
   mode: 'empty' | 'archived' | 'filtered' | 'error'
@@ -18,7 +18,7 @@ interface TrackerPageStateProps {
 }
 
 export function TrackerPageState({ mode, onRetry }: TrackerPageStateProps) {
-  const error = useTrackerStore((state) => state.error)
+  const { error } = useTrackerPages()
   const { archivedCount: archivedTotal } = useTrackerOverview()
 
   const { focusSearchInput, clearSearchAndFilters, setShowArchived } =

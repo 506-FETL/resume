@@ -2,10 +2,7 @@ import { backgroundFailure } from '@/lib/diagnostics'
 import type { ModelDelta, StructuredModelRequest } from '../contracts/stream'
 import { QuotaExceededError, type AiQuotaReservation } from '../contracts/quota'
 
-// callLLM 的额度相关扩展参数：action（本次调用用途标记）。
-// 仅作无害透传，服务端不据此扣费（cost 完全由服务端根据 payload 权威判定）。
 export interface CallLLMExtras {
-  action?: string
   requestId?: string
 }
 
@@ -15,11 +12,7 @@ interface ModelPorts {
 }
 
 export function createModelClient(ports: ModelPorts) {
-  async function callLLM(
-    req: StructuredModelRequest,
-    abortController?: AbortController,
-  ) {
-    const controller = abortController ?? new AbortController()
+  async function callLLM(req: StructuredModelRequest, signal?: AbortSignal) {
     const { maxTokens, reasoning, ...parameters } = req
 
     const response = await requestLLM(
@@ -32,7 +25,7 @@ export function createModelClient(ports: ModelPorts) {
           reasoning_effort: reasoning,
         }),
       },
-      controller.signal,
+      signal,
     )
 
     return readDeltas(response)
@@ -47,7 +40,6 @@ export function createModelClient(ports: ModelPorts) {
       messages = [],
       temperature = 0,
       stream = true,
-      action,
       requestId: providedRequestId,
       ...rest
     } = req
@@ -75,8 +67,6 @@ export function createModelClient(ports: ModelPorts) {
           messages,
           temperature,
           stream,
-          // action 仅作无害透传（服务端不据此扣费）
-          ...(action !== undefined ? { action } : {}),
           ...rest,
           ...(typeof rest.thinking === 'boolean' && {
             thinking: { type: rest.thinking ? 'enabled' : 'disabled' },

@@ -15,24 +15,21 @@ SELECT extensions.ok(
 
 SELECT extensions.is(
   (SELECT count(*) FROM cron.job WHERE jobname IN ('resume-backend-ops-monitor',
-    'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup','resume-github-stars-refresh')),
+    'resume-backend-edge-dispatch-reconcile','resume-backend-transient-catchup','resume-github-stars-refresh','resume-submission-cleanup')),
   0::bigint, 'retired tasks no longer run'
 );
 SELECT extensions.ok(
   EXISTS (SELECT FROM cron.job WHERE jobname='resume-backend-ai-reconcile'
     AND command ILIKE '%reconcile_expired_ai_credit_requests(200)%' AND active)
-  AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-submission-cleanup' AND schedule='17 * * * *'
-    AND command ILIKE '%dispatch_submission_cleanup()%')
   AND EXISTS (SELECT FROM cron.job WHERE jobname='resume-backend-transient-cleanup'
     AND command ILIKE '%cleanup_expired_data()%'),
-  'credit settlement, file cleanup and expiry jobs use the current entry points'
+  'credit settlement and expiry jobs use the current entry points'
 );
 SELECT extensions.ok(
   NOT EXISTS (
     SELECT FROM (VALUES ('anon'),('authenticated'),('service_role')) r(name)
-    CROSS JOIN (VALUES ('private.cleanup_expired_data()'),('private.dispatch_submission_cleanup()')) f(signature)
-    WHERE has_function_privilege(r.name,f.signature,'EXECUTE')
-  ), 'maintenance routines are not available through the API'
+    WHERE has_function_privilege(r.name,'private.cleanup_expired_data()','EXECUTE')
+  ) AND to_regprocedure('private.dispatch_submission_cleanup()') IS NULL, 'maintenance routines are not available through the API'
 );
 
 \ir 005_backend_maintenance/cleanup-fixtures.sql.inc
@@ -49,8 +46,8 @@ SELECT extensions.ok(
   'expired memberships and empty sessions are removed'
 );
 SELECT extensions.ok(
-  NOT EXISTS (SELECT FROM public.resume_comment_rate_limits WHERE bucket_key = 'maintenance-expired-rate-limit')
-  AND (SELECT count(*) FROM public.resume_comment_rate_limits WHERE bucket_key IN (
+  NOT EXISTS (SELECT FROM private.resume_rate_limits WHERE bucket_key = 'maintenance-expired-rate-limit')
+  AND (SELECT count(*) FROM private.resume_rate_limits WHERE bucket_key IN (
     'maintenance-blocked-rate-limit','maintenance-boundary-rate-limit'))=2,
   'active rate limits are preserved'
 );

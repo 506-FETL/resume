@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { useIsPresent } from 'motion/react'
+import { useRef, useState } from 'react'
 import {
   Download,
   Link2,
@@ -9,7 +8,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -56,7 +55,7 @@ export function SourceActions({
 
   const [deletion, setDeletion] = useState<{
     id: string
-    revision: string
+    versionId: string | null
   } | null>(null)
 
   const deleteOpen = deletion?.id === sourceId
@@ -65,33 +64,8 @@ export function SourceActions({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const menuRef = useRef<HTMLButtonElement>(null)
-  const lifecycleRef = useRef({ mounted: false, selectionGeneration: 0 })
-  const uploadSelectionRef = useRef<number | null>(null)
   const pendingDialogRef = useRef<(() => void) | null>(null)
   const navigate = useNavigate()
-  const location = useLocation()
-  const present = useIsPresent()
-
-  useEffect(() => {
-    const lifecycle = lifecycleRef.current
-
-    lifecycle.mounted = true
-
-    const unsubscribe = useExperiencePageStore.subscribe((state, previous) => {
-      if (
-        state.sourceId !== previous.sourceId ||
-        state.versionId !== previous.versionId ||
-        state.blockId !== previous.blockId ||
-        state.navigationGeneration !== previous.navigationGeneration
-      )
-        lifecycle.selectionGeneration++
-    })
-
-    return () => {
-      lifecycle.mounted = false
-      unsubscribe()
-    }
-  }, [])
 
   async function perform(action: () => Promise<void>) {
     setBusy(true)
@@ -201,14 +175,7 @@ export function SourceActions({
             <DropdownMenuItem
               onPointerEnter={ExperienceUploadDialog.preload}
               onFocus={ExperienceUploadDialog.preload}
-              onSelect={() =>
-                requestDialog(() => {
-                  uploadSelectionRef.current =
-                    lifecycleRef.current.selectionGeneration
-
-                  setUpdateOpen(true)
-                })
-              }
+              onSelect={() => requestDialog(() => setUpdateOpen(true))}
             >
               <Upload />
               上传新版本
@@ -225,7 +192,11 @@ export function SourceActions({
               onSelect={() =>
                 requestDialog(() => {
                   setError(null)
-                  setDeletion({ id: sourceId, revision: source.updatedAt })
+
+                  setDeletion({
+                    id: sourceId,
+                    versionId: source.currentVersionId,
+                  })
                 })
               }
             >
@@ -248,26 +219,18 @@ export function SourceActions({
         onOpenChange={setUpdateOpen}
         sourceId={sourceId}
         sourceName={source.name}
-        sourceRevision={source.updatedAt}
+        currentVersionId={source.currentVersionId}
         onComplete={(references) => {
           const reference = references.find(
             (item) => item.sourceId === sourceId,
           )
 
           const selection = useExperiencePageStore.getState()
-          const lifecycle = lifecycleRef.current
 
           if (
             !reference ||
-            !lifecycle.mounted ||
-            !present ||
-            location.pathname !== '/experience'
-          )
-            return
-          if (
             !selection.detailOpen ||
-            selection.sourceId !== sourceId ||
-            uploadSelectionRef.current !== lifecycle.selectionGeneration
+            selection.sourceId !== sourceId
           )
             return
 
@@ -298,7 +261,7 @@ export function SourceActions({
       <DeleteSourceDialog
         sourceId={sourceId}
         open={deleteOpen}
-        revision={deletion?.revision ?? ''}
+        versionId={deletion?.versionId ?? null}
         onOpenChange={(open) => {
           if (!open) setDeletion(null)
         }}

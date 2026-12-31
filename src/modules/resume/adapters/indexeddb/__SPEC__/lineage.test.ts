@@ -97,13 +97,10 @@ it('派生核实完整父链，四层允许、五层拒绝，旧父稿已删除�
   await expect(assertOfflineDerivation('local-5')).rejects.toThrow('循环')
 })
 
-it.each(['generating', 'failed'] as const)(
-  '未完成的来源不能继续派生 %s',
-  async (status) => {
-    seed('local-source', { derived_status: status })
+it('失败的副本不能继续派生', async () => {
+  seed('local-source', { derived_status: 'failed' })
 
-    await expect(assertOfflineDerivation('local-source')).rejects.toThrow(
-      '源简历尚未生成成功',
-    )
-  },
-)
+  await expect(assertOfflineDerivation('local-source')).rejects.toThrow(
+    '源简历尚未生成成功',
+  )
+})

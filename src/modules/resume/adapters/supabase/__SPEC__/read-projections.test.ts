@@ -108,7 +108,7 @@ it('指定用途读取会话内的简历，选择器由简历查询限定并保�
     expect(db.select).toHaveBeenLastCalledWith(fields)
   }
 
-  expect(db.auth.getSession).toHaveBeenCalledTimes(cases.length)
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 
   expect(db.eq.mock.calls).toEqual(
     cases.flatMap(() => [

@@ -1,3 +1,8 @@
+import {
+  upsertConversation,
+  getThread,
+  saveThread,
+} from '@/modules/assistant/application/conversation-history'
 import { backgroundFailure } from '@/lib/diagnostics'
 import {
   insertMessage,
@@ -10,7 +15,6 @@ import {
   type HistoryRewrite,
 } from '@/modules/assistant/application/run/rewrite'
 import { executeAssistantRun } from '@/modules/assistant/flows/tools/assistant-run'
-import { checkRewriteSources } from '@/modules/assistant/flows/run-sources'
 import useAssistantStore from '@/modules/assistant/store'
 import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import { getErrorMessage } from '@/utils/error'
@@ -44,6 +48,7 @@ export function executeSend(
         useAssistantStore.getState().abortController === controller
 
       const state = useAssistantStore.getState()
+      const { messages, hasMore } = getThread(conversationId)
 
       TextPart.preload().catch(backgroundFailure.script)
 
@@ -63,8 +68,7 @@ export function executeSend(
 
       try {
         const sources =
-          submission.sources ??
-          (await loadDefaultSources(submission, state.messages))
+          submission.sources ?? (await loadDefaultSources(submission, messages))
 
         controller.signal.throwIfAborted()
 
@@ -81,8 +85,8 @@ export function executeSend(
             {
               rewrite,
               turn,
-              messages: state.messages,
-              hasMore: state.hasMoreMessages,
+              messages: messages,
+              hasMore: hasMore,
               conversationId,
               targetResumeId,
               submissionId: id,
@@ -91,7 +95,6 @@ export function executeSend(
             },
             {
               read: listMessages,
-              checkSources: checkRewriteSources,
               replace: async (thread, message) =>
                 (await insertMessage(thread, message)).message,
             },
@@ -101,12 +104,12 @@ export function executeSend(
 
           turn = result.turn
 
-          useAssistantStore.setState({
+          saveThread(conversationId, {
             messages: result.messages,
-            hasMoreMessages: result.hasMore,
-            oldestMessageCursor: result.messages[0],
-            targetMessageId: null,
+            hasMore: result.hasMore,
           })
+
+          state.setTargetMessageId(null)
         } else {
           const localId = 'local-' + id
 
@@ -120,7 +123,7 @@ export function executeSend(
           })
 
           const title =
-            !state.messages.length && !state.hasMoreMessages
+            !messages.length && !hasMore
               ? (text || references.map(referenceLabel).join('、')).slice(
                   0,
                   CONVERSATION_TITLE_MAX_LEN,
@@ -132,11 +135,12 @@ export function executeSend(
             { id, role: 'user', parts: turn.userParts, title },
           )
 
+          upsertConversation(conversation)
+
           if (!current()) return
 
           run.conversationId = conversation.id
           state.replaceMessage(localId, message)
-          state.upsertConversation(conversation)
 
           if (!conversationId) {
             state.setActiveConversationId(conversation.id)

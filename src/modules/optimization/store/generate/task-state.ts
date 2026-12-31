@@ -1,4 +1,3 @@
-import { accountIdentity } from '@/modules/identity/store/account'
 import type { StoreApi } from 'zustand'
 import type { JdVariantStore, VariantTask, VariantPorts } from '../types'
 import { makeIdleTask } from '../types'
@@ -35,14 +34,6 @@ export function createTaskState(
       return { tasks }
     })
   }
-
-  // 结束的任务也持有用户输入，换号时与在途任务一起清空。
-  accountIdentity.subscribe((current, previous) => {
-    if (current.userId === previous.userId) return
-
-    for (const id of controllers.keys()) stop(id)
-    set({ tasks: {} })
-  })
 
   return {
     controllers,

@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo } from 'react'
 import { companyOptionsQuery, companyHintQuery } from '../store/companies'
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
@@ -7,51 +7,45 @@ import {
   companyMembersQuery,
   groupFactsQuery,
 } from '@/modules/tracker/store/company-reads'
-import {
-  getTrackerAccountScope,
-  subscribeTrackerAccountScope,
-} from '@/modules/tracker/store/account-scope'
+import useUserStore from '@/modules/identity/store'
 
 function useAccount() {
-  return useSyncExternalStore(
-    subscribeTrackerAccountScope,
-    getTrackerAccountScope,
-  )
+  return useUserStore((s) => s.currentUser?.id ?? null)
 }
 
 export function useCompanyFacts(id: string, enabled: boolean) {
-  const scope = useAccount()
+  const owner = useAccount()
 
   const { data, error } = useQuery({
-    ...companyFactsQuery(scope, id),
-    enabled: enabled && !!scope.userId,
+    ...companyFactsQuery(owner, id),
+    enabled: enabled && !!owner,
   })
 
-  if (!enabled || !scope.userId) return
+  if (!enabled || !owner) return
 
   return { data, error: error ? getTrackerErrorMessage(error) : undefined }
 }
 
 export function useCompanyMembers(id: string, enabled: boolean) {
-  const scope = useAccount()
+  const owner = useAccount()
 
   const { data, error } = useQuery({
-    ...companyMembersQuery(scope, id),
-    enabled: enabled && !!scope.userId,
+    ...companyMembersQuery(owner, id),
+    enabled: enabled && !!owner,
   })
 
-  if (!enabled || !scope.userId) return
+  if (!enabled || !owner) return
 
   return { data, error: error ? getTrackerErrorMessage(error) : undefined }
 }
 
-export function useCompanyOptions(open: boolean) {
-  const scope = useAccount()
+export function useCompanyOptions(open: boolean, keyword = '') {
+  const owner = useAccount()
 
   const { data, isFetching, error, hasNextPage, fetchNextPage } =
     useInfiniteQuery({
-      ...companyOptionsQuery(scope),
-      enabled: open && !!scope.userId,
+      ...companyOptionsQuery(owner, keyword),
+      enabled: open && !!owner,
     })
 
   return {
@@ -69,11 +63,11 @@ export function useCompanyOptions(open: boolean) {
 }
 
 export function useCompanyHints(ids: string[], open: boolean) {
-  const scope = useAccount()
+  const owner = useAccount()
 
   const { data } = useQuery({
-    ...companyHintQuery(scope, ids),
-    enabled: open && !!scope.userId && ids.length > 0,
+    ...companyHintQuery(owner, ids),
+    enabled: open && !!owner && ids.length > 0,
   })
 
   return data ?? {}

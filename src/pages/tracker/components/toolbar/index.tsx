@@ -1,3 +1,4 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import { Archive, CheckSquare, Flag } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -24,8 +25,6 @@ export default function TrackerToolbar({
   board: HTMLDivElement | null
 }) {
   const {
-    error,
-    isInitialized,
     viewMode,
     showArchived,
     setShowArchived,
@@ -39,8 +38,6 @@ export default function TrackerToolbar({
     setGroupByCompany,
   } = useTrackerStore(
     useShallow((state) => ({
-      error: state.error,
-      isInitialized: state.isInitialized,
       viewMode: state.viewMode,
       showArchived: state.showArchived,
       setShowArchived: state.setShowArchived,
@@ -55,6 +52,7 @@ export default function TrackerToolbar({
     })),
   )
 
+  const { error, isInitialized } = useTrackerPages()
   const reduce = useReducedMotion()
   const isMobile = useIsMobile()
   const effectiveViewMode = isMobile ? 'list' : viewMode

@@ -34,7 +34,7 @@ import { libraryLayout } from '@/app/first-open/library-layout'
 import { LibraryStart } from '@/app/first-open/library'
 import LibrarySearch from '../library-search'
 import { LibraryActions } from '../library-dialogs/actions'
-import { isVariantSource } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
 import { useJobPreparation } from '../../hooks/use-job-preparation'
 import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 

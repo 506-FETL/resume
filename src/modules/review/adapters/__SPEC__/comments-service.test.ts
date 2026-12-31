@@ -15,13 +15,8 @@ import {
   syncOwnerWorkingDocument,
 } from '../comments-service'
 
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: {
-    auth: {
-      onAuthStateChange: vi.fn(),
-      getSession: async () => ({ data: { session: null } }),
-    },
-  },
+vi.mock('@/lib/transport/supabase/client', async () => ({
+  default: await import('@/modules/review/flows/threads/__SPEC__/client'),
 }))
 
 afterEach(() => {
@@ -71,7 +66,7 @@ test('每个面板独立管理身份和订阅，首次写入才创建身份，�
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-test('发布前的同步只允许过期修订由调用方重读，其他错误保留请求回执', async () => {
+test('发布前的同步只允许过期修订由调用方重读，其他错误保留追踪编号', async () => {
   const { fetch, body } = network()
   const projectionReferenceDate = '2026-12-22'
 
@@ -109,7 +104,7 @@ test('发布前的同步只允许过期修订由调用方重读，其他错误�
     name: 'ResumeCommentClientError',
     code: 'unauthorized',
     message: '访问已失效',
-    requestId: body(1).requestId,
+    requestId: expect.any(String),
     retryAfterSeconds: 10,
   })
 

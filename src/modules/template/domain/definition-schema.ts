@@ -1,88 +1,58 @@
 import type { TemplateDefinition } from '@/modules/template/contracts/definition'
-import { templateDefinitionSchema } from './declarative/schema'
+import type { TemplateRef } from '../contracts/identity'
 import { TemplateResolutionError } from './errors'
-import {
-  TEMPLATE_LIMITS,
-  TemplateValidationError,
-  validateTemplateDefinition,
-} from './declarative/constraints/validate'
 
-export {
-  templateDefinitionSchema,
-  templateIdSchema,
-  templateRefSchema,
-} from './declarative/schema'
+export { templateRefSchema } from '../contracts/identity'
 
 export { asTemplateError, TemplateResolutionError } from './errors'
-
-export type { TemplateErrorCode } from './errors'
 
 export type * from '@/modules/template/contracts/definition'
 
 export type { TemplateRef } from '../contracts/identity'
 
-export function parseTemplateDefinition(input: unknown): TemplateDefinition {
-  try {
-    if (
-      new TextEncoder().encode(JSON.stringify(input)).byteLength >
-      TEMPLATE_LIMITS.definitionBytes
+const capabilities = new Set([
+  'flow',
+  'local-grid',
+  'vector-shapes',
+  'skill-meter',
+  'images',
+  'page-regions',
+  'page-background',
+  'photo',
+  'display-bindings',
+  'item-parity',
+  'rich-text-styles',
+])
+
+// 只渲染官方发布的不可变定义，浏览器校验版本和渲染器支持的能力。
+export function readPublishedDefinition(
+  input: unknown,
+  ref: TemplateRef,
+): TemplateDefinition {
+  const definition = input as TemplateDefinition
+
+  if (
+    definition?.schemaVersion !== 3 ||
+    definition.renderContract !== 'declarative-page@1' ||
+    !Array.isArray(definition.document) ||
+    !Array.isArray(definition.page?.regions) ||
+    !Array.isArray(definition.assets) ||
+    !Array.isArray(definition.capabilities) ||
+    definition.capabilities.some((name) => !capabilities.has(name))
+  )
+    throw new TemplateResolutionError(
+      'UNSUPPORTED_CAPABILITY',
+      '模板格式不受支持',
     )
-      throw new TemplateResolutionError(
-        'RESOURCE_LIMIT',
-        '模板定义超过大小预算',
-      )
 
-    // 在 Zod 的递归之前检查深度，避免恶意 JSON 导致递归溢出。
-    const queue: { value: unknown; depth: number }[] = [
-      { value: input, depth: 0 },
-    ]
+  if (
+    definition.templateId !== ref.templateId ||
+    definition.version !== ref.templateVersion
+  )
+    throw new TemplateResolutionError(
+      'REFERENCE_MISMATCH',
+      '模板版本与请求不一致',
+    )
 
-    let visited = 0
-
-    while (queue.length) {
-      const { value, depth } = queue.pop()!
-
-      if (++visited > 30000 || depth > 48)
-        throw new TemplateResolutionError(
-          'RESOURCE_LIMIT',
-          '模板结构超过安全预算',
-        )
-      if (value && typeof value === 'object')
-        Object.values(value).forEach((child) =>
-          queue.push({ value: child, depth: depth + 1 }),
-        )
-    }
-
-    const parsed = templateDefinitionSchema.safeParse(input)
-
-    if (!parsed.success) {
-      const unsupported = parsed.error.issues.some((issue) =>
-        ['type', 'renderContract', 'schemaVersion'].includes(
-          String(issue.path.at(-1)),
-        ),
-      )
-
-      throw new TemplateResolutionError(
-        unsupported ? 'UNSUPPORTED_CAPABILITY' : 'INVALID_DEFINITION',
-        `模板配置无效：${parsed.error.issues[0]?.message ?? '未知错误'}`,
-      )
-    }
-
-    validateTemplateDefinition(parsed.data)
-
-    return parsed.data
-  } catch (error) {
-    if (error instanceof TemplateResolutionError) throw error
-    if (error instanceof TemplateValidationError)
-      throw new TemplateResolutionError(
-        error.reason === 'limit'
-          ? 'RESOURCE_LIMIT'
-          : error.reason === 'capability'
-            ? 'UNSUPPORTED_CAPABILITY'
-            : 'INVALID_DEFINITION',
-        error.message,
-      )
-
-    throw new TemplateResolutionError('INVALID_DEFINITION', '模板定义无法解析')
-  }
+  return definition
 }
