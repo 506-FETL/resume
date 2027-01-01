@@ -6,12 +6,14 @@ import { WorkspaceIntro } from '@/app/workspace-intro'
 import { PageTitle } from '@/components/layout/page-layout'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
+import useUserStore from '@/modules/identity/store'
 import useAtsStore, { useAtsReport } from '../../store'
 import { AnalysisActions } from './analysis-actions'
 import { AnalysisDialog } from './analysis-dialog'
 import { ResumeManager } from './resume-manager'
 
 function Header() {
+  const owner = useUserStore((s) => s.currentUser?.id)
   const selected = useAtsStore((s) => s.selectedResumeId)
   const startAnalysis = useAtsStore((s) => s.startAnalysis)
   const progress = useAtsStore((s) => s.analysisState)
@@ -27,7 +29,14 @@ function Header() {
   const hasReport = !!currentAtsConfig
   const current = progress.resumeId === selected
   const analysisError = current && progress.error
-  const retrySave = Boolean(analysisError && progress.pending)
+
+  const retrySave = Boolean(
+    analysisError &&
+    owner &&
+    progress.pending?.owner === owner &&
+    progress.pending.payload.resume_id === selected,
+  )
+
   const reduceMotion = useReducedMotion()
 
   const isOpen = useAtsStore((s) => s.analysisOpen)
@@ -169,6 +178,7 @@ function Header() {
       </AnimatedContent>
       <AnalysisDialog
         open={isOpen && hasAnalysis}
+        retrySave={retrySave}
         onClose={closeAnalysis}
         onRetry={handleStartAnalysis}
         opener={opener}

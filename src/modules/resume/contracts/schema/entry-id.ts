@@ -119,13 +119,9 @@ function readCollection(
 }
 
 function readEntryId(value: unknown): string | null {
-  if (!isRecord(value)) {
-    return null
-  }
+  if (!isRecord(value)) return null
 
-  const parsed = resumeEntryIdSchema.safeParse(value.entryId)
-
-  return parsed.success ? parsed.data : null
+  return resumeEntryIdSchema.safeParse(value.entryId).data ?? null
 }
 
 function withoutEntryId(value: unknown): unknown {

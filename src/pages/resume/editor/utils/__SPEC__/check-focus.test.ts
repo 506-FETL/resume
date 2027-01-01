@@ -114,6 +114,26 @@ test('定位附加个人字段时展开折叠项，只选中原文命中的文�
   )
 })
 
+test('定位多行文本域时同样选中命中的原文片段', () => {
+  host.innerHTML =
+    '<section data-editor-section="basics"><div data-form-field="name"><textarea>第一行，读者需要核对这里</textarea></div></section>'
+
+  stop = focusCheckField(
+    { section: 'basics', path: '/name', quote: '读者' },
+    true,
+  )
+
+  vi.advanceTimersToNextFrame()
+
+  const textarea = host.querySelector('textarea')!
+
+  expect(document.activeElement).toBe(textarea)
+
+  expect(
+    textarea.value.slice(textarea.selectionStart, textarea.selectionEnd),
+  ).toBe('读者')
+})
+
 test('工具栏先出现时保持焦点，停止轮询后仍能等待富文本正文加载', async () => {
   host.innerHTML =
     '<input id="current"><section data-editor-section="work_experience"><div data-form-field="items.1.jobDescription"><div class="simple-editor-wrapper"><button>加粗</button></div></div></section>'

@@ -42,6 +42,17 @@ test('旧条目的重复、空白或超长身份可稳定修复，重读不再�
   expect(collectMissingResumeEntryIdPatches(source, normalized)).toEqual([])
 })
 
+test('旧条目编号先去除两端空白，保留长度上限内的原编号', () => {
+  const { hobbies } = legacyResume()
+  const id = 'a'.repeat(128)
+
+  hobbies.hobbies[0].entryId = ' ' + id + ' '
+
+  expect(
+    ensureResumeSectionEntryIds('hobbies', hobbies).hobbies[0].entryId,
+  ).toBe(id)
+})
+
 test('补写旧身份仅触及仍存在的条目，不覆盖期间修改的正文或复活已删除条目', () => {
   const source = legacyResume()
 

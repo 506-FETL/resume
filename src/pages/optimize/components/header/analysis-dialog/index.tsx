@@ -12,6 +12,7 @@ import AnalysisProgress from './progress'
 
 interface AnalysisDialogProps {
   open: boolean
+  retrySave: boolean
   onClose: (viewReport?: boolean) => void
   onRetry: () => void
   opener: HTMLElement | null
@@ -19,6 +20,7 @@ interface AnalysisDialogProps {
 
 export function AnalysisDialog({
   open,
+  retrySave,
   onClose,
   onRetry,
   opener,
@@ -68,7 +70,7 @@ export function AnalysisDialog({
           <Button className='max-md:w-full' onClick={() => onClose(true)}>
             查看报告 <ArrowRight />
           </Button>
-        ) : error && progress.pending ? (
+        ) : retrySave ? (
           <Button onClick={onRetry}>
             <RefreshCcw /> 重试保存
           </Button>

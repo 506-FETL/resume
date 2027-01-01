@@ -114,7 +114,11 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
       ) {
         const start = input.value.indexOf(target.quote)
 
-        if (start >= 0 && /^(text|search|tel|url|password)$/.test(input.type)) {
+        if (
+          start >= 0 &&
+          (input instanceof HTMLTextAreaElement ||
+            /^(text|search|tel|url|password)$/.test(input.type))
+        ) {
           input.setSelectionRange(start, start + target.quote.length)
         }
       }
