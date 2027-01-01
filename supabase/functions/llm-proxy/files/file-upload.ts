@@ -163,7 +163,11 @@ export async function uploadOriginal(
     signal,
   })
 
-  if (!response.ok) throw uploadError(response.status, file)
+  if (!response.ok) {
+    await response.body?.cancel()
+
+    throw uploadError(response.status, file)
+  }
 
   const result: unknown = await response.json()
 

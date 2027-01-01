@@ -112,15 +112,28 @@ Deno.test('首次上传保留原件字节，整批取消时中止模型附件上
 Deno.test('模型拒绝原件时不根据上游文案断定文件损坏或已加密', async () => {
   const { prepare } = request(undefined, new Blob(['pdf']))
   const previous = globalThis.fetch
+  let canceled = false
 
   globalThis.fetch = async () =>
-    Response.json(
-      { error: { message: 'cannot check encryption' } },
-      { status: 422 },
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              JSON.stringify({ error: { message: 'cannot check encryption' } }),
+            ),
+          )
+        },
+        cancel() {
+          canceled = true
+        },
+      }),
+      { status: 422, headers: { 'content-type': 'application/json' } },
     )
 
   try {
     await assert.rejects(prepare, { code: 'file_unreadable', status: 400 })
+    assert.equal(canceled, true)
   } finally {
     globalThis.fetch = previous
   }

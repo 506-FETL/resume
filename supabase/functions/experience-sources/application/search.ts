@@ -10,29 +10,39 @@ export async function searchExperienceSources(
 ): Promise<unknown | Response> {
   if (!input.sourceIds.length) return { matches: [] }
 
-  const { data: sources, error: sourceError } = await admin
-    .from('experience_sources')
-    .select('id,name')
-    .eq('owner_id', owner)
-    .eq('status', 'ready')
-    .in('id', input.sourceIds)
+  let references = input.references
+
+  const [sourceResult, versionResult] = await Promise.all([
+    admin
+      .from('experience_sources')
+      .select('id,name')
+      .eq('owner_id', owner)
+      .eq('status', 'ready')
+      .in('id', input.sourceIds),
+    references?.length
+      ? admin
+          .from('experience_source_versions')
+          .select('id,source_id,file_name')
+          .eq('owner_id', owner)
+          .in(
+            'id',
+            references.map((ref) => ref.versionId),
+          )
+      : references
+        ? Promise.resolve({ data: [], error: null })
+        : Promise.resolve(null),
+  ])
+
+  const { data: sources, error: sourceError } = sourceResult
 
   if (sourceError) throw sourceError
   if (new Set(input.sourceIds).size !== sources?.length)
     fail('source_not_found', '选中的资料不存在或暂时无法读取。', 404)
 
-  let references = input.references
   const fileCandidates: ExperienceSourceReference[] = []
 
-  if (references) {
-    const { data: versions, error } = await admin
-      .from('experience_source_versions')
-      .select('id,source_id,file_name')
-      .eq('owner_id', owner)
-      .in(
-        'id',
-        references.map((ref) => ref.versionId),
-      )
+  if (references && versionResult) {
+    const { data: versions, error } = versionResult
 
     if (error) throw error
 

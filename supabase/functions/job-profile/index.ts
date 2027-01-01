@@ -124,7 +124,11 @@ Deno.serve(async (request: Request) => {
       }),
     })
 
-    if (!upstream.ok) throw new Error('识别服务暂不可用')
+    if (!upstream.ok) {
+      await upstream.body?.cancel()
+
+      throw new Error('识别服务暂不可用')
+    }
 
     const model = (await readBoundedJson(upstream.body, 32_000, signal)) as {
       choices?: { finish_reason?: string; message?: { content?: string } }[]
