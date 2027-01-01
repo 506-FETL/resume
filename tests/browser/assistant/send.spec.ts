@@ -140,7 +140,16 @@ test('恢复保存的会话不掩盖侧栏加载失败，重试只刷新列表',
 
       lists++
 
-      return route.fulfill({ json: [current] })
+      return route.fulfill({
+        json: [
+          current,
+          {
+            ...current,
+            id: '10000000-0000-4000-8000-000000000005',
+            title: '另一条历史会话',
+          },
+        ],
+      })
     },
   )
 
@@ -155,6 +164,11 @@ test('恢复保存的会话不掩盖侧栏加载失败，重试只刷新列表',
   await expect(failure).toBeVisible()
   failed = false
   await page.getByRole('button', { name: '重试', exact: true }).click()
+
+  await expect(
+    page.getByRole('button', { name: '另一条历史会话', exact: true }),
+  ).toBeVisible()
+
   await expect(failure).toHaveCount(0)
 
   await expect(

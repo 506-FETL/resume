@@ -231,6 +231,40 @@ test('末页删除导致越界时回到首页，收到简历变更后重新读�
   expect(query.retry).toHaveBeenCalledTimes(4)
 })
 
+test('打开职业档案后立即翻页，不会被初始搜索计时器带回首页', async () => {
+  vi.useFakeTimers()
+
+  try {
+    list
+      .mockResolvedValueOnce({ items: [source], total: 11, hasMore: true })
+      .mockResolvedValueOnce({
+        items: [{ ...source, id: 'other', name: '第二页资料' }],
+        total: 11,
+        hasMore: false,
+      })
+
+    render(
+      <MemoryRouter>
+        <QueryProvider>
+          <ExperienceSourcePicker
+            open
+            onOpenChange={vi.fn()}
+            onSelect={vi.fn()}
+          />
+        </QueryProvider>
+      </MemoryRouter>,
+    )
+
+    await act(() => vi.advanceTimersByTimeAsync(50))
+    fireEvent.click(screen.getByRole('button', { name: '下一页' }))
+    await act(() => vi.advanceTimersByTimeAsync(250))
+
+    expect(screen.getByText('第二页资料')).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('职业档案选择器保留跨页选择，按名称搜索只提交选中的版本', async () => {
   const select = vi.fn()
   const close = vi.fn()

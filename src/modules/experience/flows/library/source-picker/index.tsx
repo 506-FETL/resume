@@ -51,13 +51,15 @@ export function ExperienceSourcePicker({
   const { page, error, loading, retry } = useSourceList(search, offset, open)
 
   useEffect(() => {
+    if (query === search) return
+
     const timer = setTimeout(() => {
       setSearch(query)
       setOffset(0)
     }, 200)
 
     return () => clearTimeout(timer)
-  }, [query])
+  }, [query, search])
 
   function addReferences(references: ExperienceSourceReference[]) {
     setSelected((current) =>
