@@ -5,7 +5,7 @@ import useUserStore, { type SupabaseUser } from '@/modules/identity/store'
 import { workflowReads } from '@/modules/tracker/adapters/jobs-service'
 import store from '..'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { job } from './jobs'
 import {
   companyFactsQuery,
@@ -115,6 +115,29 @@ test('删除没有打开详情的职位也会刷新同公司岗位、流程数�
   for (const key of keys)
     expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   await waitFor(() => expect(state().findJob('a')).toBeUndefined())
+})
+
+test('统计失败后挂载看板不自动重试，手动重试同步更新页头和看板', async () => {
+  fetchCounts.mockRejectedValueOnce(new Error('统计读取失败'))
+
+  const query = state().jobCountsQuery({})
+  const header = renderHook(() => useQuery(query, client))
+
+  await waitFor(() => expect(header.result.current.isError).toBe(true))
+
+  const board = renderHook(() => useQuery(query, client))
+
+  expect(fetchCounts).toHaveBeenCalledOnce()
+  expect(board.result.current.isError).toBe(true)
+
+  await state().refreshJobCounts()
+
+  await waitFor(() => {
+    expect(header.result.current.data).toEqual(totals)
+    expect(board.result.current.data).toEqual(totals)
+  })
+
+  expect(fetchCounts).toHaveBeenCalledTimes(2)
 })
 
 test('同一个筛选只读一次统计，批量操作结束后再刷新', async () => {

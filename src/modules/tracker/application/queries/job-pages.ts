@@ -53,6 +53,8 @@ export function createJobPages({ get, ports }: PersistenceRuntime) {
   const jobCountsQuery = (base: TrackerFilters, clock = period()) =>
     queryOptions({
       queryKey: ['tracker-counts', owner(), base, clock.today],
+      // 看板晚于页头挂载，保留统计失败状态，等用户手动重试。
+      retryOnMount: false,
       queryFn: () => getTrackerJobCounts(base, true, clock),
     })
 
