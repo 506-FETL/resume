@@ -193,7 +193,8 @@ test('关键词命中页外的离线稿，清除后回到原来的列表', async
 
   box.focus()
   fireEvent.change(box, { target: { value: '项目甲' } })
-  await waitFor(() => expect(button('编辑项目甲')).toBeVisible())
+  await screen.findByRole('tabpanel', { busy: false })
+  expect(button('编辑项目甲')).toBeVisible()
   expect(local).toHaveBeenCalledExactlyOnceWith(['local-x'])
   expect(box).toHaveFocus()
   fireEvent.change(box, { target: { value: '' } })
