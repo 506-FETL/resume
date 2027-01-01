@@ -122,6 +122,13 @@ export function useCommentReviewMode({
   const selected =
     sources.find((source) => source.key === review?.key) ?? sources[0]!
 
+  // 收起评论面板时复位已删除或失败的切源请求，但保留正在正常审阅的历史版本。
+  useEffect(() => {
+    if (enabled) return
+    if (requested !== selected.key) setRequested(selected.key)
+    if (review && review.key !== selected.key) setReview(null)
+  }, [enabled, requested, review, selected.key])
+
   const deleted = active && !!versions && !target
 
   const access = useMemo<CommentAccessContext>(() => {
@@ -132,13 +139,17 @@ export function useCommentReviewMode({
     return { kind: 'owner', resumeId: resumeId ?? '' }
   }, [collaboratorAccess, collaboratorMode, resumeId, selected])
 
+  const switching = historyId !== null && snapshot.isFetching
+
   return {
     sources,
     sourcesLoading,
-    switching: snapshot.isLoading,
+    switching,
     error: deleted
       ? '正在审阅的历史版本已删除，已切回当前工作版本'
-      : (snapshot.error?.message ?? listError?.message ?? null),
+      : switching
+        ? null
+        : (snapshot.error?.message ?? listError?.message ?? null),
     selectedKey: selected.key,
     access,
     snapshotOverride: selected.kind === 'history' ? review!.snapshot : null,

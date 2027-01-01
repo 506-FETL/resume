@@ -55,6 +55,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -196,11 +197,91 @@ test('动画中启用减少动效立即到达目标，窗口滚动不修改横�
   refs.reduced = true
   rerender(true)
   expect(preview.scrollTop).toBe(400)
+  preview.dispatchEvent(new Event('scroll'))
+  preview.dispatchEvent(new Event('scrollend'))
+  preview.scrollTop = 360
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(85)
+
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'scroll',
+    target: 'preview',
+    position: 360,
+  })
 
   const spy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 
-  result.current('window', -100)
-  expect(spy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+  Object.defineProperty(window, 'scrollY', { value: 80, configurable: true })
+
+  try {
+    result.current('window', -100)
+    expect(spy).toHaveBeenCalledWith({ top: 0, behavior: 'instant' })
+  } finally {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  }
+})
+
+test('远端平滑滚动超过 800ms 时，直到 scrollend 都不反发', () => {
+  const { preview, result } = scroll()
+
+  result.current('preview', 1000)
+  vi.advanceTimersByTime(900)
+  preview.scrollTop = 950
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(100)
+  expect(send).not.toHaveBeenCalled()
+})
+
+test('新位置与当前视口重合时停止还在进行的旧动画', () => {
+  const { preview, result } = scroll()
+
+  result.current('preview', 1000)
+  preview.scrollTop = 250
+  result.current('preview', 250.4)
+
+  expect(preview.scrollTo).toHaveBeenLastCalledWith({
+    top: 250,
+    behavior: 'instant',
+  })
+})
+
+test('小数像素差跳过多余滚动，不支持 scrollend 时等滚动停下再恢复广播', () => {
+  vi.stubGlobal('onscrollend', undefined)
+
+  const { preview, result } = scroll()
+
+  preview.scrollTop = 200
+  result.current('preview', 200.4)
+  expect(preview.scrollTo).not.toHaveBeenCalled()
+  preview.scrollTop = 260
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(85)
+
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    kind: 'scroll',
+    target: 'preview',
+    position: 260,
+  })
+
+  result.current('preview', 500)
+
+  for (let top = 280; top <= 500; top += 20) {
+    preview.scrollTop = top
+    preview.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(85)
+  }
+
+  vi.advanceTimersByTime(150)
+  expect(send).toHaveBeenCalledOnce()
+  preview.scrollTop = 420
+  preview.dispatchEvent(new Event('scroll'))
+  vi.advanceTimersByTime(85)
+
+  expect(send).toHaveBeenLastCalledWith({
+    kind: 'scroll',
+    target: 'preview',
+    position: 420,
+  })
 })
 
 test('广播本地变更的标签与展开项，忽略远程应用', () => {

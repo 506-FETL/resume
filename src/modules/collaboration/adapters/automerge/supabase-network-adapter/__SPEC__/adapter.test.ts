@@ -217,17 +217,21 @@ test('光标或界面广播失败后仍能发送正文', async () => {
   stream.send
     .mockResolvedValueOnce('error')
     .mockRejectedValueOnce(new Error('timeout'))
+    .mockResolvedValueOnce('error')
+    .mockRejectedValueOnce(new Error('timeout'))
 
   adapter.room.send({ event: 'cursor', payload: {} })
   adapter.room.send({ event: 'ui-action', payload: {} })
+  adapter.richText.send({ kind: 'awareness', data: 'AQ==' })
+  adapter.richText.send({ kind: 'awareness', data: 'Ag==' })
   await vi.advanceTimersByTimeAsync(0)
   adapter.send(message)
-  expect(stream.send).toHaveBeenCalledTimes(3)
+  expect(stream.send).toHaveBeenCalledTimes(5)
   expect(callbacks.onDisconnect).not.toHaveBeenCalled()
   expect(adapter.isReady()).toBe(true)
 })
 
-test('发送正文失败时断开，不能把失败当作同步成功', async () => {
+test('发送正文或富文本更新失败时断开，不能把失败当作同步成功', async () => {
   const { adapter, stream, callbacks } = await connect()
 
   stream.send.mockResolvedValueOnce('error')
@@ -235,6 +239,14 @@ test('发送正文失败时断开，不能把失败当作同步成功', async ()
   await vi.advanceTimersByTimeAsync(0)
   expect(callbacks.onDisconnect).toHaveBeenCalledOnce()
   expect(adapter.isReady()).toBe(false)
+
+  const rich = await connect()
+
+  rich.stream.send.mockResolvedValueOnce('error')
+  rich.adapter.richText.send({ kind: 'update', data: 'AQ==' })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(rich.callbacks.onDisconnect).toHaveBeenCalledOnce()
+  expect(rich.adapter.isReady()).toBe(false)
 })
 
 test('只接收同一会话中发给本端的正文，首次到达即按本机标识交付', async () => {

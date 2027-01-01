@@ -48,8 +48,23 @@ export class SupabaseNetworkAdapter extends NetworkAdapter {
   }
   readonly richText: RichTextInbox = {
     peerCount: () => this.peers.size,
-    send: (packet) =>
-      this.broadcast('yjs-packet', { senderId: this.peerId, packet }),
+    send: (packet) => {
+      // 富文本光标与选区随后续操作刷新，发送失败不中断正文协作。
+      if (packet.kind === 'awareness') {
+        if (this.ready)
+          this.channel
+            ?.send({
+              type: 'broadcast',
+              event: 'yjs-packet',
+              payload: { senderId: this.peerId, packet },
+            })
+            .catch(() => {})
+
+        return
+      }
+
+      this.broadcast('yjs-packet', { senderId: this.peerId, packet })
+    },
     listen: (listener) => {
       if (!this.ready) throw new Error('协作频道未就绪')
 

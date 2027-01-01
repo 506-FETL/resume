@@ -28,7 +28,18 @@ export function useWorkingDocumentCommentSync(
       now: () => new Date(),
       currentScope: () => store.getState().scope,
       replaceScope: (scope) => store.getState().replaceScope(scope),
-      applyDocumentSync: (result) => store.getState().applyDocumentSync(result),
+      applyDocumentSync: (result) => {
+        const { scope, lastEventSeq } = store.getState()
+
+        store.getState().applyDocumentSync(result)
+
+        if (
+          scope &&
+          result.documentRevision >= scope.documentRevision &&
+          result.eventSeq > lastEventSeq + 1
+        )
+          refreshThreads().catch(() => {})
+      },
     })
 
     const unregister = registerWorkingDocumentSync(resumeId, sync)

@@ -26,6 +26,26 @@ export function useScrollSync({
     top: number
   } | null>(null)
 
+  const idleTimerRef = useRef<number | undefined>(undefined)
+
+  const clearRemote = useCallback(() => {
+    window.clearTimeout(idleTimerRef.current)
+    remoteRef.current = null
+  }, [])
+
+  const interrupt = useCallback(() => {
+    const element = remoteRef.current?.element
+
+    if (!element) return
+
+    clearRemote()
+
+    const top =
+      element instanceof HTMLElement ? element.scrollTop : element.scrollY
+
+    element.scrollTo({ top, behavior: 'instant' })
+  }, [clearRemote])
+
   const broadcastScroll = useThrottledCallback(
     (target: ScrollTarget, position: number) => {
       broadcastUIAction({ kind: 'scroll', position, target })
@@ -41,8 +61,17 @@ export function useScrollSync({
     const onScroll = (event: Event) => {
       const element = event.currentTarget
 
-      if (remoteRef.current?.element === element || isApplyingRemote.current)
+      if (remoteRef.current?.element === element) {
+        // 旧浏览器没有 scrollend，等最后一次滚动停下再恢复广播。
+        if (window.onscrollend === undefined) {
+          window.clearTimeout(idleTimerRef.current)
+          idleTimerRef.current = window.setTimeout(clearRemote, 100)
+        }
+
         return
+      }
+      if (isApplyingRemote.current) return
+
       if (preview && element === preview) {
         broadcastScroll('preview', preview.scrollTop)
       } else if (!preview || preview.scrollHeight <= preview.clientHeight) {
@@ -51,21 +80,7 @@ export function useScrollSync({
     }
 
     const onEnd = (event: Event) => {
-      if (remoteRef.current?.element === event.currentTarget)
-        remoteRef.current = null
-    }
-
-    const interrupt = () => {
-      const element = remoteRef.current?.element
-
-      if (!element) return
-
-      remoteRef.current = null
-
-      const top =
-        element instanceof HTMLElement ? element.scrollTop : element.scrollY
-
-      element.scrollTo({ top, behavior: 'instant' })
+      if (remoteRef.current?.element === event.currentTarget) clearRemote()
     }
 
     const inputs = ['wheel', 'pointerdown', 'keydown']
@@ -86,13 +101,21 @@ export function useScrollSync({
       broadcastScroll.cancel()
       interrupt()
     }
-  }, [broadcastScroll, followMode, isApplyingRemote, scrollContainerRef])
+  }, [
+    broadcastScroll,
+    clearRemote,
+    followMode,
+    interrupt,
+    isApplyingRemote,
+    scrollContainerRef,
+  ])
 
   useEffect(() => {
     const pending = remoteRef.current
 
-    if (reduced && pending)
-      pending.element.scrollTo({ top: pending.top, behavior: 'instant' })
+    if (!reduced || !pending) return
+
+    pending.element.scrollTo({ top: pending.top, behavior: 'instant' })
   }, [reduced])
 
   return useCallback(
@@ -102,17 +125,30 @@ export function useScrollSync({
       if (!element) return
 
       const container =
-        element instanceof HTMLElement ? element : document.documentElement
+        element instanceof HTMLElement
+          ? element
+          : (document.scrollingElement ?? document.documentElement)
 
       const top = Math.max(
         0,
         Math.min(position, container.scrollHeight - container.clientHeight),
       )
 
+      const currentTop =
+        element instanceof HTMLElement ? element.scrollTop : element.scrollY
+
       broadcastScroll.cancel()
-      remoteRef.current = container.scrollTop === top ? null : { element, top }
+
+      if (Math.abs(currentTop - top) < 1) {
+        if (remoteRef.current?.element === element) interrupt()
+
+        return
+      }
+
+      window.clearTimeout(idleTimerRef.current)
+      remoteRef.current = { element, top }
       element.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' })
     },
-    [broadcastScroll, reduced, scrollContainerRef],
+    [broadcastScroll, interrupt, reduced, scrollContainerRef],
   )
 }

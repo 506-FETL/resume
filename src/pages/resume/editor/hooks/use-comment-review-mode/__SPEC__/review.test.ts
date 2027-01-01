@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   },
   state: {
     scope: { id: 'scope', documentHash: 'old', documentRevision: 1 },
+    lastEventSeq: 7,
     replaceScope: vi.fn(),
     applyDocumentSync: vi.fn(),
     setContentNotice: vi.fn(),
@@ -65,11 +66,21 @@ vi.mock('@/modules/review/flows/threads/context', () => ({
 
 const options = { resumeId: 'r', enabled: true, workingLabel: '正在编辑' }
 const snapshot = {} as PersistedResumeSnapshot
+
+const synced = {
+  versionId: 1,
+  documentRevision: 2,
+  documentHash: 'new',
+  changes: [],
+}
+
 const { client, state } = api
 
 beforeEach(() => {
   workspaceQueryClient.clear()
   vi.resetAllMocks()
+  api.state.lastEventSeq = 7
+  api.refreshThreads.mockResolvedValue(undefined)
   api.prepare.mockResolvedValue(undefined)
   api.client.getAuthenticatedUserId.mockReturnValue('owner')
 
@@ -87,10 +98,7 @@ beforeEach(() => {
   api.get.mockResolvedValue({ name: '存档' })
   client.getAccessContext.mockReturnValue({ kind: 'owner', resumeId: 'r' })
 
-  client.syncWorkingDocument.mockResolvedValue({
-    data: { updated: true },
-    eventSeq: 8,
-  })
+  client.syncWorkingDocument.mockResolvedValue({ data: synced, eventSeq: 8 })
 
   client.bootstrapScope.mockResolvedValue({
     data: {
@@ -119,7 +127,10 @@ test('快速保存后刷新本人的工作稿评论，首次进入和审阅历�
 })
 
 test('切换历史版使用当时快照，删除正在看的版本自动退回当前正文', async () => {
-  const { result } = renderHook(() => useCommentReviewMode(options))
+  const { result, rerender } = renderHook(
+    (enabled: boolean) => useCommentReviewMode({ ...options, enabled }),
+    { initialProps: true },
+  )
 
   await waitFor(() => expect(result.current.sources).toHaveLength(2))
 
@@ -134,6 +145,11 @@ test('切换历史版使用当时快照，删除正在看的版本自动退回�
     snapshotOverride: { name: '存档' },
   })
 
+  // 正常审阅历史版本时收起再打开评论面板，保持当前历史审阅。
+  rerender(false)
+  rerender(true)
+  expect(result.current.selectedKey).toBe('history:2')
+
   api.list.mockResolvedValueOnce([{ id: 1, status: 'active' }])
   act(() => resumeChanges.publish('owner', 'version'))
   await waitFor(() => expect(result.current.error).toContain('已删除'))
@@ -146,6 +162,11 @@ test('切换历史版使用当时快照，删除正在看的版本自动退回�
 
   expect(result.current.error).toContain('已删除')
   expect(result.current.sources).toHaveLength(1)
+
+  // 收起再打开评论面板后不再残留已删除提示。
+  rerender(false)
+  rerender(true)
+  expect(result.current.error).toBeNull()
 })
 
 test('失败保留工作版，重试后可以手动切回，协作者不请求所有者历史', async () => {
@@ -163,8 +184,20 @@ test('失败保留工作版，重试后可以手动切回，协作者不请求�
   expect(result.current.isWorking).toBe(true)
   expect(result.current.switching).toBe(false)
 
+  const retry = deferred<unknown>()
+
+  api.get.mockReturnValueOnce(retry.promise)
   act(() => result.current.selectSource('history:2'))
+  await waitFor(() => expect(result.current.switching).toBe(true))
+  expect(result.current.error).toBeNull()
+
+  await act(async () => {
+    retry.resolve({ name: '存档' })
+    await retry.promise
+  })
+
   await waitFor(() => expect(result.current.isWorking).toBe(false))
+  expect(result.current.switching).toBe(false)
   act(() => result.current.selectSource('working'))
   expect(result.current.snapshotOverride).toBeNull()
   act(() => result.current.selectSource('history:2'))
@@ -277,11 +310,32 @@ test('评论同步失败独立记录，不反向标记简历保存失败，恢�
   await expect(assertWorkingDocumentCommentsReady('r')).resolves.toBeUndefined()
 
   expect(state.applyDocumentSync).toHaveBeenCalledWith({
-    updated: true,
+    ...synced,
     eventSeq: 8,
     nodeOrder: ['projects', 'work'],
   })
+
+  expect(api.refreshThreads).not.toHaveBeenCalled()
 })
+
+test.each([
+  [0, 0],
+  [1, 1],
+  [2, 1],
+])(
+  '工作稿事件断档时仅对当前或更新的修订刷新评论，收到修订 %i',
+  async (documentRevision, refreshes) => {
+    client.syncWorkingDocument.mockResolvedValueOnce({
+      data: { ...synced, documentRevision },
+      eventSeq: 10,
+    })
+
+    renderHook(() => useWorkingDocumentCommentSync('r'))
+    await notifyWorkingDocumentPersisted('r', snapshot)
+    expect(state.applyDocumentSync).toHaveBeenCalledOnce()
+    expect(api.refreshThreads).toHaveBeenCalledTimes(refreshes)
+  },
+)
 
 test('切换到其他文档后丢弃迟到结果，准备失败单独提示', async () => {
   api.prepare.mockRejectedValue(Error('无法准备'))
@@ -292,7 +346,7 @@ test('切换到其他文档后丢弃迟到结果，准备失败单独提示', as
       resumeId: 'other',
     })
 
-    return { data: { updated: true }, eventSeq: 9 }
+    return { data: synced, eventSeq: 9 }
   })
 
   renderHook(() => useWorkingDocumentCommentSync('r'))
