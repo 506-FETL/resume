@@ -16,7 +16,7 @@
 
 下方用简历样张和操作举例讲解选模板、写经历、导出、核对修改、分享与求职跟进。每项说明回答“我要做什么”和“最后得到什么”。示例有明确标识，分享与投递记录分别说明，需登录的功能在相应入口说明。
 
-视觉沿用 [README 总览图](../../../assets/readme/hero.svg) 的纸底、钴蓝笔迹和黄色便签。大字与纸张错落编排参考 [GSAP](https://gsap.com/)，手绘角色参考 [The Whoopsies](https://thewhoopsies.co.uk/) 的画面组织。滚动带动纸页展开和笔迹绘制，文本出现后可直接阅读。
+视觉沿用 [README 总览图](https://github.com/506-FETL/resume/blob/063ebd79b6dcb48b86fbd33573604c94df6b41f7/docs/assets/readme/hero.svg) 的纸底、钴蓝笔迹和黄色便签。大字与纸张错落编排参考 [GSAP](https://gsap.com/)，手绘角色参考 [The Whoopsies](https://thewhoopsies.co.uk/) 的画面组织。滚动带动纸页展开和笔迹绘制，文本出现后可直接阅读。
 
 ## 动效与实现边界
 

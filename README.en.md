@@ -1,184 +1,244 @@
-<h1 align="center">Build a resume with GResume</h1>
+<div align="center">
+  <a href="https://www.506resume.cc/">
+    <picture>
+      <source media="(max-width: 600px)" srcset="./docs/assets/readme/banner-en-mobile.webp" />
+      <img src="./docs/assets/readme/banner-en.webp" width="100%" alt="GResume · One resume, tailored to each role" />
+    </picture>
+  </a>
 
-<p align="center">An open-source resume builder and job tracker. Keep a copy of the resume you sent with each application.</p>
+  <h1>GResume</h1>
 
-<p align="center">
-  <strong><a href="https://www.506resume.cc/workspace">Try GResume</a></strong> ·
-  <strong><a href="#self-host-with-supabase">Self-host</a></strong> ·
-  <a href="https://www.506resume.cc/resume-writing">Guide</a>
-</p>
+  <p>GResume is an open-source resume builder with real-time collaboration, version history, and job tracking.</p>
 
-<p align="center">
-  <a href="https://www.506resume.cc/workspace"><img src="./docs/assets/readme/hero.svg" alt="One base resume branches into job-specific copies, fixed links and an interview tracker" width="500"></a>
-</p>
+  <p>
+    <a href="https://www.506resume.cc/resume"><strong>Get Started</strong></a>
+    ·
+    <a href="#documentation"><strong>Read the Docs</strong></a>
+  </p>
+  <p><a href="./README.md">简体中文</a> · <strong>English</strong></p>
+  <p>
+    <a href="https://github.com/506-FETL/resume/releases"><img src="https://img.shields.io/github/v/release/506-FETL/resume?style=flat-square&color=2563eb" alt="GitHub Release" /></a>
+    <a href="https://www.star-history.com/?repos=506-FETL%2Fresume&type=date&legend=top-left"><img src="https://img.shields.io/github/stars/506-FETL/resume?style=flat-square&color=e9a318" alt="GitHub Stars" /></a>
+    <a href="./LICENSE"><img src="https://img.shields.io/github/license/506-FETL/resume?style=flat-square&color=555" alt="MIT License" /></a>
+    <a href="https://github.com/506-FETL/resume/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/506-FETL/resume/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
+    <a href="https://github.com/506-FETL/resume/actions/workflows/self-host.yml"><img src="https://img.shields.io/github/actions/workflow/status/506-FETL/resume/self-host.yml?style=flat-square&label=self-host" alt="Self-hosting tests" /></a>
+  </p>
+</div>
 
-<p align="center">
-  <sub>
-    <strong>English</strong> ·
-    <a href="./README.md">简体中文</a>
-  </sub>
-</p>
+---
 
-## Quick start
+[Start writing](https://www.506resume.cc/resume) without an account. Import a PDF or DOCX, or open a [sample resume](https://www.506resume.cc/resume-examples). See the A4 layout update as you type, then download a PDF or a Word-compatible file. The web interface is in Simplified Chinese.
 
-In the [workspace](https://www.506resume.cc/workspace), choose **从示例开始** (Start from an example). Replace the first project with your own and export a PDF. You can do this without an account. The app and linked guides are in Chinese.
+**Keep a separate resume for each role.** Sign in and paste a job description to tailor a copy of your resume. Once you apply, save the version you sent alongside the job description. Even after several rounds of edits, you can still see exactly what the interviewer received.
 
-## What you can do with GResume
+<picture>
+  <source media="(max-width: 600px)" srcset="./docs/assets/readme/project-editor-mobile.webp" />
+  <img src="./docs/assets/readme/project-editor.webp" width="100%" alt="Editing a project entry in GResume with a live resume preview" />
+</picture>
 
-[Edit](#preview-page-breaks) · [Check](#check-your-resume-against-a-job-description) · [Tailor](#tailor-a-copy-for-each-job) · [AI](#rewrite-a-project-description-with-ai) · [Share](#get-feedback-and-share-a-fixed-version) · [Track](#track-applications-and-interviews)
+## Work on a resume together
 
-### Preview page breaks
+Invite a friend or colleague to edit a cloud resume with you, or give reviewers a link where they can leave comments.
 
-Paste an old resume or import a PDF or DOCX file with extractable text. Switch from two columns to one and see which lines move to the next page. Export a PDF or a Word-compatible `.doc` file. [Browse templates](https://www.506resume.cc/resume-templates) · [See examples](https://www.506resume.cc/resume-examples)
+- **Edit together.** Work on the same resume in real time and see each other’s cursors in rich text fields.
+- **Collect feedback.** A live link lets reviewers comment on specific passages and see the latest saved changes.
+- **Share a final copy.** Pin a link to a saved version so future edits leave the recruiter’s copy unchanged.
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/editor-mobile.webp">
-    <img src="./docs/assets/readme/screenshots/editor.webp" alt="Live preview of a front-end internship resume in the illustrated sticker template" width="520">
-  </picture>
-</p>
+<picture>
+  <source media="(max-width: 600px)" srcset="./docs/assets/readme/sharing-options-mobile.webp" />
+  <img src="./docs/assets/readme/sharing-options.webp" width="100%" alt="Sharing a fixed version with separate controls for contact details and comments" />
+</picture>
 
-### Check your resume against a job description
+## Features
 
-A job asks for “automated testing.” Your resume says you wrote a script that submits an empty form and checks the error messages. The keyword checker flags the missing phrase. Read the highlighted sentence to see whether you left out a skill or described it in different words. [Compare keywords](https://www.506resume.cc/jd-match) · [Check dates and contact details](https://www.506resume.cc/resume-checker)
+**Resume editor**
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/jd-match-mobile.webp">
-    <img src="./docs/assets/readme/screenshots/jd-match.webp" alt="The checker finds React and component library but misses automated testing in the sample resume" width="520">
-  </picture>
-</p>
+- Edit education, work history, and projects with the current entry highlighted in the preview.
+- Format paragraphs and lists, drag sections into place, and hide sections you don’t need.
+- Keep projects and supporting files in your [career profile](https://www.506resume.cc/experience) to reuse across resumes.
 
-### Tailor a copy for each job
+**Templates and customization**
 
-For a front-end role, describe how you built a signup form. For a testing role, explain how you reproduced a bug in that same form. Sign in, choose **按岗位改写** (Tailor to a job) and paste the job description. Edit the new copy without changing the original. You can compare and restore earlier versions.
+- Switch between single-column, two-column, and timeline layouts without retyping your content.
+- Adjust colors, font sizes, line spacing, and margins. Check line wraps and page breaks in the A4 preview.
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/dashboard-mobile.webp">
-    <img src="./docs/assets/readme/screenshots/dashboard.webp" alt="The workspace lists separate local resumes for a front-end internship and a developer role" width="520">
-  </picture>
-</p>
+**Resume checks**
 
-### Rewrite a project description with AI
+- [Check for missing information](https://www.506resume.cc/resume-checker) and [compare keywords against a job description](https://www.506resume.cc/jd-match). Both tools process text in your browser.
+- Use the plain-text ATS preview to check section order and key details.
 
-What changed when you “improved the signup form”? In this example, the applicant explains that the form now shows errors under each field and jumps to the first invalid entry. Sign in to give the assistant your resume, a job description or project notes from your career profile. Review the proposed edits before the assistant applies them.
+**Role-specific resumes and version history**
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/assistant-workspace-mobile.webp">
-    <img src="./docs/assets/readme/screenshots/assistant-workspace.webp" alt="An applicant explains how a campus event registration form handles errors in a sample chat" width="520">
-  </picture>
-</p>
+- Use AI to tailor a copy to a job description while keeping the original intact.
+- Name milestones, compare revisions, or restore an earlier version with its layout.
 
-### Get feedback and share a fixed version
+<picture>
+  <source media="(max-width: 600px)" srcset="./docs/assets/readme/version-history-mobile.webp" />
+  <img src="./docs/assets/readme/version-history.webp" width="100%" alt="Previewing the content and layout of a saved version on the timeline" />
+</picture>
 
-Sign in and choose **请人审阅** (Request feedback) so a friend can comment on specific passages. You can also invite them to edit with you. A review link can follow your latest cloud save. For a recruiter, choose **正式投递** (Job application) to pin the link to one version. Later edits stay out of that link.
+**Job applications**
 
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px)" srcset="./docs/assets/readme/screenshots/share-mobile.webp">
-    <img src="./docs/assets/readme/screenshots/share.webp" alt="Creating a fixed application link with controls for contact details and comments" width="520">
-  </picture>
-</p>
+- Track companies, roles, and hiring stages in a list or on a board.
+- Record the job description as it appeared when you applied. Attach a saved resume version or upload the PDF or DOCX you sent.
+- Keep track of contacts, interview rounds, and next steps.
 
-### Track applications and interviews
+<picture>
+  <source media="(max-width: 600px)" srcset="./docs/assets/readme/job-tracker-mobile.webp" />
+  <img src="./docs/assets/readme/job-tracker.webp" width="100%" alt="A list of applications with the current stage and next steps for each role" />
+</picture>
 
-- Sign in and record when and where you applied in **求职跟进** (Job tracker). Attach a saved version or upload the file you sent. Exporting a resume or creating a link won’t log an application.
-- Before an interview, open the job to review the resume you attached. Afterward, record the feedback and the date of the next round.
+**AI assistant**
 
-## Self-host with Supabase
+- Compare the job description with your resume and supporting materials to find experience worth adding.
+- Review suggested edits alongside the original text and approve changes before they’re applied. Account quotas apply to hosted AI features.
 
-Use Node.js 24 and pnpm 10.33.3. Start Docker and make sure ports `5173`, `54321` and `54322` are free. Keep local development services off the public internet. The project dependencies include the Supabase CLI.
+**Import, export, and sharing**
 
-For a **new installation**, start with a fresh clone. The repository has no default backend.
+- Paste text or import a DOCX, a PDF with selectable text, or a GResume JSON backup.
+- Download a PDF, a Word-compatible document (`.doc`), or a JSON backup you can import later.
+- Set a password, expiration date, comment permissions, and contact visibility for each link.
+
+**Privacy and control**
+
+- Guest resumes stay in the current browser’s IndexedDB. Download a backup before clearing site data or switching devices.
+- Sign in for cloud sync, collaboration, and job tracking, or [host GResume yourself](#self-hosting).
+
+## Templates
+
+<table>
+  <tr>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/default"><img src="./docs/assets/readme/templates/default.webp" width="150" alt="Default" /></a>
+      <br /><sub><b>Default</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/classic-ribbon"><img src="./docs/assets/readme/templates/classic-ribbon.webp" width="150" alt="Classic Ribbon" /></a>
+      <br /><sub><b>Classic Ribbon</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/navy-sidebar"><img src="./docs/assets/readme/templates/navy-sidebar.webp" width="150" alt="Navy Sidebar" /></a>
+      <br /><sub><b>Navy Sidebar</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/sky-cards"><img src="./docs/assets/readme/templates/sky-cards.webp" width="150" alt="Sky Cards" /></a>
+      <br /><sub><b>Sky Cards</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/playful-stickers"><img src="./docs/assets/readme/templates/playful-stickers.webp" width="150" alt="Stickers" /></a>
+      <br /><sub><b>Stickers</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/nature-green"><img src="./docs/assets/readme/templates/nature-green.webp" width="150" alt="Nature Green" /></a>
+      <br /><sub><b>Nature Green</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/teal-timeline"><img src="./docs/assets/readme/templates/teal-timeline.webp" width="150" alt="Teal Timeline" /></a>
+      <br /><sub><b>Teal Timeline</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/indigo-masthead"><img src="./docs/assets/readme/templates/indigo-masthead.webp" width="150" alt="Indigo Masthead" /></a>
+      <br /><sub><b>Indigo Masthead</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/color-block-timeline"><img src="./docs/assets/readme/templates/color-block-timeline.webp" width="150" alt="Color Blocks" /></a>
+      <br /><sub><b>Color Blocks</b></sub>
+    </td>
+    <td align="center">
+      <a href="https://www.506resume.cc/resume-templates/square-date-rail"><img src="./docs/assets/readme/templates/square-date-rail.webp" width="150" alt="Date Rail" /></a>
+      <br /><sub><b>Date Rail</b></sub>
+    </td>
+  </tr>
+</table>
+
+[Browse all templates →](https://www.506resume.cc/resume-templates)
+
+## Quick Start
+
+Use the [hosted app](https://www.506resume.cc/resume) or run GResume locally with Node.js 24, pnpm 10.33.3, and Docker running.
 
 ```bash
+# Clone and install
 git clone https://github.com/506-FETL/resume.git
 cd resume
 pnpm install --frozen-lockfile
-```
 
-For frontend-only work, use `pnpm --filter granular-resume install --frozen-lockfile` instead. Local Office previews need the full install because `server/experience-file-view` manages the rendering engine and Chinese fonts separately.
-
-If your Supabase project already has the templates installed, skip `pnpm self-host`. Copy [`.env.example`](./.env.example) to `.env.local`, enter your project URL and publishable key, then run the development server command below.
-
-For a fresh local database, leave the environment file to `pnpm self-host`. It starts Supabase locally, applies the migrations and installs two templates. It verifies that the app can read both templates before writing `.env.local`. It stops if the file already contains different settings.
-
-```bash
+# Start Supabase and seed templates
 pnpm self-host
-pnpm dev --host 127.0.0.1
+
+# Start the development server
+pnpm dev
 ```
 
-Open [My resumes](http://127.0.0.1:5173/resume). Choose **创建简历** (Create resume), then **新建空白简历** (Blank resume). Try **简约单栏** (Single column) or **青色标题** (Teal headings). Local editing, saving and export work without a model API key. Accounts, sharing and AI require additional setup.
+Open [localhost:5173/resume](http://localhost:5173/resume) to create, edit, and export resumes. `pnpm self-host` applies migrations, installs two starter templates, and creates `.env.local` on the first run.
 
-[Self-hosting guide](./docs/self-hosting.md) · [Verify offline editing and export](./docs/self-hosting.md#核对实际结果) · [Use your own Supabase project](./docs/self-hosting.md#在自管的空项目发布基础模板)
+## Tech Stack
 
-## Community and support
+| Category                | Technology                               |
+| ----------------------- | ---------------------------------------- |
+| Web app                 | React 19, TypeScript, React Router, Vite |
+| UI                      | Tailwind CSS, shadcn/ui                  |
+| Rich text               | Tiptap                                   |
+| State and data fetching | Zustand, TanStack Query                  |
+| Local storage           | IndexedDB                                |
+| Collaboration           | Automerge, Yjs, Supabase Realtime        |
+| Database                | PostgreSQL                               |
+| Auth and files          | Supabase Auth, Supabase Storage          |
+| Server functions        | Supabase Edge Functions, Deno            |
+| Testing                 | Vitest, Playwright                       |
 
-Report bugs or suggest features in [GitHub Issues](https://github.com/506-FETL/resume/issues). Include steps to reproduce the problem. Replace real resumes and contact details with sample data.
+## Documentation
 
-[Version history](CHANGELOG.md) · [Releases](https://github.com/506-FETL/resume/releases) · [Changelog](https://www.506resume.cc/changelog) · [GResume](https://www.506resume.cc/) · [Template gallery](https://www.506resume.cc/resume-templates)
+| Guide                                                         | What it covers                                                    |
+| ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Writing a resume](https://www.506resume.cc/resume-writing)   | Writing tips and examples for each section                        |
+| [Sample resumes](https://www.506resume.cc/resume-examples)    | Complete resumes by role                                          |
+| [Changelog](./CHANGELOG.md)                                   | Features and fixes by release                                     |
+| [Architecture](./docs/architecture.md)                        | Storage, collaborative editing, and version history               |
+| [Template development](./docs/resume-template-maintenance.md) | Creating templates, debugging pagination, and testing PDF exports |
+| [Self-hosting](./docs/self-hosting.md)                        | Configuration, migrations, and deployment                         |
+| [Testing](./tests/README.md)                                  | Unit tests, browser tests, and regression checks                  |
 
-<p align="center">
-  <a href="https://www.506resume.cc/"><img src="./docs/assets/readme/gresume.png" alt="GResume" width="64"></a>
-</p>
+## Self-Hosting
+
+**Local development**
+
+The [quick start](#quick-start) runs Supabase in Docker on ports `54321` and `54322`. The minimal setup leaves email and Edge Functions off. Follow the [verification guide](./docs/self-hosting.md#核对实际结果) to test offline saves, collaborative merges, and exports.
+
+**Deploying on your own infrastructure**
+
+1. [Apply migrations and configure server functions](./docs/self-hosting.md#数据库与核心函数) in your Supabase project. Sharing, collaboration, application attachments, and AI require the corresponding backend services.
+2. [Publish the starter templates](./docs/self-hosting.md#在自管的空项目发布基础模板) and configure your site URL and authentication redirects.
+3. Check the [frontend settings](./docs/self-hosting.md#前端配置与构建) against [`.env.example`](./.env.example) and run `pnpm build`. Serve `dist/` with the routing rules in the guide. Deploy the [preview endpoint](./api/experience-file-view.mjs) for Office document previews.
+
+## Support
+
+If GResume helped you put a resume together, give it a star on [GitHub](https://github.com/506-FETL/resume) or share it with a friend who’s looking for work.
+
+[Open an issue](https://github.com/506-FETL/resume/issues) to report a bug or suggest a feature. Use sample data for reproductions and remove personal details and private links from screenshots.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=506-FETL%2Fresume&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=506-FETL%2Fresume&type=date&theme=dark&legend=top-left" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=506-FETL%2Fresume&type=date&legend=top-left" />
+    <img src="https://api.star-history.com/chart?repos=506-FETL%2Fresume&type=date&legend=top-left" alt="GitHub star history for GResume" />
+  </picture>
+</a>
 
 ## Contributing
 
-Read the [architecture overview](./docs/architecture.md) and [testing guide](./tests/README.md). Run `pnpm check` to check formatting and types, run unit tests and build for production. In your [pull request](https://github.com/506-FETL/resume/pulls), describe what changed and how you tested it. Include screenshots for UI changes.
+Documentation improvements, resume templates, and bug fixes are welcome. Please read the [repository guidelines](./AGENTS.md) before you start.
 
-[![React, TypeScript, Vite, Tailwind CSS, Tiptap, Zustand and Supabase](./docs/assets/readme/tech-badges.svg)](./docs/architecture.md)
-
-<details>
-<summary><strong>Architecture and workflow</strong> · Local editing, cloud sync and job-specific copies</summary>
-
-The browser handles editing, pagination and export. Guest resumes live in IndexedDB. For signed-in users, Supabase provides cloud sync, version history and real-time collaboration. Each job-specific copy is stored separately from the original.
-
-[![How the browser, IndexedDB, Supabase and the model proxy interact](./docs/assets/readme/architecture.svg)](./docs/assets/readme/architecture.svg)
-
-[![Draft a resume, tailor a copy, share a fixed version and track the application](./docs/assets/readme/workflow.svg)](./docs/assets/readme/workflow.svg)
-
-</details>
-
-<details>
-<summary><strong>Templates and pagination</strong> · Versioning, rendering and PDF export</summary>
-
-Content and layout are stored separately. Existing resumes keep their template version when a new one ships. Preview and PDF export share pagination rules. The editor checks the layout again before printing.
-
-[![Choose a layout and sample, then replace the sample content with your own](./docs/assets/readme/template-journey.svg)](./docs/assets/readme/template-journey.svg)
-
-[![How new resumes, existing resumes and shared snapshots resolve template versions](./docs/assets/readme/template-release.svg)](./docs/assets/readme/template-release.svg)
-
-[![How the renderer combines template definitions, assets and resume content](./docs/assets/readme/template-architecture.svg)](./docs/assets/readme/template-architecture.svg)
-
-[![Measure line and image boundaries, wait for fonts and verify A4 page breaks](./docs/assets/readme/deterministic-a4-pagination.svg)](./docs/assets/readme/deterministic-a4-pagination.svg)
-
-[Template maintenance guide](./docs/resume-template-maintenance.md) · [PDF tests across ten templates](./docs/resume-pdf-comparison.md)
-
-</details>
-
-<details>
-<summary><strong>AI, sharing and collaboration</strong> · Edit approval, fixed versions and comments</summary>
-
-The assistant validates fields and shows a diff before applying edits. During collaboration, Automerge merges form fields and Yjs merges rich text. Comments retain the selected passage and nearby text so the editor can locate them again after a revision.
-
-[![How the assistant calls tools, requests approval and accounts for AI usage](./docs/assets/readme/agent-control-plane.svg)](./docs/assets/readme/agent-control-plane.svg)
-
-[![How a selected job and an approved edit lead to a fixed share link](./docs/assets/readme/product-sequence.svg)](./docs/assets/readme/product-sequence.svg)
-
-[![How Automerge and Yjs merge and sync concurrent edits](./docs/assets/readme/dual-crdt-collaboration.svg)](./docs/assets/readme/dual-crdt-collaboration.svg)
-
-[![How comments follow revisions and missed events are recovered on reconnect](./docs/assets/readme/comment-anchoring-recovery.svg)](./docs/assets/readme/comment-anchoring-recovery.svg)
-
-</details>
-
-## Data and privacy
-
-Guest resumes stay in the current browser. Before clearing site data, download a JSON backup from **我的简历** (My resumes) or sign in and sync to the cloud. Restore a backup with **导入旧简历** (Import resume). Both free checkers process your text in the browser.
-
-Using the AI assistant, tailoring a resume to a job or selecting **使用在线辅助识别** (Online import assistance) sends relevant content to a model. Some actions use AI credits.
+1. [Fork the repository](https://github.com/506-FETL/resume/fork) and follow the [quick start](#quick-start).
+2. Create a branch, make your changes, and add relevant tests.
+3. Run `pnpm check` for formatting, linting, type checks, tests, and a production build.
+4. Commit using `type(scope): 中文标题` with a Chinese summary and push your branch.
+5. Open a [pull request](https://github.com/506-FETL/resume/pulls) describing the change and how you tested it. Include screenshots for UI changes.
 
 ## License
 
-[MIT](./LICENSE) © [506-FETL](https://github.com/506-FETL) · [Third-party licenses](./public/licenses/)
+GResume is available under the [MIT License](./LICENSE). See [third-party licenses](./public/licenses/README.md) for fonts and icons.

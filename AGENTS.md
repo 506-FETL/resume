@@ -85,8 +85,7 @@ GResume 是在线简历协作平台，不要按银行系统的标准设计日常
 ## 验证与交付
 
 - 修 Bug 优先补能复现原问题的回归测试。只有无法自动化校验时才向防回归清单新增条目，写清触发场景、根因、长期约束和人工验收方法。带日期的调查过程和证据放入[专题复盘](docs/postmortems/README.md)。
-- 网页检查、交互验收、性能排查和已登录后台操作统一用 Chrome DevTools Protocol（CDP）。日常用 Dia，先确认当前进程的本机 CDP 连接可用。连接失败时排查并说明阻塞，不自动切换到 Chrome 或 Computer Use。
-- 批量测试可用 Playwright 配合隔离的 Chromium CDP 会话，保留 WebKit 等跨浏览器回归。只访问任务相关页面，不复制登录凭证或对外开放调试端口。
+- 网页检查、截图、交互验收和性能排查默认使用独立的无头浏览器，通过 Playwright 和 CDP 验证，按需做跨浏览器回归。只访问任务相关页面，不连接用户的日常浏览器，不占用前台，不反复请求授权，不复制登录凭证或对外开放调试端口。
 - 人工验收按改动查阅[编辑器性能](docs/product-development-guardrails.md#编辑器性能)、[导出分页](docs/product-development-guardrails.md#导出分页)和[构建与首屏](docs/product-development-guardrails.md#构建与首屏)。静态检查不能代替行为验收。
 - 实现与验证完成后交用户审查，分别记录实现、验证和审查状态。说明已落地、未验证和待发布的内容，前后端发布状态分开写。
 - [进行中的工作](docs/README.md)只保留当前规格、计划和未结事项。交付后按原文件日期将规格、计划及配套材料移入[季度归档](docs/archive/README.md)，保留实际验证与审查状态，同步更新引用。
