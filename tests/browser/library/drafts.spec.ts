@@ -92,7 +92,10 @@ test('下载的备份能恢复为另一份本地简历，错误文件不写库',
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true })
 
-  await button('创建简历').click()
+  await page
+    .getByRole('region', { name: '创建第一份简历' })
+    .getByRole('button', { name: '创建简历', exact: true })
+    .click()
 
   const dialog = page.getByRole('dialog')
 
