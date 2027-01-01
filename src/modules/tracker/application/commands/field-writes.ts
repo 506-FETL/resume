@@ -60,6 +60,12 @@ export function createFieldWrites(core: PersistenceRuntime) {
       const saved = await updateCompany(id, patch, current)
 
       if (workflow) workflowRevision(saved)
+      else if (
+        core.ports.owner() !== current.user_id ||
+        core.runtimes.get(id)?.deleting ||
+        (runtime && core.runtimes.get(id) !== runtime)
+      )
+        return { ...current, ...saved }
 
       const latest = workflow
         ? requireJob(id, runtime)

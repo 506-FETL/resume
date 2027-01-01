@@ -245,6 +245,105 @@ test('关注和联系人按点击时的原值提交，关注回包不回退联�
   })
 })
 
+test('并发普通字段与流程草稿乱序回包时，updated_at 保持最新且不丢失任一修改', async () => {
+  const actions = setup()
+  const archived = deferred<JobFieldsPatch>()
+  const older = '2026-02-10T00:15:01.000Z'
+  const newer = '2026-02-10T00:15:02.000Z'
+
+  actions.updateCompany
+    .mockReturnValueOnce(archived.promise)
+    .mockImplementationOnce(async (_, patch, original) => ({
+      ...patch,
+      workflow_revision: original.workflow_revision! + 1,
+      updated_at: newer,
+    }))
+
+  const archiving = actions.saveJobFields(id, { archived: true })
+
+  actions.editStageContent(id, 'applied', { notes: '并发备注' })
+  await actions.flushWorkflow(id)
+
+  archived.resolve({ archived: true, updated_at: older })
+  await archiving
+
+  expect(actions.current()).toMatchObject({
+    archived: true,
+    updated_at: newer,
+    workflow_revision: 5,
+  })
+
+  expect(actions.current().stage_details).toContainEqual(
+    expect.objectContaining({ stage: 'applied', notes: '并发备注' }),
+  )
+})
+
+test('普通字段写入期间切换账户或岗位失效时，迟到回包不污染缓存与统计', async () => {
+  const current = normalizeJobWorkflow(job(id, { workflow_revision: 4 }))
+  let activeOwner = current.user_id
+
+  const state: Partial<PersistenceState> = {
+    selectedJob: current,
+    saveStates: {},
+    refreshJobPages: vi.fn(),
+    findCard: vi.fn(),
+    refreshJobCounts: vi.fn(),
+    resetCompanyOptions: vi.fn(),
+    removeJobs: vi.fn(),
+  }
+
+  const pending = deferred<JobFieldsPatch>()
+  const companyJobsChanged = vi.fn()
+
+  const ports = {
+    updateCompany: vi.fn().mockReturnValue(pending.promise),
+    getCompanyProgressById: vi.fn(),
+    deleteCompany: vi.fn(),
+    now: () => now.getTime(),
+    saveDelay: 500,
+    schedule: () => vi.fn(),
+    createId: () => 'event-id',
+    owner: () => activeOwner,
+    companyJobsChanged,
+    readJobWorkflow: vi.fn(),
+    getTrackerJobCounts: vi.fn(),
+    getTrackerJobPage: vi.fn(),
+    reopenTrackerProcess: vi.fn(),
+    recordJobSubmission: vi.fn(),
+  } satisfies WorkflowPorts
+
+  const get = () => state as PersistenceState
+
+  const core = createWorkflowRuntime(
+    get,
+    (change) => {
+      Object.assign(
+        state,
+        typeof change === 'function' ? change(get()) : change,
+      )
+    },
+    ports,
+  )
+
+  core.remember(current)
+
+  const actions = createWorkflowActions(
+    core,
+    createWorkflowDrafts(core),
+    createFieldWrites(core),
+  )
+
+  const saving = actions.saveJobFields(id, { archived: true })
+
+  activeOwner = 'other'
+  pending.resolve({ archived: true, updated_at: now.toISOString() })
+  await saving
+
+  expect(state.refreshJobPages).not.toHaveBeenCalled()
+  expect(state.refreshJobCounts).not.toHaveBeenCalled()
+  expect(companyJobsChanged).not.toHaveBeenCalled()
+})
+
 test('同一笔记按用户输入顺序保存', async () => {
   const actions = setup()
 

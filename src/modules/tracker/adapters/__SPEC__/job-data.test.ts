@@ -269,17 +269,43 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   )
 
   expect(db.update).toHaveBeenLastCalledWith({ jd_text: '原始' })
-  expect(db.eq).toHaveBeenCalledWith('updated_at', created.updated_at)
+  expect(db.is).toHaveBeenCalledWith('jd_updated_at', null)
+  expect(db.eq).not.toHaveBeenCalledWith('updated_at', created.updated_at)
+
+  const jdStamped = '2026-12-22T01:00:00Z'
+
+  result({
+    jd_text: '二版',
+    jd_updated_at: '2026-12-22T02:00:00Z',
+    source: 'manual',
+    updated_at: job.updated_at,
+  })
+
+  await mutations.updateCompany(
+    'job',
+    { jd_text: '二版' },
+    { ...created, jd_updated_at: jdStamped },
+  )
+
+  expect(db.eq).toHaveBeenCalledWith('jd_updated_at', jdStamped)
 
   const followUp = { next_action: '确认地点', next_action_date: null }
 
   result({ ...followUp, updated_at: job.updated_at })
   await mutations.updateCompany('job', followUp, created)
   expect(db.update).toHaveBeenLastCalledWith(followUp)
+  expect(db.eq).toHaveBeenCalledWith('updated_at', created.updated_at)
+  expect(db.is).toHaveBeenCalledWith('next_action_date', null)
 
   expect(db.select).toHaveBeenLastCalledWith(
     'next_action,next_action_date,updated_at',
   )
+
+  const contacts = [{ id: '1', name: '张三', role: '', channel: '', note: '' }]
+
+  result({ contacts, updated_at: job.updated_at })
+  await mutations.updateCompany('job', { contacts }, created)
+  expect(db.eq).not.toHaveBeenCalledWith('contacts', expect.anything())
 
   const patch = {
     status: 'applied' as const,
@@ -298,9 +324,15 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
   })
 
   result(job)
-  await mutations.updateCompany('job', { archived: true }, created)
+
+  await mutations.updateCompany(
+    'job',
+    { archived: true, salary: undefined },
+    { ...created, archived: undefined as unknown as boolean },
+  )
 
   expect(db.update).toHaveBeenLastCalledWith({ archived: true })
+  expect(db.eq).toHaveBeenCalledWith('archived', false)
 
   const activity = {
     id: 'a',
@@ -346,7 +378,7 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     ids: ['job', 'other'],
   })
 
-  expect(notify).toHaveBeenCalledTimes(7)
+  expect(notify).toHaveBeenCalledTimes(9)
 
   edge.mockResolvedValueOnce({ data: { deleted: 1 } })
 
@@ -354,25 +386,58 @@ it('新增岗位后，普通字段更新只回读相关列，状态转换保留�
     '无法确认删除',
   )
 
-  expect(notify).toHaveBeenCalledTimes(7)
+  expect(notify).toHaveBeenCalledTimes(9)
 })
 
-it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', async () => {
-  const current = {
-    ...job,
-    tracker_company_id: 'before',
-    company_logo: null,
-    recruitment_batch: null,
-    referred_from_job_id: null,
-    location: '杭州',
-    salary: null,
-    job_url: null,
-    resume_id: null,
-    archived: false,
-    next_action: null,
-    next_action_date: null,
-  }
+const current = {
+  ...job,
+  tracker_company_id: 'before',
+  company_logo: null,
+  recruitment_batch: null,
+  referred_from_job_id: null,
+  location: '杭州',
+  salary: null,
+  job_url: null,
+  resume_id: null,
+  archived: false,
+  next_action: null,
+  next_action_date: null,
+}
 
+it.each(['contacts', 'job_url', 'next_action'] as const)(
+  '修改 %s 只用修订时间核对，旧内容不进入 URL',
+  async (key) => {
+    const patch = key === 'contacts' ? { contacts: [] } : { [key]: null }
+
+    const saved = {
+      ...current,
+      contacts: [
+        {
+          id: '1',
+          name: '甲',
+          role: '',
+          channel: 'a@example.invalid',
+          note: '备'.repeat(1000),
+        },
+      ],
+      job_url: 'https://example.invalid/job?from=private',
+      next_action: '联系招聘负责人',
+    }
+
+    reject('no rows', { code: 'PGRST116' })
+
+    await expect(mutations.updateCompany('job', patch, saved)).rejects.toThrow(
+      '请刷新',
+    )
+
+    expect(db.update).toHaveBeenCalledWith(patch)
+    expect(db.eq).toHaveBeenCalledWith('updated_at', saved.updated_at)
+    expect(db.eq).not.toHaveBeenCalledWith(key, expect.anything())
+    expect(notify).not.toHaveBeenCalled()
+  },
+)
+
+it('并行限制冲突保留岗位编号，恢复时提交原因和阶段', async () => {
   const move = () =>
     mutations.updateCompany('job', { tracker_company_id: 'c' }, current)
 

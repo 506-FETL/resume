@@ -33,6 +33,8 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const leaving = pagePath !== location.pathname
   const jobId = leaving ? null : params.get('jobId')
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
+  const authStatus = useUserStore((state) => state.authStatus)
+  const authReady = authStatus !== 'unknown'
 
   const historyPage = isHistoryPage(location.pathname)
   const includeDescription = !historyPage && !isOptimizePage(location.pathname)
@@ -40,7 +42,7 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const { data, error, isFetching, refetch } = useQuery(
     {
       queryKey: ['job-context', userId, jobId, includeDescription],
-      enabled: !!jobId,
+      enabled: !!jobId && authReady,
       queryFn: ({ signal }) =>
         readJobContext(jobId!, signal, includeDescription),
     },
@@ -50,7 +52,7 @@ export function JobContextGate({ children }: { children: ReactNode }) {
   const context = useJobContextStore((state) => state.context)
 
   useLayoutEffect(() => {
-    if (!jobId || isFetching || error || !data) return
+    if (!jobId || !authReady || isFetching || error || !data) return
 
     useJobContextStore.getState().setContext(data)
 
@@ -63,9 +65,21 @@ export function JobContextGate({ children }: { children: ReactNode }) {
     }
 
     return () => useJobContextStore.getState().setContext(null)
-  }, [data, jobId, isFetching, error, historyPage, includeDescription])
+  }, [
+    authReady,
+    data,
+    jobId,
+    isFetching,
+    error,
+    historyPage,
+    includeDescription,
+  ])
 
   if (!jobId) return children
+  if (!authReady)
+    return (
+      <RouteSkeleton pathname={location.pathname} label='正在加载岗位信息' />
+    )
   if (error)
     return (
       <div className='space-y-3 p-6'>

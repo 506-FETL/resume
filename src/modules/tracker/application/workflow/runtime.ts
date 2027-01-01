@@ -80,7 +80,14 @@ export function createWorkflowRuntime(
   }
 
   const merge = (current: JobApplication, patch: JobFieldsPatch) => {
-    const merged = remember({ ...current, ...patch })
+    const updated_at =
+      patch.updated_at &&
+      current.updated_at &&
+      patch.updated_at < current.updated_at
+        ? current.updated_at
+        : (patch.updated_at ?? current.updated_at)
+
+    const merged = remember({ ...current, ...patch, updated_at })
 
     get().refreshJobPages()
 

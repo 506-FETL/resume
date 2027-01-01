@@ -25,6 +25,7 @@ vi.mock('@/modules/resume/store/current', () => ({
 vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'reader' },
+    authStatus: 'authenticated',
   })),
 }))
 
@@ -270,5 +271,37 @@ it('同一路径切换账户后，旧回执不能替换新账户的岗位和简�
   } finally {
     view.unmount()
     useUserStore.setState({ currentUser: initial })
+  }
+})
+
+it('身份尚未确认时保持骨架屏，不提前请求岗位或闪烁登录报错', async () => {
+  const initial = useUserStore.getState()
+
+  useUserStore.setState({ currentUser: null, authStatus: 'unknown' })
+  api.load.mockResolvedValueOnce(context)
+
+  const view = show('/resume/editor?jobId=job')
+
+  try {
+    expect(screen.getByText('正在加载岗位信息')).toBeInTheDocument()
+    expect(screen.queryByText('岗位加载失败')).toBeNull()
+    expect(api.load).not.toHaveBeenCalled()
+
+    act(() =>
+      useUserStore.setState({
+        currentUser: initial.currentUser,
+        authStatus: 'authenticated',
+      }),
+    )
+
+    expect(await screen.findByText('甲 · 研发')).toBeInTheDocument()
+    expect(api.load).toHaveBeenCalledTimes(1)
+  } finally {
+    view.unmount()
+
+    useUserStore.setState({
+      currentUser: initial.currentUser,
+      authStatus: initial.authStatus,
+    })
   }
 })

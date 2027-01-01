@@ -46,17 +46,24 @@ export async function updateCompany(
   if (owner !== current.user_id || current.id !== id)
     throw trackerLoginRequired()
 
-  const workflow = isWorkflowWrite(updates)
-  const keys = Object.keys(updates) as (keyof JobFieldsPatch)[]
-  const focusOnly = keys.length === 1 && 'focused_at' in updates
+  const patch = Object.fromEntries(
+    Object.entries(updates).filter(([, value]) => value !== undefined),
+  ) as JobFieldsPatch
+
+  const keys = Object.keys(patch) as (keyof JobFieldsPatch)[]
+
+  if (!keys.length) return {}
+
+  const workflow = isWorkflowWrite(patch)
+  const focusOnly = keys.length === 1 && 'focused_at' in patch
 
   const fields = [
     ...new Set([
       ...keys,
       ...(focusOnly ? [] : ['updated_at']),
       ...(workflow ? ['workflow_revision'] : []),
-      ...('tracker_company_id' in updates ? ['company', 'company_logo'] : []),
-      ...('jd_text' in updates ? ['jd_updated_at', 'source'] : []),
+      ...('tracker_company_id' in patch ? ['company', 'company_logo'] : []),
+      ...('jd_text' in patch ? ['jd_updated_at', 'source'] : []),
     ]),
   ].join(',')
 
@@ -64,16 +71,28 @@ export async function updateCompany(
     ? supabase.rpc('write_tracker_workflow', {
         p_expected_revision: workflowRevision(current),
         p_job_id: id,
-        p_patch: updates,
+        p_patch: patch,
       })
-    : supabase.from('company').update(updates).eq('id', id).eq('user_id', owner)
+    : supabase.from('company').update(patch).eq('id', id).eq('user_id', owner)
 
   if (!workflow) {
-    // 单独关注不会改变岗位的更新时间。
-    if (focusOnly) {
-      if (current.focused_at) query.eq('focused_at', current.focused_at)
-      else query.is('focused_at', null)
-    } else query.eq('updated_at', current.updated_at)
+    // PostgREST 把过滤条件写进 URL，联系人和长文本只传修订时间。
+    const checks = new Set(
+      keys.map((key) => {
+        if (key === 'contacts' || key === 'job_url' || key === 'next_action')
+          return 'updated_at'
+
+        return key === 'jd_text' ? 'jd_updated_at' : key
+      }),
+    )
+
+    for (const key of checks) {
+      const before =
+        key === 'archived' ? (current.archived ?? false) : current[key]
+
+      if (before == null) query.is(key, null)
+      else query.eq(key, before)
+    }
   }
 
   const { data, error, status } = await query
