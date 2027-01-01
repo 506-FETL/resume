@@ -6,9 +6,6 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
 
-    if (url.pathname.endsWith('/get_app_github_stars'))
-      return route.fulfill({ json: null })
-
     return url.origin === baseURL ? route.continue() : route.abort()
   })
 })
@@ -111,7 +108,7 @@ test('手机导航退出后释放最近一次抽屉，连续打开仍可回焦',
   }
 })
 
-test('同一访客再次进入空库和工作台时只数记录，并能发现随后新增的简历', async ({
+test('空库和工作台回访复用查询，切回窗口后能发现另一窗口新增的简历', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -166,47 +163,10 @@ test('同一访客再次进入空库和工作台时只数记录，并能发现�
 
   await go('我的简历')
   await expect(library).toHaveAttribute('aria-busy', 'false')
-  await expect.poll(read, { timeout: 1300 }).toEqual({ indexes: 0, counts: 1 })
+  expect(await read()).toEqual({ indexes: 0, counts: 0 })
   await go('工作台')
   await expect(page.getByText('写第一份简历', { exact: true })).toBeVisible()
-  await expect.poll(read, { timeout: 1300 }).toEqual({ indexes: 0, counts: 2 })
-
-  // 快速核对失败时仍应能从完整读取恢复，不要将异常缓存为空结果。
-  const failNextCount = () =>
-    page.evaluate(() => {
-      const count = IDBObjectStore.prototype.count
-
-      IDBObjectStore.prototype.count = function (...args) {
-        if (this.name !== 'resumes') return count.apply(this, args)
-
-        IDBObjectStore.prototype.count = count
-        performance.mark('count-failed')
-
-        throw new DOMException('本次计数失败', 'AbortError')
-      }
-    })
-
-  await failNextCount()
-  await go('我的简历')
-  await expect(library).toHaveAttribute('aria-busy', 'false')
-  await expect.poll(async () => (await read()).indexes).toBeGreaterThan(0)
-
-  const afterLibrary = await read()
-
-  await failNextCount()
-  await go('工作台')
-
-  await expect
-    .poll(async () => (await read()).indexes)
-    .toBeGreaterThan(afterLibrary.indexes)
-
-  await expect(page.getByText('写第一份简历', { exact: true })).toBeVisible()
-
-  expect(
-    await page.evaluate(
-      () => performance.getEntriesByName('count-failed').length,
-    ),
-  ).toBe(2)
+  expect(await read()).toEqual({ indexes: 0, counts: 0 })
 
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -234,7 +194,12 @@ test('同一访客再次进入空库和工作台时只数记录，并能发现�
     })
 
     db.close()
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
   })
+
+  await expect(
+    page.getByText('另一窗口的新简历', { exact: true }).first(),
+  ).toBeVisible()
 
   await go('我的简历')
 

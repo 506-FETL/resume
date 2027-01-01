@@ -18,7 +18,7 @@ export default function VersionCard({
 }: VersionCardProps) {
   const title =
     version.version_name?.trim() ||
-    version.milestone_name?.trim() ||
+    version.milestone_name ||
     SOURCE_META[version.source_type].label
 
   return (

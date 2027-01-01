@@ -1,82 +1,68 @@
-import type {
-  WorkspaceInsights,
-  WorkspaceSection,
-} from '@/modules/workspace/contracts/insights'
-import { subscribeWorkspaceChanges } from '@/modules/workspace/public/changes'
-import { createDashboardResource } from './resource-store'
-import { EMPTY_DASHBOARD_JOBS } from './jobs'
-import { workspaceQueries } from '@/composition/workspace/insights'
-import type { DashboardResources } from './types'
+import { queryOptions, useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { useUserStore } from '@/modules/identity/store/account'
+import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
+import { workspaceInsightsKey } from '@/modules/workspace/adapters/changes'
+import { getWorkspaceInsights } from '@/modules/workspace/adapters/insights-service'
+import { guestResources } from './jobs'
+import type { DashboardResources, DashboardResource } from './types'
 
-const jobs = createDashboardResource(EMPTY_DASHBOARD_JOBS)
+function insights(owner: string) {
+  return queryOptions({
+    queryKey: workspaceInsightsKey(owner),
+    enabled: !!owner,
+    networkMode: 'always',
+    retryOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    queryFn: async () => {
+      try {
+        return await getWorkspaceInsights(owner)
+      } catch (error) {
+        if (error instanceof WorkspaceReadError && error.reason === 'denied')
+          return null
 
-const ats = createDashboardResource<WorkspaceInsights['ats']>({
-  avgAtsScore: null,
-  atsResumeCount: 0,
-  scoredResumeCount: 0,
-  atsTodoTotal: 0,
-})
-
-const trend = createDashboardResource<WorkspaceInsights['trend']>([])
-const versions = createDashboardResource<WorkspaceInsights['versions']>([])
-
-const weeklyEdits = createDashboardResource<WorkspaceInsights['weeklyEdits']>(
-  {},
-)
-
-const resources = { jobs, ats, trend, versions, weeklyEdits }
-const changed = new Set<WorkspaceSection>()
-let unsubscribe: (() => void) | undefined
-let flush: ReturnType<typeof setTimeout> | undefined
-
-function readSections(accountId: string | null, keys?: Set<WorkspaceSection>) {
-  const queries = accountId ? workspaceQueries(accountId) : undefined
-
-  if (!keys || keys.has('jobs')) jobs.load(queries?.jobs)
-  if (!keys || keys.has('ats')) ats.load(queries?.ats)
-  if (!keys || keys.has('trend')) trend.load(queries?.trend)
-  if (!keys || keys.has('versions')) versions.load(queries?.versions)
-  if (!keys || keys.has('weeklyEdits')) weeklyEdits.load(queries?.weeklyEdits)
-}
-
-export function loadDashboardInsights(accountId: string | null) {
-  unsubscribe?.()
-  readSections(accountId)
-
-  if (!accountId) return
-
-  unsubscribe = subscribeWorkspaceChanges((owner, keys) => {
-    if (owner !== accountId) return
-
-    for (const key of keys) {
-      // 作废写回前发出的旧请求，保留未受影响项和同账号已显示的值。
-      resources[key].disconnect(false)
-      changed.add(key)
-    }
-
-    flush ??= setTimeout(() => {
-      flush = undefined
-      readSections(owner, changed)
-      changed.clear()
-    }, 0)
+        throw error
+      }
+    },
   })
 }
 
-export function disconnectDashboardInsights(clearData: boolean) {
-  unsubscribe?.()
-  unsubscribe = undefined
-  clearTimeout(flush)
-  flush = undefined
-  changed.clear()
-  Object.values(resources).forEach((resource) => resource.disconnect(clearData))
+export function loadDashboardInsights(owner: string) {
+  return client.prefetchQuery(insights(owner))
 }
 
 export function useDashboardResources(): DashboardResources {
+  const owner = useUserStore((state) =>
+    state.authStatus === 'anonymous' ? null : state.currentUser?.id,
+  )
+
+  const query = useQuery(insights(owner ?? ''), client)
+
+  if (owner === null) return guestResources
+
+  function resource<T>(
+    data: T | null | undefined,
+    fallback: DashboardResource<T>,
+  ): DashboardResource<T> {
+    const failed = query.isError || (query.isSuccess && data == null)
+
+    return {
+      data: data ?? fallback.data,
+      error: failed ? '加载失败' : null,
+      loading: query.isFetching || query.isPending,
+      hasLoaded: data != null,
+      retry: () => {
+        if (owner) query.refetch({ cancelRefetch: false })
+      },
+    }
+  }
+
   return {
-    jobs: jobs.useResource(),
-    ats: ats.useResource(),
-    trend: trend.useResource(),
-    versions: versions.useResource(),
-    weeklyEdits: weeklyEdits.useResource(),
+    jobs: resource(query.data?.jobs, guestResources.jobs),
+    ats: resource(query.data?.ats, guestResources.ats),
+    trend: resource(query.data?.trend, guestResources.trend),
+    versions: resource(query.data?.versions, guestResources.versions),
+    weeklyEdits: resource(query.data?.weeklyEdits, guestResources.weeklyEdits),
   }
 }

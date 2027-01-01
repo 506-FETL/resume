@@ -4,12 +4,12 @@ import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snaps
 import {
   buildProofreadFields,
   proofreadResume,
-} from '@/flows/optimization/proofread'
+} from '@/modules/optimization/flows/proofread'
 import { validateProofreadResponse } from '../../../domain/checks/proofread/response'
 
 const { callLLM } = vi.hoisted(() => ({ callLLM: vi.fn() }))
 
-vi.mock('@/flows/model/client', () => ({ callLLM }))
+vi.mock('@/modules/model/flows/client', () => ({ callLLM }))
 
 const text =
   '前端 团队协做 developement Javscript JS Javscript-x Javscript GitHub github 参与 20'
@@ -51,7 +51,7 @@ function validate(issues: unknown[], source = text) {
 }
 
 afterEach(() => {
-  vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.resetAllMocks()
 })
 
@@ -123,37 +123,64 @@ it.each([
   { category: 'rewrite' },
   { quote: '参与', replacement: '主导' },
   { quote: '20', replacement: '30' },
-  { quote: 'JS', replacement: 'JavaScript' },
+  { quote: 'JS', replacement: 'JS' },
   { quote: 'JS', replacement: 'Js', category: 'text_consistency' },
   {
     quote: 'developement',
     replacement: 'development!',
     category: 'english_spelling',
   },
-  { quote: '前端', replacement: '专科', category: 'typo' },
-])('不接受越权改写或无原文依据的输出 %o', (patch) => {
-  expect(() => validate([{ ...issue, ...patch }])).toThrow('安全对应')
+  { quote: '前端', replacement: '专科<>', category: 'typo' },
+  { quote: '', replacement: 'anything' },
+  { replacement: 'x'.repeat(41) },
+])('单条无效建议不影响其他有效结果 %o', (patch) => {
+  expect(validate([{ ...issue, ...patch }, issue])).toEqual(validate([issue]))
 })
 
-it('拒绝畸形 JSON、额外字段、超限结果与只命中代码标识符的建议', () => {
+it('不限定英文错拼及技术术语词典，中文陌生词只提示核对', () => {
+  const result = validate(
+    [
+      {
+        ...issue,
+        category: 'english_spelling',
+        quote: 'schedulling',
+        replacement: 'scheduling',
+      },
+      { ...issue, quote: 'Kafak', replacement: 'Kafka' },
+      {
+        ...issue,
+        quote: '优化算发',
+        replacement: '优化算法',
+        category: 'typo',
+      },
+      null,
+    ],
+    'schedulling Kafak 优化算发',
+  )
+
+  expect(result.map((x) => x.replacement)).toEqual(
+    expect.arrayContaining(['scheduling', 'Kafka']),
+  )
+
+  expect(result).toHaveLength(3)
+})
+
+it('拒绝畸形 JSON、额外字段、超限结果，忽略只命中代码标识符的建议', () => {
   const cv = snapshot()
 
   const parse = (s: string) =>
     validateProofreadResponse(cv, buildProofreadFields(cv), s)
 
-  expect(() => parse('{')).toThrow('完整的有效结果')
+  for (const malformed of ['', '{', 'x'.repeat(32001)])
+    expect(() => parse(malformed)).toThrow('完整的有效结果')
 
-  for (const invalid of [
-    '',
-    '{}',
-    '{"issues":[],"extra":0}',
-    'x'.repeat(32001),
-  ]) {
+  for (const invalid of ['{}', '{"issues":[],"extra":0}']) {
     expect(() => parse(invalid)).toThrow('安全对应')
   }
 
-  expect(() => validate([issue], 'Javscript-x')).toThrow('安全对应')
-  expect(() => validate([issue], 'Javscript '.repeat(61))).toThrow('安全对应')
+  expect(() => validate(Array(31).fill(issue))).toThrow('安全对应')
+  expect(validate([issue], 'Javscript-x')).toEqual([])
+  expect(validate([issue], 'Javscript '.repeat(61))).toEqual([])
 
   expect(() => buildProofreadFields(snapshot('字'.repeat(12001)))).toThrow(
     '分段',
@@ -172,8 +199,7 @@ it.each([
   ).rejects.toThrow(reason)
 })
 
-it('无正文不请求，外部取消和超时均释放流和计时器', async () => {
-  vi.useFakeTimers()
+it('无正文不请求，外部取消和超时均中止模型请求', async () => {
   expect(await proofreadResume(snapshot(''), new AbortController())).toEqual([])
 
   const controller = new AbortController()
@@ -194,10 +220,16 @@ it('无正文不请求，外部取消和超时均释放流和计时器', async (
       started = resolve
     })
 
-    callLLM.mockImplementationOnce(() => {
+    const timeout = new AbortController()
+
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal)
+
+    callLLM.mockImplementationOnce((_request, signal: AbortSignal) => {
       started()
 
-      return new Promise(() => {})
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason)),
+      )
     })
 
     const task = proofreadResume(snapshot(), control)
@@ -207,10 +239,9 @@ it('无正文不请求，外部取消和超时均释放流和计时器', async (
     const rejected = expect(task).rejects.toThrow(manual ? '已取消' : '超时')
 
     if (manual) control.abort()
-    else await vi.advanceTimersByTimeAsync(60000)
+    else timeout.abort(new DOMException('', 'TimeoutError'))
 
     await rejected
-    expect(callLLM.mock.calls.at(-1)![1].signal.aborted).toBe(true)
-    expect(vi.getTimerCount()).toBe(0)
+    expect(callLLM.mock.calls.at(-1)![1].aborted).toBe(true)
   }
 })

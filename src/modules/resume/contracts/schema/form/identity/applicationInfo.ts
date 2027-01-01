@@ -1,16 +1,8 @@
 import { z } from 'zod'
 
-const applicationSchoolSchema = z.string().trim().default('')
-
-export type ApplicationSchool = z.infer<typeof applicationSchoolSchema>
-
-const applicationMajorSchema = z.string().trim().default('')
-
-export type ApplicationMajor = z.infer<typeof applicationMajorSchema>
-
 export const applicationInfoForm = z.object({
-  applicationSchool: applicationSchoolSchema,
-  applicationMajor: applicationMajorSchema,
+  applicationSchool: z.string().trim().default(''),
+  applicationMajor: z.string().trim().default(''),
 })
 
 export type ApplicationInfoFormType = z.infer<typeof applicationInfoForm>

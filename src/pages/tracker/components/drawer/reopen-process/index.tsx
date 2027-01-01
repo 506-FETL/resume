@@ -29,10 +29,6 @@ import {
 import useTrackerStore from '../../../store'
 import { APPLICATION_STATUS_CONFIG } from '../../../const'
 import type { ReopenProcessInput } from '@/modules/tracker/contracts/jobs'
-import {
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
 import { openTrackerTarget } from '../../../store/open-target'
 import WorkflowDateField from '../workflow-date-field'
 
@@ -43,8 +39,6 @@ function ReopenForm({
   opener?: HTMLElement | null
   request: {
     jobId: string
-    eventId: string
-    expectedRevision: number
     expectedArchived: boolean
     target: ReopenProcessInput['target']
   }
@@ -66,8 +60,6 @@ function ReopenForm({
   const save = async () => {
     if (!date) return setError(new Error('请选择恢复日期'))
 
-    const scope = getTrackerAccountScope()
-
     setBusy(true)
     setError(null)
 
@@ -76,11 +68,11 @@ function ReopenForm({
         .getState()
         .reopenProcess({ ...request, target, date, reason: reason.trim() })
 
-      if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
+      setOpen(false)
     } catch (cause) {
-      if (isTrackerAccountScopeCurrent(scope)) setError(cause)
+      setError(cause)
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 
@@ -204,9 +196,9 @@ export default function ReopenProcessDialog({
 }: {
   opener?: HTMLElement | null
 }) {
-  const request = useTrackerStore((state) => state.reopenQueue[0])
+  const request = useTrackerStore((state) => state.reopenRequest)
 
   return request ? (
-    <ReopenForm key={request.eventId} request={request} opener={opener} />
+    <ReopenForm key={request.jobId} request={request} opener={opener} />
   ) : null
 }

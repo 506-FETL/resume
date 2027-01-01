@@ -1,187 +1,20 @@
-# Animation Standards Reference
+# 按交互检查动效
 
-The precise values, curves, and rules behind the review. Cite these in findings instead of approximating. Distilled from Emil Kowalski's design engineering philosophy.
+具体时长、位移、缓动和例外以 [设计规范](../../../DESIGN.md) 和 [公共动效](../../../src/lib/motion.ts) 为准。
 
-## Should it animate? (frequency table)
+| 交互 | 实测动作 | 核对结果 |
+| --- | --- | --- |
+| 弹窗与菜单 | 打开、关闭两轮，退出未结束时重开，再用 Escape 关闭 | 遮罩和内容同步，触发点正确，焦点可见且回到合理位置。共享 Dialog 按仓库约定检查三个入口 |
+| 折叠 | 连续展开和收起，换成长内容再试 | 沿用 Collapsible 的高度动画与裁切，结束后内容完整，邻接区域不跳动 |
+| 页签、编辑面板 | 连续切换，输入后切走再返回 | 焦点不落入隐藏面板，常驻面板保留输入与滚动，退出中的元素不拦截点击 |
+| 拖动与排序 | 变向、松手、中途取消，用触屏复测 | 元素跟手，落点与排序结果一致，能继续滚动 |
+| 进度与数字 | 连续更新，覆盖成功和失败 | 反馈对应真实状态，禁用和读屏状态及时生效，旧动画不覆盖新值 |
+| 滚动时间轴 | 快速滚动、逆向、尺寸变化、离开再返回 | 元素在正确位置停下，内容可读，触发器和监听没有重复挂载 |
 
-| Frequency | Decision |
-| --- | --- |
-| 100+ times/day (keyboard shortcuts, command palette toggle) | No animation. Ever. |
-| Tens of times/day (hover effects, list navigation) | Remove or drastically reduce |
-| Occasional (modals, drawers, toasts) | Standard animation |
-| Rare / first-time (onboarding, feedback, celebrations) | Can add delight |
+## 减少动效
 
-**Never animate keyboard-initiated actions** — they repeat hundreds of times daily; animation makes them feel slow and disconnected. (Raycast has no open/close animation — correct for something used hundreds of times a day.)
+从 [项目 Hook](../../../src/hooks/rendering/use-reduced-motion.ts) 读取偏好。分别测试初始开启和播放途中切换。按项目规则取消位移、缩放、延迟等效果并呈现终态，检查交互是否仍依赖已取消的动画回调。保留设计规范明确规定的例外。
 
-Valid purposes for motion: spatial consistency, state indication, explanation, feedback, preventing jarring change. "It looks cool" on a frequently-seen element is not valid.
+## 性能
 
-## Easing
-
-Decision order:
-- Entering or exiting → **`ease-out`** (starts fast, feels responsive)
-- Moving / morphing on screen → **`ease-in-out`**
-- Hover / color change → **`ease`**
-- Constant motion (marquee, progress) → **`linear`**
-- Default → **`ease-out`**
-
-**Never `ease-in` on UI.** It starts slow, delaying the exact moment the user is watching. `ease-out` at 200ms *feels* faster than `ease-in` at 200ms.
-
-Built-in CSS easings are too weak. Use strong custom curves:
-
-```css
---ease-out: cubic-bezier(0.23, 1, 0.32, 1);        /* strong ease-out for UI */
---ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);    /* strong ease-in-out for on-screen movement */
---ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);     /* iOS-like drawer curve (Ionic) */
-```
-
-Find curves at [easing.dev](https://easing.dev/) or [easings.co](https://easings.co/) — don't hand-roll from scratch.
-
-## Duration
-
-| Element | Duration |
-| --- | --- |
-| Button press feedback | 100–160ms |
-| Tooltips, small popovers | 125–200ms |
-| Dropdowns, selects | 150–250ms |
-| Modals, drawers | 200–500ms |
-| Marketing / explanatory | Can be longer |
-
-**Rule: UI animations stay under 300ms.** A 180ms dropdown feels more responsive than a 400ms one. Faster spinners make load feel faster (same actual time). Instant tooltips after the first (skip delay + animation) make a toolbar feel faster.
-
-## Physicality
-
-- **Never `scale(0)`.** Start from `scale(0.9–0.97)` + `opacity: 0`. Nothing in the real world appears from nothing.
-- **Origin-aware popovers.** Scale from the trigger, not center:
-  ```css
-  .popover { transform-origin: var(--transform-origin); } /* Base UI */
-  ```
-  **Modals are exempt** — they appear centered in the viewport, keep `transform-origin: center`.
-- **Button press feedback.** `transform: scale(0.97)` on `:active`, `transition: transform 160ms ease-out`. Subtle (0.95–0.98). Applies to any pressable element.
-
-## Springs
-
-Feel natural because they simulate physics; no fixed duration — they settle on parameters. Use for: drag with momentum, "alive" elements (Dynamic Island), interruptible gestures, decorative mouse-tracking.
-
-```js
-// Apple-style (easier to reason about) — recommended
-{ type: "spring", duration: 0.5, bounce: 0.2 }
-
-// Traditional physics (more control)
-{ type: "spring", mass: 1, stiffness: 100, damping: 10 }
-```
-
-Keep bounce subtle (0.1–0.3); avoid bounce in most UI — reserve for drag-to-dismiss and playful interactions. Springs maintain velocity when interrupted (keyframes restart from zero), so they're ideal for gestures users may reverse mid-motion.
-
-Mouse interactions: interpolate with `useSpring` rather than tying value directly to mouse position (direct = artificial, no momentum). Only do this when the motion is decorative.
-
-## Interruptibility
-
-CSS **transitions** can be interrupted and retargeted mid-animation; **keyframes** restart from zero. For anything triggered rapidly (toasts being added, toggles), transitions are smoother.
-
-```css
-/* Interruptible — good for dynamic UI */
-.toast { transition: transform 400ms ease; }
-
-/* Not interruptible — avoid for dynamic UI */
-@keyframes slideIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
-```
-
-Use `@starting-style` for entry without JS:
-
-```css
-.toast {
-  opacity: 1; transform: translateY(0);
-  transition: opacity 400ms ease, transform 400ms ease;
-  @starting-style { opacity: 0; transform: translateY(100%); }
-}
-```
-
-Legacy fallback: `useEffect(() => setMounted(true), [])` + `data-mounted` attribute.
-
-## Asymmetric timing
-
-Slow where the user is deciding, fast where the system responds.
-
-```css
-.overlay { transition: clip-path 200ms ease-out; }            /* release: fast */
-.button:active .overlay { transition: clip-path 2s linear; }  /* press: slow, deliberate */
-```
-
-## Performance
-
-- **Only animate `transform` and `opacity`** — they skip layout/paint and run on the GPU. `padding`/`margin`/`height`/`width`/`top`/`left` trigger all three rendering steps.
-- **Don't drive child transforms via a CSS variable on the parent** — it recalcs styles for all children. Set `transform` directly on the element.
-  ```js
-  element.style.setProperty('--swipe-amount', `${d}px`); // bad: recalc on all children
-  element.style.transform = `translateY(${d}px)`;        // good: only this element
-  ```
-- **Framer Motion shorthands are NOT hardware-accelerated.** `x`/`y`/`scale` run on the main thread via rAF and drop frames under load. Use the full transform string:
-  ```jsx
-  <motion.div animate={{ x: 100 }} />                          // drops frames under load
-  <motion.div animate={{ transform: "translateX(100px)" }} />  // hardware accelerated
-  ```
-- **CSS animations beat JS under load** — they run off the main thread; rAF-based animations stutter while the browser loads/scripts/paints. Use CSS for predetermined motion, JS for dynamic/interruptible.
-- **WAAPI** gives JS control with CSS performance (hardware-accelerated, interruptible, no library):
-  ```js
-  element.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-    { duration: 1000, fill: 'forwards', easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });
-  ```
-
-## Transforms & clip-path
-
-- **`translate` percentages** are relative to the element's own size — `translateY(100%)` moves by the element's height regardless of dimensions (how Sonner/Vaul position toasts/drawers). Prefer over hardcoded px.
-- **`scale()` scales children too** (font, icons, content) — a feature for press feedback.
-- **3D**: `rotateX/Y` + `transform-style: preserve-3d` for depth/orbit/flip without JS.
-- **`clip-path: inset(t r b l)`** is a powerful animation tool: each value eats in from that side. Uses: reveal-on-scroll (`inset(0 0 100% 0)` → `inset(0 0 0 0)`), hold-to-delete overlay, seamless tab color transitions (duplicate + clip the active copy), comparison sliders.
-
-## Gestures & drag
-
-- **Momentum dismissal**: don't require crossing a distance threshold — compute velocity (`Math.abs(distance)/elapsedMs`); dismiss if `> ~0.11`. A flick should be enough.
-- **Damping at boundaries**: dragging past a natural edge moves less the further you go (real things slow before stopping).
-- **Pointer capture** once dragging starts, so it continues when the pointer leaves bounds.
-- **Multi-touch protection**: ignore extra touch points after the drag begins (`if (isDragging) return`) — prevents jumps.
-- **Friction over hard stops** — allow over-drag with rising resistance rather than an invisible wall.
-
-## Masking imperfect crossfades
-
-When a crossfade shows two overlapping states despite tuning easing/duration, add subtle `filter: blur(2px)` during the transition to blend them into one perceived transformation. Keep blur < 20px (heavy blur is expensive, especially Safari).
-
-## Stagger
-
-Stagger group entrances; 30–80ms between items. Longer delays feel slow. Stagger is decorative — never block interaction while it plays.
-
-```css
-.item { opacity: 0; transform: translateY(8px); animation: fadeIn 300ms ease-out forwards; }
-.item:nth-child(2) { animation-delay: 50ms; }
-.item:nth-child(3) { animation-delay: 100ms; }
-@keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
-```
-
-## Accessibility
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  .element { animation: fade 0.2s ease; } /* keep opacity/color, drop transform-based motion */
-}
-@media (hover: hover) and (pointer: fine) {
-  .element:hover { transform: scale(1.05); } /* gate hover motion — touch fires false hovers on tap */
-}
-```
-
-```jsx
-const reduce = useReducedMotion();
-const closedX = reduce ? 0 : '-100%';
-```
-
-Reduced motion means fewer and gentler animations, not zero — keep transitions that aid comprehension, remove movement/position changes.
-
-## Debugging (recommend in reviews when feel is uncertain)
-
-- **Slow motion**: bump duration 2–5× or use DevTools animation inspector. Check colors crossfade cleanly, easing doesn't stop abruptly, `transform-origin` is right, coordinated properties stay in sync.
-- **Frame-by-frame**: Chrome DevTools Animations panel reveals timing drift between coordinated properties.
-- **Real devices** for gestures (drawers, swipe) — connect a phone, hit the dev server by IP, use Safari remote devtools.
-- **Fresh eyes next day** — imperfections invisible during development surface later.
-
-## Cohesion
-
-Match motion to the component's personality: playful can be bouncier; a professional dashboard should be crisp and fast. Sonner feels right partly because easing, duration, design, and even the name are in harmony — slightly slower, `ease` rather than `ease-out`, to feel elegant. Opacity + height in entering/exiting lists is trial and error; there's no formula — adjust until it feels right.
+用相同内容复现延迟，区分等待数据、主线程阻塞和绘制开销。位置变化通常优先使用 transform，确需改变文档流的折叠和布局过渡以测量结果判断。出现掉帧再查 [动画性能](../animation-performance/SKILL.md)。

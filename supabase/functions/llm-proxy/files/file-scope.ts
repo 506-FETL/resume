@@ -1,7 +1,6 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { ExperienceFiles } from './file-request.ts'
 import { FileInputError } from './file-request.ts'
-import { isRecord } from '../protocol/values.ts'
 
 export interface OriginalFile {
   id: string
@@ -25,23 +24,7 @@ export async function loadFileScope(
   files: ExperienceFiles,
   signal: AbortSignal,
 ) {
-  let user = admin
-    .from('ai_messages')
-    .select('parts,ai_conversations!inner(user_id)')
-    .eq('ai_conversations.user_id', owner)
-    .eq('user_id', owner)
-    .eq('conversation_id', files.conversationId)
-    .eq('role', 'user')
-
-  if (files.userMessageId) user = user.eq('id', files.userMessageId)
-
-  const [message, sources, versions] = await Promise.all([
-    user
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(1)
-      .abortSignal(signal)
-      .maybeSingle(),
+  const [sources, versions] = await Promise.all([
     admin
       .from('experience_sources')
       .select('id,conversation_id')
@@ -65,27 +48,12 @@ export async function loadFileScope(
 
   signal.throwIfAborted()
 
-  if (message.error || sources.error || versions.error)
+  if (sources.error || versions.error)
     throw new FileInputError(
       'file_check_failed',
       '暂时无法核对资料权限，请重试。',
       503,
     )
-  if (!Array.isArray(message.data?.parts)) throw unavailable()
-
-  const parts: unknown[] = message.data.parts
-
-  const explicit = parts
-    .filter(isRecord)
-    .filter((p) => p.type === 'reference' && p.kind === 'experience')
-
-  const frozen = parts.filter(isRecord).find((p) => p.type === 'source-scope')
-
-  const scope = explicit.length
-    ? explicit.map((p) => ({ sourceId: p.id, versionId: p.versionId }))
-    : Array.isArray(frozen?.sources)
-      ? frozen.sources.filter(isRecord)
-      : []
 
   return files.sources.map(({ sourceId, versionId }) => {
     const source = sources.data.find((s) => s.id === sourceId)
@@ -95,9 +63,6 @@ export async function loadFileScope(
     )
 
     if (
-      !scope.some(
-        (r) => r.sourceId === sourceId && r.versionId === versionId,
-      ) ||
       !source ||
       (source.conversation_id &&
         source.conversation_id !== files.conversationId) ||

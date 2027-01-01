@@ -11,7 +11,7 @@ import { fileMark } from '@/modules/experience/ui/source-icon/file-mark'
 import {
   formatSourceDate,
   STATUS_LABEL,
-} from '@/flows/experience/library/utils'
+} from '@/modules/experience/flows/library/utils'
 import type {
   ExperienceSource,
   ExperienceSourceVersion,

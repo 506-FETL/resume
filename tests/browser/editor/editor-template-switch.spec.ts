@@ -21,6 +21,12 @@ async function serveChoices(page: Page) {
   const content_hash = createHash('sha256').update(content).digest('hex')
   const api = 'https://p0.invalid/rest/v1/official_resume_template_'
 
+  await page.route('**/rpc/official_resume_template_facets*', (route) =>
+    route.fulfill({
+      json: { styles: [metadata.category.style], layouts: ['单栏', '双栏'] },
+    }),
+  )
+
   await page.route(api + 'catalog?*', (route) => {
     const params = new URL(route.request().url()).searchParams
 
@@ -64,6 +70,14 @@ for (const width of [320, 667, 1440]) {
       await page.getByRole('tab', { name: '排版' }).click()
 
       const trigger = page.getByRole('button', { name: '更换模板' })
+
+      if (width === 1440) {
+        await page.route(
+          '**/rpc/official_resume_template_facets*',
+          (route) => route.fulfill({ status: 400, json: {} }),
+          { times: 1 },
+        )
+      }
 
       await trigger.click()
 
@@ -115,6 +129,9 @@ for (const width of [320, 667, 1440]) {
 
       await button('适应整页').click()
       await expect(paper).toBeInViewport({ ratio: 0.99 })
+
+      if (width === 1440) await button('重新加载筛选选项').click()
+
       await dialog.getByRole('combobox', { name: '模板排版' }).click()
       await page.getByRole('option', { name: '双栏', exact: true }).click()
       await expect(button('预览验收模板')).toHaveCount(0)

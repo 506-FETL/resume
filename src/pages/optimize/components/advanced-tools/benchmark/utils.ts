@@ -1,6 +1,6 @@
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { getResumeSections } from '../analysis-rules/resume'
-import { keywordPattern } from '../analysis-rules/matches'
+import { keywordPattern } from '@/modules/optimization/domain/checks/job-terms'
 import { guides } from './const'
 
 export function suggestGuide(resume: ResumeSchema) {

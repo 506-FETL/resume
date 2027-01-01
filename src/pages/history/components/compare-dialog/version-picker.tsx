@@ -1,11 +1,10 @@
 import type { ComparisonChoice } from './use-comparison'
 import { FilePenLine, History } from 'lucide-react'
 import { useMemo } from 'react'
-import { useStore } from 'zustand'
-import { versionName, type versionOptions } from './version-options'
-import useUserStore from '@/store/user'
+import { versionName, type useVersionOptions } from './version-options'
+import useUserStore from '@/modules/identity/store'
 import { formatDate } from '@/utils/date'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
 
 function label(option: ComparisonChoice) {
@@ -27,13 +26,11 @@ export default function VersionPicker({
   value?: ComparisonChoice
   onChange: (next: ComparisonChoice) => void
   ariaLabel: string
-  pages: ReturnType<typeof versionOptions>
+  pages: ReturnType<typeof useVersionOptions>
 }) {
   const owner = useUserStore((s) => s.currentUser?.id)
-  const versions = useHistoryStore((s) => s.versions)
-  const total = useHistoryStore((s) => s.versionTotal)
-  const hasCurrent = useHistoryStore((s) => Boolean(s.currentResume))
-  const result = useStore(pages)
+  const { versions, versionTotal: total } = useHistory()
+  const hasCurrent = Boolean(useHistory().currentResume)
   const local = versions.length === total
 
   const ordered = useMemo(
@@ -50,7 +47,7 @@ export default function VersionPicker({
         error: null,
         hasMore: false,
       }
-    : result
+    : pages
 
   const options: ComparisonChoice[] = [
     ...(hasCurrent ? (['current'] as const) : []),
@@ -93,10 +90,10 @@ export default function VersionPicker({
       itemId={itemId}
       itemLabel={label}
       onOpen={() => {
-        if (!local && owner) result.load(owner, 'open')
+        if (!local && owner) pages.open()
       }}
       onMore={() => {
-        if (!local && owner) result.load(owner, 'more')
+        if (!local && owner) pages.more()
       }}
       onChange={choose}
     />

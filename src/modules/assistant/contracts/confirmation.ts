@@ -9,7 +9,6 @@ export type ConfirmPreview =
   | {
       kind:
         | 'resume-create'
-        | 'resume-recovery'
         | 'resume-delete'
         | 'job-update'
         | 'job-create'
@@ -28,7 +27,7 @@ export interface ConfirmProposal {
 }
 
 export type ConfirmDecision =
-  | { kind: 'accept'; createAnother?: true }
+  | { kind: 'accept' }
   | { kind: 'reject' }
   | { kind: 'revise'; feedback: string; proposalId: string }
 

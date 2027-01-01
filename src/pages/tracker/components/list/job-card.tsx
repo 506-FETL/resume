@@ -1,6 +1,9 @@
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { FocusButton } from '../focus-button'
-import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import type {
+  JobApplication,
+  ApplicationStatus,
+} from '@/modules/tracker/contracts/jobs'
 import { Archive, Building2, MoreVertical, Trash2 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -33,10 +36,6 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import {
-  captureJobDeletion,
-  isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
@@ -59,7 +58,7 @@ function JobCardComponent({ job }: JobCardProps) {
     openJobDrawer,
     changeJobStatus,
     saveJobFields,
-    deleteJob,
+    deleteJobs,
   } = useTrackerStore(
     useShallow((state) => ({
       isSelectMode: state.isSelectMode,
@@ -68,7 +67,7 @@ function JobCardComponent({ job }: JobCardProps) {
       openJobDrawer: state.openJobDrawer,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
+      deleteJobs: state.deleteJobs,
     })),
   )
 
@@ -76,10 +75,9 @@ function JobCardComponent({ job }: JobCardProps) {
     null,
   )
 
-  const [pendingStatus, setPendingStatus] = useState<{
-    status: JobApplication['status']
-    revision?: number
-  } | null>(null)
+  const [pendingStatus, setPendingStatus] = useState<ApplicationStatus | null>(
+    null,
+  )
 
   const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
 
@@ -93,13 +91,9 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent || !pendingDelete) return
 
     try {
-      await deleteJob(pendingDelete)
+      await deleteJobs([pendingDelete])
       toast.success('已删除')
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
-      console.error('Failed to delete job:', error)
-
       toast.error(
         getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
       )
@@ -110,23 +104,16 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent) return
 
     try {
-      await saveJobFields(job.id, { archived: !job.archived }, job)
+      await saveJobFields(job.id, { archived: !job.archived })
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('操作失败', { description: getTrackerErrorMessage(error) })
     }
   }
 
-  const commitStatus = async (
-    newStatus: JobApplication['status'],
-    revision?: number,
-  ) => {
+  const commitStatus = async (newStatus: JobApplication['status']) => {
     try {
-      await changeJobStatus(job.id, newStatus, {}, revision)
+      await changeJobStatus(job.id, newStatus)
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('更新状态失败', {
         description: getTrackerErrorMessage(error),
         action: getTrackerConflictAction(error),
@@ -137,12 +124,12 @@ function JobCardComponent({ job }: JobCardProps) {
   const handleStatusChange = async (newStatus: JobApplication['status']) => {
     if (job.status === newStatus || !isPresent) return
     if (isTerminalStatus(newStatus)) {
-      setPendingStatus({ status: newStatus, revision: job.workflow_revision })
+      setPendingStatus(newStatus)
 
       return
     }
 
-    await commitStatus(newStatus, job.workflow_revision)
+    await commitStatus(newStatus)
   }
 
   return (
@@ -270,9 +257,7 @@ function JobCardComponent({ job }: JobCardProps) {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant='destructive'
-                      onClick={() =>
-                        isPresent && setPendingDelete(captureJobDeletion(job))
-                      }
+                      onClick={() => isPresent && setPendingDelete(job)}
                     >
                       <Trash2 data-icon='inline-start' />
                       删除
@@ -299,7 +284,7 @@ function JobCardComponent({ job }: JobCardProps) {
             <AlertDialogDescription>
               将把该职位标记为「
               {pendingStatus
-                ? APPLICATION_STATUS_CONFIG[pendingStatus.status].label
+                ? APPLICATION_STATUS_CONFIG[pendingStatus].label
                 : ''}
               」。
             </AlertDialogDescription>
@@ -310,7 +295,7 @@ function JobCardComponent({ job }: JobCardProps) {
               onClick={() => {
                 if (!pendingStatus) return
 
-                commitStatus(pendingStatus.status, pendingStatus.revision)
+                commitStatus(pendingStatus)
                 setPendingStatus(null)
               }}
             >

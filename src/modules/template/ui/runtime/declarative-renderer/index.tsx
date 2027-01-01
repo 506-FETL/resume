@@ -1,1 +1,1 @@
-export { DeclarativeRenderer } from './root'
+export { DeclarativeRenderer, type RuntimeProps } from './root'

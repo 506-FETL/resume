@@ -63,16 +63,7 @@ export const APPLICATION_STATUS_DOT_CLASSES: Record<ApplicationStatus, string> =
     rejected: 'bg-red-500',
   }
 
-export const TRACKER_METRIC_LABELS = {
-  applied: '已投递',
-  interview: '面试中',
-  offer: '已录用',
-  pending: '待跟进',
-} as const
-
 export const TRACKER_PRIMARY_ACTION_TEXT = '新增职位'
-
-export const TRACKER_BATCH_TOOLBAR_LABEL = '批量工具'
 
 export const TRACKER_NEXT_ACTION_LABELS: Record<ApplicationStatus, string> = {
   saved: '标记为已投递',
@@ -95,81 +86,6 @@ export const STAGE_STATUS_CONFIG: Record<
   已完成: { label: '已通过', color: 'text-green-500' },
   已拒绝: { label: '已结束', color: 'text-red-500' },
 }
-
-// 阶段状态选项
-export const STAGE_STATUS_OPTIONS: StageStatus[] = [
-  '待处理',
-  '进行中',
-  '已完成',
-  '已拒绝',
-]
-
-// 视图模式标签
-export const VIEW_MODE_LABELS = {
-  list: '列表',
-  board: '看板',
-}
-
-// 默认面试子阶段模板
-export const DEFAULT_INTERVIEW_SUB_STAGES: string[] = [
-  '一面',
-  '二面',
-  '三面',
-  'HR面',
-]
-
-export const COMMON_COMPANIES = [
-  '腾讯',
-  '阿里巴巴',
-  '字节跳动',
-  '美团',
-  '京东',
-  '网易',
-  '百度',
-  '华为',
-  '小米',
-  '拼多多',
-  '快手',
-  '哔哩哔哩',
-  '滴滴出行',
-  '蚂蚁集团',
-  '携程',
-  '微软中国',
-  '谷歌中国',
-  'OPPO',
-  'vivo',
-  '荣耀',
-  '联想',
-  '中兴',
-  '大疆',
-  '商汤科技',
-  '旷视科技',
-  '地平线',
-  '蔚来',
-  '理想汽车',
-  '小鹏汽车',
-  '比亚迪',
-  '小红书',
-  '知乎',
-  '微博',
-  '陌陌',
-  '虎牙',
-  '斗鱼',
-  '去哪儿',
-  '58同城',
-  '贝壳找房',
-  '作业帮',
-  '猿辅导',
-  '得物',
-  '叮咚买菜',
-  '饿了么',
-  '货拉拉',
-  '七牛云',
-  'UCloud',
-  '金山办公',
-  'SHEIN',
-  'Shopee',
-]
 
 export const COMMON_POSITIONS = [
   '前端开发工程师',

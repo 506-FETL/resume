@@ -1,8 +1,9 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
-import { checkResumeLayout } from '@/composition/optimization/content-check'
-import useResumeStore from '@/store/resume/form'
+import isEqual from 'es-toolkit/compat/isEqual'
+import { checkResumeLayout } from '@/modules/optimization/application/content-check'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeCheckStore } from '../../store/checks'
 
 export function useCheckLayout(
@@ -10,35 +11,38 @@ export function useCheckLayout(
   documentState: ResumeDocumentState,
   review: boolean,
 ) {
-  const signature = useResumeCheckStore((state) => state.snapshotSignature)
-  const identity = useResumeCheckStore((state) => state.identity)
+  const revision = useResumeCheckStore((state) => state.snapshotRevision)
+  const sessionId = useResumeCheckStore((state) => state.sessionId)
 
   useEffect(() => {
-    if (!identity || !signature || review) return
+    if (sessionId === null || revision === null || review) return
 
     const frame = requestAnimationFrame(() => {
-      const snapshot = useResumeStore.getState().getPersistedSnapshot()
+      const form = useResumeStore.getState()
 
-      if (JSON.stringify(snapshot) !== signature) return
+      if (
+        form.documentSessionId !== sessionId ||
+        form.documentChangeRevision !== revision
+      )
+        return
 
       const issues = checkResumeLayout(
-        snapshot,
+        form.getPersistedSnapshot(),
         documentState.status === 'ready' ? rootRef.current : null,
       )
 
       const previous = useResumeCheckStore.getState()
 
-      const unchanged =
-        JSON.stringify(previous.layoutIssues) === JSON.stringify(issues)
+      const unchanged = isEqual(previous.layoutIssues, issues)
 
-      if (unchanged && previous.layoutSnapshotSignature === signature) return
+      if (unchanged && previous.layoutRevision === revision) return
 
       useResumeCheckStore.setState({
         layoutIssues: unchanged ? previous.layoutIssues : issues,
-        layoutSnapshotSignature: signature,
+        layoutRevision: revision,
       })
     })
 
     return () => cancelAnimationFrame(frame)
-  }, [identity, signature, documentState, review, rootRef])
+  }, [sessionId, revision, documentState, review, rootRef])
 }

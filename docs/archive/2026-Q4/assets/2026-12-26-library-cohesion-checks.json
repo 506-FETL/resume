@@ -1,0 +1,799 @@
+{
+  "unit": {
+    "before": 2124,
+    "after": 2179,
+    "missingTitles": [],
+    "moved": [
+      {
+        "title": "开窗读取候选，取消全选后只提交选中项，关闭重开恢复默认选择",
+        "original": "src/pages/resume/components/__SPEC__/sync-and-edit.test.tsx",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx"
+      },
+      {
+        "title": "读取失败时可以重试，候选减少后不能提交已经消失的项",
+        "original": "src/pages/resume/components/__SPEC__/sync-and-edit.test.tsx",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx"
+      },
+      {
+        "title": "部分同步成功仅移除成功项，云端重新读取后合并余下的本地项",
+        "original": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts"
+      },
+      {
+        "title": "同步失败保留原件，重试成功只刷新活跃的分页视图",
+        "original": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts"
+      },
+      {
+        "title": "仅确认上传但本地清理未完成时刷新云端，保留原件与同步入口",
+        "original": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts"
+      },
+      {
+        "title": "派生稿仍在生成时保留同步入口，告知用户生成完成后再试",
+        "original": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts"
+      },
+      {
+        "title": "同步期间切号，迟到的完成通知不能刷新新账号",
+        "original": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "final": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts"
+      }
+    ],
+    "added": [
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "普通编辑不发起岗位请求，生成中的云端稿只拦截编辑"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "标题编辑只绑定一次，确认后带岗位进入编辑器"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "菜单编辑只绑定一次，确认后带岗位进入编辑器"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "预览编辑只绑定一次，确认后带岗位进入编辑器"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "甲乙两卡交替设置后编辑，只有乙触发成功动作"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "甲乙两卡交替编辑后设置，只有乙触发成功动作"
+      },
+      {
+        "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+        "title": "岗位未就绪时不允许发起绑定"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "初次读取云端先到时可用，随后合并最新列表"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "初次读取本地先到时可用，随后合并最新列表"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "本地读取失败仅报告当前请求的错误，仍展示云端稿并可恢复"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除等待加载查询分包时退订，不再读取或通知"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除等待加载查询分包时切号，不再读取或通知"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除等待加载查询分包时切号并退订，不再读取或通知"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除后重读尚未返回时取消，忽略迟到结果和提示（退订成功）"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除后重读尚未返回时取消，忽略迟到结果和提示（退订失败）"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除后重读尚未返回时取消，忽略迟到结果和提示（切号成功）"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除后重读尚未返回时取消，忽略迟到结果和提示（切号失败）"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "同一订阅的后一次外部删除先读回，旧结果不恢复已删除记录"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "外部删除重读失败保留列表，后续通知可以恢复"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "分页初始化确认换号时清空旧列表，已发出的未分页请求不能再写回"
+      },
+      {
+        "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+        "title": "未分页删除无 ID、不在列表或本地回声时均跳过重读"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "点击后首次会话迟到，切号至 v 再停在 v，旧任务不预留、不上传、不清理"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "点击后首次会话迟到，切号至 v 再停在 u，旧任务不预留、不上传、不清理"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "会话已先变更且列表尚未切号，不为错误账号预留或上传"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "别处删除已缓存的候选，重新核对摘要且不上传（分页 true）"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "别处删除已缓存的候选，重新核对摘要且不上传（分页 false）"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "关闭重开时重复提交不能抢占进行中的同步，普通单删、批删和撤销只处理未同步的稿件"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传已发出后切号并停在 v，旧回执不清理原稿或结束新任务"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传已发出后切号并停在 u，旧回执不清理原稿或结束新任务"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "读取异常不会被当成候选消失，无上传、无刷新且原稿保留"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "复制检查记录失败后用户主动重试，同一账号只核对原目标，冲突时保留两份内容"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "云端回执丢失后用户主动重试，同一账号只核对原目标，冲突时保留两份内容"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传中修改原稿后用户主动重试，同一账号只核对原目标，冲突时保留两份内容"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传已确认但另一窗口先删原稿时，仅提示核对，重读后显示云端及真实检查记录"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传成功后分页刷新失败保留其他内容，重试仅读列表且不重复上传"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "上传期间收到新增回声，分页分别刷新一次，后续同版本更新去重"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "加载 @/modules/resume/public/migration 失败后保留选项，用户可重试，无提前读取、预留或上传"
+      },
+      {
+        "path": "tests/integration/library/sync.test.ts",
+        "title": "加载 @/composition/optimization/transfer 失败后保留选项，用户可重试，无提前读取、预留或上传"
+      },
+      {
+        "path": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+        "title": "两份同名稿按各自 ID 提交，上传中重开不能修改选项或再次提交"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "连续选稿沿用队列内已确认的原绑定，只有最终选择触发 share"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "连续选稿沿用队列内已确认的原绑定，只有最终选择触发 customize"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "第二笔失败保留第一笔已确认的关联，不补开旧弹窗或导航"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "排队期间外部更新岗位，不拿新绑定当作用户已确认的原值"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "同一份稿先编辑再改为只设置，最终有效回执仍可触发深链"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "同一岗位外部刷新后不再提示旧编辑的失败"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "编辑回执到达前切换深链动作，不能为中间或编辑结果弹窗"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "切号再回来后可立即设置，旧回执不会清除新选择的忙碌状态"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "换岗后迟到的编辑回执不能更新上下文、导航或提示"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "切号再回来后迟到的编辑回执不能更新上下文、导航或提示"
+      },
+      {
+        "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+        "title": "离页后迟到的编辑回执不能更新上下文、导航或提示"
+      },
+      {
+        "path": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+        "title": "同一轮渲染中换号又切回时，废弃旧订阅并接收新账户代次的变更"
+      },
+      {
+        "path": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts",
+        "title": "七种逐项结果同批返回，只有确认成功项移除并合并为一次分页刷新"
+      },
+      {
+        "path": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts",
+        "title": "迁移等待分包时切换账号，不读取正文或迁移"
+      },
+      {
+        "path": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts",
+        "title": "未分页同步刷新中增加的本地稿按最新状态合并，刷新失败不重复上传"
+      },
+      {
+        "path": "src/pages/resume/__SPEC__/library-state.test.ts",
+        "title": "空库的判定 > 明细已返回且总数明确为零时，统计失败不阻止正式页展示引导"
+      }
+    ]
+  },
+  "e2e": {
+    "before": 237,
+    "after": 241,
+    "missingTitles": [],
+    "moved": [],
+    "added": [
+      {
+        "path": "library/library-coordination.spec.ts",
+        "title": "上一笔绑定已发出时经封面编辑另一份稿件，沿用真实绑定且只进入最后选择的编辑器"
+      },
+      {
+        "path": "library/library-coordination.spec.ts",
+        "title": "上一笔绑定已发出时经菜单编辑另一份稿件，沿用真实绑定且只进入最后选择的编辑器"
+      },
+      {
+        "path": "library/library-coordination.spec.ts",
+        "title": "只上传勾选的同名本地稿，核对云端内容与剩余本地稿，重新开窗不重复上传"
+      },
+      {
+        "path": "library/library-coordination.spec.ts",
+        "title": "上传回执未到时可以关窗，单删和批删都跳过同步中的稿件，另一份仍可撤销"
+      }
+    ]
+  },
+  "smoke": {
+    "before": 134,
+    "after": 138,
+    "missingTitles": [],
+    "moved": [],
+    "added": [
+      {
+        "path": "library/offline-transfer.spec.ts",
+        "title": "同步时 migration 加载失败，原页重试只提交一次"
+      },
+      {
+        "path": "library/offline-transfer.spec.ts",
+        "title": "同步时 transfer 加载失败，原页重试只提交一次"
+      },
+      {
+        "path": "library/offline-transfer.spec.ts",
+        "title": "同步最后一份时先关窗，回执到达后焦点从消失的按钮移到列表"
+      },
+      {
+        "path": "library/offline-transfer.spec.ts",
+        "title": "同步最后一份时先关窗，回执到达后保留用户新焦点"
+      }
+    ]
+  },
+  "separateCardDiagnostics": [
+    {
+      "before": {
+        "io": [
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 10
+          },
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 6
+          },
+          {
+            "operation": "open1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 12
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 21
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 20
+          },
+          {
+            "operation": "next1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          }
+        ],
+        "seventhPreview": [
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          }
+        ]
+      },
+      "after": {
+        "io": [
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 10
+          },
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 6
+          },
+          {
+            "operation": "open1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 12
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 21
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 20
+          },
+          {
+            "operation": "next1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          }
+        ],
+        "seventhPreview": [
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send1",
+            "topPx": 833,
+            "listBottomPx": 879,
+            "status": "preparing",
+            "caller": "offline-resumes"
+          },
+          {
+            "operation": "send2",
+            "topPx": 879,
+            "listBottomPx": 879,
+            "status": "ready",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 879,
+            "listBottomPx": 879,
+            "status": "ready",
+            "caller": "resume-list-data"
+          }
+        ]
+      }
+    },
+    {
+      "before": {
+        "io": [
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 10
+          },
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 6
+          },
+          {
+            "operation": "open1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 12
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 21
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 20
+          },
+          {
+            "operation": "next1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          }
+        ],
+        "seventhPreview": [
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send1",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 887,
+            "listBottomPx": 879,
+            "status": "idle",
+            "caller": "resume-list-data"
+          }
+        ]
+      },
+      "after": {
+        "io": [
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 10
+          },
+          {
+            "operation": "list",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 6
+          },
+          {
+            "operation": "open1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 12
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send1",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 21
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "delete",
+            "caller": "offline-changes",
+            "count": 1
+          },
+          {
+            "operation": "send2",
+            "method": "get",
+            "caller": "resume-list-data",
+            "count": 20
+          },
+          {
+            "operation": "next1",
+            "method": "get",
+            "caller": "offline-resumes",
+            "count": 2
+          }
+        ],
+        "seventhPreview": [
+          {
+            "operation": "send1",
+            "topPx": 847,
+            "listBottomPx": 879,
+            "status": "preparing",
+            "caller": "offline-resumes"
+          },
+          {
+            "operation": "send1",
+            "topPx": 847,
+            "listBottomPx": 879,
+            "status": "preparing",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send1",
+            "topPx": 815,
+            "listBottomPx": 879,
+            "status": "generating",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 879,
+            "listBottomPx": 879,
+            "status": "ready",
+            "caller": "resume-list-data"
+          },
+          {
+            "operation": "send2",
+            "topPx": 840,
+            "listBottomPx": 879,
+            "status": "ready",
+            "caller": "resume-list-data"
+          }
+        ]
+      }
+    }
+  ],
+  "jobContextOnExit": {
+    "description": "旧包与本期各两次，延后编辑器入口分包，旧页退场后再释放。actual 为重绘前姓名，reads 为跳转新增的岗位 GET 次数。",
+    "runs": [
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "before",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "after",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "before",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      },
+      {
+        "hasBar": false,
+        "emptyAfterRerender": true,
+        "version": "after",
+        "intercepted": true,
+        "selected": true,
+        "reads": 2,
+        "actual": "correct"
+      }
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { templateBindingKey } from '../../template-switch/utils'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
@@ -6,20 +7,19 @@ import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useCallback, useMemo, useState } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
-import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 export interface TemplateSwitchPreviewState {
-  contentKey: string
+  frame: PreviewFrame
   document: ResumeDocumentState
 }
 
 interface PreviewFrame {
-  contentKey: string
   snapshot: PersistedResumeSnapshot
   binding: ResumeTemplateBinding
   referenceDate: string
@@ -80,30 +80,13 @@ function Frame({
 }
 
 export default function TemplateSwitchPreview({
-  snapshot,
-  binding,
-  contentKey,
-  referenceDate,
+  frame,
   onStateChange,
 }: {
-  snapshot: PersistedResumeSnapshot
-  binding: ResumeTemplateBinding
-  contentKey: string
-  referenceDate: string
+  frame: PreviewFrame
   onStateChange: (state: TemplateSwitchPreviewState) => void
 }) {
-  const serializedSnapshot = JSON.stringify(snapshot)
-
-  const frame = useMemo<PreviewFrame>(
-    () => ({
-      contentKey,
-      snapshot: JSON.parse(serializedSnapshot),
-      binding,
-      referenceDate,
-    }),
-    [contentKey, serializedSnapshot, binding, referenceDate],
-  )
-
+  const { binding } = frame
   const [previous, setPrevious] = useState<PreviewFrame | null>(null)
 
   const [prepared, setPrepared] = useState<TemplateSwitchPreviewState | null>(
@@ -114,32 +97,32 @@ export default function TemplateSwitchPreview({
   const { retry } = useResolvedResumeTemplate({ binding })
 
   const ready =
-    prepared?.contentKey === contentKey && prepared.document.status === 'ready'
+    prepared?.frame === frame && prepared.document.status === 'ready'
 
-  const error =
-    prepared?.contentKey === contentKey ? prepared.document.error : null
+  const error = prepared?.frame === frame ? prepared.document.error : null
 
   const onState = useCallback(
     (reported: PreviewFrame, document: ResumeDocumentState) => {
-      if (reported.contentKey !== contentKey) return
+      if (reported !== frame) return
 
-      const state = { contentKey, document }
+      const state = { frame, document }
 
       setPrepared(state)
       onStateChange(state)
     },
-    [contentKey, onStateChange],
+    [frame, onStateChange],
   )
 
   const onShown = useCallback(
     (shown: PreviewFrame) => {
-      if (shown.contentKey === contentKey) setPrevious(shown)
+      if (shown === frame) setPrevious(shown)
     },
-    [contentKey],
+    [frame],
   )
 
   const frames =
-    previous && previous.contentKey !== frame.contentKey
+    previous &&
+    templateBindingKey(previous.binding) !== templateBindingKey(frame.binding)
       ? [previous, frame]
       : [frame]
 
@@ -178,9 +161,9 @@ export default function TemplateSwitchPreview({
         )}
         {frames.map((candidate) => (
           <Frame
-            key={`${candidate.contentKey}:${retryCount}`}
+            key={`${templateBindingKey(candidate.binding)}:${retryCount}`}
             frame={candidate}
-            visible={candidate.contentKey === contentKey ? ready : !ready}
+            visible={candidate === frame ? ready : !ready}
             onState={onState}
             onShown={onShown}
           />

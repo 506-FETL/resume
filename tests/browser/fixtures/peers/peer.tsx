@@ -4,8 +4,8 @@ import { workExperienceFormSchema } from '@/modules/resume/contracts/schema/form
 import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
 import { useResumeFieldForm } from '@/pages/resume/editor/components/forms/hooks/use-resume-field-form'
 import { applyWriteOpsDefault } from '@/modules/resume/adapters/automerge/document/operations/apply-write-ops'
-import type { WorkingDocument } from '@/composition/resume/document/open'
-import useResumeStore, { type ResumeState } from '@/store/resume/form'
+import type { WorkingDocument } from '@/modules/resume/adapters/open-document'
+import useResumeStore, { type ResumeState } from '@/modules/resume/store/form'
 
 const key = 'work_experience'
 let doc: Automerge.Doc<WorkingDocument>
@@ -51,7 +51,6 @@ const peer = {
       currentResumeId: doc._metadata.resumeId,
       work_experience: project(),
       docManager: manager as ResumeState['docManager'],
-      capturePersistRequest: () => null,
     })
 
     createRoot(document.querySelector('main')!).render(<WorkForm />)

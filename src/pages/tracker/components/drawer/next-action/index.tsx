@@ -17,7 +17,6 @@ import {
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { NEXT_ACTION_TONE_CLASSES } from '../../../const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { useTrackerRules } from '../../../utils/current'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
@@ -27,7 +26,6 @@ interface NextActionSectionProps {
 }
 
 interface FollowUpDraft {
-  expectedRevision: number | undefined
   action: string
   date: string | null
 }
@@ -39,17 +37,9 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const [saving, setSaving] = useState(false)
   const [dateOpen, setDateOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const dateTriggerRef = useRef<HTMLButtonElement>(null)
-  const dateContentRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const inputId = useId()
   const reduce = useReducedMotion()
-
-  const expectedRevision = draft
-    ? draft.expectedRevision
-    : job.workflow_revision
 
   const action = draft?.action ?? job.next_action ?? ''
   const date = draft ? draft.date : (job.next_action_date ?? null)
@@ -64,28 +54,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
   const badgeLabel = saving ? '保存中' : isDirty ? '未保存' : badge?.label
 
   const handleOpenChange = (value: boolean) => {
-    if (
-      !value &&
-      (contentRef.current?.contains(document.activeElement) ||
-        dateContentRef.current?.contains(document.activeElement))
-    )
-      triggerRef.current?.focus({ preventScroll: true })
-
     setOpen(value)
 
     if (!value) setDateOpen(false)
   }
 
-  const handleDateOpenChange = (value: boolean) => {
-    if (!value && dateContentRef.current?.contains(document.activeElement))
-      dateTriggerRef.current?.focus({ preventScroll: true })
-
-    setDateOpen(value)
-  }
-
   const chooseDate = (value: string | null) => {
-    setDraft({ expectedRevision, action, date: value })
-    handleDateOpenChange(false)
+    setDraft({ action, date: value })
+    setDateOpen(false)
   }
 
   const handleSave = async () => {
@@ -94,20 +70,14 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(
-        job.id,
-        {
-          next_action: action.trim() || null,
-          next_action_date: date,
-        },
-        expectedRevision,
-      )
+      await saveJobFields(job.id, {
+        next_action: action.trim() || null,
+        next_action_date: date,
+      })
 
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('保存失败', { description: getTrackerErrorMessage(error) })
     } finally {
       setSaving(false)
@@ -127,17 +97,11 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
     setSaving(true)
 
     try {
-      await saveJobFields(
-        job.id,
-        { next_action: null, next_action_date: null },
-        expectedRevision,
-      )
+      await saveJobFields(job.id, { next_action: null, next_action_date: null })
 
       setDraft(null)
       handleOpenChange(false)
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('清除失败', { description: getTrackerErrorMessage(error) })
     } finally {
       setSaving(false)
@@ -149,7 +113,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
           <Button
-            ref={triggerRef}
             variant='outline'
             size='sm'
             aria-label='编辑跟进安排'
@@ -186,7 +149,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
           </Button>
         </PopoverTrigger>
         <PopoverContent
-          ref={contentRef}
           align='start'
           sideOffset={8}
           collisionPadding={16}
@@ -228,7 +190,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
-                setDraft({ expectedRevision, action: event.target.value, date })
+                setDraft({ action: event.target.value, date })
               }
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -238,10 +200,9 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               }}
             />
           </div>
-          <Popover open={dateOpen} onOpenChange={handleDateOpenChange}>
+          <Popover open={dateOpen} onOpenChange={setDateOpen}>
             <PopoverTrigger asChild>
               <Button
-                ref={dateTriggerRef}
                 variant='outline'
                 className='w-full justify-start font-normal shadow-none'
                 aria-label={`跟进日期：${date || '未设置'}`}
@@ -254,7 +215,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              ref={dateContentRef}
               align='start'
               collisionPadding={16}
               aria-label='选择跟进日期'

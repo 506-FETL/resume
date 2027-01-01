@@ -1,8 +1,8 @@
-import { fieldLabel, HIDDEN_DIFF_FIELDS, SECTION_LABELS } from './field-labels'
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
+import { fieldLabel } from '@/modules/resume/contracts/field-labels'
 
-export interface FieldChange {
+interface FieldChange {
   path: string // 展示用路径，如 "工作经历 #1 · 公司名称"
-  label: string
   kind: 'added' | 'removed' | 'changed'
   before: string
   after: string
@@ -10,225 +10,139 @@ export interface FieldChange {
 
 const EMPTY = '（空）'
 
-// 归一化值为可读字符串（对象/数组/富文本简化）
-function toDisplay(value: unknown): string {
-  if (value == null || value === '') return EMPTY
-  if (typeof value === 'string') {
-    // 去 HTML 标签，避免富文本原样展示
-    const text = value.replace(/<[^>]+>/g, '').trim()
+function toDisplay(key: string, value: unknown): string {
+  if (key === 'hidden') return value ? '隐藏' : '显示'
+  if (key === 'displayType' && value)
+    return value === 'percentage' ? '百分比' : '文字'
+  if (value == null) return EMPTY
+  if (typeof value === 'string')
+    return value.replace(/<[^>]+>/g, '').trim() || EMPTY
+  if (Array.isArray(value)) return value.filter(Boolean).join(' ~ ') || EMPTY
 
-    return text || EMPTY
-  }
-  if (typeof value === 'number' || typeof value === 'boolean')
-    return String(value)
-  if (Array.isArray(value)) {
-    if (value.every((v) => typeof v === 'string'))
-      return value.filter(Boolean).join(' ~ ') || EMPTY
-
-    return `${value.length} 项`
-  }
-
-  return JSON.stringify(value)
+  return String(value)
 }
 
-function diffScalar(
-  label: string,
-  path: string,
-  before: unknown,
-  after: unknown,
-  out: FieldChange[],
-): void {
-  const b = toDisplay(before)
-  const a = toDisplay(after)
-
-  if (b === a) return
-
-  out.push({
-    path,
-    label,
-    kind: b === EMPTY ? 'added' : a === EMPTY ? 'removed' : 'changed',
-    before: b,
-    after: a,
-  })
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
+function rows(values: unknown) {
+  const result = new Map<
+    string | number,
+    { row: Record<string, unknown>; ordinal: number }
+  >()
+
+  if (Array.isArray(values))
+    values.forEach((row, index) => {
+      if (!isRecord(row)) return
+
+      // 经历和标签用条目编号匹配，基本信息的自定义字段只按展示位置区分。
+      const id = typeof row.entryId === 'string' ? row.entryId : index
+
+      result.set(id, { row, ordinal: index + 1 })
+    })
+
+  return result
 }
 
-/**
- * 对比一个对象的标量字段（跳过技术字段与对象/对象数组，字符串数组作为整体对比）
- */
-function diffObjectScalars(
-  sectionLabel: string,
+function compareFields(
   prefix: string,
   before: unknown,
   after: unknown,
-  out: FieldChange[],
-): void {
-  const b = isRecord(before) ? before : {}
-  const a = isRecord(after) ? after : {}
-  const keys = new Set([...Object.keys(b), ...Object.keys(a)])
+  changes: FieldChange[],
+) {
+  const old = isRecord(before) ? before : {}
+  const next = isRecord(after) ? after : {}
 
-  for (const key of keys) {
-    if (HIDDEN_DIFF_FIELDS.has(key)) continue
+  for (const key of new Set([...Object.keys(old), ...Object.keys(next)])) {
+    if (key === 'entryId' || (key === 'hidden' && (!before || !after))) continue
 
-    const bVal = b[key]
-    const aVal = a[key]
+    const previous = old[key]
+    const current = next[key]
 
-    // 跳过嵌套对象
-    if (isRecord(bVal) || isRecord(aVal)) continue
-    // 对象数组交给 computeFieldDiff 的标签类分支处理；字符串数组（如 duration）直接当标量对比
-    if (Array.isArray(bVal) || Array.isArray(aVal)) {
-      const bArr = Array.isArray(bVal) ? bVal : []
-      const aArr = Array.isArray(aVal) ? aVal : []
-
-      const allStrings =
-        bArr.every((v: unknown) => typeof v === 'string') &&
-        aArr.every((v: unknown) => typeof v === 'string')
-
-      if (!allStrings) continue // 非字符串数组在标签类分支处理
-      // 字符串数组落入下方 diffScalar，toDisplay 会 join(' ~ ')
-    }
+    if (isRecord(previous) || isRecord(current)) continue
 
     const label = fieldLabel(key)
 
-    diffScalar(
-      label,
-      prefix ? `${prefix} · ${label}` : `${sectionLabel} · ${label}`,
-      bVal,
-      aVal,
-      out,
-    )
-  }
-}
+    if (Array.isArray(previous) || Array.isArray(current)) {
+      const left = rows(previous)
+      const right = rows(current)
 
-/** 对比 items 型集合（按 entryId 配对），同级标量字段也一并对比 */
-function diffItems(
-  sectionLabel: string,
-  before: unknown,
-  after: unknown,
-  out: FieldChange[],
-): void {
-  const bItems = (
-    isRecord(before) && Array.isArray(before.items) ? before.items : []
-  ) as Array<Record<string, unknown>>
+      if (left.size || right.size) {
+        const group = key === 'items' ? prefix : label
+        const initialCount = changes.length
 
-  const aItems = (
-    isRecord(after) && Array.isArray(after.items) ? after.items : []
-  ) as Array<Record<string, unknown>>
+        for (const id of new Set([...left.keys(), ...right.keys()])) {
+          const from = left.get(id)
+          const to = right.get(id)
 
-  const bMap = new Map(bItems.map((it) => [String(it.entryId), it]))
-  const aMap = new Map(aItems.map((it) => [String(it.entryId), it]))
-  const allIds = [...new Set([...bMap.keys(), ...aMap.keys()])]
+          compareFields(
+            `${group} #${to?.ordinal ?? from!.ordinal}`,
+            from?.row,
+            to?.row,
+            changes,
+          )
+        }
 
-  for (const id of allIds) {
-    const aIdx = aItems.findIndex((it) => String(it.entryId) === id)
+        if (changes.length === initialCount && left.size === right.size) {
+          const order = [...right.keys()].map((id) => left.get(id)?.ordinal)
 
-    const ordinal =
-      aIdx >= 0
-        ? aIdx + 1
-        : bItems.findIndex((it) => String(it.entryId) === id) + 1
+          if (
+            order.every(Boolean) &&
+            order.some((position, i) => position !== i + 1)
+          )
+            changes.push({
+              path: group + ' · 条目顺序',
+              kind: 'changed',
+              before: [...left.values()].map((row) => row.ordinal).join(' → '),
+              after: order.join(' → '),
+            })
+        }
 
-    diffObjectScalars(
-      sectionLabel,
-      `${sectionLabel} #${ordinal}`,
-      bMap.get(id),
-      aMap.get(id),
-      out,
-    )
-  }
-}
-
-/**
- * 顶层入口：根据数据结构选择对比策略：
- *   - {items:[...]} 经历类：按 entryId 配对逐条对比
- *   - 含数组字段（skills/certificates/hobbies）的标签类：description 标量 + 数组按 entryId 配对
- *   - 单例对象（basics/job_intent/self_evaluation）：直接对比标量字段
- */
-export function computeFieldDiff(
-  sectionLabel: string,
-  before: unknown,
-  after: unknown,
-): FieldChange[] {
-  const out: FieldChange[] = []
-
-  const hasItems =
-    (isRecord(before) && Array.isArray(before.items)) ||
-    (isRecord(after) && Array.isArray(after.items))
-
-  if (hasItems) {
-    // 经历类：items 按 entryId 配对
-    diffItems(sectionLabel, before, after, out)
-    // items 同级的标量字段（若存在也一并对比）
-    diffObjectScalars(sectionLabel, '', before, after, out)
-  } else {
-    // 单例 / 标签类：先对比标量字段（含字符串数组）
-    diffObjectScalars(sectionLabel, '', before, after, out)
-
-    // 标签类的对象数组字段：按 entryId 配对逐条对比
-    const b = isRecord(before) ? before : {}
-    const a = isRecord(after) ? after : {}
-
-    for (const key of new Set([...Object.keys(b), ...Object.keys(a)])) {
-      if (HIDDEN_DIFF_FIELDS.has(key)) continue
-
-      const bVal = b[key]
-      const aVal = a[key]
-
-      if (!Array.isArray(bVal) && !Array.isArray(aVal)) continue
-
-      const bArr = (Array.isArray(bVal) ? bVal : []) as Array<
-        Record<string, unknown>
-      >
-
-      const aArr = (Array.isArray(aVal) ? aVal : []) as Array<
-        Record<string, unknown>
-      >
-
-      // 字符串数组已在 diffObjectScalars 处理，跳过
-      if (
-        bArr.every((x) => typeof x === 'string') &&
-        aArr.every((x) => typeof x === 'string')
-      )
         continue
-
-      const bMap = new Map(bArr.map((it) => [String(it.entryId), it]))
-      const aMap = new Map(aArr.map((it) => [String(it.entryId), it]))
-      const arrayLabel = fieldLabel(key)
-      const allIds = [...new Set([...bMap.keys(), ...aMap.keys()])]
-
-      for (const id of allIds) {
-        const aIdx = aArr.findIndex((it) => String(it.entryId) === id)
-
-        const ordinal =
-          aIdx >= 0
-            ? aIdx + 1
-            : bArr.findIndex((it) => String(it.entryId) === id) + 1
-
-        diffObjectScalars(
-          arrayLabel,
-          `${arrayLabel} #${ordinal}`,
-          bMap.get(id),
-          aMap.get(id),
-          out,
-        )
       }
     }
-  }
 
-  return out
+    const from = toDisplay(key, previous)
+    const to = toDisplay(key, current)
+
+    if (from === to) continue
+
+    changes.push({
+      path: `${prefix} · ${label}`,
+      kind: from === EMPTY ? 'added' : to === EMPTY ? 'removed' : 'changed',
+      before: from,
+      after: to,
+    })
+  }
 }
 
-// 字段级变更的增删统计（供对话流工具行与变更记录徽标统一口径使用）：
-// changed 同时计入 additions 与 deletions（一处修改既是旧值删除也是新值新增）。
+export function computeFieldDiff(
+  sectionKey: string,
+  before: unknown,
+  after: unknown,
+) {
+  const changes: FieldChange[] = []
+
+  if (typeof before === 'string' && typeof after === 'string') {
+    if (before !== after)
+      changes.push({ path: '简历信息', kind: 'changed', before, after })
+
+    return changes
+  }
+
+  compareFields(getSectionLabel(sectionKey), before, after, changes)
+
+  return changes
+}
+
+// 修改一个字段同时计入新增和删除。
 export function fieldDiffStat(
   sectionKey: string,
   before: unknown,
   after: unknown,
 ): { additions: number; deletions: number } | null {
-  const label = SECTION_LABELS[sectionKey] ?? sectionKey
-  const changes = computeFieldDiff(label, before, after)
+  const changes = computeFieldDiff(sectionKey, before, after)
   const additions = changes.filter((c) => c.kind !== 'removed').length
   const deletions = changes.filter((c) => c.kind !== 'added').length
 

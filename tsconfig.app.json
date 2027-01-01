@@ -11,7 +11,8 @@
     /* Bundler mode */
     "moduleResolution": "bundler",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "npm:@noble/hashes@1.8.0/sha2.js": ["./node_modules/@noble/hashes/sha2"]
     },
     "types": ["node", "vite/client", "@testing-library/jest-dom/vitest"],
     "allowImportingTsExtensions": true,

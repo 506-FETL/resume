@@ -1,71 +1,27 @@
 import type { ResumeAppearancePatch } from '../../contracts/schema/config/appearance'
-import type { ResumeType } from '../../contracts/schema/resume-type'
 import { checkedResumeSection, type ResumeSection } from '../../domain/section'
 import {
   isCloudResumeId,
   ResumeNotFoundError,
 } from '@/modules/resume/contracts/identity'
-import {
-  readResumeListTemplateBinding,
-  type ResolveTemplateBinding,
-} from '@/modules/resume/contracts/schema/template-binding'
 import { readOwnedResumeRow } from './read-owned-row'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { ensureCloudResumeTemplateBinding } from '@/modules/resume/adapters/supabase/template-binding'
+import { accountIdentity } from '@/modules/identity/store/account'
 
-async function readSelection(id: string, selector: string) {
-  if (!isCloudResumeId(id)) throw new ResumeNotFoundError()
-
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
-  const data = await readOwnedResumeRow(id, user.id, selector)
-
-  return { data, ownerId: user.id }
-}
-
-// 只读摘要不需要模板目录，也不触发旧简历补写。
-async function readProjection<T = Record<string, unknown>>(
+export async function readProjection<T = Record<string, unknown>>(
   id: string,
   selector: string,
 ) {
-  return (await readSelection(id, selector)).data as T
+  if (!isCloudResumeId(id)) throw new ResumeNotFoundError()
+
+  const { userId } = accountIdentity.getState()
+
+  if (!userId) throw new Error('用户未登录')
+
+  return (await readOwnedResumeRow(id, userId, selector)) as T
 }
 
-export type ReadResumeContent = <T = Record<string, unknown>>(
-  id: string,
-  selector: string,
-) => Promise<T>
-
-export function bindResumeContentReader(
-  resolveBinding: ResolveTemplateBinding,
-): ReadResumeContent {
-  return async function readContent<T>(id: string, selector: string) {
-    const { data, ownerId } = await readSelection(id, selector)
-
-    if (
-      'template_binding' in data &&
-      !readResumeListTemplateBinding(data.template_binding)
-    ) {
-      data.template_binding = await ensureCloudResumeTemplateBinding(
-        resolveBinding,
-        id,
-        ownerId,
-        data.template_binding,
-      )
-
-      // 补齐模板会推进 updated_at，恢复时正文和时间必须来自同一行。
-      if ('updated_at' in data)
-        return (await readOwnedResumeRow(id, ownerId, selector)) as T
-    }
-
-    return data as T
-  }
-}
-
-export function readCloudResumeType(id: string) {
-  return readProjection<{ type: ResumeType }>(id, 'type')
+export function readCloudResume(id: string) {
+  return readProjection(id, '*')
 }
 
 export function readCloudResumeRevision(id: string) {
@@ -83,7 +39,10 @@ export function readCloudResumeAppearance(id: string) {
 }
 
 export function readCloudResumeJobDescription(id: string) {
-  return readProjection<{ linked_jd_text: string | null }>(id, 'linked_jd_text')
+  return readProjection<{
+    linked_jd_text: string | null
+    updated_at: string | null
+  }>(id, 'linked_jd_text,updated_at')
 }
 
 export function readCloudResumeMetadata(id: string) {

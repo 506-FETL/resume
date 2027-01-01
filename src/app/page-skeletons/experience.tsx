@@ -6,8 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   LibraryHeader,
   LibraryTools,
-} from '@/flows/experience/library/library-controls'
-import { SourceDetailSkeleton } from '@/flows/experience/original-preview/placeholder'
+} from '@/modules/experience/flows/library/library-controls'
+import { SourceDetailSkeleton } from '@/modules/experience/flows/original-preview/placeholder'
 import {
   EXPERIENCE_MONTH_CLASS,
   EXPERIENCE_GRID_CLASS,

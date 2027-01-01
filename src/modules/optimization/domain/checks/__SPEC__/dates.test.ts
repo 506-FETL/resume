@@ -4,7 +4,7 @@ import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
 import { parseCheckDate } from '../dates'
 import { plausiblePhone } from '../rules/contact'
-import { checkResume } from '@/composition/optimization/content-check'
+import { checkResume } from '@/modules/optimization/application/content-check'
 
 test.each([
   ['2024 年', 'year', '2024-01-01', '2024-12-31'],

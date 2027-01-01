@@ -1,37 +1,46 @@
 import { useSearchParams } from 'react-router-dom'
-import { prepareOptimizeReport } from '@/routes/optimization/prepare'
-import { useJobContextStore } from '@/store/tracker/job-context'
-import { JobContextBar } from '@/flows/tracker/components/job-context/bar'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
+import { JobContextBar } from '@/app/job-context/bar'
 import { useEffect } from 'react'
 import { PageLayout } from '@/components/layout/page-layout'
 import AdvancedTools from './components/advanced-tools'
 import IssueAnalysis from './components/analysis'
 import OptimizeDashboard from './components/dashboard'
 import Header from './components/header'
-import { OptimizeReportSkeleton } from '@/app/page-skeletons/optimize'
-import useAtsStore from './store'
-import useUserStore from '@/store/user'
+import {
+  OptimizePageSkeleton,
+  OptimizeReportSkeleton,
+} from '@/app/page-skeletons/optimize'
+import useAtsStore, { useAtsReport } from './store'
+import useUserStore from '@/modules/identity/store'
 
 function Optimize() {
   const selected = useAtsStore((s) => s.selectedResumeId)
-  const reportId = useAtsStore((s) => s.currentAtsConfig?.id)
-  const loading = useAtsStore((s) => s.loading)
   const jobContext = useJobContextStore((state) => state.context)
   const [params] = useSearchParams()
   const jobId = params.get('jobId') || null
   const target = jobId && jobContext?.id === jobId ? jobContext.resumeId : null
   const ownerId = useUserStore((state) => state.currentUser?.id)
 
+  const selectingJobResume = !!target && !selected
+  const { data, report, loading } = useAtsReport(!selectingJobResume)
+  const reportId = report?.id
+
   useEffect(() => {
-    if (!ownerId) return
+    if (!target) return
 
-    if (target) {
-      useAtsStore.getState().setAdvancedToolOpen(false)
-      useAtsStore.getState().setAdvancedToolResumeContext(null)
-    }
+    const state = useAtsStore.getState()
 
-    prepareOptimizeReport(ownerId, jobId, target ?? undefined)
-  }, [jobId, target, ownerId])
+    state.setAdvancedToolOpen(false)
+    state.setSelectedResume(target, 'online')
+  }, [target])
+
+  useEffect(() => {
+    if (!selected && !target && data?.report)
+      useAtsStore.getState().selectReport(data)
+  }, [selected, target, data])
+
+  if (selectingJobResume) return <OptimizePageSkeleton />
 
   return (
     <PageLayout className='gap-5 sm:py-6'>

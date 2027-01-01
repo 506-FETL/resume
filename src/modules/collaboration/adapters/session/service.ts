@@ -2,21 +2,16 @@ import type {
   CollaborationCommentAccess,
   CollaborationDocumentBootstrap,
   CollaborationGuestAuthorization,
-  CollaborationProtocolVersion,
 } from '../../contracts/session'
 import { CollaborationOperationError } from '../../contracts/errors'
 import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
+import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 
-export const COLLABORATION_EDGE_OPERATION_TIMEOUT_MS = 12_000
-
-// 旧会话只能按已有协议恢复或结束，发起新会话固定使用成员租约。
-const COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS = [1, 2] as const
+import { COLLABORATION_CONNECTION_TIMEOUT_MS } from '../../contracts/session'
 
 type CollaborationCommentOperation =
   | 'register_collaboration_session'
   | 'join_collaboration_session'
-  | 'renew_collaboration_session'
   | 'leave_collaboration_session'
 
 // 尝试从 FunctionsHttpError 的响应体读取后端返回的 { ok, error: { code, message } }
@@ -56,26 +51,16 @@ async function callCollaborationCommentOperation<T>(
   input: {
     sessionId: string
     resumeId: string
-    protocolVersion?: CollaborationProtocolVersion
-    hostLeaseId?: string
     memberLeaseId?: string
   },
 ): Promise<T> {
-  const { data: sessionResult } = await supabase.auth.getSession()
-
-  if (!sessionResult.session) {
-    throw new Error('请先登录后再使用实时协作评论')
-  }
-
   const { data, error } = await supabase.functions.invoke('resume-comments', {
     region: getDatabaseFunctionRegion('resume-comments'),
     body: {
       op,
       ...input,
-      protocolVersion: input.protocolVersion ?? 2,
-      supportedProtocolVersions: COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS,
     },
-    timeout: COLLABORATION_EDGE_OPERATION_TIMEOUT_MS,
+    timeout: COLLABORATION_CONNECTION_TIMEOUT_MS,
   })
 
   if (error) {
@@ -97,112 +82,42 @@ export async function registerCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
 }) {
-  const registration = await callCollaborationCommentOperation<{
-    sessionId: string
-    resumeId: string
-    expiresAt: string
-    hostLeaseId: string
-    protocolVersion: CollaborationProtocolVersion
-  }>('register_collaboration_session', input)
-
-  if (
-    !COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS.includes(
-      registration.protocolVersion,
-    )
-  ) {
-    throw new CollaborationOperationError('协作服务协议版本不匹配', {
-      code: 'collaboration_protocol_mismatch',
-    })
-  }
-
-  return registration
+  return callCollaborationCommentOperation<{ expiresInMs: number }>(
+    'register_collaboration_session',
+    input,
+  )
 }
 
-export async function joinCollaborationCommentSession(input: {
+interface MemberIdentity {
   sessionId: string
   resumeId: string
   memberLeaseId: string
-}): Promise<CollaborationGuestAuthorization> {
-  const result = await callCollaborationCommentOperation<
+}
+
+export async function joinCollaborationCommentSession(
+  input: MemberIdentity,
+): Promise<CollaborationGuestAuthorization> {
+  const { bootstrap, ...access } = await callCollaborationCommentOperation<
     CollaborationCommentAccess & { bootstrap: CollaborationDocumentBootstrap }
   >('join_collaboration_session', input)
-
-  const { bootstrap, ...rawCommentAccess } = result
 
   if (!bootstrap?.documentData) {
     throw new CollaborationOperationError('协作服务未返回共享简历快照', {
       code: 'collaboration_snapshot_unavailable',
     })
   }
-  if (
-    !COLLABORATION_SUPPORTED_PROTOCOL_VERSIONS.includes(
-      rawCommentAccess.protocolVersion,
-    ) ||
-    (rawCommentAccess.protocolVersion === 2 &&
-      rawCommentAccess.memberLeaseId !== input.memberLeaseId)
-  ) {
-    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
-      code: 'collaboration_member_lease_mismatch',
-    })
-  }
 
-  const commentAccess: CollaborationCommentAccess =
-    rawCommentAccess.protocolVersion === 2
-      ? {
-          ...rawCommentAccess,
-          protocolVersion: 2,
-          memberLeaseId: input.memberLeaseId,
-        }
-      : { ...rawCommentAccess, protocolVersion: 1, memberLeaseId: null }
-
-  return { commentAccess, bootstrap }
-}
-
-export async function renewCollaborationCommentSession(input: {
-  sessionId: string
-  resumeId: string
-  protocolVersion: CollaborationProtocolVersion
-  memberLeaseId?: string
-}) {
-  const rawCommentAccess = await callCollaborationCommentOperation<
-    Omit<CollaborationCommentAccess, 'memberLeaseId'> & {
-      memberLeaseId?: string
-    }
-  >('renew_collaboration_session', input)
-
-  if (
-    rawCommentAccess.protocolVersion !== input.protocolVersion ||
-    (rawCommentAccess.protocolVersion === 2 &&
-      rawCommentAccess.memberLeaseId !== input.memberLeaseId)
-  ) {
-    throw new CollaborationOperationError('协作服务返回的成员租约不匹配', {
-      code: 'collaboration_member_lease_mismatch',
-    })
-  }
-
-  const commentAccess: CollaborationCommentAccess =
-    rawCommentAccess.protocolVersion === 2
-      ? {
-          ...rawCommentAccess,
-          protocolVersion: 2,
-          memberLeaseId: rawCommentAccess.memberLeaseId!,
-        }
-      : { ...rawCommentAccess, protocolVersion: 1, memberLeaseId: null }
-
-  return commentAccess
+  return { commentAccess: access, bootstrap }
 }
 
 export async function leaveCollaborationCommentSession(input: {
   sessionId: string
   resumeId: string
-  protocolVersion?: CollaborationProtocolVersion
-  hostLeaseId?: string
   memberLeaseId?: string
 }) {
   const result = await callCollaborationCommentOperation<{
     sessionId: string
     revoked: boolean
-    protocolVersion: CollaborationProtocolVersion
   }>('leave_collaboration_session', input)
 
   if (result?.sessionId !== input.sessionId)
@@ -212,15 +127,6 @@ export async function leaveCollaborationCommentSession(input: {
         code: 'session_changed',
       },
     )
-
-  if (
-    input.protocolVersion !== undefined &&
-    result.protocolVersion !== input.protocolVersion
-  ) {
-    throw new CollaborationOperationError('协作服务协议版本不匹配', {
-      code: 'collaboration_protocol_mismatch',
-    })
-  }
 
   return result
 }

@@ -31,7 +31,7 @@ function NameForm() {
   return (
     <Form {...form}>
       <FormFeedbackProvider
-        value={{ name: { severity: 'suggestion', message: '可填写常用名' } }}
+        value={{ name: { kind: 'suggestion', message: '可填写常用名' } }}
       >
         <FormField
           control={form.control}
@@ -56,7 +56,7 @@ function NameForm() {
 it('字段建议和错误同时关联输入控件，修正后只撤销校验错误', async () => {
   render(<NameForm />)
 
-  const input = screen.getByRole('textbox', { name: /姓名/ })
+  const input = screen.getByRole('textbox', { name: '姓名' })
 
   expect(screen.getByRole('group')).toHaveAccessibleDescription('可填写常用名')
   expect(input).toHaveAccessibleDescription('个人信息 可填写常用名')

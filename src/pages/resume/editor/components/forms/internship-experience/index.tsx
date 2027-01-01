@@ -12,7 +12,7 @@ import {
   internshipExperienceFormSchema,
 } from '@/modules/resume/contracts/schema/form/experience/internshipExperience'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldFormSection } from '../shared/resume-field-form-section'
 
@@ -62,7 +62,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>公司名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入公司名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function InternshipExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>职位</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入职位' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

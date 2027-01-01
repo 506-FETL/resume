@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { useSharedLayoutId } from '@/hooks/rendering/use-shared-layout-id'
 import { DrawerEditForm, DrawerStageDetail } from './deferred-sections'
 import { useSearchParams } from 'react-router-dom'
@@ -15,14 +16,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { APPLICATION_STATUS_ORDER } from '../../const'
-import {
-  captureJobDeletion,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-  isTrackerAccountScopeError,
-} from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import { selectTrackerDrawerJob } from '../../store/selectors'
 import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
@@ -35,16 +29,16 @@ export function useJobDrawer() {
     closeJobDrawer,
     changeJobStatus,
     saveJobFields,
-    deleteJob,
+    deleteJobs,
     flushWorkflow,
   } = useTrackerStore(
     useShallow((state) => ({
-      selectedJob: selectTrackerDrawerJob(state),
+      selectedJob: state.selectedJob,
       drawerOpen: state.drawerOpen,
       closeJobDrawer: state.closeJobDrawer,
       changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJob: state.deleteJob,
+      deleteJobs: state.deleteJobs,
       flushWorkflow: state.flushWorkflow,
     })),
   )
@@ -113,12 +107,12 @@ export function useJobDrawer() {
   useEffect(() => {
     if (!drawerOpen) return
 
-    if (isEditing) DrawerEditForm.preload().catch(() => {})
+    if (isEditing) DrawerEditForm.preload().catch(backgroundFailure.script)
     else if (
       activeTab === 'interview' &&
       (viewingStage ?? selectedJob?.status) !== 'applied'
     )
-      DrawerStageDetail.preload().catch(() => {})
+      DrawerStageDetail.preload().catch(backgroundFailure.script)
   }, [activeTab, drawerOpen, isEditing, selectedJob?.status, viewingStage])
 
   const handleOpenChange = (open: boolean) => {
@@ -130,33 +124,25 @@ export function useJobDrawer() {
   const handleProgressChange = (newStatus: ApplicationStatus) => {
     if (!selectedJob) return
 
-    const scope = getTrackerAccountScope()
     const { id, status } = selectedJob
 
     changeJobStatus(id, newStatus)
       .then(() => {
-        const current = selectTrackerDrawerJob(useTrackerStore.getState())
+        const current = useTrackerStore.getState().selectedJob
 
-        if (
-          isTrackerAccountScopeCurrent(scope) &&
-          current?.id === id &&
-          current.status !== status
-        )
+        if (current?.id === id && current.status !== status)
           setViewingStage(null)
       })
       .catch((error) => {
-        if (!isTrackerAccountScopeError(error))
-          toast.error('更新失败', {
-            description: getTrackerErrorMessage(error),
-            action: getTrackerConflictAction(error),
-          })
+        toast.error('更新失败', {
+          description: getTrackerErrorMessage(error),
+          action: getTrackerConflictAction(error),
+        })
       })
   }
 
   const openConfirmation = (kind: ConfirmKind) => {
-    setDeleteTarget(
-      kind === 'delete' && selectedJob ? captureJobDeletion(selectedJob) : null,
-    )
+    setDeleteTarget(kind === 'delete' && selectedJob ? selectedJob : null)
 
     setConfirmKind(kind)
     setConfirmOpen(true)
@@ -200,11 +186,9 @@ export function useJobDrawer() {
     setConfirmOpen(false)
 
     try {
-      await deleteJob(deleteTarget)
+      await deleteJobs([deleteTarget])
       toast.success('已删除该职位')
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error(
         getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
       )
@@ -217,10 +201,8 @@ export function useJobDrawer() {
     const next = !selectedJob.archived
 
     try {
-      await saveJobFields(selectedJob.id, { archived: next }, selectedJob)
+      await saveJobFields(selectedJob.id, { archived: next })
     } catch (error) {
-      if (isTrackerAccountScopeError(error)) return
-
       toast.error('操作失败', { description: getTrackerErrorMessage(error) })
     }
   }

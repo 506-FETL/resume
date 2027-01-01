@@ -16,12 +16,12 @@ import { Button } from '@/components/ui/button'
 import {
   OptionPagination,
   OptionResults,
-} from '@/flows/resume/options/option-results'
+} from '@/modules/resume/flows/options/option-results'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import {
   useTrackerOptions,
   type TrackerOption,
-} from '../../../lib/option-pages'
+} from '../../../lib/use-tracker-options'
 
 const currentVersion = { value: '', label: '云端当前已保存内容' }
 

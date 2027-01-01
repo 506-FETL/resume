@@ -13,7 +13,6 @@ import useTrackerStore from '../../../store'
 
 export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
   const keyword = useTrackerStore((state) => state.searchKeyword)
-  const local = useTrackerStore((state) => state.baseScopeComplete)
   const [draft, setDraft] = useState(keyword)
   const [composing, setComposing] = useState(false)
   const previousKeywordRef = useRef(keyword)
@@ -29,7 +28,7 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
     }
 
     if (composing || draft === keyword) return
-    if (local || !draft) {
+    if (!draft) {
       useTrackerStore.getState().setSearchKeyword(draft)
 
       return
@@ -41,7 +40,7 @@ export function TrackerSearch({ isMobile }: { isMobile: boolean }) {
     )
 
     return () => clearTimeout(timer)
-  }, [composing, draft, keyword, local])
+  }, [composing, draft, keyword])
 
   return (
     <div className='relative min-w-0 flex-1'>

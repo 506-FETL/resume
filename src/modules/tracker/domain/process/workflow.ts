@@ -5,11 +5,7 @@ import type {
   JobApplication,
   StageDetail,
 } from '../../contracts/jobs'
-import {
-  ACTIVE_APPLICATION_STAGES,
-  isTerminalStatus,
-  STATUS_LABELS,
-} from './status'
+import { ACTIVE_APPLICATION_STAGES, isTerminalStatus } from './status'
 
 export type ActiveApplicationStage = (typeof ACTIVE_APPLICATION_STAGES)[number]
 
@@ -46,26 +42,11 @@ function getLastActiveActivityStage(
     }
     if (activity.type !== 'status_change') continue
 
-    if ('from_stage' in activity || 'to_stage' in activity) {
-      const stage =
-        recordedActiveStage(activity.to_stage) ??
-        recordedActiveStage(activity.from_stage)
+    const stage =
+      recordedActiveStage(activity.to_stage) ??
+      recordedActiveStage(activity.from_stage)
 
-      if (stage) return stage
-
-      continue
-    }
-
-    for (const stage of ACTIVE_APPLICATION_STAGES) {
-      const label = STATUS_LABELS[stage]
-
-      if (
-        activity.note === `结束于：${label}` ||
-        activity.note === `录用于：${label}` ||
-        activity.label.endsWith(`「${label}」`)
-      )
-        return stage
-    }
+    if (stage) return stage
   }
 
   return null
@@ -82,18 +63,9 @@ function getRecordedOfferSourceStage(
     .reverse()
     .find((activity) => activity.type === 'status_change')
 
-  if (latest && ('from_stage' in latest || 'to_stage' in latest))
-    return latest.to_stage === 'offer'
-      ? recordedActiveStage(latest.from_stage)
-      : null
-
-  if (!latest?.label.endsWith(`「${STATUS_LABELS.offer}」`)) return null
-
-  return (
-    ACTIVE_APPLICATION_STAGES.find(
-      (stage) => latest.note === `录用于：${STATUS_LABELS[stage]}`,
-    ) ?? null
-  )
+  return latest?.to_stage === 'offer'
+    ? recordedActiveStage(latest.from_stage)
+    : null
 }
 
 // 结束来源只能取自明确的结束标记、真实状态活动或仍保留的当前阶段。
@@ -176,8 +148,6 @@ export function hasRecordedStageHistory(
   )
     return true
 
-  const label = STATUS_LABELS[stage]
-
   // 回退会重置阶段状态；只恢复明确到达过的节点，不补齐跳过的阶段。
   return (job.activities ?? []).some((activity) => {
     if (activity.type === 'workflow_resume')
@@ -186,19 +156,14 @@ export function hasRecordedStageHistory(
         activity.resume_details?.source_stage === stage
       )
 
-    if (activity.type !== 'status_change') return false
-    if ('from_stage' in activity || 'to_stage' in activity)
-      return activity.from_stage === stage || activity.to_stage === stage
-
-    // 仅旧记录缺少前后态，需要从当时的展示文案识别。
     return (
-      activity.label === `推进到「${label}」` ||
-      activity.label === `回退到「${label}」` ||
-      activity.note === `结束于：${label}` ||
-      activity.note === `录用于：${label}`
+      activity.type === 'status_change' &&
+      (activity.from_stage === stage || activity.to_stage === stage)
     )
   })
 }
+
+const reopenedInterviewLabel = '恢复面试'
 
 export function normalizeInterviewSubStages(
   status: ApplicationStatus,
@@ -209,6 +174,10 @@ export function normalizeInterviewSubStages(
 
   return ordered.map((round, index) => ({
     ...round,
+    label:
+      round.origin === 'workflow_resume' && !round.label
+        ? reopenedInterviewLabel
+        : round.label,
     status: round.is_history
       ? round.status
       : status === 'offer' ||
@@ -395,7 +364,7 @@ export function transitionJobWorkflow<T extends JobWorkflow>(
   ) {
     rounds.push({
       id: createRoundId(),
-      label: '恢复面试',
+      label: reopenedInterviewLabel,
       status: '进行中',
       start_date: date,
       notes: '',
@@ -409,22 +378,4 @@ export function transitionJobWorkflow<T extends JobWorkflow>(
     stage_details: stageDetails,
     interview_sub_stages: rounds,
   })
-}
-
-// 删除来源岗位会自动清空转岗的来源并改变其修订。同一批次先删除转岗，再处理其来源。
-export function jobDeletionBatches(jobs: JobApplication[]) {
-  let pending = jobs
-  const batches: JobApplication[][] = []
-
-  while (pending.length) {
-    const sources = new Set(pending.map((job) => job.referred_from_job_id))
-    const ready = pending.filter((job) => !sources.has(job.id))
-
-    if (!ready.length) throw new Error('转岗来源互相引用，请先核对岗位。')
-
-    batches.push(ready)
-    pending = pending.filter((job) => sources.has(job.id))
-  }
-
-  return batches
 }

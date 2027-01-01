@@ -2,7 +2,7 @@ import { MobileSortDrawer } from '../sidebar/mobile-sort-drawer'
 import { ListTree } from 'lucide-react'
 import { ModeIcon } from './mode-icon'
 import { Button } from '@/components/ui/button'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { useResumeCheckStore } from '../../store/checks'
@@ -61,7 +61,6 @@ export function CheckModeToggle() {
           trigger={
             <Button
               variant='ghost'
-              data-feature-guide-sort
               aria-label='管理栏目'
               title='管理栏目'
               className='ml-auto shrink-0 gap-1.5 px-2 font-medium text-foreground/80 hover:text-foreground'

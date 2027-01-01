@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import { mergeImportMapping } from '@/composition/import/mapping'
+import { mergeImportMapping } from '@/modules/import/application/mapping-service'
 import { parseResumeText } from '../parse'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import { validateImportMapping } from '../../../../../supabase/functions/shared/resume-import-contract'
 import { mappingSource } from './mapping-source'
 
 function source(text: string) {
   const { lines, span, mapping } = mappingSource(text)
   const local = parseResumeText(lines.join('\n'))
 
-  function merge() {
-    expect(validateImportMapping(mapping, lines)).toBe(true)
-
-    return mergeImportMapping(text, local, mapping)
-  }
+  const merge = () => mergeImportMapping(text, local, mapping)
 
   return { local, span, mapping, merge }
 }
@@ -182,4 +177,19 @@ test('已有教育条目补齐学位，按源行去重。没有字段定位的�
   expect(result.content.self_evaluation.content).toBe('<p>坚持记录</p>')
   expect(result.content.job_intent.jobIntent).toBe('')
   expect(result.unassignedText).toBe('希望从事研究,方向待定')
+})
+
+test('映射把工作职责误标为学历时，保留原文字句', () => {
+  const { span, mapping, merge } = source('青山公司\n培训新同事')
+
+  mapping.entries.push({
+    section: 'work_experience',
+    start: 0,
+    end: 1,
+    fields: { title: span(0, '青山公司'), degree: span(1, '培训新同事') },
+  })
+
+  expect(merge().content.work_experience.items[0].workInfo).toContain(
+    '培训新同事',
+  )
 })

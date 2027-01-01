@@ -41,7 +41,7 @@ async function readSearchFields(store: ResumeStore) {
   return { names, descriptions }
 }
 
-async function readSearchIndex() {
+export async function readSearchIndex() {
   const tx = await openResumeRead()
 
   const [ids, fields] = await Promise.all([
@@ -53,26 +53,6 @@ async function readSearchIndex() {
   return { ids, ...fields }
 }
 
-export function createOfflineResumeSearch() {
-  let index: ReturnType<typeof readSearchIndex> | undefined
-
-  return async (query: string) => {
-    // 只在首次搜索时读索引键，避免批量读取包含简历正文的记录。
-    index ??= readSearchIndex().catch((error) => {
-      index = undefined
-
-      throw error
-    })
-
-    const { ids, names, descriptions } = await index
-
-    return ids.filter(
-      (id) =>
-        names.get(id)?.includes(query) || descriptions.get(id)?.includes(query),
-    )
-  }
-}
-
 export async function getOfflineResumeLibraryGroups() {
   const tx = await openResumeRead()
   const groups = await readGroups(tx.store)
@@ -82,24 +62,19 @@ export async function getOfflineResumeLibraryGroups() {
   return groups
 }
 
-export type OfflineResumeLibraryGroups = Awaited<
-  ReturnType<typeof getOfflineResumeLibraryGroups>
->
-
 async function readGroups(store: ResumeStore) {
   const status = store.index('derived_status')
 
-  const [total, parentIds, readyIds, generating, failed] = await Promise.all([
+  const [total, parentIds, readyIds, failed] = await Promise.all([
     store.count(),
     store.index('parent_resume_id').getAllKeys(),
     status.getAllKeys('ready'),
-    status.getAllKeys('generating'),
     status.getAllKeys('failed'),
   ])
 
   const parents = new Set(parentIds)
   const ready = new Set(readyIds.filter((id) => parents.has(id)))
-  const pending = new Set([...generating, ...failed])
+  const pending = new Set(failed)
 
   return {
     parents,
@@ -118,12 +93,20 @@ async function readGroups(store: ResumeStore) {
 export async function getOfflineResumeLibraryIndex(
   search = '',
   groups = getOfflineResumeLibraryGroups(),
-  find = createOfflineResumeSearch(),
+  index = search ? readSearchIndex() : undefined,
 ): Promise<OfflineResumeLibraryIndex> {
-  const [visible, { parents, ready, pending }] = await Promise.all([
-    search ? find(search) : getOrderedOfflineResumeIds(),
+  const [entries, { parents, ready, pending }] = await Promise.all([
+    index ?? getOrderedOfflineResumeIds(),
     groups,
   ])
+
+  const visible = Array.isArray(entries)
+    ? entries
+    : entries.ids.filter(
+        (id) =>
+          entries.names.get(id)?.includes(search) ||
+          entries.descriptions.get(id)?.includes(search),
+      )
 
   const roots = visible.filter((id) => !parents.has(id))
 

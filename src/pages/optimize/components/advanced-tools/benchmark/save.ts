@@ -1,7 +1,6 @@
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
 import type { ResumeToolContext } from '@/modules/optimization/ui/tools/types'
 import type { Experience } from './experience'
-import { bindResumeFieldWriter } from '@/composition/resume/document/sync-changes'
+import { bindResumeFieldWriter } from '@/modules/resume/adapters/sync-changes'
 import {
   isNonEmptyPlainText,
   valueContainsUserInputPlaceholder,
@@ -9,7 +8,7 @@ import {
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 import useAtsStore from '@/pages/optimize/store'
 
-const writeResumeFields = bindResumeFieldWriter(resolveTemplateBinding)
+const writeResumeFields = bindResumeFieldWriter()
 
 export function validDraft(html: string) {
   const text = resumeHtmlToText(html)
@@ -25,34 +24,16 @@ export async function saveExperience(
 ) {
   if (!validDraft(after) || before === after) throw new Error('请先完成修改')
 
-  const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-  const { resumeId, resumeType } = context
+  const { resume } = await writeResumeFields(context, [
+    {
+      before,
+      after,
+      expectedEntryId: source.entryId,
+      path: source.path,
+    },
+  ])
 
-  const resume = await writeResumeFields(
-    context,
-    [
-      {
-        before,
-        after,
-        expectedEntryId: source.entryId,
-        path: source.path,
-      },
-    ],
-    isCurrent,
-  )
-
-  const state = useAtsStore.getState()
-  const active = state.advancedToolResumeContext
-
-  if (
-    !resume ||
-    !isCurrent() ||
-    active?.resumeId !== resumeId ||
-    active.resumeType !== resumeType
-  )
-    return false
-
-  state.setAdvancedToolResumeContext({ ...active, resume })
-
-  return true
+  return useAtsStore
+    .getState()
+    .setAdvancedToolResumeContext({ ...context, resume })
 }

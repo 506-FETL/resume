@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
-import { useCollaborationStore as useStore } from '@/flows/collaboration/session'
+import { useCollaborationStore as useStore } from '@/modules/collaboration/store/session'
 
 const { invoke, form, rich, adapter } = vi.hoisted(() => {
   const adapter = {
@@ -22,27 +22,27 @@ const { invoke, form, rich, adapter } = vi.hoisted(() => {
       getDocumentUrl: () => 'automerge:test',
       enableCollaboration: vi.fn(
         async (_id: string, _callbacks: CollaborationCallbacks) => ({
-          activationId: 7,
           adapter,
         }),
       ),
       disableCollaboration: vi.fn(),
       getCollaborationSessionId: vi.fn(() => 'invite'),
-      broadcastCollaborationEvent: vi.fn(async () => undefined),
     },
   }
 
   return {
     form,
     adapter,
-    rich: { start: vi.fn(), stop: vi.fn() },
+    rich: { start: vi.fn(), stop: vi.fn(), flushMirror: vi.fn() },
     invoke: vi.fn(),
   }
 })
 
-vi.mock('@/store/resume/form', () => ({ default: { getState: () => form } }))
+vi.mock('@/modules/resume/store/form', () => ({
+  default: { getState: () => form },
+}))
 
-vi.mock('../../../public/editor-session', () => ({
+vi.mock('../../../store/editor-session', () => ({
   default: { getState: () => rich },
 }))
 
@@ -79,9 +79,9 @@ beforeEach(() => {
   invoke.mockImplementation(async (_name, { body }) =>
     ok({
       ...body,
-      protocolVersion: 2,
+      expiresInMs: 8 * 3600_000,
       revoked: true,
-      hostLeaseId: 'host-key',
+      role: 'editor',
       accessToken: 'lease',
       bootstrap: { documentData: 'cv' },
     }),
@@ -91,16 +91,12 @@ beforeEach(() => {
 afterEach(async () => {
   await get().stopSharing({ bestEffort: true })
   useStore.setState(useStore.getInitialState(), true)
-  sessionStorage.clear()
   vi.useRealTimers()
 })
 
 export async function connectGuest() {
-  const prepared = await get().prepareGuestSession(invite)
-
-  get().markGuestSessionHydrating(prepared)
   doc.canPersist.mockReturnValue(false)
-  await get().connectPreparedGuestSession(prepared)
+  await get().joinSession(invite, async () => {})
 }
 
 export {

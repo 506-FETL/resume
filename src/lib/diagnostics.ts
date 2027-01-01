@@ -1,41 +1,60 @@
 type Operation =
+  | 'request'
+  | 'save'
   | 'render'
   | 'script'
   | 'rejection'
   | 'startup'
   | 'lcp'
-  | 'request'
-  | 'save'
   | 'projection'
+  | 'cleanup'
 
 type Result = 'ok' | 'failed' | 'cancelled'
 
-type Sample = { op: Operation; result: Result; ms: number }
+interface Sample {
+  op: Operation
+  result: Result
+  ms: number
+}
 
+declare global {
+  interface Window {
+    gresumeDiagnostics?: () => Sample[]
+  }
+}
+
+const SAMPLE_LIMIT = 100
 const samples: Sample[] = []
 let enabled = false
 
-export function record(op: Operation, result: Result, ms = 0) {
-  if (!enabled) return
-  if (samples.length >= 100) samples.shift()
+function diagnosticsRequested() {
+  try {
+    return sessionStorage.getItem('gresume:diagnostics') === '1'
+  } catch {
+    return false
+  }
+}
 
-  samples.push({ op, result, ms: Math.max(0, Math.round(ms)) })
+function observeLcp() {
+  const type = 'largest-contentful-paint'
+
+  if (!window.PerformanceObserver?.supportedEntryTypes?.includes(type)) return
+
+  const observer = new PerformanceObserver((list) => {
+    for (const { startTime } of list.getEntries()) {
+      record('lcp', 'ok', startTime)
+    }
+  })
+
+  observer.observe({ type, buffered: true })
 }
 
 export function startDiagnostics() {
-  try {
-    if (enabled || window.sessionStorage.getItem('gresume:diagnostics') !== '1')
-      return
-  } catch {
-    return
-  }
+  if (enabled || !diagnosticsRequested()) return
 
   enabled = true
 
-  Object.defineProperty(window, 'gresumeDiagnostics', {
-    configurable: true,
-    value: () => samples.map((sample) => ({ ...sample })),
-  })
+  window.gresumeDiagnostics = () => structuredClone(samples)
 
   window.addEventListener('error', () => record('script', 'failed'))
 
@@ -43,45 +62,16 @@ export function startDiagnostics() {
     record('rejection', 'failed'),
   )
 
-  if (
-    typeof PerformanceObserver !== 'undefined' &&
-    PerformanceObserver.supportedEntryTypes?.includes(
-      'largest-contentful-paint',
-    )
-  ) {
-    const observer = new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        record('lcp', 'ok', entry.startTime)
-    })
-
-    observer.observe({ type: 'largest-contentful-paint', buffered: true })
-  }
+  observeLcp()
 }
 
-// 只记固定枚举和耗时。参数、错误正文、路由、账户和文件名均不进入样本。
-export const measureRequest: typeof fetch = async (input, init) => {
-  if (!enabled) return fetch(input, init)
+// 样本只保留固定枚举和耗时，不记录请求参数、正文或错误详情。
+export function record(op: Operation, result: Result, ms = 0) {
+  if (!enabled) return
 
-  const start = performance.now()
+  if (samples.length >= SAMPLE_LIMIT) samples.shift()
 
-  try {
-    const response = await fetch(input, init)
-
-    record('request', response.ok ? 'ok' : 'failed', performance.now() - start)
-
-    return response
-  } catch (error) {
-    record(
-      'request',
-      (error instanceof DOMException || error instanceof Error) &&
-        error.name === 'AbortError'
-        ? 'cancelled'
-        : 'failed',
-      performance.now() - start,
-    )
-
-    throw error
-  }
+  samples.push({ op, result, ms: Math.max(0, Math.round(ms)) })
 }
 
 export async function measureSave<T>(save: () => Promise<T>) {
@@ -90,14 +80,43 @@ export async function measureSave<T>(save: () => Promise<T>) {
   const start = performance.now()
 
   try {
-    const result = await save()
+    const value = await save()
 
     record('save', 'ok', performance.now() - start)
 
-    return result
+    return value
   } catch (error) {
+    // 请求中止时服务端可能已写入，未收到回执的保存仍记为失败。
     record('save', 'failed', performance.now() - start)
 
     throw error
   }
+}
+
+// 只用于预热、资源回收，或主调用已经单独呈现失败的后台分支。
+function reportFailure(op: Operation) {
+  return (error: unknown): undefined => {
+    const cancelled =
+      (error instanceof Error || error instanceof DOMException) &&
+      (error.name === 'AbortError' ||
+        error.name === 'CancelledError' ||
+        error.message === 'CancelledError')
+
+    const result = cancelled ? 'cancelled' : 'failed'
+
+    record(op, result)
+
+    if (import.meta.env.DEV && !import.meta.env.TEST && result === 'failed') {
+      console.warn('后台操作失败', op)
+    }
+  }
+}
+
+export const backgroundFailure = {
+  request: reportFailure('request'),
+  script: reportFailure('script'),
+  render: reportFailure('render'),
+  save: reportFailure('save'),
+  cleanup: reportFailure('cleanup'),
+  projection: reportFailure('projection'),
 }

@@ -24,7 +24,7 @@ const entries = names.map((name, index) => {
     name,
     id: '00000000-0000-4000-8000-' + String(index + 1).padStart(12, '0'),
     kind: file ? 'file' : 'paste',
-    status: 'ready',
+    status: index === 0 ? 'deleting' : 'ready',
     updatedAt,
     createdAt: updatedAt,
     currentVersionId: null,
@@ -41,50 +41,33 @@ async function openLibrary(page: Page, baseURL?: string) {
   await page.route('https://p0.invalid/rest/v1/**', async (route) => {
     const url = new URL(route.request().url())
 
-    if (!url.pathname.endsWith('/experience_sources'))
+    if (!url.pathname.endsWith('/rpc/list_experience_sources'))
       return route.fulfill({ json: [] })
 
-    const kind = url.searchParams.get('kind')
-    const offset = Number(url.searchParams.get('offset'))
+    const {
+      p_kind: kind,
+      p_offset: offset,
+      p_query: query,
+    } = route.request().postDataJSON()
+
+    if (query) requests.push('list')
 
     const rows = entries.filter(
-      (entry) => !kind || (kind === 'eq.paste') === (entry.kind === 'paste'),
+      (entry) =>
+        (!kind || (kind === 'paste') === (entry.kind === 'paste')) &&
+        entry.name.includes(query),
     )
 
-    const items = rows.slice(offset, offset + 10)
-
-    await route.fulfill({
-      json: items,
-      headers: {
-        'access-control-expose-headers': 'content-range',
-        'content-range':
-          offset + '-' + (offset + items.length - 1) + '/' + rows.length,
-      },
+    return route.fulfill({
+      json: { items: rows.slice(offset, offset + 10), total: rows.length },
     })
   })
 
   await page.route(
     'https://p0.invalid/functions/v1/experience-sources*',
     async (route) => {
-      const body = route.request().postData() ?? ''
-
-      const input = JSON.parse(
-        body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1),
-      )
-
-      requests.push(input.action)
-
-      if (input.action !== 'list')
-        return route.fulfill({
-          status: 503,
-          json: { error: '暂时无法读取原文' },
-        })
-
-      const items = entries.filter((entry) => entry.name.includes(input.query))
-
-      await route.fulfill({
-        json: { items, total: items.length, hasMore: false },
-      })
+      requests.push(route.request().postDataJSON().action)
+      await route.fulfill({ status: 503, json: { error: '暂时无法读取原文' } })
     },
   )
 
@@ -114,6 +97,7 @@ test('职业档案按更新时间跨年分组，切换视图保留批量选择�
   ])
 
   await expect(rows.first()).toContainText('DOCX')
+  await expect(rows.first()).toContainText('删除未完成，可重试')
   await expect(rows.nth(1)).toContainText('梳理设计流程')
   await expect(rows.nth(2)).toContainText('PDF')
   await expect(page.getByText('原件已保存', { exact: false })).toHaveCount(0)

@@ -1,8 +1,5 @@
 import { useMemo } from 'react'
-import {
-  filterJobs,
-  sortJobs,
-} from '@/modules/tracker/domain/process/filtering'
+import { sortJobs } from '@/modules/tracker/domain/process/filtering'
 import {
   canFollowUp,
   getDaysInStage,
@@ -10,16 +7,15 @@ import {
   getNextActionBadge,
   isJobPendingFollowUp,
 } from '@/modules/tracker/domain/process/follow-up'
-import useTrackerStore from '../store'
+import { useTrackerPages } from '../hooks/use-tracker-jobs'
 
 export function useTrackerRules() {
-  const period = useTrackerStore((state) => state.queryPeriod)
+  const { period } = useTrackerPages()
 
   return useMemo(
     () =>
       period && {
         today: period.today,
-        filterJobs: filterJobs.bind(null, period),
         sortJobs: sortJobs.bind(null, period),
         canFollowUp,
         getDaysInStage: getDaysInStage.bind(null, period),

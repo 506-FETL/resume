@@ -1,0 +1,32 @@
+import { createWorkflowRuntime } from '@/modules/tracker/application/workflow/runtime'
+import type {
+  PersistenceGet,
+  PersistenceSet,
+} from '@/modules/tracker/application/workflow/types'
+import {
+  workflowReads,
+  workflowCommands,
+} from '@/modules/tracker/adapters/jobs-service'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { companyJobsChanged } from '../company-reads'
+import { WORKFLOW_SAVE_DELAY } from './values'
+
+export function createPersistenceRuntime(
+  get: PersistenceGet,
+  set: PersistenceSet,
+) {
+  return createWorkflowRuntime(get, set, {
+    now: () => Date.now(),
+    schedule(task, delay) {
+      const timer = setTimeout(task, delay)
+
+      return () => clearTimeout(timer)
+    },
+    createId: () => crypto.randomUUID(),
+    saveDelay: WORKFLOW_SAVE_DELAY,
+    owner: () => accountIdentity.getState().userId,
+    companyJobsChanged,
+    ...workflowReads,
+    ...workflowCommands,
+  })
+}

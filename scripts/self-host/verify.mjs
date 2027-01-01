@@ -103,8 +103,12 @@ try {
     await sections.click()
     await page.getByRole('option', { name: '工作经历' }).click()
     await button('添加工作经历').click()
-    await page.getByPlaceholder('请输入公司名称').fill(company)
-    await page.getByPlaceholder('请输入职位', { exact: true }).fill(position)
+    await page.getByRole('textbox', { name: '公司名称' }).fill(company)
+
+    await page
+      .getByRole('textbox', { name: '职位', exact: true })
+      .fill(position)
+
     await sections.click()
     await page.getByRole('option', { name: '基本信息' }).click()
     await expect(input).toBeVisible()

@@ -1,22 +1,8 @@
-export type SupabaseAuthMode = 'anonymous' | 'local_jwks' | 'legacy_auth'
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 
-export interface SupabaseAuthIdentity {
+interface SupabaseAuthIdentity {
   userId: string | null
-  authMode: SupabaseAuthMode
-}
-
-interface SupabaseClaimsResult {
-  data: {
-    claims: Record<string, unknown>
-    header: { alg?: unknown }
-  } | null
-  error: unknown
-}
-
-export interface SupabaseClaimsClient {
-  auth: {
-    getClaims: (jwt: string) => Promise<SupabaseClaimsResult>
-  }
+  authMode: 'anonymous' | 'local_jwks' | 'legacy_auth'
 }
 
 export class SupabaseAuthenticationError extends Error {
@@ -36,11 +22,12 @@ function unauthorized(): never {
   throw new SupabaseAuthenticationError()
 }
 
-export async function authenticateSupabaseUser(params: {
-  request: Request
-  client: SupabaseClaimsClient
-  supabaseUrl: string
-}): Promise<SupabaseAuthIdentity> {
+export async function authenticateSupabaseUser(
+  params: { request: Request; client: SupabaseClient } & (
+    | { supabaseUrl: string }
+    | { requireConfirmed: true }
+  ),
+): Promise<SupabaseAuthIdentity> {
   const authorization = params.request.headers.get('Authorization')?.trim()
 
   if (!authorization || !/^Bearer(?:\s|$)/iu.test(authorization)) {
@@ -49,23 +36,35 @@ export async function authenticateSupabaseUser(params: {
 
   const jwt = authorization.slice('Bearer'.length).trim()
 
-  if (!jwt) return unauthorized()
-
   const apikey = params.request.headers.get('apikey')?.trim()
 
-  if (jwt === apikey && jwt.startsWith('sb_publishable_')) {
-    return { userId: null, authMode: 'anonymous' }
-  }
-  if (jwt.split('.').length !== 3 || jwt.split('.').some((part) => !part))
-    return unauthorized()
+  // 未登录时 SDK 会把项目公钥同时放进两个请求头，它不能证明用户身份。
+  if (!jwt || jwt === apikey) return { userId: null, authMode: 'anonymous' }
 
-  let result: SupabaseClaimsResult
+  // 本机容器使用内部网关，令牌签发地址是外部端口。交由同一项目的 Auth 验证。
+  // 免费识别还需检查 Auth 中真实的邮箱或手机确认状态。
+  if (
+    'requireConfirmed' in params ||
+    params.supabaseUrl === 'http://kong:8000'
+  ) {
+    const {
+      data: { user },
+      error,
+    } = await params.client.auth.getUser(jwt)
 
-  try {
-    result = await params.client.auth.getClaims(jwt)
-  } catch {
-    return unauthorized()
+    if (
+      'requireConfirmed' in params &&
+      (error ||
+        (!user?.email_confirmed_at && !user?.phone_confirmed_at) ||
+        user?.is_anonymous)
+    )
+      return { userId: null, authMode: 'anonymous' }
+    if (error || !user || user.is_anonymous) return unauthorized()
+
+    return { userId: user.id, authMode: 'legacy_auth' }
   }
+
+  const result = await params.client.auth.getClaims(jwt).catch(unauthorized)
 
   if (result.error || !result.data) return unauthorized()
 
@@ -84,6 +83,7 @@ export async function authenticateSupabaseUser(params: {
     typeof claims.sub !== 'string' ||
     !UUID_PATTERN.test(claims.sub) ||
     claims.role !== 'authenticated' ||
+    claims.is_anonymous === true ||
     typeof claims.session_id !== 'string' ||
     !UUID_PATTERN.test(claims.session_id)
   ) {

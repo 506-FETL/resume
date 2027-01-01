@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import escapeRegExp from 'lodash/escapeRegExp.js'
+import escapeRegExp from 'es-toolkit/compat/escapeRegExp'
 import { shift, period, addPair, type SearchData } from './model.ts'
 
 const row = z.object({

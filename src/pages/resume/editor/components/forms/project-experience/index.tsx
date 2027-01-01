@@ -12,7 +12,7 @@ import {
   projectExperienceFormSchema,
 } from '@/modules/resume/contracts/schema/form/experience/projectExperience'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldFormSection } from '../shared/resume-field-form-section'
 
@@ -62,7 +62,7 @@ function ProjectExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>项目名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入项目名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function ProjectExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>参与角色</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入参与角色' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

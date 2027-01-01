@@ -1,19 +1,17 @@
-import type { useQueueDrain } from '../queue/use-queue-drain'
-import { interruption } from '../response/interruption'
+import { getThread } from '@/modules/assistant/application/conversation-history'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { createSkillReferences } from '@/modules/assistant/skills/references'
 import { uniqueReferences } from '@/modules/assistant/application/references'
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import { resolveActiveResumeId } from '@/flows/assistant/active-resume'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
+import { resolveActiveResumeId } from '@/modules/assistant/flows/active-resume'
 import { resolveSubmissionScope } from '../../../store/source-scope'
-import { assistantRunner as runner } from '@/flows/assistant/tools/assistant-run'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getErrorMessage } from '@/utils/error'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
-export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
+export function useSendActions(drainQueue: () => Promise<void>) {
   const sendMessage = useCallback(
     (
       text: string,
@@ -25,8 +23,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
 
       if (
         !ownerId ||
-        state.loadingMessages ||
-        state.initializing ||
+        state.pendingConversationId !== null ||
         state.bootstrapError
       )
         return false
@@ -52,15 +49,17 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           {
             ownerId,
             conversationId: state.activeConversationId,
-            resumeId: targetResumeId,
-            scopeRevision: state.sourceScopeRevision,
           },
           references,
-          state.composerLibrarySources,
-          state.messages,
+          getThread(state.activeConversationId).messages,
         )
 
-        if (!scope) {
+        if (
+          !scope &&
+          references.some(
+            (ref) => ref.type === 'reference' && ref.kind === 'experience',
+          )
+        ) {
           toast.error('资料范围尚未读取完成，请稍后再发送。')
 
           return false
@@ -77,7 +76,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           references,
           thinking: state.deepThinking,
           targetResumeId,
-          sources: structuredClone(scope),
+          sources: scope,
           createdAt: new Date().toISOString(),
           ...(revising ? { proposalId: pending.id } : {}),
         }
@@ -92,13 +91,6 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
 
         const interrupt = mode === 'interrupt' || Boolean(revising)
 
-        if (
-          runner.busy &&
-          state.runPhase === 'settling' &&
-          !state.abortController
-        )
-          interruption.continueAfterInterruption = true
-
         useAssistantStore.setState((current) => ({
           queuedMessages: interrupt
             ? [submission, ...current.queuedMessages]
@@ -106,8 +98,7 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
           queuePaused: false,
         }))
 
-        if (interrupt && runner.busy) {
-          interruption.continueAfterInterruption = true
+        if (interrupt && state.abortController) {
           state.abortController?.abort()
           useAssistantStore.setState({ runPhase: 'settling' })
         }
@@ -138,7 +129,6 @@ export function useSendActions(drainQueue: ReturnType<typeof useQueueDrain>) {
         confirmationFeedback: '',
         composerReferences: [],
         composerSkillIds: [],
-        composerLibrarySources: null,
       })
 
     return sent

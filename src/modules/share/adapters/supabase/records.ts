@@ -1,7 +1,5 @@
-import { clearLegacyPasswordIntent } from './pending-activation'
 import supabase from '@/lib/transport/supabase/client'
 import { publishedVersionReference } from '@/lib/transport/supabase/resume-relations'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 import { readShareVersionSource } from '../../domain/version-source'
 import type {
   ResumeShareVersionSourceColumns,
@@ -67,6 +65,15 @@ export function toReleaseSummary(value: unknown): ResumeShareReleaseSummary {
   }
 }
 
+export function hasShareSettings(row: Record<string, unknown>) {
+  return (
+    typeof row.show_phone === 'boolean' &&
+    typeof row.show_email === 'boolean' &&
+    typeof row.allow_comments === 'boolean' &&
+    typeof row.has_password === 'boolean'
+  )
+}
+
 export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   const {
     current_release_id,
@@ -88,6 +95,8 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   )
     throw new Error('无法核实分享设置的修订，请刷新后重试')
 
+  if (!hasShareSettings(row)) throw new Error('分享设置返回不完整')
+
   const currentRelease = toReleaseSummary(current_release)
 
   const currentVersion = (
@@ -100,7 +109,8 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
   if (
     !currentVersion ||
     !Number.isSafeInteger(version_id) ||
-    currentVersion.id !== version_id
+    currentVersion.id !== version_id ||
+    !Number.isSafeInteger(currentVersion.document_revision)
   ) {
     throw new Error('分享链接缺少有效版本')
   }
@@ -111,56 +121,30 @@ export function toRecord(row: Record<string, unknown>): ResumeShareRecord {
     currentReleaseId: current_release_id,
     currentRelease,
     versionId: version_id,
-    documentRevision: Number(currentVersion.document_revision ?? 1),
+    documentRevision: currentVersion.document_revision,
     allowComments: allow_comments,
     purpose: purpose ?? null,
-    showPhone: show_phone !== false,
-    showEmail: show_email !== false,
+    showPhone: show_phone,
+    showEmail: show_email,
     archivedAt: archived_at ?? null,
     source: currentRelease.source,
   } as ResumeShareRecord
-}
-
-export async function getResumeShareRecord(
-  shareId: string,
-  signal?: AbortSignal,
-): Promise<ResumeShareRecord> {
-  const query = supabase
-    .from('resume_shares')
-    .select(SHARE_SELECT)
-    .eq('id', shareId)
-
-  const { data, error } = await (
-    signal ? query.abortSignal(signal) : query
-  ).single()
-
-  if (error) throw error
-
-  const record = toRecord(data)
-
-  if (record.id === shareId && record.has_password)
-    clearLegacyPasswordIntent(shareId)
-
-  return record
 }
 
 /** 列出某简历的所有分享链接（owner） */
 export async function listResumeShares(
   resumeId: string,
 ): Promise<ResumeShareRecord[]> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登陆')
-
   const { data, error } = await supabase
     .from('resume_shares')
     .select(SHARE_SELECT)
-    .eq('user_id', user.id)
     .eq('resume_id', resumeId)
     .not('current_release_id', 'is', null)
     .order('created_at', { ascending: false })
 
   if (error) throw error
 
-  return (data ?? []).map(toRecord)
+  if (!Array.isArray(data)) throw new Error('分享列表返回格式异常')
+
+  return data.map(toRecord)
 }

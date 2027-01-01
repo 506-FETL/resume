@@ -8,7 +8,6 @@ import {
 } from '@/components/ui/collapsible'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import { ToolPanelCard } from '../../presentation/primitives'
 import { JOB_DESCRIPTION_ANALYSIS_STEPS } from '../const'
 
 interface Props {
@@ -43,7 +42,7 @@ export default function AnalysisTrace({
   )
 
   return (
-    <ToolPanelCard className='pt-2'>
+    <section className='min-w-0 space-y-4 border-t border-border/60 pt-2'>
       <Collapsible open={analysisOpen} onOpenChange={onAnalysisOpenChange}>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <span
@@ -110,6 +109,6 @@ export default function AnalysisTrace({
           </ol>
         </CollapsibleContent>
       </Collapsible>
-    </ToolPanelCard>
+    </section>
   )
 }

@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { getFormPayload } from '@/modules/resume/domain/snapshot'
-import useResumeStore from '@/store/resume/form'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeStore from '@/modules/resume/store/form'
+import useResumeConfigStore from '@/modules/resume/store/config'
 
 export function useEditorContent() {
   return useResumeStore(

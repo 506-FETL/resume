@@ -1,0 +1,633 @@
+{
+  "date": "2026-12-27",
+  "scope": "简历库第二阶段补验，未更改生产代码。before 指上轮收尾前快照。",
+  "sourceSHA256": "70d503c563a1d5ae5a3361354f3149b855e414c4b27db5b8fa8d59d8110201d3",
+  "manifest": "6faae643d0174f6e9497e622a624fb057b0139185f8626b6c4c18aaf71ace3b8",
+  "unit": {
+    "command": "pnpm exec vitest run --maxWorkers=3 src/pages/resume/ src/store/resume-library/ src/flows/resume/ src/flows/tracker/components/job-context/ src/flows/optimization/components/jd-variant src/store/jd-variant src/modules/resume/adapters/indexeddb/ src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts tests/integration/library tests/contracts/engineering/architecture.test.ts tests/contracts/engineering/domain-boundaries.test.ts tests/contracts/engineering/public-ports.test.ts",
+    "files": 66,
+    "passed": 519
+  },
+  "dia": {
+    "existingProcess": true,
+    "httpVersion": 404,
+    "connectedUsingActivePort": true,
+    "protocol": "1.3",
+    "newTabs": 0,
+    "desktop": 1440,
+    "backgroundKeysReceived": false,
+    "foreground": [
+      {
+        "keys": [
+          ["pointerdown", null, true, "BUTTON"],
+          ["focusin", null, true, "BUTTON"],
+          ["click", null, true, "BUTTON"],
+          ["focusin", null, true, "BUTTON"],
+          ["keydown", "Escape", true, "BUTTON"],
+          ["keyup", "Escape", true, "BUTTON"]
+        ],
+        "focused": true
+      },
+      {
+        "pageErrors": 0
+      },
+      {
+        "restored": true,
+        "sameTabs": true
+      }
+    ],
+    "unverified": [
+      "回焦到原按钮",
+      "原 Dia 上的手机宽度、连续交互、同步、账号切换及异常重试"
+    ]
+  },
+  "probeScope": "Node 24，合成数据，内存数据库和模拟接口，不代表线上行为。界面组合实验替换了弹层外壳、卡片或装饰组件。",
+  "jobs": {
+    "before": {
+      "inputReuse": [
+        {
+          "stage": "during-parse",
+          "hasInput": false,
+          "enabledRetry": false,
+          "mockOwners": ["A"],
+          "BUsedAInput": false,
+          "accountSnapshots": [
+            {
+              "owner": null,
+              "libraryGeneration": 2,
+              "revision": 2,
+              "task": "aborted",
+              "derivePendingFor": null
+            },
+            {
+              "owner": "B",
+              "libraryGeneration": 3,
+              "revision": 3,
+              "task": "aborted",
+              "derivePendingFor": null
+            }
+          ]
+        },
+        {
+          "stage": "after-error",
+          "hasInput": false,
+          "enabledRetry": false,
+          "mockOwners": ["A"],
+          "BUsedAInput": false,
+          "accountSnapshots": [
+            {
+              "owner": null,
+              "libraryGeneration": 5,
+              "revision": 5,
+              "task": "error",
+              "derivePendingFor": null
+            },
+            {
+              "owner": "B",
+              "libraryGeneration": 6,
+              "revision": 6,
+              "task": "error",
+              "derivePendingFor": null
+            }
+          ]
+        }
+      ],
+      "retainedDialogByEntry": {
+        "ordinary": true,
+        "customize": true,
+        "share": true
+      },
+      "gateReopened": {
+        "customize": true,
+        "share": true
+      }
+    },
+    "current": {
+      "inputReuse": [
+        {
+          "stage": "during-parse",
+          "hasInput": false,
+          "enabledRetry": true,
+          "mockOwners": ["A", "B"],
+          "BUsedAInput": true,
+          "accountSnapshots": [
+            {
+              "owner": null,
+              "libraryGeneration": 2,
+              "revision": 2,
+              "task": "aborted",
+              "derivePendingFor": null
+            },
+            {
+              "owner": "B",
+              "libraryGeneration": 3,
+              "revision": 3,
+              "task": "aborted",
+              "derivePendingFor": null
+            }
+          ]
+        },
+        {
+          "stage": "after-error",
+          "hasInput": false,
+          "enabledRetry": true,
+          "mockOwners": ["A", "B"],
+          "BUsedAInput": true,
+          "accountSnapshots": [
+            {
+              "owner": null,
+              "libraryGeneration": 5,
+              "revision": 5,
+              "task": "error",
+              "derivePendingFor": null
+            },
+            {
+              "owner": "B",
+              "libraryGeneration": 6,
+              "revision": 6,
+              "task": "error",
+              "derivePendingFor": null
+            }
+          ]
+        }
+      ],
+      "retainedDialogByEntry": {
+        "ordinary": true,
+        "customize": false,
+        "share": false
+      },
+      "gateReopened": {
+        "customize": true,
+        "share": true
+      }
+    }
+  },
+  "lists": {
+    "before": {
+      "pages": {
+        "sourceRows": 10,
+        "states": [
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": true,
+            "offsets": [0, 10],
+            "countRequests": 1
+          },
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": false,
+            "offsets": [0, 10, 10],
+            "countRequests": 1
+          },
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": false,
+            "offsets": [0, 10, 10],
+            "countRequests": 1
+          }
+        ]
+      },
+      "selection": {
+        "sourceRows": 10,
+        "visibleRows": 10,
+        "total": 11,
+        "removedRendered": true,
+        "selected": "已选 1 份",
+        "enabled": true,
+        "confirmation": "简历已不存在或暂不可删除，请刷新后核对。"
+      },
+      "focus": {
+        "before": "BUTTON",
+        "after": "BODY",
+        "role": null,
+        "query": "不存在",
+        "total": 0,
+        "pageReads": 2,
+        "countCalls": ["", "不存在", "不存在"],
+        "navVisible": false
+      },
+      "parent": {
+        "before": "来自 测试11",
+        "after": "来自 测试11",
+        "loadingSource": false,
+        "error": null,
+        "pageLoading": false,
+        "visible": 10,
+        "errors": {}
+      }
+    },
+    "current": {
+      "pages": {
+        "sourceRows": 10,
+        "states": [
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": false,
+            "offsets": [0, 10, 10],
+            "countRequests": 1
+          },
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": false,
+            "offsets": [0, 10, 10],
+            "countRequests": 1
+          },
+          {
+            "text": "第 1 / 2 页 · 每页 10 份",
+            "disabled": false,
+            "visibleRows": 10,
+            "page": 1,
+            "total": 11,
+            "hasNext": false,
+            "offsets": [0, 10, 10],
+            "countRequests": 1
+          }
+        ]
+      },
+      "selection": {
+        "sourceRows": 10,
+        "visibleRows": 10,
+        "total": 10,
+        "removedRendered": false,
+        "selected": "已选 1 份",
+        "enabled": true,
+        "confirmation": "简历已不存在或暂不可删除，请刷新后核对。"
+      },
+      "focus": {
+        "before": "BUTTON",
+        "after": "BODY",
+        "role": null,
+        "query": "不存在",
+        "total": 0,
+        "pageReads": 2,
+        "countCalls": ["", "不存在", "不存在"],
+        "navVisible": false
+      },
+      "parent": {
+        "before": "来自 测试11",
+        "after": null,
+        "loadingSource": true,
+        "error": "page",
+        "pageLoading": false,
+        "visible": 10,
+        "errors": {}
+      }
+    }
+  },
+  "transfer": {
+    "beforeLegacy": {
+      "direct": {
+        "mode": "direct",
+        "keys": ["甲", null],
+        "first": {
+          "issues": null,
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true
+      },
+      "other-edit": {
+        "mode": "other-edit",
+        "keys": ["甲", null],
+        "first": {
+          "issues": null,
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true
+      },
+      "edit-legacy": {
+        "mode": "edit-legacy",
+        "keys": ["甲", "乙"],
+        "first": {
+          "issues": null,
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "乙"
+      },
+      "edit-standard": {
+        "mode": "edit-standard",
+        "keys": [null, "乙"],
+        "first": {
+          "issues": null,
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "乙"
+      },
+      "edit-legacy-and-restore": {
+        "mode": "edit-legacy-and-restore",
+        "keys": ["甲", "甲"],
+        "first": {
+          "issues": null,
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "甲"
+      }
+    },
+    "current": {
+      "direct": {
+        "mode": "direct",
+        "keys": ["甲", null],
+        "first": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "甲"
+      },
+      "other-edit": {
+        "mode": "other-edit",
+        "keys": ["甲", null],
+        "first": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "甲"
+      },
+      "edit-legacy": {
+        "mode": "edit-legacy",
+        "keys": ["甲", "乙"],
+        "first": {
+          "issues": [["local-edit-legacy", "简历未能上传"]],
+          "notices": [["error", "1 份简历未能上传"]]
+        },
+        "retry": {
+          "issues": [["local-edit-legacy", "简历未能上传"]],
+          "notices": [["error", "1 份简历未能上传"]]
+        },
+        "posts": 0,
+        "local": true,
+        "reserved": false
+      },
+      "edit-standard": {
+        "mode": "edit-standard",
+        "keys": [null, "乙"],
+        "first": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "乙"
+      },
+      "edit-legacy-and-restore": {
+        "mode": "edit-legacy-and-restore",
+        "keys": ["甲", "甲"],
+        "first": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": 1,
+        "local": false,
+        "reserved": true,
+        "remote": "甲"
+      },
+      "edit-before-reserve": {
+        "mode": "edit-before-reserve",
+        "first": {
+          "issues": [["local-edit-before-reserve", "简历未能上传"]],
+          "notices": [["error", "1 份简历未能上传"]]
+        },
+        "retry": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "posts": [0, 1],
+        "same": false,
+        "local": false,
+        "inCloud": true
+      },
+      "edit-after-sending": {
+        "mode": "edit-after-sending",
+        "first": {
+          "issues": [
+            ["local-edit-after-sending", "上传结果待核实，请重试同步"]
+          ],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [
+            ["local-edit-after-sending", "本地与云端内容不同，请核对两份简历"]
+          ],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [0, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "owner-aba-after-sending": {
+        "mode": "owner-aba-after-sending",
+        "first": {
+          "issues": null,
+          "notices": []
+        },
+        "retry": {
+          "issues": [
+            [
+              "local-owner-aba-after-sending",
+              "本地与云端内容不同，请核对两份简历"
+            ]
+          ],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [0, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "400": {
+        "mode": "400",
+        "first": {
+          "issues": [["local-400", "上传结果待核实，请重试同步"]],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [],
+          "notices": [["success", "已同步 1 个简历到云端"]]
+        },
+        "mayInsert": true,
+        "posts": [1, 1],
+        "same": true,
+        "local": false,
+        "inCloud": true
+      },
+      "401": {
+        "mode": "401",
+        "first": {
+          "issues": [["local-401", "上传结果待核实，请重试同步"]],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [["local-401", "本地与云端内容不同，请核对两份简历"]],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [1, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "403": {
+        "mode": "403",
+        "first": {
+          "issues": [["local-403", "上传结果待核实，请重试同步"]],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [["local-403", "本地与云端内容不同，请核对两份简历"]],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [1, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "504": {
+        "mode": "504",
+        "first": {
+          "issues": [["local-504", "上传结果待核实，请重试同步"]],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [["local-504", "本地与云端内容不同，请核对两份简历"]],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [1, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "0": {
+        "mode": "0",
+        "first": {
+          "issues": [["local-0", "上传结果待核实，请重试同步"]],
+          "notices": [["warning", "1 份上传结果待核实，请重试同步"]]
+        },
+        "retry": {
+          "issues": [["local-0", "本地与云端内容不同，请核对两份简历"]],
+          "notices": [["warning", "1 份本地与云端内容不同，请核对两份简历"]]
+        },
+        "mayInsert": false,
+        "posts": [1, 0],
+        "same": true,
+        "local": true,
+        "inCloud": false
+      },
+      "normal": {
+        "mode": "normal",
+        "whileBlocked": {
+          "localA": false,
+          "cloudA": true,
+          "rehydrated": "local-first-normal",
+          "error": "离线简历不存在",
+          "recognizedMissing": false
+        },
+        "end": "verified-cloud-id",
+        "outcome": {
+          "issues": [],
+          "notices": [["success", "已同步 2 个简历到云端"]]
+        }
+      },
+      "switch-aba": {
+        "mode": "switch-aba",
+        "whileBlocked": {
+          "localA": false,
+          "cloudA": true,
+          "rehydrated": "local-first-switch-aba",
+          "error": "离线简历不存在",
+          "recognizedMissing": false
+        },
+        "end": "removed-local-id",
+        "outcome": {
+          "issues": null,
+          "notices": []
+        }
+      },
+      "select-other": {
+        "mode": "select-other",
+        "whileBlocked": {
+          "localA": false,
+          "cloudA": true,
+          "rehydrated": "local-first-select-other",
+          "error": "离线简历不存在",
+          "recognizedMissing": false
+        },
+        "end": "local-new",
+        "outcome": {
+          "issues": [],
+          "notices": [["success", "已同步 2 个简历到云端"]]
+        }
+      },
+      "second-refusal": {
+        "mode": "second-refusal",
+        "whileBlocked": {
+          "localA": false,
+          "cloudA": true,
+          "rehydrated": "local-first-second-refusal",
+          "error": "离线简历不存在",
+          "recognizedMissing": false
+        },
+        "end": "verified-cloud-id",
+        "outcome": {
+          "issues": [
+            ["local-second-second-refusal", "上传结果待核实，请重试同步"]
+          ],
+          "notices": [
+            ["success", "已同步 1 个简历到云端"],
+            ["warning", "1 份上传结果待核实，请重试同步"]
+          ]
+        }
+      }
+    },
+    "migratedVariantWithFakeDatabase": {
+      "sameLocalDraft": true,
+      "migratedCount": 2,
+      "afterCloudRetryCount": 3,
+      "oldChild": "failed",
+      "newChild": "ready",
+      "oldLocalReservation": true
+    }
+  }
+}

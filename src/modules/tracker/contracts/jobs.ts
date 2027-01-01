@@ -29,6 +29,7 @@ export interface InterviewSubStage {
   notes: string
   order: number
   is_history?: boolean
+  origin?: 'workflow_resume'
 }
 
 export interface StageDetail {
@@ -92,9 +93,6 @@ export interface JobApplication {
   recruitment_batch: string | null
   referred_from_job_id: string | null
   has_submission?: boolean
-  primary_submission_id?: string | null
-  material_updated_at?: string | null
-  unresolved_submissions?: boolean
   position: string
   location: string
   salary: string | null
@@ -130,9 +128,6 @@ export interface TrackerCompany {
 
 export interface ReopenProcessInput {
   jobId: string
-  eventId: string
-  expectedRevision: number
-  expectedArchived: boolean
   target: 'assessment' | 'screen' | 'written' | 'interview'
   date: string
   reason: string

@@ -3,6 +3,8 @@ import type {
   CollaborationPeer,
 } from '@/modules/resume/contracts/collaboration'
 
+export const COLLABORATION_CONNECTION_TIMEOUT_MS = 12_000
+
 export type CollaborationRole = 'host' | 'guest'
 
 export interface CollaborationIdentity {
@@ -15,23 +17,16 @@ export interface CollaborationSelf extends CollaborationIdentity {
   peerId: string | null
 }
 
-export type CollaborationProtocolVersion = 1 | 2
-
-interface CollaborationCommentAccessBase {
-  accessToken: string
-  expiresAt: string
+export interface CollaborationCommentAccess {
+  expiresInMs: number
+  memberLeaseId: string
+  scopeId: string
   sessionId: string
   resumeId: string
   versionId: number
   userId: string
-  role: 'editor' | 'viewer'
+  role: 'editor'
 }
-
-export type CollaborationCommentAccess = CollaborationCommentAccessBase &
-  (
-    | { protocolVersion: 1; memberLeaseId: null }
-    | { protocolVersion: 2; memberLeaseId: string }
-  )
 
 export interface CollaborationDocumentBootstrap {
   documentData: string
@@ -66,21 +61,10 @@ export interface JoinShareParams extends StartShareParams {
 
 export type CollaborationPhase =
   | 'idle'
-  | 'authenticating'
-  | 'authorizing'
-  | 'hydrating'
   | 'connecting'
-  | 'syncing'
   | 'connected'
   | 'stopping'
-  | 'ended'
   | 'error'
-
-export interface PreparedGuestSession extends JoinShareParams {
-  generation: number
-  memberLeaseId: string
-  authorization: CollaborationGuestAuthorization
-}
 
 export interface CollaborationSessionState {
   isSharing: boolean
@@ -90,31 +74,25 @@ export interface CollaborationSessionState {
   sessionId: string | null
   shareUrl: string | null
   resumeId: string | null
-  roomName: string | null
+  room: import('./ui').CollaborationRoom | null
   participants: Record<string, CollaborationParticipant>
   error: string | null
   self: CollaborationSelf | null
   commentAccess: CollaborationCommentAccess | null
-  commentHostLeaseId: string | null
-  commentProtocolVersion: CollaborationProtocolVersion | null
   shareEndedByRemote: boolean
 }
 
 export interface CollaborationSessionActions {
   startSharing: (params: StartShareParams) => Promise<void>
-  markInviteAuthenticating: () => void
-  prepareGuestSession: (
+  joinSession: (
     params: JoinShareParams,
-  ) => Promise<PreparedGuestSession>
-  markGuestSessionHydrating: (prepared: PreparedGuestSession) => void
-  connectPreparedGuestSession: (prepared: PreparedGuestSession) => Promise<void>
-  abortPreparedGuestSession: (prepared: PreparedGuestSession) => Promise<void>
+    hydrate: (snapshot: CollaborationDocumentBootstrap) => Promise<void>,
+  ) => Promise<void>
   resumeHosting: (params: JoinShareParams) => Promise<void>
   stopSharing: (options?: {
     silent?: boolean
     bestEffort?: boolean
   }) => Promise<void>
-  refreshCommentAccess: () => Promise<CollaborationCommentAccess>
   handleRemoteShareEnd: () => void
   acknowledgeRemoteShareEnd: () => void
 }
@@ -151,14 +129,15 @@ export interface SessionActivationOptions extends CollaborationSessionStoreAcces
 }
 
 export interface CollaborationActivationResult {
-  activationId: number
+  inbox?: import('./rich-text').RichTextInbox
+  callbacks: CollaborationCallbacks
   sessionId: string
   resumeId: string
   role: CollaborationRole
   self: CollaborationSelf
   peers: CollaborationPeer[]
   shareUrl: string
-  roomName: string
+  room: import('./ui').CollaborationRoom | null
 }
 
 export type CreateSessionCallbacks = (

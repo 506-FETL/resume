@@ -1,72 +1,30 @@
-import { normalizePath, paths } from '../policy'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { backgroundFailure } from '@/lib/diagnostics'
 
-export function isTrackerPage(pathname: string) {
-  return normalizePath(pathname) === paths.tracker
-}
+export async function preloadTracker(owner: string) {
+  if (!owner) return
 
-let active = false
-let unsubscribe: (() => void) | undefined
+  const [
+    { default: tracker, showFocusedTrackerJobs },
+    { preloadTrackerView },
+    { workspaceQueryClient },
+  ] = await Promise.all([
+    import('@/modules/tracker/store'),
+    import('@/pages/tracker/lib/preload-view'),
+    import('@/lib/data/query-client'),
+  ])
 
-export function selectTrackerPage(selected: boolean) {
-  if (selected === active) return
+  const state = tracker.getState()
 
-  active = selected
-  unsubscribe?.()
-  unsubscribe = undefined
+  const mode = window.matchMedia('(max-width: 767px)').matches
+    ? 'list'
+    : state.viewMode
 
-  const current = () =>
-    active && !hasAuthCallback && isTrackerPage(window.location.pathname)
+  preloadTrackerView(mode).catch(backgroundFailure.script)
 
-  if (!current()) return
+  if (new URLSearchParams(window.location.search).get('focus') === '1')
+    showFocusedTrackerJobs()
 
-  import('@/store/user')
-    .then(({ default: users }) => {
-      if (!current() || unsubscribe) return
-
-      function prepare() {
-        const owner = users.getState().currentUser?.id
-
-        if (!owner || !current()) return
-
-        import('@/pages/tracker').catch(() => {})
-
-        const mobile = window.matchMedia('(max-width: 767px)').matches
-        const view = import('@/pages/tracker/lib/preload-view')
-
-        if (mobile)
-          view
-            .then(({ preloadTrackerView }) => preloadTrackerView('list'))
-            .catch(() => {})
-        else view.catch(() => {})
-
-        import('@/store/tracker')
-          .then(({ default: tracker, showFocusedTrackerJobs }) => {
-            if (!current() || tracker.getState().accountScope.userId !== owner)
-              return
-
-            const mode = mobile ? 'list' : tracker.getState().viewMode
-            const params = new URLSearchParams(window.location.search)
-
-            if (!mobile)
-              view
-                .then(({ preloadTrackerView }) => preloadTrackerView(mode))
-                .catch(() => {})
-            if (params.get('focus') === '1') showFocusedTrackerJobs()
-
-            tracker
-              .getState()
-              .ensureJobsView(mode)
-              .catch(() => {})
-          })
-          .catch(() => {})
-      }
-
-      unsubscribe = users.subscribe((state, previous) => {
-        if (state.currentUser?.id !== previous.currentUser?.id) prepare()
-      })
-
-      prepare()
-    })
-    .catch(() => {})
+  return workspaceQueryClient.prefetchInfiniteQuery(
+    state.jobPages(mode, mode === 'board' ? 'saved' : 'list'),
+  )
 }

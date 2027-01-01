@@ -1,0 +1,11 @@
+{
+  "name": "@gresume/experience-file-view",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@deepseek-ai/libreoffice-kit": "0.2.4",
+    "@deepseek-ai/libreoffice-kit-wasm": "0.2.4",
+    "@yudaocode/univer-pdf-fonts": "1.0.0",
+    "pdf-lib": "1.17.1"
+  }
+}

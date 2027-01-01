@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { mobileNavigation } from '@/components/ui/sidebar/mobile-sidebar/load'
 
 export function scheduleMobileNavigation() {
@@ -8,7 +9,8 @@ export function scheduleMobileNavigation() {
   if (connection?.saveData || document.hidden || mobileNavigation.ready) return
 
   function warm() {
-    if (!document.hidden) mobileNavigation.load().catch(() => {})
+    if (!document.hidden)
+      mobileNavigation.load().catch(backgroundFailure.script)
   }
 
   if (typeof window.requestIdleCallback === 'function') {

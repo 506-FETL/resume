@@ -1,9 +1,5 @@
 import type { ExtractedExperienceFile } from '../contracts/types'
-import {
-  EXPERIENCE_EXTRACTOR_VERSION,
-  EXPERIENCE_MAX_TEXT,
-} from '../contracts/limits'
-import { createExperienceBlocks } from './blocks'
+import { EXPERIENCE_MAX_TEXT } from '../contracts/limits'
 
 class ExperienceTextError extends Error {
   readonly code: string
@@ -27,19 +23,5 @@ export function extractExperienceText(
       '文字超过 60000 字符，请删减后保存。',
     )
 
-  const ranges = Array.from(
-    text.matchAll(/[^\n]+(?:\n(?![\t ]*\n)[^\n]+)*/g),
-    (match) => ({
-      start: match.index,
-      end: match.index + match[0].length,
-    }),
-  )
-
-  return {
-    text,
-    sourceName,
-    kind: 'paste',
-    blocks: createExperienceBlocks(text, ranges),
-    extractorVersion: EXPERIENCE_EXTRACTOR_VERSION,
-  }
+  return { text, sourceName, kind: 'paste' }
 }

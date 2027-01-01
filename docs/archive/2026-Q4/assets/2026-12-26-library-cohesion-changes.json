@@ -1,0 +1,164 @@
+[
+  {
+    "path": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+    "kind": "tests",
+    "before": null,
+    "after": "1d8745f8efa816d5c4872280afeef5faf916f1a2dfe6baeba1ac59138aab5cb7"
+  },
+  {
+    "path": "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts",
+    "kind": "tests",
+    "before": null,
+    "after": "767030cf109ec9a8b94feb0d94529b25e15aeae9cd42a34efa4d31ed5d942543"
+  },
+  {
+    "path": "src/flows/resume/offline-transfer/index.tsx",
+    "kind": "src",
+    "before": null,
+    "after": "932ddf652057d75e0e56880160a5076ef179104c2c0f847f611e7bae2b3b4051"
+  },
+  {
+    "path": "src/flows/resume/offline-transfer/sync.ts",
+    "kind": "src",
+    "before": null,
+    "after": "c94870a99f171c3c94f1c752696ebfd49cb31bc66d726840d07dabecf93e6a73"
+  },
+  {
+    "path": "src/pages/resume/__SPEC__/library-state.test.ts",
+    "kind": "tests",
+    "before": "2613b6cbdee4ef508a599f5bd92b1a9fc038b115e952067e113f7b4171ee43ee",
+    "after": "540522047a34d4dc4e792ba267da7cc81b2a985432ac1084e1581e30526d6924"
+  },
+  {
+    "path": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+    "kind": "tests",
+    "before": null,
+    "after": "9af50c5ef34ef8ecf90081ed662b55ce077185d054f98fb03d51e339e1618a5b"
+  },
+  {
+    "path": "src/pages/resume/components/__SPEC__/sync-and-edit.test.tsx",
+    "kind": "tests",
+    "before": "11038b63900f35b5142ac07079af675a127d68641ce46bb4d902f2e43f7e0fa8",
+    "after": "47fab740a9d7285e47a4d380219740db1462369b63e226955595c4370fb08dba"
+  },
+  {
+    "path": "src/pages/resume/components/head-bars/index.tsx",
+    "kind": "src",
+    "before": "2cc271fead150a8faba92ae5a56784e6756388349bda71ead42496ffaa884428",
+    "after": "f63d450d8607b33ee8da5bb45100a8f89ed44505b37ada3e4275e5016a847767"
+  },
+  {
+    "path": "src/pages/resume/components/library-dialogs/actions.tsx",
+    "kind": "src",
+    "before": "92bcac1c5b15c8c556997ecd33e5108f13c9317d841f7a585d4da8b6887290e5",
+    "after": "13c10975d8a5dd12e15194c6f0b13c2a72e32e4e8224cee957dbb7a19d01fbe9"
+  },
+  {
+    "path": "src/pages/resume/components/library-dialogs/dialogs.ts",
+    "kind": "src",
+    "before": "993fd6551fcc8174b8f32c06e0c16f98a3ea1f4402a8f1ee15bb3c45c021e96d",
+    "after": "e418cbe7ed38a47e6a9d6f33ccff4073f87d83bc7c6a999a0d9042dae2c16258"
+  },
+  {
+    "path": "src/pages/resume/components/library-page/index.tsx",
+    "kind": "src",
+    "before": "2271ea1649cdbf71a2cc45686c47e2d5d8aa0dc24e76eacc8bb6217bf2a4ef03",
+    "after": "905fba5aac39fa9f1c732ed747a24dadecf1836ea3aa30c86f9fea2ff3c55d8f"
+  },
+  {
+    "path": "src/pages/resume/components/library-results/index.tsx",
+    "kind": "src",
+    "before": "041cca980d46be23f5873e74a63df96a820930d337a9dd388d4544df3d62e48a",
+    "after": "29e038562159fb471d11441ca5617757120e6f84c654481a8677909097cb8e47"
+  },
+  {
+    "path": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+    "kind": "tests",
+    "before": "92f9ca6f566a1fac4b97ad269a0016e6f486df3da6be97d4dab2824d4d0c9807",
+    "after": "be7cb64d2022d4c66320a064ba6ceebcbff33e167f90d80c1e9b1f905fca8ccc"
+  },
+  {
+    "path": "src/pages/resume/components/resume-card/card-actions/card-menu.tsx",
+    "kind": "src",
+    "before": "9aa9151b4259b21055d36e47e6f43fb1fc0a43b88c733dcd85531ee8804895ec",
+    "after": "744475fdd2b46aef63339d8076507e939eec8153b48c3924af0c313a0e4f4957"
+  },
+  {
+    "path": "src/pages/resume/components/resume-card/index.tsx",
+    "kind": "src",
+    "before": "b0b370d4e2980f93c4f17c72a3eda3d297be43a6ff966f04e2cb1d8e6d71bb44",
+    "after": "3612cd780a0cf3ccb971aee8bf95e1209e7075c4c52c03a2df8ed6d42996042b"
+  },
+  {
+    "path": "src/pages/resume/components/sync-resumes-dialog/index.tsx",
+    "kind": "src",
+    "before": "005199b923d56b544adb7a5b8b8f3c334dafbef59b052cb4c616b00e97659217",
+    "after": null
+  },
+  {
+    "path": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+    "kind": "tests",
+    "before": "f338e435f3f3c51b93835c06e50466ccec210f2a7f14534cceefc4305d96d754",
+    "after": "7ff54ba10a611cf744c324e416c8083368f22266c0c7e2936c7f2d480346b123"
+  },
+  {
+    "path": "src/pages/resume/hooks/use-job-preparation.ts",
+    "kind": "src",
+    "before": "866801ed1d05e134860cca43b0f6b323584bb561e8fd1dbf82b44a1256bbdd69",
+    "after": "731ab0ff02cb275701687b932250bc3d22731274d847ec73a72ede23d3bc7501"
+  },
+  {
+    "path": "src/store/resume-library/__SPEC__/sync.test.ts",
+    "kind": "tests",
+    "before": "94fdda278d695e8ea07b3f44647f6e140fdc63fee5bae60577de417be1378dfa",
+    "after": "2940409c9cef726316552387ebf42d6e6cd9caa7bbdfd4f99feb753726e4e303"
+  },
+  {
+    "path": "src/store/resume-library/actions/resume-sync.ts",
+    "kind": "src",
+    "before": "08a68034281b8f36b02d936651383964f935c15bca3d9eb1b3ab1630dae24157",
+    "after": "6c598692aea868568d00e9fa0a4526aecbad88cacd355962645d059d041d1df9"
+  },
+  {
+    "path": "src/store/resume-library/library/create-slice.ts",
+    "kind": "src",
+    "before": "b131eccd32d0632e823edb00088968814320fdf1c13b617624b7fcc500076c74",
+    "after": "9719922c87210b51be4a956c348e1693ac2210500dbb5814de91564fa056d891"
+  },
+  {
+    "path": "src/store/resume-library/listing/resume-list.ts",
+    "kind": "src",
+    "before": "5424506cea599a2f893e178f1d8388a0ba2c8d519351f3940ed598b3798eb8bc",
+    "after": "702d8f604cc82f52e62cb74b09f3825beb766cbdd39b7866e61b491f77fea520"
+  },
+  {
+    "path": "src/store/resume-library/state.ts",
+    "kind": "src",
+    "before": "5095ce38497657378767b48978275e47ad5fa72216bec10608cf19053d925a97",
+    "after": "96abe2b485a9b44797251b3b2a6e2de285ab2f42f78f9726baf8519391494346"
+  },
+  {
+    "path": "tests/browser/library/library-coordination.spec.ts",
+    "kind": "tests",
+    "before": null,
+    "after": "2cb8c2b23b1f5922a49f661abe1d3311e2cd9921362b488e8af053d163dd012f"
+  },
+  {
+    "path": "tests/browser/library/library-flow.spec.ts",
+    "kind": "tests",
+    "before": "80553d83cd0c0de1c36a4746e39c6ea2a24b254451cb58c211b2a99b83a490f2",
+    "after": "52bf3a4c0112784d478f3b675fa99377ba61d99bbf1e474e9069e33be248170f"
+  },
+  {
+    "path": "tests/integration/library/sync.test.ts",
+    "kind": "tests",
+    "before": null,
+    "after": "b0ef34cce570fbe2bafa58e4cddeef69f70f6832b7133be056e05b76f0fca002"
+  },
+  {
+    "path": "tests/smoke/library/offline-transfer.spec.ts",
+    "kind": "tests",
+    "before": null,
+    "after": "6387fabb7c5f94b4a3c15ab46ae3d01ac9bf1111711cadf01e7f102dbb30ef06"
+  }
+]

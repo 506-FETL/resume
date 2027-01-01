@@ -3,12 +3,15 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/items/item'
-import ResumeCard from '..'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import { useJobPreparation } from '../../../hooks/use-job-preparation'
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
+import ResumeCard, { type EditAction } from '..'
 
 const api = vi.hoisted(() => ({
   currentUser: { id: 'u' },
   setCurrentResume: vi.fn(),
+  syncingIds: new Set<string>(),
   openDialog: vi.fn(),
   download: vi.fn(),
   prepare: vi.fn(),
@@ -25,51 +28,77 @@ const api = vi.hoisted(() => ({
   select: vi.fn(),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store/library/parents', () => ({
+  useLibraryParent: (id: string) => ({
+    data: api.libraryParents[id],
+    error: api.libraryParentErrors[id]
+      ? new Error(api.libraryParentErrors[id])
+      : null,
+    refetch: () => api.loadLibraryParents([id]),
+  }),
+}))
+
+vi.mock('@/modules/resume/library/store', () => ({
   default: Object.assign((select: (s: typeof api) => unknown) => select(api), {
     getState: () => api,
   }),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: (select: (s: typeof api) => unknown) => select(api),
 }))
 
-vi.mock('@/store/resume/current', () => ({ default: { getState: () => api } }))
-vi.mock('@/flows/share/store', () => ({ default: { getState: () => api } }))
-
-vi.mock('@/flows/optimization/variants', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => api },
 }))
 
-vi.mock('@/composition/library/backup', () => ({
+vi.mock('@/modules/share/store/quick-dialog', () => ({
+  default: { getState: () => api },
+}))
+
+vi.mock('@/modules/optimization/store', () => ({
+  default: { getState: () => api },
+}))
+
+vi.mock('@/modules/resume/library/adapters/local-documents', () => ({
   downloadBackup: api.download,
 }))
 
-vi.mock('@/flows/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/flows/job-context', () => ({
   bindJobResume: api.bind,
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
-  useJobContextStore: { getState: () => api },
+vi.mock('@/modules/tracker/store/job-context', () => ({
+  useJobContextStore: Object.assign(
+    (select: (s: typeof api) => unknown) => select(api),
+    { getState: () => api },
+  ),
 }))
 
 vi.mock('@/routes/resume/editor/entry', () => ({ prepareEditor: api.prepare }))
 vi.mock('../card-actions/menu', () => ({ libraryMenu: { load: api.menu } }))
 
-vi.mock('@/flows/template/preview/components/resume-focus-preview', () => ({
-  default: () => null,
-}))
+vi.mock(
+  '@/modules/template/flows/preview/components/resume-focus-preview',
+  () => ({
+    default: () => null,
+  }),
+)
 
 vi.mock('../../template-badge', () => ({ default: () => null }))
 
 vi.mock('../dialogs', () => ({
-  default: ({ action }: { action: string }) => (
-    <span role='dialog'>{action}</span>
+  default: ({ action, edit }: { action: string; edit: EditAction }) => (
+    <div role='dialog'>
+      {action}
+      <button onClick={edit.run}>{edit.label}</button>
+    </div>
   ),
 }))
 
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() },
+}))
 
 const card: ResumeItem = {
   resume_id: 'r',
@@ -81,6 +110,7 @@ const card: ResumeItem = {
 
 const props = {
   onSelect: api.select,
+  onInfo: vi.fn(),
   selectionDisabled: false,
   selecting: false,
 }
@@ -93,10 +123,30 @@ function Current() {
   )
 }
 
+function Cards({
+  items,
+  selecting = false,
+}: {
+  items: ResumeItem[]
+  selecting?: boolean
+}) {
+  const job = useJobPreparation(false)
+
+  return items.map((resume) => (
+    <ResumeCard
+      key={resume.resume_id}
+      resume={resume}
+      {...props}
+      selecting={selecting}
+      job={job}
+    />
+  ))
+}
+
 function renderCard(resume = card, path = '/resume') {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <ResumeCard resume={resume} {...props} />
+      <Cards items={[resume]} />
       <Current />
     </MemoryRouter>,
   )
@@ -105,27 +155,41 @@ function renderCard(resume = card, path = '/resume') {
 const button = (name: string) => screen.getByRole('button', { name })
 const edit = () => fireEvent.click(button('编辑前端简历'))
 
+const waitForJobEditor = () =>
+  waitFor(() =>
+    expect(screen.getByTestId('path')).toHaveTextContent(
+      /^\/resume\/editor\?jobId=j$/,
+    ),
+  )
+
 beforeEach(() => {
   vi.resetAllMocks()
   api.context = { id: 'j', userId: 'u', resumeId: 'old' }
+
+  api.setContext.mockImplementation((context) => {
+    api.context = context
+  })
+
   api.libraryParents = {}
   api.libraryParentErrors = {}
   api.menu.mockImplementation(() => import('../card-actions/card-menu'))
 })
 
 test('云端岗位入口先关联，再带着岗位进入编辑器，分享和预览独立触发', async () => {
-  api.bind.mockResolvedValue({ id: 'j', name: '开发' })
+  const saved = { ...api.context, resumeId: 'r', name: '开发' }
+
+  api.bind.mockResolvedValue(saved)
   renderCard(card, '/resume?jobId=j')
   fireEvent.click(button('分享'))
   expect(api.openDialog).toHaveBeenCalledWith('r', '前端简历')
   edit()
 
-  await waitFor(() =>
-    expect(api.setCurrentResume).toHaveBeenCalledWith('r', 'default'),
-  )
+  await waitForJobEditor()
 
-  expect(api.bind).toHaveBeenCalledWith('j', 'r', expect.any(Function), 'old')
-  expect(api.setContext).toHaveBeenCalledWith({ id: 'j', name: '开发' })
+  expect(api.setCurrentResume).toHaveBeenCalledWith('r')
+
+  expect(api.bind).toHaveBeenCalledWith('j', 'r', 'old')
+  expect(api.setContext).toHaveBeenCalledWith(saved)
 
   expect(api.prepare).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -135,14 +199,120 @@ test('云端岗位入口先关联，再带着岗位进入编辑器，分享和�
     }),
   )
 
-  expect(screen.getByTestId('path')).toHaveTextContent('/resume/editor?jobId=j')
   fireEvent.click(button('放大预览前端简历'))
   expect(await screen.findByRole('dialog')).toHaveTextContent('放大预览')
 })
 
-test('岗位归属与当前账户不同时不允许发起绑定', async () => {
-  api.context = { ...api.context, userId: 'other' }
+test('普通编辑不发起岗位请求，单独设为准备简历不打开编辑器', async () => {
+  const ordinary = renderCard()
+
+  edit()
+  expect(screen.getByTestId('path')).toHaveTextContent(/^\/resume\/editor$/)
+  expect(api.bind).not.toHaveBeenCalled()
+  ordinary.unmount()
+  api.setCurrentResume.mockClear()
+  api.bind.mockResolvedValue({ ...api.context, resumeId: 'r' })
   renderCard(card, '/resume?jobId=j')
+  fireEvent.click(button('设为准备简历'))
+
+  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
+
+  expect(api.bind).toHaveBeenCalledExactlyOnceWith('j', 'r', 'old')
+
+  expect(api.setCurrentResume).not.toHaveBeenCalled()
+  expect(screen.getByTestId('path')).toHaveTextContent(/^\/resume\?jobId=j$/)
+})
+
+test.each(['标题', '菜单', '预览'])(
+  '%s编辑只绑定一次，确认后带岗位进入编辑器',
+  async (entry) => {
+    api.bind.mockResolvedValue({ ...api.context, resumeId: 'r' })
+    renderCard(card, '/resume?jobId=j')
+
+    if (entry === '菜单') {
+      fireEvent.click(button('简历更多操作'))
+      fireEvent.click(await screen.findByRole('menuitem', { name: '继续编辑' }))
+    } else if (entry === '预览') {
+      fireEvent.click(button('放大预览前端简历'))
+      fireEvent.click(await screen.findByRole('button', { name: '继续编辑' }))
+    } else {
+      fireEvent.click(button('前端简历'))
+    }
+
+    await waitForJobEditor()
+
+    expect(api.prepare).toHaveBeenCalledOnce()
+
+    expect(api.bind).toHaveBeenCalledExactlyOnceWith('j', 'r', 'old')
+
+    expect(toast.success).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['设置后编辑', '编辑后设置'])(
+  '甲卡%s期间禁用另一张卡的绑定，完成前不会跳页',
+  async (order) => {
+    const first = deferred<typeof api.context>()
+
+    api.bind.mockReturnValueOnce(first.promise).mockResolvedValueOnce({
+      ...api.context,
+      resumeId: 'second',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/resume?jobId=j']}>
+        <Cards
+          items={[
+            card,
+            { ...card, resume_id: 'second', display_name: '后端简历' },
+          ]}
+        />
+        <Current />
+      </MemoryRouter>,
+    )
+
+    const [setFirst, setLast] = screen.getAllByRole('button', {
+      name: '设为准备简历',
+    })
+
+    const editing = order === '设置后编辑'
+
+    fireEvent.click(editing ? setFirst : button('编辑前端简历'))
+    await waitFor(() => expect(api.bind).toHaveBeenCalledOnce())
+    expect(button('编辑后端简历')).toBeDisabled()
+    expect(setLast).toBeDisabled()
+    fireEvent.click(editing ? button('编辑后端简历') : setLast)
+    expect(api.bind).toHaveBeenCalledOnce()
+    await act(async () => first.resolve({ ...api.context, resumeId: 'r' }))
+    expect(api.bind).toHaveBeenCalledOnce()
+
+    expect(api.setContext).toHaveBeenCalledWith(
+      expect.objectContaining({ resumeId: 'r' }),
+    )
+
+    if (editing) {
+      expect(toast.success).toHaveBeenCalledOnce()
+      expect(button('编辑后端简历')).toBeEnabled()
+      expect(api.setCurrentResume).not.toHaveBeenCalled()
+    } else {
+      await waitForJobEditor()
+
+      expect(api.setCurrentResume).toHaveBeenCalledExactlyOnceWith('r')
+    }
+  },
+)
+
+test.each([
+  ['岗位未就绪', { id: 'another' }],
+  ['岗位归属与当前账户不同', { userId: 'other' }],
+] as const)('%s时不允许发起绑定', async (_, mismatch) => {
+  api.context = { ...api.context, ...mismatch }
+  renderCard(card, '/resume?jobId=j')
+
+  expect(
+    screen.queryByRole('button', { name: '设为准备简历' }),
+  ).not.toBeInTheDocument()
+
   edit()
 
   await waitFor(() =>
@@ -223,7 +393,7 @@ test('首次菜单慢加载可用 Escape 取消，失败重试后键盘选择创
   fireEvent.click(trigger)
 
   await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith('菜单加载失败，请重试'),
+    expect(toast.error).toHaveBeenCalledWith('菜单加载失败，请刷新页面'),
   )
 
   fireEvent.click(trigger)
@@ -253,7 +423,7 @@ test.each(['等待', '失败', '缺失', '正常'])(
       expect(screen.getByText('找不到原简历')).toBeInTheDocument()
     if (state === '正常') {
       fireEvent.click(button('来自 通用版'))
-      expect(api.setCurrentResume).toHaveBeenCalledWith('p', 'default')
+      expect(api.setCurrentResume).toHaveBeenCalledWith('p')
       expect(screen.getByTestId('path')).toHaveTextContent('/resume/editor')
     }
   },
@@ -262,7 +432,7 @@ test.each(['等待', '失败', '缺失', '正常'])(
 test('批量选择仅回传本行，不触发简历操作', () => {
   render(
     <MemoryRouter>
-      <ResumeCard resume={card} {...props} selecting />
+      <Cards items={[card]} selecting />
     </MemoryRouter>,
   )
 
@@ -272,4 +442,114 @@ test('批量选择仅回传本行，不触发简历操作', () => {
 
   expect(api.select).toHaveBeenCalledWith([card], true)
   expect(api.setCurrentResume).not.toHaveBeenCalled()
+})
+
+test.each(['分享', '创建岗位版本', '下载备份'])(
+  '菜单退出期间离页，取消待打开的%s',
+  async (label) => {
+    const { unmount } = renderCard(
+      { ...card, isOffline: label === '下载备份' },
+      '/resume?jobId=j',
+    )
+
+    fireEvent.click(button('简历更多操作'))
+
+    const item = await screen.findByRole('menuitem', { name: label })
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    try {
+      fireEvent.click(item)
+      unmount()
+
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync()
+      })
+
+      expect(api.openDialog).not.toHaveBeenCalled()
+      expect(api.openDeriveFor).not.toHaveBeenCalled()
+      expect(api.download).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  },
+)
+
+test('菜单退出期间同一份稿的来源已变，不能再按旧来源下载', async () => {
+  const app = (resume: ResumeItem) => (
+    <MemoryRouter initialEntries={['/resume']}>
+      <Cards items={[resume]} />
+    </MemoryRouter>
+  )
+
+  const { rerender } = render(app({ ...card, isOffline: true }))
+
+  fireEvent.click(button('简历更多操作'))
+
+  const item = await screen.findByRole('menuitem', { name: '下载备份' })
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+  try {
+    fireEvent.click(item)
+    rerender(app(card))
+
+    await act(async () => {
+      await vi.runOnlyPendingTimersAsync()
+    })
+
+    expect(api.download).not.toHaveBeenCalled()
+    expect(api.openDialog).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('失败的稿件仍可见，不能作为新岗位版本的原稿', async () => {
+  renderCard({ ...card, derived_status: 'failed' })
+  expect(screen.getByText('生成失败')).toBeVisible()
+  fireEvent.click(button('简历更多操作'))
+
+  const action = await screen.findByRole('menuitem', { name: '创建岗位版本' })
+
+  expect(action).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(action)
+  expect(api.openDeriveFor).not.toHaveBeenCalled()
+})
+
+test('旧卡片在同步期间不能把当前稿改回正在清理的本地编号', () => {
+  renderCard({ ...card, isOffline: true, resume_id: 'local-a' })
+  api.syncingIds.add('local-a')
+
+  try {
+    edit()
+    expect(api.setCurrentResume).not.toHaveBeenCalled()
+    expect(api.prepare).not.toHaveBeenCalled()
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/resume$/)
+  } finally {
+    api.syncingIds.clear()
+  }
+
+  edit()
+  expect(api.setCurrentResume).toHaveBeenCalledWith('local-a')
+})
+
+test('同步中的本机原稿不允许从岗位版本跳转', () => {
+  const id = 'local-a'
+
+  api.libraryParents[id] = {
+    ...card,
+    resume_id: id,
+    display_name: '本地原稿',
+    isOffline: true,
+  }
+
+  api.syncingIds.add(id)
+
+  try {
+    renderCard({ ...card, parent_resume_id: id })
+    expect(button('来自 本地原稿')).toBeDisabled()
+  } finally {
+    api.syncingIds.clear()
+  }
 })

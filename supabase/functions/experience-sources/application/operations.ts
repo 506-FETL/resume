@@ -1,10 +1,5 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { ExperienceInput } from '../protocol/input.ts'
-import {
-  loadExperienceMetadata,
-  listExperienceSources,
-  readExperienceOperation,
-} from './queries.ts'
 import { saveExperienceSource } from './save.ts'
 import { readExperienceSource } from './read.ts'
 import {
@@ -22,12 +17,6 @@ export async function handleExperienceInput(
   file: File | null,
 ): Promise<unknown | Response> {
   switch (input.action) {
-    case 'metadata':
-      return loadExperienceMetadata(admin, owner, input)
-    case 'list':
-      return listExperienceSources(admin, owner, input)
-    case 'operation':
-      return readExperienceOperation(admin, owner, input)
     case 'save':
       return saveExperienceSource(admin, owner, input, file)
     case 'text':

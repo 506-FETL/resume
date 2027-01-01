@@ -1,44 +1,8 @@
+import { findCheckTerms } from '../terms'
 import { checkIssueSignature } from '../targets'
 import type { CheckSnapshot, CheckTarget, ResumeCheckIssue } from '../types'
-import type { ModelIssue, ProofreadCategory } from './contract'
-import {
-  CATEGORIES,
-  invalidResult,
-  isRecord,
-  MAX_ISSUES,
-  MAX_OUTPUT_LENGTH,
-  MAX_TARGETS,
-} from './contract'
-import { validateCorrection } from './correction'
-
-export function readModelIssue(value: unknown): ModelIssue {
-  const keys = [
-    'section',
-    'path',
-    'quote',
-    'replacement',
-    'category',
-    'confidence',
-  ]
-
-  if (
-    !isRecord(value) ||
-    Object.keys(value).length !== keys.length ||
-    keys.some((key) => !(key in value)) ||
-    ['section', 'path', 'quote', 'replacement', 'category'].some(
-      (key) => typeof value[key] !== 'string',
-    ) ||
-    !CATEGORIES.includes(value.category as ProofreadCategory) ||
-    typeof value.confidence !== 'number' ||
-    !Number.isFinite(value.confidence) ||
-    value.confidence < 0 ||
-    value.confidence > 1
-  ) {
-    invalidResult()
-  }
-
-  return value as unknown as ModelIssue
-}
+import { modelIssue, proofreadResult, MAX_TARGETS } from './contract'
+import { validCorrection } from './correction'
 
 /** 严格解析模型返回，不修复畸形 JSON，也不把不可信输出转换成“没有问题”。 */
 export function validateProofreadResponse(
@@ -46,8 +10,6 @@ export function validateProofreadResponse(
   fields: CheckTarget[],
   content: string,
 ): ResumeCheckIssue[] {
-  if (!content.trim() || content.length > MAX_OUTPUT_LENGTH) invalidResult()
-
   let parsed: unknown
 
   try {
@@ -56,31 +18,31 @@ export function validateProofreadResponse(
     throw new Error('AI 校对未返回完整的有效结果，请重试')
   }
 
-  if (
-    !isRecord(parsed) ||
-    Object.keys(parsed).length !== 1 ||
-    !Array.isArray(parsed.issues) ||
-    parsed.issues.length > MAX_ISSUES
-  ) {
-    invalidResult()
-  }
+  const result = proofreadResult.safeParse(parsed)
+
+  if (!result.success) throw new Error('AI 校对结果无法与原文安全对应，请重试')
 
   const groups = new Map<string, ResumeCheckIssue>()
   let targetCount = 0
 
-  for (const value of parsed.issues) {
-    const issue = readModelIssue(value)
+  for (const value of result.data.issues) {
+    const { data: issue } = modelIssue.safeParse(value)
+
+    if (!issue || !validCorrection(issue, fields)) continue
 
     const field = fields.find(
       (candidate) =>
         candidate.section === issue.section && candidate.path === issue.path,
     )
 
-    if (!field || !issue.quote || !field.quote.includes(issue.quote))
-      invalidResult()
-    if (issue.confidence < 0.95) continue
+    if (!field) continue
 
-    const canReplace = validateCorrection(issue, fields)
+    // 中文事实词（如岗位）仅提示核对，明确的错别字才提供一键替换。
+    const canReplace =
+      issue.category !== 'typo' ||
+      findCheckTerms(issue.quote).some(
+        (term) => term.from === issue.quote && term.to === issue.replacement,
+      )
 
     const targets: CheckTarget[] = []
     let offset = 0
@@ -106,11 +68,9 @@ export function validateProofreadResponse(
       occurrence += 1
     }
 
-    if (!targets.length) invalidResult()
+    if (!targets.length || targetCount + targets.length > MAX_TARGETS) continue
 
     targetCount += targets.length
-
-    if (targetCount > MAX_TARGETS) invalidResult()
 
     const kind =
       issue.category === 'technical_term' ||

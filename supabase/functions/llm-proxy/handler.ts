@@ -1,5 +1,5 @@
 import { modelProfile } from '../shared/model-profile.ts'
-import { UPSTREAM_TIMEOUT_MS } from '../shared/model-timeout.ts'
+import { UPSTREAM_TIMEOUT_MS } from '../shared/model-contract.ts'
 import { FileInputError, MAX_IMAGE_DATA_BYTES } from './files/file-request.ts'
 import { prepareFileMessages } from './files/file-input.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
@@ -8,7 +8,7 @@ import {
   OPERATION,
   MAX_BODY_BYTES,
 } from './protocol/constants.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createAdminClient } from './client.ts'
 import { createQuotaLedger, quotaHeaders } from './settlement/ledger.ts'
 import type { ReservationResult } from './protocol/types.ts'
@@ -24,25 +24,14 @@ import { createCompleteResponse } from './response/complete-response.ts'
 import { createStreamingResponse } from './response/streaming-response.ts'
 
 export async function handleLLMRequest(request: Request) {
-  const context = createRequestContext(request, FUNCTION_NAME, 'allowlist')
+  const context = createRequestContext(request, FUNCTION_NAME)
 
   if (request.method === 'OPTIONS') {
-    const response = corsPreflightResponse(request, 'allowlist')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', context.requestId)
 
     return response
-  }
-  if (!isOriginAllowed(request, 'allowlist')) {
-    context.log({
-      level: 'warn',
-      event: 'request_rejected',
-      operation: OPERATION,
-      status: 403,
-      errorCode: 'origin_forbidden',
-    })
-
-    return context.json({ error: 'origin_forbidden' }, 403)
   }
   if (request.method !== 'POST')
     return context.json({ error: 'not_found' }, 404)
@@ -66,10 +55,9 @@ export async function handleLLMRequest(request: Request) {
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
 
   const ledger = createQuotaLedger(admin, context)
-  const { record, release } = ledger
+  const { release } = ledger
   let userId: string | null = null
   let reservation: ReservationResult = {}
-  let upstreamController: AbortController | null = null
 
   try {
     const identity = await authenticateSupabaseUser({
@@ -87,35 +75,23 @@ export async function handleLLMRequest(request: Request) {
 
     const bytes = new TextEncoder().encode(rawBody).byteLength
 
-    if (bytes > MAX_BODY_BYTES + MAX_IMAGE_DATA_BYTES) {
-      record('client_error', 413, 'payload_too_large')
-
+    if (bytes > MAX_BODY_BYTES + MAX_IMAGE_DATA_BYTES)
       return context.json({ error: 'payload_too_large' }, 413)
-    }
 
     let value: unknown
 
     try {
       value = JSON.parse(rawBody)
     } catch {
-      record('client_error', 400, 'invalid_request')
-
       return context.json({ error: 'invalid_request' }, 400)
     }
 
     const validated = validateRequest(value)
 
-    if (!validated.ok) {
-      record('client_error', 400, validated.code)
+    if (!validated.ok) return context.json({ error: validated.code }, 400)
 
-      return context.json({ error: validated.code }, 400)
-    }
-
-    if (bytes - validated.imageBytes > MAX_BODY_BYTES) {
-      record('client_error', 413, 'payload_too_large')
-
+    if (bytes - validated.imageBytes > MAX_BODY_BYTES)
       return context.json({ error: 'payload_too_large' }, 413)
-    }
 
     const profile = modelProfile((name) => Deno.env.get(name))
 
@@ -144,8 +120,6 @@ export async function handleLLMRequest(request: Request) {
         authMode: identity.authMode,
       })
 
-      record('server_error', 503, 'quota_reservation_failed', sqlState)
-
       return context.json({ error: 'quota_reservation_failed' }, 503)
     }
 
@@ -156,8 +130,6 @@ export async function handleLLMRequest(request: Request) {
     if (!reservation.ok) {
       const errorCode = reservation.error ?? 'quota_reservation_failed'
       const status = errorCode === 'quota_exceeded' ? 403 : 409
-
-      record('client_error', status, errorCode)
 
       return context.json(
         {
@@ -206,11 +178,14 @@ export async function handleLLMRequest(request: Request) {
 
         await release(failure.code)
 
-        record(
-          failure.status < 500 ? 'client_error' : 'server_error',
-          failure.status,
-          failure.code,
-        )
+        if (failure.status >= 500)
+          context.log({
+            level: 'error',
+            event: 'file_prepare_failed',
+            operation: OPERATION,
+            status: failure.status,
+            errorCode: failure.code,
+          })
 
         return context.json(
           { error: failure.code, message: failure.message },
@@ -220,18 +195,10 @@ export async function handleLLMRequest(request: Request) {
       }
     }
 
-    upstreamController = new AbortController()
-
-    const abortUpstream = () => upstreamController?.abort('client_cancelled')
-
-    request.signal.addEventListener('abort', abortUpstream, { once: true })
-
-    let upstreamTimedOut = false
-
-    const timeoutId = setTimeout(() => {
-      upstreamTimedOut = true
-      upstreamController?.abort('upstream_timeout')
-    }, UPSTREAM_TIMEOUT_MS)
+    const signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    ])
 
     let upstream: Response
 
@@ -245,11 +212,10 @@ export async function handleLLMRequest(request: Request) {
           'X-Request-Id': context.requestId,
         },
         body: JSON.stringify(buildUpstreamBody(validated, messages, profile)),
-        signal: upstreamController.signal,
+        signal,
       })
     } catch {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
+      const upstreamTimedOut = signal.reason?.name === 'TimeoutError'
 
       await release(
         upstreamTimedOut ? 'upstream_timeout' : 'upstream_fetch_failed',
@@ -259,15 +225,18 @@ export async function handleLLMRequest(request: Request) {
         ? 'upstream_timeout'
         : 'upstream_unavailable'
 
-      record('server_error', 503, errorCode)
+      context.log({
+        level: 'error',
+        event: 'upstream_failed',
+        operation: OPERATION,
+        status: 503,
+        errorCode,
+      })
 
       return context.json({ error: errorCode }, 503, reservationHeaders)
     }
 
     if (!upstream.ok) {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
-
       const mapped = classifyUpstreamFailure(upstream.status)
 
       await release(mapped.failure)
@@ -282,12 +251,6 @@ export async function handleLLMRequest(request: Request) {
         upstreamStatus: upstream.status,
         authMode: identity.authMode,
       })
-
-      record(
-        mapped.status >= 500 ? 'server_error' : 'client_error',
-        mapped.status,
-        mapped.code,
-      )
 
       await upstream.body?.cancel()
 
@@ -307,10 +270,15 @@ export async function handleLLMRequest(request: Request) {
     }
 
     if (!upstream.body) {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
       await release('upstream_empty_body')
-      record('server_error', 503, 'upstream_unavailable')
+
+      context.log({
+        level: 'error',
+        event: 'upstream_failed',
+        operation: OPERATION,
+        status: 503,
+        errorCode: 'upstream_empty_body',
+      })
 
       return context.json(
         { error: 'upstream_unavailable' },
@@ -319,35 +287,13 @@ export async function handleLLMRequest(request: Request) {
       )
     }
 
-    const cleanupUpstream = () => {
-      clearTimeout(timeoutId)
-      request.signal.removeEventListener('abort', abortUpstream)
-    }
+    const delivery = { context, reservationHeaders, ledger }
 
     if (!validated.stream)
-      return await createCompleteResponse({
-        upstream,
-        admin,
-        userId,
-        context,
-        reservationHeaders,
-        ledger,
-        cleanupUpstream,
-      })
+      return await createCompleteResponse({ ...delivery, upstream })
 
-    return createStreamingResponse({
-      body: upstream.body,
-      upstreamController,
-      admin,
-      userId,
-      context,
-      reservationHeaders,
-      ledger,
-      cleanupUpstream,
-    })
+    return createStreamingResponse({ ...delivery, body: upstream.body, signal })
   } catch (error) {
-    upstreamController?.abort()
-
     if (error instanceof SupabaseAuthenticationError) {
       context.log({
         level: 'warn',
@@ -356,8 +302,6 @@ export async function handleLLMRequest(request: Request) {
         status: 401,
         errorCode: 'auth_invalid',
       })
-
-      record('client_error', 401, 'auth_invalid')
 
       return context.json({ error: 'auth_invalid' }, 401)
     }
@@ -374,8 +318,6 @@ export async function handleLLMRequest(request: Request) {
       errorCode: 'unexpected',
       sqlState,
     })
-
-    record('server_error', 500, 'unexpected', sqlState)
 
     return context.json({ error: 'unexpected' }, 500, quotaHeaders(reservation))
   }

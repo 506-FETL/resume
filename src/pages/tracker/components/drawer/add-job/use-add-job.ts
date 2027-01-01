@@ -5,23 +5,19 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
-import { createCompany, extractJobProfile } from '@/composition/tracker/jobs'
 import {
-  assertTrackerAccountScope,
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
+  createCompany,
+  extractJobProfile,
+} from '@/modules/tracker/adapters/jobs-service'
 import { reportWorkflowDialogFailure } from '../../../store/conflict'
 import useTrackerStore, { getTrackerConflictAction } from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
-import { readCompanyMembers } from '@/store/tracker/company-reads'
+import { readCompanyMembers } from '@/modules/tracker/store/company-reads'
 import { INITIAL_FORM_DATA } from './types'
 import { buildJobPayload, validateAddJobForm } from './utils'
+import { parseSalaryRange, salaryRangeError } from '../salary'
 
 export function useAddJob(inline = false) {
-  const scope = getTrackerAccountScope()
-
   const { addDrawerOpen, closeAddDrawer, prependJob, referralSourceId } =
     useTrackerStore(
       useShallow((state) => ({
@@ -36,20 +32,18 @@ export function useAddJob(inline = false) {
   const [formData, setFormData] = useState<AddJobFormData>(INITIAL_FORM_DATA)
 
   const [submitting, setSubmitting] = useState(false)
+  const [jobId, setJobId] = useState(() => crypto.randomUUID())
   const [pendingTerminal, setPendingTerminal] = useState(false)
   const [duplicateId, setDuplicateId] = useState<string | null>(null)
   const [extracting, setExtracting] = useState(false)
   const [extractError, setExtractError] = useState<string | null>(null)
   const extractRef = useRef<AbortController | null>(null)
-  const fieldVersionsRef = useRef<Record<string, number>>({})
   const createButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!addDrawerOpen || !referralSourceId) return
 
-    const source = useTrackerStore
-      .getState()
-      .jobs.find((job) => job.id === referralSourceId)
+    const source = useTrackerStore.getState().findJob(referralSourceId)
 
     if (source)
       setFormData({
@@ -68,11 +62,9 @@ export function useAddJob(inline = false) {
     }
 
     return () => extractRef.current?.abort()
-  }, [inline, addDrawerOpen, scope])
+  }, [inline, addDrawerOpen])
 
   const handleChange = (field: keyof AddJobFormData, value: string) => {
-    fieldVersionsRef.current[field] = (fieldVersionsRef.current[field] ?? 0) + 1
-
     if (field === 'jd_text') {
       extractRef.current?.abort()
       setExtracting(false)
@@ -85,7 +77,6 @@ export function useAddJob(inline = false) {
     extractRef.current?.abort()
 
     const controller = new AbortController()
-    const versions = { ...fieldVersionsRef.current }
 
     extractRef.current = controller
     setExtracting(true)
@@ -97,8 +88,7 @@ export function useAddJob(inline = false) {
         controller.signal,
       )
 
-      if (controller.signal.aborted || !isTrackerAccountScopeCurrent(scope))
-        return
+      if (controller.signal.aborted) return
 
       setFormData((current) => {
         const next = { ...current }
@@ -112,34 +102,23 @@ export function useAddJob(inline = false) {
           if (
             profile[field] &&
             (field !== 'company' || !current.companyConfirmed) &&
-            fieldVersionsRef.current[field] === versions[field]
+            !current[field]
           )
             next[field] = profile[field]
         }
 
-        const salary = profile.salary?.match(
-          /^(\d+(?:\.\d+)?)\s*[kK](?:\s*[-~～至]\s*(\d+(?:\.\d+)?)\s*[kK])?/,
-        )
+        const salary = parseSalaryRange(profile.salary)
 
-        if (salary && fieldVersionsRef.current.salaryMin === versions.salaryMin)
-          next.salaryMin = salary[1]
-        if (
-          salary?.[2] &&
-          fieldVersionsRef.current.salaryMax === versions.salaryMax
-        )
-          next.salaryMax = salary[2]
+        if (!current.salaryMin) next.salaryMin = salary.salaryMin
+        if (!current.salaryMax) next.salaryMax = salary.salaryMax
 
         return next
       })
     } catch (error) {
-      if (!controller.signal.aborted && isTrackerAccountScopeCurrent(scope))
+      if (!controller.signal.aborted)
         setExtractError(getTrackerErrorMessage(error))
     } finally {
-      if (
-        extractRef.current === controller &&
-        isTrackerAccountScopeCurrent(scope)
-      )
-        setExtracting(false)
+      if (extractRef.current === controller) setExtracting(false)
     }
   }
 
@@ -152,9 +131,6 @@ export function useAddJob(inline = false) {
     name: string,
     confirmed: boolean,
   ) => {
-    fieldVersionsRef.current.company =
-      (fieldVersionsRef.current.company ?? 0) + 1
-
     setFormData((current) => ({
       ...current,
       tracker_company_id: id,
@@ -164,6 +140,7 @@ export function useAddJob(inline = false) {
   }
 
   const resetForm = () => {
+    setJobId(crypto.randomUUID())
     setFormData(INITIAL_FORM_DATA)
   }
 
@@ -171,16 +148,14 @@ export function useAddJob(inline = false) {
     setSubmitting(true)
 
     try {
-      assertTrackerAccountScope(scope)
-
       const { workflow, needsSubmission } = startJobWorkflow(formData.status)
 
       const newJob = await createCompany(
         buildJobPayload(formData, workflow),
-        createTrackerAccountGuard(scope),
+        jobId,
       )
 
-      prependJob(newJob, scope)
+      prependJob(newJob)
       closeAddDrawer()
       toast.success('已添加职位')
       resetForm()
@@ -194,10 +169,6 @@ export function useAddJob(inline = false) {
           .catch(reportWorkflowDialogFailure)
       }
     } catch (error) {
-      if (!isTrackerAccountScopeCurrent(scope)) return
-
-      console.error('Failed to add job:', error)
-
       toast.error('添加失败', {
         description: getTrackerErrorMessage(error),
         action: getTrackerConflictAction(error, closeAddDrawer),
@@ -216,16 +187,23 @@ export function useAddJob(inline = false) {
       return
     }
 
+    const salaryError = salaryRangeError(formData)
+
+    if (salaryError) {
+      toast.error(salaryError)
+
+      return
+    }
+
     if (formData.tracker_company_id) {
       setSubmitting(true)
 
       try {
         const members = await readCompanyMembers(formData.tracker_company_id)
 
-        assertTrackerAccountScope(scope)
-
         const duplicate = members.find(
           (row) =>
+            row.id !== jobId &&
             (row.recruitment_batch ?? '').trim() ===
               formData.recruitment_batch.trim() &&
             row.position.trim().toLocaleLowerCase() ===
@@ -238,14 +216,13 @@ export function useAddJob(inline = false) {
           return
         }
       } catch (error) {
-        if (isTrackerAccountScopeCurrent(scope))
-          toast.error('检查已有岗位失败', {
-            description: getTrackerErrorMessage(error),
-          })
+        toast.error('检查已有岗位失败', {
+          description: getTrackerErrorMessage(error),
+        })
 
         return
       } finally {
-        if (isTrackerAccountScopeCurrent(scope)) setSubmitting(false)
+        setSubmitting(false)
       }
     }
 
@@ -264,7 +241,8 @@ export function useAddJob(inline = false) {
   }
 
   const handleOpenChange = (open: boolean) => {
-    if (!open && !pendingTerminal && duplicateId === null) handleCancel()
+    if (!open && !submitting && !pendingTerminal && duplicateId === null)
+      handleCancel()
   }
 
   return {

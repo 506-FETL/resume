@@ -21,10 +21,6 @@ export function freezeSourceScope(
         currentVersionId: source?.currentVersionId ?? reference.versionId,
         name: reference.label,
         updatedAt: source?.updatedAt ?? '',
-        ...(source?.versionId === reference.versionId &&
-        source.expectedRelationVersionId !== undefined
-          ? { expectedRelationVersionId: source.expectedRelationVersionId }
-          : {}),
       },
     ]
   })

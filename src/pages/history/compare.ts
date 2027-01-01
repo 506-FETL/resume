@@ -1,6 +1,7 @@
 import type { ResumeSnapshot } from '@/modules/resume/contracts/history'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import { FIELD_LABEL_MAP, SECTION_LABEL_MAP } from './const'
+import { getSectionLabel } from '@/modules/resume/contracts/fields'
+import { fieldLabel } from '@/modules/resume/contracts/field-labels'
 import { getOrderedSections } from './utils'
 
 export interface FieldDiff {
@@ -204,8 +205,7 @@ function compareObject(
       continue
     }
 
-    const field =
-      key === 'name' && context ? '名称' : (FIELD_LABEL_MAP[key] ?? key)
+    const field = key === 'name' && !context ? '姓名' : fieldLabel(key)
 
     const label = context ? `${context} · ${field}` : field
     const id = `${prefix}/${key}`
@@ -252,7 +252,7 @@ export function diffSnapshots(
     if (fields.length > 0)
       result.push({
         sectionKey: section,
-        sectionLabel: SECTION_LABEL_MAP[section] ?? section,
+        sectionLabel: getSectionLabel(section),
         fields,
       })
   }

@@ -48,13 +48,11 @@ export function createInitialCollaborationSessionState(): CollaborationSessionSt
     sessionId: null,
     shareUrl: null,
     resumeId: null,
-    roomName: null,
+    room: null,
     participants: {},
     error: null,
     self: null,
     commentAccess: null,
-    commentHostLeaseId: null,
-    commentProtocolVersion: null,
     shareEndedByRemote: false,
   }
 }
@@ -62,13 +60,7 @@ export function createInitialCollaborationSessionState(): CollaborationSessionSt
 function getCollaborationPhaseFlags(phase: CollaborationPhase) {
   return {
     isSharing: phase === 'connected' || phase === 'stopping',
-    isConnecting:
-      phase === 'authenticating' ||
-      phase === 'authorizing' ||
-      phase === 'hydrating' ||
-      phase === 'connecting' ||
-      phase === 'syncing' ||
-      phase === 'stopping',
+    isConnecting: phase === 'connecting' || phase === 'stopping',
   }
 }
 
@@ -143,14 +135,6 @@ export function getParticipantCount(
 
 export function createConnectedSessionState(
   result: CollaborationActivationResult,
-  commentAuthorization: Pick<
-    CollaborationSessionState,
-    'commentAccess' | 'commentHostLeaseId' | 'commentProtocolVersion'
-  > = {
-    commentAccess: null,
-    commentHostLeaseId: null,
-    commentProtocolVersion: null,
-  },
 ): Partial<CollaborationSessionState> {
   // 首轮发现早于连接完成，保留已确认的成员，不能只留下自己。
   const participants = Object.fromEntries(
@@ -174,12 +158,11 @@ export function createConnectedSessionState(
     sessionId: result.sessionId,
     shareUrl: result.shareUrl,
     resumeId: result.resumeId,
-    roomName: result.roomName,
+    room: result.room,
     participants: selfParticipant
       ? addParticipant(participants, selfParticipant)
       : participants,
     self: result.self,
-    ...commentAuthorization,
     error: null,
     shareEndedByRemote: false,
   })

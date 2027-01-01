@@ -1,4 +1,4 @@
-import escapeRegExp from 'lodash/escapeRegExp'
+import escapeRegExp from 'es-toolkit/compat/escapeRegExp'
 
 export function keywordPattern(term: string) {
   const start = /^[a-z0-9]/i.test(term) ? '(?<![a-z0-9])' : ''

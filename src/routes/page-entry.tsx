@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { RouteSkeleton } from '@/app/route-skeleton'
 import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export function createPageEntry(
   source:

@@ -57,8 +57,13 @@ test('分片分别携带源码，合并后保留全量分母，分片缺失或�
   }
 
   writeFileSync(unit, JSON.stringify(data))
-  assert.equal(await combinedCoverage(unit, shards, output), true)
-  assert.equal(await combinedCoverage(unit, [shards[0]], output), false)
+
+  const full = await combinedCoverage(unit, shards, output)
+  const partial = await combinedCoverage(unit, [shards[0]], output)
+
+  assert.equal(full.pct, 100)
+  assert.equal(partial.pct, 50)
+  assert.equal(partial.total, full.total)
 
   await assert.rejects(
     combinedCoverage(unit, [shards[0], shards[0]], output),

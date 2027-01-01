@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest'
-import { createFileTurn } from '@/flows/assistant/file-turn'
+import { createFileTurn } from '@/modules/assistant/flows/file-turn'
 import { FILE_MODEL } from '../../context/context-budget'
 import { createExperienceReadTool } from '../experience-read-tool'
 import {
@@ -23,8 +23,9 @@ const { read, original, view, content } = vi.hoisted(() => ({
   content: vi.fn(),
 }))
 
-vi.mock('@/flows/experience/sources', () => ({
-  useExperienceSourcesStore: { getState: () => ({ read, original }) },
+vi.mock('@/modules/experience/store', () => ({
+  readExperience: read,
+  downloadExperienceOriginal: original,
 }))
 
 vi.mock('@/modules/experience/adapters/file-view/render', () => ({
@@ -53,7 +54,7 @@ function documentOf(rows = blocks) {
   }
 }
 
-const files = () => createFileTurn('thread', 'q')
+const files = () => createFileTurn('thread')
 
 const execute = () =>
   createExperienceReadTool([source], files(), content).execute
@@ -237,7 +238,6 @@ test('仅将原件和指定页面附到最后一条问题，确认投递后才�
     model: FILE_MODEL,
     experienceFiles: {
       conversationId: 'thread',
-      userMessageId: 'q',
       sources: [input],
     },
     messages: [

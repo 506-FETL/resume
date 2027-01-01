@@ -139,7 +139,6 @@ async function build() {
         'static/app.html',
         'static/index.html',
         'static/workspace.html',
-        'functions/api/workspace-start.func',
         'functions/api/experience-file-view.func',
       ].every((p) => existsSync(root + p)),
     '构建目标或产物不符',

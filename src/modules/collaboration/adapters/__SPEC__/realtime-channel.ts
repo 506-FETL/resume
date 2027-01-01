@@ -17,8 +17,11 @@ export function createChannel() {
     unsubscribe: vi.fn(),
     send: vi.fn(),
     track: vi.fn(async (_presence: { userId: number }) => undefined),
-    presenceState: vi.fn(() => ({ self: [], peer: [] })),
-    emit: (event: string, data: unknown = {}) => listeners.get(event)!(data),
+    presenceState: vi.fn<() => Record<string, unknown[]>>(() => ({
+      self: [],
+      peer: [],
+    })),
+    emit: (event: string, data: unknown = {}) => listeners.get(event)?.(data),
     status: (status = 'SUBSCRIBED') =>
       channel.subscribe.mock.calls[0][0](status),
   }

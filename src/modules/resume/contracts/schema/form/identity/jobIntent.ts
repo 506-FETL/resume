@@ -1,17 +1,5 @@
 import { z } from 'zod'
 
-const jobIntentSchema = z.string().trim()
-
-export type JobIntent = z.infer<typeof jobIntentSchema>
-
-const intentionalCitySchema = z.string().trim()
-
-export type IntentionalCity = z.infer<typeof intentionalCitySchema>
-
-const expectedSalarySchema = z.number().min(0)
-
-export type ExpectedSalary = z.infer<typeof expectedSalarySchema>
-
 const dateEntrySchema = z.enum([
   '不填',
   '随时到岗',
@@ -25,9 +13,9 @@ const dateEntrySchema = z.enum([
 export type DateEntry = z.infer<typeof dateEntrySchema>
 
 export const jobIntentFormSchema = z.object({
-  jobIntent: jobIntentSchema,
-  intentionalCity: intentionalCitySchema,
-  expectedSalary: expectedSalarySchema,
+  jobIntent: z.string().trim(),
+  intentionalCity: z.string().trim(),
+  expectedSalary: z.number().min(0),
   dateEntry: dateEntrySchema,
 })
 

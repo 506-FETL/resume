@@ -6,10 +6,6 @@ import {
   Share2,
   WandSparkles,
 } from 'lucide-react'
-import {
-  assertTrackerAccountScope,
-  getTrackerAccountScope,
-} from '@/store/tracker/account-scope'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -38,17 +34,13 @@ export default function PreparationActions() {
   const open = async (path: string, action?: string) => {
     if (busy) return
 
-    const scope = getTrackerAccountScope()
-
     setPendingAction(action ?? path)
 
     try {
       await useTrackerStore.getState().flushWorkflow(job.id)
-      assertTrackerAccountScope(scope)
 
       if (action === 'customize') {
-        await useTrackerStore.getState().loadJobDetail(job.id, 'jd_text')
-        assertTrackerAccountScope(scope)
+        await useTrackerStore.getState().ensureJobLoaded(job.id)
       }
 
       const latest = useTrackerStore.getState().selectedJob

@@ -1,47 +1,27 @@
-import type { AdminClient, CollaborationMemberRow } from '../types.ts'
+import type { AdminClient } from '../types.ts'
 import {
   CommentApiError,
   readUuid,
-  isRecord,
 } from '../../shared/review/resume-comment-schema.ts'
-import {
-  readCollaborationSessionId,
-  isUuidValue,
-} from '../threads/validation.ts'
-import {
-  readCollaborationProtocolVersion,
-  readSupportedCollaborationProtocolVersions,
-  negotiateCollaborationProtocolVersion,
-  throwCollaborationRpcError,
-  readClaimedMember,
-} from './collaboration-protocol.ts'
-import {
-  resolveCurrentVersionId,
-  ensureVersionScopeIdForOwner,
-} from '../transport/scope-repository.ts'
-import {
-  getCollaborationSession,
-  getActiveCollaborationSession,
-  issueCollaboratorToken,
-  loadCollaborationDocumentBootstrap,
-} from './collaboration-repository.ts'
+import { readCollaborationSessionId } from '../threads/validation.ts'
+import { throwCollaborationRpcError } from './collaboration-protocol.ts'
+import { resolveCurrentVersionId } from '../transport/scope-repository.ts'
+import { loadVersionScope } from '../../shared/review/version-scope.ts'
+import { loadCollaborationDocumentBootstrap } from './collaboration-repository.ts'
 
 export async function handleCollaborationSessionOperation({
   op,
   userId,
   body,
   admin,
-  collaboratorSecret,
 }: {
   op:
     | 'register_collaboration_session'
     | 'join_collaboration_session'
-    | 'renew_collaboration_session'
     | 'leave_collaboration_session'
   userId: string | null
   body: Record<string, unknown>
   admin: AdminClient
-  collaboratorSecret: string
 }) {
   if (!userId) {
     throw new CommentApiError('unauthorized', '请先登录', 401)
@@ -49,30 +29,16 @@ export async function handleCollaborationSessionOperation({
 
   const sessionId = readCollaborationSessionId(body)
   const resumeId = readUuid(body, 'resumeId')
-  const requestedProtocolVersion = readCollaborationProtocolVersion(body)
 
-  const supportedProtocolVersions =
-    readSupportedCollaborationProtocolVersions(body)
+  const sessionArgs = {
+    p_session_id: sessionId,
+    p_resume_id: resumeId,
+  }
 
   if (op === 'register_collaboration_session') {
     const versionId = await resolveCurrentVersionId(admin, userId, resumeId)
-    const scopeId = await ensureVersionScopeIdForOwner(admin, userId, versionId)
+    const { id: scopeId } = await loadVersionScope(admin, userId, versionId)
 
-    const existingSession = await getCollaborationSession(
-      admin,
-      sessionId,
-      resumeId,
-    )
-
-    const protocolVersion = existingSession
-      ? negotiateCollaborationProtocolVersion(
-          requestedProtocolVersion,
-          supportedProtocolVersions,
-          existingSession.protocol_version,
-        )
-      : requestedProtocolVersion
-
-    // 仅允许已存在的 v1 会话恢复，是否为新会话由数据库加锁后判断。
     const requestedExpiresAt = new Date(
       Date.now() + 8 * 60 * 60 * 1_000,
     ).toISOString()
@@ -80,206 +46,80 @@ export async function handleCollaborationSessionOperation({
     const { data, error } = await admin.rpc(
       'claim_resume_comment_collaboration_session_v2',
       {
-        p_session_id: sessionId,
-        p_resume_id: resumeId,
+        ...sessionArgs,
         p_scope_id: scopeId,
         p_owner_user_id: userId,
         p_default_role: 'editor',
         p_expires_at: requestedExpiresAt,
-        p_protocol_version: protocolVersion,
       },
     )
 
     if (error) return throwCollaborationRpcError(error)
-    if (
-      !isRecord(data) ||
-      data.sessionId !== sessionId ||
-      data.resumeId !== resumeId ||
-      data.protocolVersion !== protocolVersion ||
-      !isUuidValue(data.hostLeaseId) ||
-      typeof data.expiresAt !== 'string'
-    ) {
-      throw new Error('Invalid collaboration session claim response')
-    }
 
     return {
       sessionId,
       resumeId,
-      expiresAt: data.expiresAt,
-      hostLeaseId: data.hostLeaseId,
-      protocolVersion,
+      expiresInMs: Date.parse(data.expiresAt) - Date.now(),
     }
   }
 
-  if (op === 'leave_collaboration_session') {
-    const session = await getCollaborationSession(admin, sessionId, resumeId)
-
-    if (!session) {
-      return {
-        sessionId,
-        revoked: false,
-        protocolVersion: requestedProtocolVersion,
-      }
-    }
-
-    const protocolVersion = negotiateCollaborationProtocolVersion(
-      requestedProtocolVersion,
-      supportedProtocolVersions,
-      session.protocol_version,
+  if (op === 'leave_collaboration_session' && !body.memberLeaseId) {
+    const { data, error } = await admin.rpc(
+      'revoke_resume_comment_collaboration_session_v2',
+      {
+        ...sessionArgs,
+        p_owner_user_id: userId,
+      },
     )
 
-    if (session.owner_user_id === userId) {
-      const hostLeaseId = readUuid(body, 'hostLeaseId')
+    if (error) return throwCollaborationRpcError(error)
 
-      const { data, error } = await admin.rpc(
-        'revoke_resume_comment_collaboration_session_v2',
-        {
-          p_session_id: sessionId,
-          p_resume_id: resumeId,
-          p_owner_user_id: userId,
-          p_host_lease_id: hostLeaseId,
-          p_protocol_version: protocolVersion,
-        },
-      )
+    return { sessionId, revoked: data === true }
+  }
 
-      if (error) return throwCollaborationRpcError(error)
+  const memberLeaseId = readUuid(body, 'memberLeaseId')
 
-      return { sessionId, revoked: data === true, protocolVersion }
-    }
-
-    const memberLeaseId =
-      protocolVersion === 2 ? readUuid(body, 'memberLeaseId') : null
-
-    const { data, error } = await admin.rpc(
+  const rpc = {
+    join_collaboration_session: 'claim_resume_comment_collaboration_member_v2',
+    leave_collaboration_session:
       'release_resume_comment_collaboration_member_v2',
-      {
-        p_session_id: sessionId,
-        p_resume_id: resumeId,
-        p_user_id: userId,
-        p_member_lease_id: memberLeaseId,
-        p_protocol_version: protocolVersion,
-      },
-    )
+  }[op]
 
-    if (error) return throwCollaborationRpcError(error)
-
-    return { sessionId, revoked: data === true, protocolVersion }
-  }
-
-  const session = await getActiveCollaborationSession(
-    admin,
-    sessionId,
-    resumeId,
-  )
-
-  if (op === 'join_collaboration_session' && session.owner_user_id === userId) {
-    throw new CommentApiError(
-      'owner_must_host',
-      '简历所有者应恢复为协作发起者',
-      409,
-    )
-  }
-
-  const protocolVersion = negotiateCollaborationProtocolVersion(
-    requestedProtocolVersion,
-    supportedProtocolVersions,
-    session.protocol_version,
-  )
-
-  let member: CollaborationMemberRow
-
-  if (op === 'join_collaboration_session') {
-    const memberLeaseId =
-      protocolVersion === 2 ? readUuid(body, 'memberLeaseId') : null
-
-    const { data, error } = await admin.rpc(
-      'claim_resume_comment_collaboration_member_v2',
-      {
-        p_session_id: sessionId,
-        p_resume_id: resumeId,
-        p_user_id: userId,
-        p_member_lease_id: memberLeaseId,
-        p_protocol_version: protocolVersion,
-      },
-    )
-
-    if (error) return throwCollaborationRpcError(error)
-
-    member = readClaimedMember(data)
-  } else {
-    const memberLeaseId =
-      protocolVersion === 2 ? readUuid(body, 'memberLeaseId') : null
-
-    if (protocolVersion === 2) {
-      const { data, error } = await admin.rpc(
-        'renew_resume_comment_collaboration_member_v2',
-        {
-          p_session_id: sessionId,
-          p_resume_id: resumeId,
-          p_user_id: userId,
-          p_member_lease_id: memberLeaseId,
-          p_protocol_version: protocolVersion,
-        },
-      )
-
-      if (error) return throwCollaborationRpcError(error)
-
-      member = readClaimedMember(data)
-    } else {
-      const { data, error } = await admin
-        .from('resume_comment_collaboration_members')
-        .update({ last_seen_at: new Date().toISOString() })
-        .eq('session_id', sessionId)
-        .eq('user_id', userId)
-        .eq('protocol_version', 1)
-        .is('revoked_at', null)
-        .gt('expires_at', new Date().toISOString())
-        .select(
-          'session_id,user_id,member_lease_id,protocol_version,role,expires_at,revoked_at',
-        )
-        .maybeSingle()
-
-      if (error) throw error
-      if (!data) {
-        throw new CommentApiError('unauthorized', '协作者评论权限已失效', 401)
-      }
-
-      member = data as CollaborationMemberRow
-    }
-  }
-
-  if (
-    member.protocol_version !== protocolVersion ||
-    member.session_id !== sessionId ||
-    member.user_id !== userId
-  ) {
-    throw new CommentApiError('unauthorized', '协作者评论权限不存在', 401)
-  }
-
-  const { data: scope, error: scopeError } = await admin
-    .from('resume_comment_scopes')
-    .select('kind,version_id')
-    .eq('id', session.scope_id)
-    .maybeSingle()
-
-  if (scopeError || !scope)
-    throw new CommentApiError('not_found', '评论空间不存在', 404)
-
-  if (scope.kind !== 'version' || scope.version_id == null)
-    throw new CommentApiError('unauthorized', '协作评论版本无效', 401)
-
-  const commentAccess = await issueCollaboratorToken({
-    session,
-    member,
-    versionId: scope.version_id,
-    collaboratorSecret,
+  const { data, error } = await admin.rpc(rpc, {
+    ...sessionArgs,
+    p_user_id: userId,
+    p_member_lease_id: memberLeaseId,
   })
 
-  if (op === 'renew_collaboration_session') {
-    return commentAccess
+  if (error) return throwCollaborationRpcError(error)
+  if (op === 'leave_collaboration_session') {
+    return { sessionId, revoked: data === true }
   }
 
-  const bootstrap = await loadCollaborationDocumentBootstrap(admin, session)
+  if (data?.role !== 'editor')
+    throw new CommentApiError(
+      'unauthorized',
+      '当前邀请仅允许查看，请使用只读分享链接',
+      403,
+    )
 
-  return { ...commentAccess, bootstrap }
+  const bootstrap = await loadCollaborationDocumentBootstrap(
+    admin,
+    resumeId,
+    data.ownerUserId,
+  )
+
+  const { scopeId, role, versionId, expiresAt } = data
+
+  return {
+    sessionId,
+    scopeId,
+    userId,
+    memberLeaseId,
+    role,
+    versionId,
+    resumeId,
+    expiresInMs: Date.parse(expiresAt) - Date.now(),
+    bootstrap,
+  }
 }

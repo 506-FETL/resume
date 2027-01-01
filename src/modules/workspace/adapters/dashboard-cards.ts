@@ -1,10 +1,11 @@
 import { workspaceReadError } from './read-error'
 import { readResumeListTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { normalizeResumeType } from '@/modules/resume/contracts/schema/resume-type'
-import {
-  dashboardFields,
-  dashboardPreviewFields,
-} from '../contracts/dashboard-query'
+
+const dashboardFields =
+  'resume_id,created_at,updated_at,type,display_name,parent_resume_id'
+
+const dashboardPreviewFields = `${dashboardFields},template_binding` as const
 
 export async function getDashboardCloudResumes(
   ownerId: string,

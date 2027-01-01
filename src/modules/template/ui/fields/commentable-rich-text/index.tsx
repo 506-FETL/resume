@@ -65,7 +65,7 @@ export function CommentableRichText({
   projection?: 'primary' | 'display'
 }) {
   const node = useCommentProjectionNode(nodeKey)
-  const { font, spacing, theme } = useResumeContext()
+  const { environment } = useResumeContext()
 
   // 渲染器每次生成样式对象，但相同样式不应使未编辑的 HTML 重复净化解析。
   const stylesKey = JSON.stringify(elementStyles ?? null)
@@ -149,9 +149,9 @@ export function CommentableRichText({
       }
       className='max-w-none wrap-break-word [&_blockquote]:m-0 [&_li]:my-0 [&_li>p]:m-0 [&_ol]:m-0 [&_ol]:list-decimal [&_ol]:pl-[20px] [&_p]:m-0 [&_ul]:m-0 [&_ul]:list-disc [&_ul]:pl-[20px]'
       style={{
-        fontSize: font.contentSize,
-        lineHeight: spacing.proseLineHeight,
-        color: theme.textPrimary,
+        fontSize: environment.numbers.contentSize,
+        lineHeight: environment.numbers.lineHeight,
+        color: environment.colors.text,
         ...style,
       }}
     >

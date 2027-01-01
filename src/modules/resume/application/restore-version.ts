@@ -10,28 +10,11 @@ import type {
   ResumeSnapshot,
 } from '../contracts/history'
 
-export type RestoreIntent = Pick<
-  RestoreResumeHistoryVersionInput,
-  | 'ownerId'
-  | 'resumeId'
-  | 'operationId'
-  | 'currentUpdatedAt'
-  | 'targetVersion'
-  | 'strategy'
->
-
-type RestoreRequest =
-  | RestoreResumeHistoryVersionInput
-  | (RestoreIntent & { verificationOnly: true })
-
-type RestoreTarget = RestoreResumeHistoryVersionInput['targetVersion']
-
 export interface RestoreCommit {
   operationId: string
-  target: RestoreTarget
+  targetId: number
   currentUpdatedAt: string | null
-  contentHash: string
-  backupHash: string | null
+  withBackup: boolean
 }
 
 export type RestoreReceipt =
@@ -51,15 +34,11 @@ export type RestoreReceipt =
 
 interface RestorePorts {
   resolveBinding: ResolveTemplateBinding
-  inspectResumeRestore(
-    input: RestoreIntent,
-  ): Promise<Exclude<RestoreReceipt, { status: 'committed' }> | null>
   readFrozenVersion(
     ownerId: string,
     resumeId: string,
     versionId: number,
-  ): Promise<(RestoreTarget & { snapshot: unknown }) | null>
-  createResumeSnapshotHash(snapshot: ResumeSnapshot): Promise<string>
+  ): Promise<{ snapshot: unknown } | null>
   prepareRestore(
     resumeId: string,
     ownerId: string,
@@ -87,27 +66,11 @@ export async function resolveVersionSnapshot(
 
 export async function restoreVersion(
   ports: RestorePorts,
-  input: RestoreRequest,
+  input: RestoreResumeHistoryVersionInput,
   assertCurrent: () => void,
 ) {
   const { ownerId, operationId, resumeId, targetVersion, currentUpdatedAt } =
     input
-
-  assertCurrent()
-
-  // 已提交的恢复可能在回执丢失后被编辑或删除目标版本，先按原意图核实。
-  const previous = await ports.inspectResumeRestore(input)
-
-  assertCurrent()
-
-  if (previous) return previous
-
-  if ('verificationOnly' in input)
-    return {
-      status: 'rejected',
-      reason: 'conflict',
-      message: '当前简历或版本已变化，请关闭弹窗后重新核对',
-    } as const
 
   const target = await ports.readFrozenVersion(
     ownerId,
@@ -117,49 +80,28 @@ export async function restoreVersion(
 
   assertCurrent()
 
-  if (
-    !target ||
-    target.id !== targetVersion.id ||
-    target.version_no !== targetVersion.version_no ||
-    target.updated_at !== targetVersion.updated_at
-  )
+  if (!target) {
     return {
       status: 'rejected',
       reason: 'conflict',
-      message: target
-        ? '目标版本已变化，请刷新后重新确认'
-        : '未找到该历史版本，请刷新后重新确认',
+      message: '目标版本已删除或无法读取，请刷新后重新确认',
     } as const
+  }
 
   const targetSnapshot = await resolveVersionSnapshot(
     target.snapshot,
     ports.resolveBinding,
   )
 
-  assertCurrent()
-
-  const [prepared, backupHash] = await Promise.all([
-    ports.prepareRestore(resumeId, ownerId, targetSnapshot),
-    input.strategy === 'with_backup'
-      ? (input.currentContentHash ??
-        ports.createResumeSnapshotHash(input.currentSnapshot))
-      : null,
-  ])
-
-  const contentHash = await ports.createResumeSnapshotHash(prepared.snapshot)
+  const prepared = await ports.prepareRestore(resumeId, ownerId, targetSnapshot)
 
   assertCurrent()
 
   const result = await prepared.commit({
     operationId,
-    target: {
-      id: target.id,
-      version_no: target.version_no,
-      updated_at: target.updated_at,
-    },
+    targetId: targetVersion.id,
     currentUpdatedAt,
-    contentHash,
-    backupHash,
+    withBackup: input.strategy === 'with_backup',
   })
 
   assertCurrent()
@@ -175,6 +117,5 @@ export async function restoreVersion(
       result.backup && input.strategy === 'with_backup'
         ? { ...result.backup, snapshot: input.currentSnapshot }
         : null,
-    contentHash,
   }
 }

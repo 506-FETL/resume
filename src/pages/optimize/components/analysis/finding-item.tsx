@@ -18,7 +18,7 @@ import { useIssueSave } from '../../hooks/use-issue-save'
 import { fieldName } from '../advanced-tools/analysis-rules/suggestions'
 import { SuggestionValueRenderer } from './custom-editor/renderer'
 import { ValueEditor } from './custom-editor/deferred'
-import IssueFix from './Issue-fix'
+import IssueFix from './issue-fix-dialog'
 
 interface Props {
   issue: Issue

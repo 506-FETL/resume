@@ -7,11 +7,7 @@ import {
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import { listRelationOptions } from '../relations'
 import { listHistoryResumeOptions } from '../history'
-import {
-  getShareVersionOption,
-  listRecentResumeOptions,
-  listShareVersionOptions,
-} from '../share'
+import { listRecentResumeOptions, listShareVersionOptions } from '../share'
 
 it('档案关联候选只取名称和精确计数，可取消，越界时保留重置页码的错误码', async () => {
   const data = [{ resume_id: 'a', display_name: '名称' }]
@@ -58,7 +54,6 @@ it('历史候选按页读取模板引用，旧数据沿用原兜底且不更新�
     {
       resume_id: 'r',
       display_name: ' ',
-      type: 'basic',
       updated_at: 'now',
       template_binding: null,
     },
@@ -68,14 +63,13 @@ it('历史候选按页读取模板引用，旧数据沿用原兜底且不更新�
     {
       resumeId: 'r',
       displayName: '未命名简历',
-      type: 'default',
       updatedAt: 'now',
       templateBinding: null,
     },
   ])
 
   expect(db.select).toHaveBeenCalledExactlyOnceWith(
-    'resume_id,display_name,type,updated_at,template_binding',
+    'resume_id,display_name,updated_at,template_binding',
   )
 
   expect(db.eq).toHaveBeenCalledExactlyOnceWith('user_id', 'owner')
@@ -89,7 +83,7 @@ it('历史候选按页读取模板引用，旧数据沿用原兜底且不更新�
   expect(db.update).not.toHaveBeenCalled()
 })
 
-it('最近候选保留多取一条判断下页的约定，版本候选按用户和简历限定冻结版本', async () => {
+it('最近候选保留多取一条判断下页的约定，版本候选按简历和关键词分页', async () => {
   result([{ resume_id: 'r', display_name: null }])
 
   expect(await listRecentResumeOptions('me', 20)).toEqual([
@@ -103,8 +97,6 @@ it('最近候选保留多取一条判断下页的约定，版本候选按用户�
     ['id', { ascending: false }],
   ])
 
-  result(null)
-  expect(await getShareVersionOption('me', 'r', 2)).toBeNull()
   result([{ id: 2 }])
   expect(await listShareVersionOptions('r', '研发', 20)).toEqual([{ id: 2 }])
 
@@ -114,16 +106,7 @@ it('最近候选保留多取一条判断下页的约定，版本候选按用户�
     p_offset: 20,
   })
 
-  expect(db.eq.mock.calls).toEqual([
-    ['user_id', 'me'],
-    ['user_id', 'me'],
-    ['resume_id', 'r'],
-    ['id', 2],
-    ['status', 'frozen'],
-  ])
+  expect(db.eq.mock.calls).toEqual([['user_id', 'me']])
 
-  expect(db.select.mock.calls).toEqual([
-    ['resume_id,display_name'],
-    ['id,version_no,version_name,milestone_name,created_at'],
-  ])
+  expect(db.select.mock.calls).toEqual([['resume_id,display_name']])
 })

@@ -5,13 +5,11 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEditorSnapshot } from '@/pages/resume/editor/hooks/document/use-editor-snapshot'
 import { ExportSummary } from './summary'
 import { useMemo } from 'react'
-import { toast } from 'sonner'
 import { ExportFooter, ExportNotes, type ExportFormat } from '../../footer'
 import { ExportSummarySkeleton } from '../../skeleton'
-import { checkResume } from '@/composition/optimization/content-check'
-import useResumeExportStore from '@/store/resume/export'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import { checkResume } from '@/modules/optimization/application/content-check'
+import useResumeExportStore from '@/modules/resume/store/export'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeReviewStore } from '@/pages/resume/editor/review-store'
 import { useResumeCheckStore } from '@/pages/resume/editor/store/checks'
 
@@ -21,8 +19,6 @@ interface ExportContentProps {
   enabled: boolean
   busy: boolean
   setBusy: (busy: boolean) => void
-  clickFailure: string | null
-  setClickFailure: (failure: string | null) => void
   setOpen: (open: boolean) => void
   viewChecks: (filter: CheckFilter, issueId?: string) => void
 }
@@ -35,8 +31,6 @@ export default function ExportContent({
   enabled,
   busy,
   setBusy,
-  clickFailure,
-  setClickFailure,
   setOpen,
   viewChecks,
 }: ExportContentProps) {
@@ -47,18 +41,20 @@ export default function ExportContent({
   const checks = useResumeCheckStore(
     useShallow(
       ({
-        identity,
+        sessionId,
         record,
-        snapshotSignature,
+        snapshotRevision,
         ruleStatus,
+        aiEvidence,
         issues,
         sourceStatus,
         proofreadStatus,
       }) => ({
-        identity,
+        sessionId,
         record,
-        snapshotSignature,
+        snapshotRevision,
         ruleStatus,
+        aiEvidence,
         issues,
         sourceStatus,
         proofreadStatus,
@@ -66,48 +62,38 @@ export default function ExportContent({
     ),
   )
 
-  const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const reviewActive = useResumeReviewStore((state) => state.active)
   const resumeId = useResumeStore((state) => state.currentResumeId)
-  const identity = `${ownerId ?? 'guest'}:${resumeId}`
-  const sameIdentity = checks.identity === identity
-  const record = sameIdentity ? checks.record : null
-
-  const snapshot = useEditorSnapshot(enabled && initialized)
-
-  const snapshotSignature = snapshot ? JSON.stringify(snapshot) : ''
-  const snapshotKey = JSON.stringify([identity, snapshotSignature])
+  const sessionId = useResumeStore((state) => state.documentSessionId)
+  const revision = useResumeStore((state) => state.documentChangeRevision)
+  const sameSession = checks.sessionId === sessionId
+  const record = sameSession ? checks.record : null
+  const currentChecks = sameSession && checks.snapshotRevision === revision
+  const snapshotReady = enabled && initialized && !!resumeId && !reviewActive
+  const snapshot = useEditorSnapshot(snapshotReady && !currentChecks)
 
   const localCheck = useMemo(() => {
-    if (!snapshot) return null
+    if (!snapshot || currentChecks) return null
 
     try {
-      return {
-        result: checkResume(snapshot, record ?? EMPTY_RECORD),
-        failed: false,
-      }
+      return checkResume(snapshot, record ?? EMPTY_RECORD)
     } catch {
-      return { result: null, failed: true }
+      return null
     }
-  }, [snapshot, record])
+  }, [snapshot, currentChecks, record])
 
-  const currentChecks =
-    sameIdentity && checks.snapshotSignature === snapshotSignature
+  const rulesFailed = currentChecks
+    ? checks.ruleStatus === 'error'
+    : snapshot && !localCheck
 
-  const rulesFailed =
-    !!localCheck?.failed ||
-    (currentChecks && checks.ruleStatus === 'error') ||
-    clickFailure === snapshotKey
+  const issues = currentChecks ? checks.issues : (localCheck?.issues ?? [])
 
-  const additionalIssues = currentChecks
-    ? checks.issues.filter((issue) => issue.source !== 'rule')
-    : []
+  const aiEvidence = currentChecks
+    ? checks.aiEvidence
+    : (localCheck?.aiEvidence ?? [])
 
-  const issues = [...(localCheck?.result?.issues ?? []), ...additionalIssues]
-
-  const snapshotReady = !!snapshot && !!resumeId && !reviewActive
   const blocked = !open || busy || !snapshotReady
-  const sourceStatus = sameIdentity ? checks.sourceStatus : 'loading'
+  const sourceStatus = sameSession ? checks.sourceStatus : 'loading'
 
   const rules = rulesFailed
     ? 'error'
@@ -121,34 +107,11 @@ export default function ExportContent({
     if (busy || useResumeReviewStore.getState().active) return
 
     const current = useResumeStore.getState()
-    const currentOwner = useUserStore.getState().currentUser?.id ?? null
-    const currentIdentity = `${currentOwner ?? 'guest'}:${current.currentResumeId}`
-    const exporter = useResumeExportStore.getState()
 
-    if (!current.isInitialized || !current.currentResumeId) return
-    if (currentIdentity !== identity || !snapshotReady) return
-    if (
-      !exporter.isSourceCurrent?.() ||
-      exporter.documentState.status !== 'ready'
-    )
+    if (!current.isInitialized || current.documentSessionId !== sessionId)
       return
-    if (format === 'pdf' && !exporter.handlePrint) return
-    if (format === 'word' && !exporter.sourceRef?.current) return
 
-    const latestSnapshot = current.getPersistedSnapshot()
-    const latestSignature = JSON.stringify(latestSnapshot)
-
-    const latestChecks = useResumeCheckStore.getState()
-
-    const latestRecord =
-      latestChecks.identity === currentIdentity ? latestChecks.record : null
-
-    try {
-      checkResume(latestSnapshot, latestRecord ?? EMPTY_RECORD)
-    } catch {
-      setClickFailure(JSON.stringify([currentIdentity, latestSignature]))
-      toast.warning('暂时无法完成检查，仍会继续导出')
-    }
+    const exporter = useResumeExportStore.getState()
 
     setBusy(true)
     setOpen(false)
@@ -176,10 +139,10 @@ export default function ExportContent({
           <>
             <ExportSummary
               issues={issues}
-              aiEvidence={localCheck?.result?.aiEvidence ?? []}
+              aiEvidence={aiEvidence}
               rules={rules}
               source={sourceStatus}
-              proofread={sameIdentity ? checks.proofreadStatus : 'idle'}
+              proofread={sameSession ? checks.proofreadStatus : 'idle'}
               disabled={!open}
               viewChecks={viewChecks}
             />

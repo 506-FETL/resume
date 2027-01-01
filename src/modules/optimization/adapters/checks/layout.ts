@@ -19,7 +19,6 @@ export function checkResumeLayout(
   }
 
   const issues: ResumeCheckIssue[] = []
-  const signature = JSON.stringify(snapshot)
 
   const add = (
     id: string,
@@ -36,7 +35,13 @@ export function checkResumeLayout(
       title,
       detail,
       targets,
-      signature,
+      // 保留决定随实际排版与定位目标失效，无需写入完整简历和照片。
+      signature: JSON.stringify([
+        snapshot.templateBinding,
+        snapshot.font,
+        snapshot.spacing,
+        targets,
+      ]),
       resolved: false,
     })
   }

@@ -19,6 +19,7 @@ import { projectSingletonSections } from '../sections/singleton-sections.ts'
 import { projectCollectionSections } from '../sections/collection-sections.ts'
 import { COMMENT_SECTION_ORDER } from '../sections/sections.ts'
 import { stableStringify } from '../anchors/identity.ts'
+import { normalizeResumeSections } from '../../resume-share-redaction.ts'
 
 function toAnchorDocumentNode(
   input: ProjectedNodeInput,
@@ -61,7 +62,7 @@ export function buildCommentAnchorDocument(
   resumeValue: unknown,
   projectionReferenceDateValue: string | Date,
 ): CommentAnchorDocumentResult {
-  const resume = readRecord(resumeValue)
+  const resume = normalizeResumeSections(resumeValue)
 
   const projectionReferenceDate = normalizeProjectionReferenceDate(
     projectionReferenceDateValue,

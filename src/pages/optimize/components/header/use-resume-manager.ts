@@ -1,58 +1,36 @@
+import { useResumePage } from '../../store/resume-options'
 import { Cloud, FileCheck, FileText, HardDrive } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import useUserStore from '@/store/user'
-import useAtsStore from '../../store'
+import { useEffect, useState } from 'react'
+import useUserStore from '@/modules/identity/store'
+import useAtsStore, { useAtsReport } from '../../store'
 import type { ResumeSource } from '../../store/picker-queries'
 
 export function useResumeManager() {
   const selectedResumeId = useAtsStore((s) => s.selectedResumeId)
   const selectedType = useAtsStore((s) => s.selectedResumeType)
-  const selectedOption = useAtsStore((s) => s.selectedResumeOption)
-
-  const scored = useAtsStore((s) =>
-    Boolean(
-      s.currentAtsConfig && s.currentAtsConfig.resume_id === s.selectedResumeId,
-    ),
-  )
-
-  const selectedRevision = useAtsStore((s) => s.selectedResumeRevision)
-  const revision = useAtsStore((s) => s.resumeOptionsRevision)
-  const pages = useAtsStore((s) => s.resumePages)
-  const loadPage = useAtsStore((s) => s.loadResumePage)
-  const loadSelected = useAtsStore((s) => s.loadSelectedResumeOption)
-  const startVisit = useAtsStore((s) => s.startResumeOptionVisit)
-
+  const { option, report, loading, error, retry } = useAtsReport()
+  const scored = !!report
   const userId = useUserStore((s) => s.currentUser?.id ?? null)
   const authReady = useUserStore((s) => s.authStatus !== 'unknown')
   const [open, setOpen] = useState(false)
-  const previousRevisionRef = useRef(selectedRevision)
+
+  const online = useResumePage('online', userId, open && authReady)
+  const offline = useResumePage('offline', userId, open && authReady)
+  const pages = { online, offline }
+
+  const selected =
+    selectedType &&
+    pages[selectedType].items.find(
+      (item) => item.resume_id === selectedResumeId,
+    )
 
   useEffect(() => {
-    startVisit()
-  }, [startVisit, userId])
+    if (!open || !selected || loading || error || selected.report === undefined)
+      return
+    if (selected.report?.id !== report?.id) retry()
+  }, [selected, open, loading, error, report, retry])
 
-  useEffect(() => {
-    if (!open || !authReady) return
-
-    loadPage('online', userId)
-    loadPage('offline', userId)
-  }, [open, authReady, userId, loadPage, revision])
-
-  useEffect(() => {
-    if (previousRevisionRef.current === selectedRevision) return
-
-    previousRevisionRef.current = selectedRevision
-
-    if (authReady && selectedResumeId && selectedType)
-      loadSelected(selectedResumeId, selectedType, userId)
-  }, [
-    authReady,
-    selectedResumeId,
-    selectedType,
-    selectedRevision,
-    userId,
-    loadSelected,
-  ])
+  const selectedOption = selected || option
 
   const ButtonIcon = !selectedResumeId
     ? FileText
@@ -85,7 +63,7 @@ export function useResumeManager() {
   return {
     pages,
     authReady,
-    loadMore: (source: ResumeSource) => loadPage(source, userId, true),
+    loadMore: (source: ResumeSource) => pages[source].more(),
     open,
     setOpen,
     userId,

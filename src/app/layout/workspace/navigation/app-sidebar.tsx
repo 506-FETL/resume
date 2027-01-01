@@ -73,9 +73,9 @@ export function AppSidebar({
       </SidebarContent>
       <SidebarFooter className='border-t border-sidebar-border/70 p-3 group-data-[collapsible=icon]:p-2'>
         <ErrorBoundary
-          fallbackRender={({ resetErrorBoundary }) => (
-            <Button variant='outline' onClick={resetErrorBoundary}>
-              重试加载账户菜单
+          fallbackRender={() => (
+            <Button variant='outline' onClick={() => window.location.reload()}>
+              刷新页面加载账户菜单
             </Button>
           )}
         >

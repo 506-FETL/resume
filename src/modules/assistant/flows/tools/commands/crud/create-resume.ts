@@ -1,0 +1,145 @@
+import { loadTemplateDefaults } from '@/modules/template/application/lazy-defaults'
+import { createNewResume } from '@/modules/resume/adapters/supabase/form'
+import {
+  FORM_DATA_KEYS,
+  getSectionLabel,
+} from '@/modules/resume/contracts/fields'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { useCurrentResumeStore } from '@/modules/resume/store'
+import { requestConfirm } from '@/modules/assistant/flows/confirmation'
+import { registerTool } from '@/modules/assistant/application/agent/tool-registry'
+import { parseAssistantSection } from '@/modules/resume/contracts/schema/assistant-section'
+import { captureResumeBinding } from './resume-context'
+
+registerTool({
+  name: 'create_resume',
+  description: `新建一份完整简历。display_name 必填（简历名称），采用默认模板。sections 可选，为各模块初始内容对象，键可含：${FORM_DATA_KEYS.join(', ')}。留空则创建空白简历。创建后会自动在编辑器打开。此操作需用户确认。`,
+  parameters: {
+    type: 'object',
+    properties: {
+      display_name: { type: 'string', description: '简历名称' },
+      description: { type: 'string', description: '简历描述（可选）' },
+      sections: {
+        type: 'object',
+        description: `各模块初始内容（可选）。键可含：${FORM_DATA_KEYS.join(', ')}`,
+      },
+    },
+    required: ['display_name'],
+    additionalProperties: false,
+  },
+  mode: 'write',
+  policy: { scope: 'account', confirmation: 'required' },
+  execute: async (args, context) => {
+    const displayName =
+      typeof args.display_name === 'string' ? args.display_name.trim() : ''
+
+    if (args.description !== undefined && typeof args.description !== 'string')
+      return { error: '请用文字填写简历描述。' }
+
+    const ownerId =
+      context?.target?.ownerId ?? accountIdentity.getState().userId
+
+    const bind = captureResumeBinding(context?.target)
+
+    if (!displayName) return { error: '新建简历需要 display_name（简历名称）' }
+    if (!ownerId) return { error: '请先登录后创建简历。' }
+
+    const type = 'default'
+    const sectionColumns: Record<string, unknown> = {}
+
+    if (args.sections !== undefined) {
+      if (
+        !args.sections ||
+        typeof args.sections !== 'object' ||
+        Array.isArray(args.sections)
+      )
+        return { error: '请按栏目提供简历内容' }
+
+      for (const [name, input] of Object.entries(args.sections)) {
+        const key = FORM_DATA_KEYS.find((item) => item === name)
+
+        if (!key) return { error: '简历包含未知栏目，请核对栏目名称' }
+
+        const parsed = parseAssistantSection(key, input)
+
+        if ('error' in parsed) return parsed
+
+        sectionColumns[key] = parsed.data
+      }
+    }
+
+    const filledSections = Object.keys(sectionColumns).map(getSectionLabel)
+
+    const summary = filledSections.length
+      ? `「${displayName}」，预填${filledSections.join('、')}`
+      : `「${displayName}」，空白简历`
+
+    const operationId = crypto.randomUUID()
+
+    return requestConfirm(
+      {
+        id: operationId,
+        toolName: 'create_resume',
+        preview: {
+          kind: 'resume-create',
+          title: '新建简历',
+          summary,
+        },
+        apply: async () => {
+          const created = await createNewResume(
+            loadTemplateDefaults,
+            {
+              display_name: displayName,
+              description: args.description
+                ? String(args.description)
+                : undefined,
+            },
+            type,
+            { expectedOwner: ownerId, sections: sectionColumns, operationId },
+          )
+
+          const resumeId = created.resume_id
+
+          let opened = false
+
+          try {
+            opened =
+              !context?.signal?.aborted &&
+              (await bind(resumeId)) &&
+              !context?.signal?.aborted
+
+            if (opened)
+              useCurrentResumeStore.getState().setCurrentResume(resumeId)
+          } catch {
+            return {
+              ok: true,
+              resumeId,
+              opened: false,
+              before: '',
+              after: `名称：${displayName}`,
+              message:
+                '简历已创建，但未能确认会话切换。请在简历库中打开，勿重复创建。',
+            }
+          }
+
+          // 统一红绿 diff：新建 → before 为空，after 为简历名称/描述
+          const afterLines = [`名称：${displayName}`]
+
+          if (args.description)
+            afterLines.push(`描述：${String(args.description)}`)
+          if (filledSections.length)
+            afterLines.push(`预填${filledSections.join('、')}`)
+
+          return {
+            ok: true,
+            resumeId,
+            opened,
+            before: '',
+            after: afterLines.join('\n'),
+          }
+        },
+      },
+      context?.signal,
+    )
+  },
+})

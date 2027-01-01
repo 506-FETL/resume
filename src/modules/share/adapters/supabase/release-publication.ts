@@ -3,22 +3,14 @@ import {
   ShareChangeUnconfirmed,
   SharePublishTimeout,
   ShareSettingsConflict,
-  type PublicationScope,
 } from '../../contracts/publication'
-import { confirmsVersion } from '../../domain/receipt'
-import { toShareVersionSourcePatch } from '../../domain/version-source'
 import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
 } from '../../contracts/share.types'
-import { getResumeShareRecord } from './records'
+import { toRecord } from './records'
 
 export const SHARE_PUBLISH_TIMEOUT_MS = 15_000
-
-const sharePublishRequests = new Map<
-  string,
-  { intent: string; request: Promise<ResumeShareRecord> }
->()
 
 export function toPublishError(error: unknown, timedOut: boolean): Error {
   if (timedOut) return new SharePublishTimeout()
@@ -45,18 +37,12 @@ export function toPublishError(error: unknown, timedOut: boolean): Error {
 export function toShareReleaseRpcParameters(
   release: ResolvedResumeShareRelease,
 ) {
-  const source = toShareVersionSourcePatch(release.source)
-
   return {
     p_version_id: release.versionId,
     p_snapshot: release.snapshot,
     p_template_manifest: release.templateManifest,
     p_display_name: release.displayName,
-    p_source_kind: source.source_kind,
-    p_source_version_id: source.source_version_id,
-    p_source_version_no: source.source_version_no,
-    p_source_version_label: source.source_version_label,
-    p_source_version_created_at: source.source_version_created_at,
+    p_source_kind: release.source.kind,
     p_anchor_document: release.commentAnchorDocument,
     p_document_hash: release.commentDocumentHash,
     p_projection_reference_date: release.projectionReferenceDate,
@@ -64,10 +50,9 @@ export function toShareReleaseRpcParameters(
   }
 }
 
-async function performResumeShareReleasePublish(
+export async function publishResumeShareRelease(
   share: ResumeShareRecord,
   release: ResolvedResumeShareRelease,
-  scope: PublicationScope,
 ): Promise<ResumeShareRecord> {
   const shareId = share.id
   const controller = new AbortController()
@@ -79,8 +64,6 @@ async function performResumeShareReleasePublish(
   }, SHARE_PUBLISH_TIMEOUT_MS)
 
   try {
-    scope.assertCurrent()
-
     const { data, error, status } = await supabase
       .rpc('publish_share_revision', {
         p_expected_revision: share.settings_revision,
@@ -90,79 +73,22 @@ async function performResumeShareReleasePublish(
       .abortSignal(controller.signal)
 
     if (status === 408 || status === 504) throw new SharePublishTimeout()
+    if (error?.code === 'P0409')
+      throw new ShareSettingsConflict('简历版本已变化，请刷新后重新发布')
     if (error?.code === 'PS409') throw new ShareSettingsConflict()
+    if (error && !error.code && (status === 0 || status >= 500))
+      throw new ShareChangeUnconfirmed(error)
     if (error) throw error
 
-    scope.assertCurrent()
+    const saved = data?.[0]?.record
 
-    const receipt =
-      Array.isArray(data) && data.length === 1 ? data[0] : undefined
+    if (!saved || saved.id !== shareId || saved.user_id !== share.user_id)
+      throw new ShareChangeUnconfirmed()
 
-    if (!receipt?.release_id || !Number.isSafeInteger(receipt.release_no))
-      throw new Error('未收到有效的分享发布回执，请刷新核实')
-
-    const record = await getResumeShareRecord(shareId, controller.signal).catch(
-      (cause) => {
-        scope.assertCurrent()
-
-        if (cause?.code === 'PGRST116') throw new ShareSettingsConflict()
-
-        throw new ShareChangeUnconfirmed(cause)
-      },
-    )
-
-    scope.assertCurrent(record.user_id)
-
-    if (record.settings_revision !== share.settings_revision + 1)
-      throw new ShareSettingsConflict()
-
-    if (
-      record.id !== shareId ||
-      record.user_id !== scope.ownerId ||
-      record.currentReleaseId !== receipt.release_id ||
-      record.currentRelease.releaseNo !== receipt.release_no ||
-      !confirmsVersion(record, release)
-    )
-      throw new Error('分享当前版本与发布回执不一致，请刷新核实')
-
-    return record
+    return toRecord(saved)
   } catch (error) {
     throw toPublishError(error, timedOut)
   } finally {
     globalThis.clearTimeout(timeoutId)
   }
-}
-
-/** 原子创建不可变 release，并切换分享链接的 current release 指针。 */
-export function publishResumeShareRelease(
-  share: ResumeShareRecord,
-  release: ResolvedResumeShareRelease,
-  scope: PublicationScope,
-): Promise<ResumeShareRecord> {
-  const shareId = share.id
-
-  const intent = JSON.stringify([
-    share.settings_revision,
-    scope.ownerId,
-    scope.generation,
-    toShareReleaseRpcParameters(release),
-  ])
-
-  const pending = sharePublishRequests.get(shareId)
-
-  if (pending) {
-    if (pending.intent === intent) return pending.request
-
-    return Promise.reject(new Error('该链接有其他发布正在进行，请稍后重试'))
-  }
-
-  const request = performResumeShareReleasePublish(
-    share,
-    release,
-    scope,
-  ).finally(() => sharePublishRequests.delete(shareId))
-
-  sharePublishRequests.set(shareId, { intent, request })
-
-  return request
 }

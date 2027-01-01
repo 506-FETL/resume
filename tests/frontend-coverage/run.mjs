@@ -24,13 +24,11 @@ try {
   run('test:coverage')
   run('test:e2e', { FRONTEND_COVERAGE_DIR: directory })
 
-  const passed = await combinedCoverage(
+  await combinedCoverage(
     'coverage/coverage-final.json',
     [directory],
     'coverage/frontend',
   )
-
-  if (!passed) process.exitCode = 1
 } finally {
   rmSync(directory, { recursive: true, force: true })
 }

@@ -1,20 +1,12 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
 import type {
   CursorEventPayload,
   UseRealtimeCursorsOptions,
   UseRealtimeCursorsReturn,
 } from './types'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import supabase from '@/lib/transport/supabase/client'
-import { createRealtimeUserId } from '../shared/realtime-user'
 import { getViewportSize, projectPointToViewport } from '../shared/viewport'
-import {
-  bindCursorChannel,
-  broadcastCursorPayload,
-  createCursorPayload,
-  isCursorChannelSubscribed,
-  trackCursorPresence,
-} from './channel'
+import { createCursorPayload } from './channel'
+import { COLLAB_CURSOR_EVENT } from './constants'
 import {
   projectRealtimeCursor,
   removeRealtimeCursor,
@@ -22,19 +14,18 @@ import {
 } from './state'
 
 export function useRealtimeCursors({
-  roomName,
+  room,
   username,
   color,
   throttleMs,
 }: UseRealtimeCursorsOptions): UseRealtimeCursorsReturn {
-  const [userId] = useState(createRealtimeUserId)
+  const userId = room.id
 
   const [cursors, setCursors] = useState<UseRealtimeCursorsReturn['cursors']>(
     {},
   )
 
   const cursorPayloadRef = useRef<CursorEventPayload | null>(null)
-  const channelRef = useRef<RealtimeChannel | null>(null)
 
   const latestPointerPositionRef = useRef<
     CursorEventPayload['position'] | null
@@ -97,9 +88,9 @@ export function useRealtimeCursors({
       cursorPayloadRef.current = payload
       latestPointerPositionRef.current = null
       lastSentAtRef.current = frameTime
-      broadcastCursorPayload(channelRef.current, payload)
+      room.send({ event: COLLAB_CURSOR_EVENT, payload })
     },
-    [throttleMs, userId, username, color],
+    [throttleMs, userId, username, color, room],
   )
 
   useEffect(() => {
@@ -129,14 +120,12 @@ export function useRealtimeCursors({
   )
 
   useEffect(() => {
-    const channel = bindCursorChannel({
-      channel: supabase.channel(roomName),
-      selfUserId: userId,
-      onRemoteLeave: (leftUserId) => {
+    room.cursor = {
+      leave: (leftUserId) => {
         delete pendingRemoteCursorsRef.current[leftUserId]
         setCursors((prev) => removeRealtimeCursor(prev, leftUserId))
       },
-      onRemoteCursor: (payload) => {
+      move: (payload) => {
         pendingRemoteCursorsRef.current[payload.user.id] =
           projectRealtimeCursor(payload, (point, viewport) =>
             projectPointToViewport(point, viewport),
@@ -144,28 +133,20 @@ export function useRealtimeCursors({
 
         scheduleRemoteCursorFlush()
       },
-      onPeerJoin: () => {
+      join: () => {
         if (!cursorPayloadRef.current) {
           return
         }
 
-        broadcastCursorPayload(channelRef.current, cursorPayloadRef.current)
+        room.send({
+          event: COLLAB_CURSOR_EVENT,
+          payload: cursorPayloadRef.current,
+        })
       },
-    })
-
-    channel.subscribe(async (status) => {
-      if (isCursorChannelSubscribed(status)) {
-        channelRef.current = channel
-        await trackCursorPresence(channel, { userId, username, color })
-      } else {
-        setCursors({})
-        channelRef.current = null
-      }
-    })
+    }
 
     return () => {
-      channel.unsubscribe()
-      channelRef.current = null
+      room.cursor = undefined
       pendingRemoteCursorsRef.current = {}
       latestPointerPositionRef.current = null
 
@@ -179,7 +160,7 @@ export function useRealtimeCursors({
         flushRemoteFrameRef.current = null
       }
     }
-  }, [roomName, userId, username, color, scheduleRemoteCursorFlush])
+  }, [room, scheduleRemoteCursorFlush])
 
   useEffect(() => {
     window.addEventListener('pointermove', handlePointerMove, { passive: true })

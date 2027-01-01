@@ -1,22 +1,11 @@
-import { beforeEach, afterEach, it, expect, vi } from 'vitest'
-import { readExperienceContent as read } from '@/flows/experience/read-content'
+import { beforeEach, it, expect, vi } from 'vitest'
+import { readExperienceContent as read } from '@/modules/experience/flows/read-content'
 
-const { store, listeners } = vi.hoisted(() => {
-  const store = { generation: 1, revision: 1, read: vi.fn(), original: vi.fn() }
-  const listeners = new Set<(state: typeof store) => void>()
+const store = vi.hoisted(() => ({ read: vi.fn(), original: vi.fn() }))
 
-  return { store, listeners }
-})
-
-vi.mock('@/flows/experience/sources', () => ({
-  useExperienceSourcesStore: {
-    getState: () => store,
-    subscribe: (listener: (state: typeof store) => void) => {
-      listeners.add(listener)
-
-      return () => listeners.delete(listener)
-    },
-  },
+vi.mock('@/modules/experience/store', () => ({
+  readExperience: store.read,
+  downloadExperienceOriginal: store.original,
 }))
 
 const target = { sourceId: 'cv' }
@@ -33,10 +22,6 @@ beforeEach(() => {
   vi.resetAllMocks()
   store.read.mockImplementation(async (_id, _v, offset) => page(offset))
   store.original.mockResolvedValue(new Blob(['甲\n\n乙\n\n丙']))
-})
-
-afterEach(() => {
-  expect(listeners.size).toBe(0)
 })
 
 it('全文固定首次返回的版本，最多并发三页，保留原文顺序', async () => {
@@ -133,24 +118,18 @@ it('共享原件解析，一个读者取消不影响另一个，失效段落必�
   expect(bytes).toHaveBeenCalledOnce()
 })
 
-it.each(['generation', 'revision'])(
-  '变化 %s 终止在途原件解析，失败不缓存',
-  async (key) => {
-    store.read.mockResolvedValue(page(0, 0))
+it('同一原件完成解析后复用结果', async () => {
+  store.read.mockResolvedValue(page(0, 0))
 
-    const blob: Blob = await store.original()
+  const blob: Blob = await store.original()
 
-    const bytes = vi
-      .spyOn(blob, 'arrayBuffer')
-      .mockImplementationOnce(async () => {
-        listeners.forEach((fn) => fn({ ...store, [key]: 2 }))
+  const bytes = vi
+    .spyOn(blob, 'arrayBuffer')
+    .mockImplementationOnce(async () => {
+      return new TextEncoder().encode('甲\n\n乙\n\n丙').buffer
+    })
 
-        return new ArrayBuffer(0)
-      })
-
-    await expect(read(target)).rejects.toMatchObject({ name: 'AbortError' })
-    await vi.waitFor(() => expect(listeners.size).toBe(0), { interval: 1 })
-    expect((await read(target)).blocks).toHaveLength(3)
-    expect(bytes).toHaveBeenCalledTimes(2)
-  },
-)
+  expect((await read(target)).blocks).toHaveLength(3)
+  expect((await read(target)).blocks).toHaveLength(3)
+  expect(bytes).toHaveBeenCalledOnce()
+})

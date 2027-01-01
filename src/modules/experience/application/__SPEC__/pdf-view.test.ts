@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { extractPdf } from '@/modules/import/adapters/extract/pdf'
-import { readExperienceFile } from '../../public/read-file'
+import { readExperienceFile } from '../../adapters/read-file'
 import { renderExperienceFileView as render } from '../../adapters/file-view/render'
 import { readPdfPage } from '../../adapters/file-view/pdf'
 
@@ -84,7 +84,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('跨页解析保留页码、换行、真实字间距和空白页提示，导入简历遇到空白页停止', async () => {
+it('档案提示空白页，简历跳过空白页，均保留原页码和文字位置', async () => {
   const pages = [
     page([
       {},
@@ -109,20 +109,30 @@ it('跨页解析保留页码、换行、真实字间距和空白页提示，导�
 
   for (const block of result.blocks)
     expect(result.text.slice(block.start, block.end)).toBe(block.text)
-  open([page([glyph('原文')]), page([])])
-  await expect(extractPdf(new ArrayBuffer(1))).rejects.toThrow('有页面未提取')
-  expect(cleanup).toHaveBeenCalledTimes(5)
-  expect(cancel).toHaveBeenCalledTimes(5)
+  open([page([]), page([glyph('原文')]), page([])])
+
+  const resume = await extractPdf(new ArrayBuffer(1))
+
+  expect(resume.text).toBe('原文')
+
+  expect(resume.blocks).toMatchObject([
+    { page: 2, start: 0, end: 2, text: '原文' },
+  ])
+
+  expect(cleanup).toHaveBeenCalledTimes(6)
+  expect(cancel).toHaveBeenCalledTimes(6)
   expect(destroy).toHaveBeenCalledTimes(2)
   expect(destroyWorker).toHaveBeenCalledTimes(2)
   expect(terminate).toHaveBeenCalledTimes(2)
 })
 
-it('导入实施页数与文字上限，受限文件不能提取', async () => {
+it('导入允许能读取的受限文件，拒绝全空白、加密、损坏和超限文件', async () => {
   const run = () => extractPdf(new ArrayBuffer(1))
 
-  open([page([])], [])
-  await expect(run()).rejects.toThrow('权限保护')
+  open([page([])])
+  await expect(run()).rejects.toThrow('没有可提取')
+  open([page([glyph('原文')])], [])
+  expect((await run()).text).toBe('原文')
   await expect(readExperienceFile(blob, 'cv.pdf')).rejects.toThrow('权限保护')
   open(Array.from({ length: 31 }, () => page([])))
   await expect(run()).rejects.toThrow('30 页')
@@ -255,10 +265,11 @@ it('PDF 已开始打开时取消，立即停止工作线程并拒绝返回正文
 
   getDocument.mockImplementationOnce(() => ({
     promise: Promise.resolve({
-      getPermissions: async () => {
+      numPages: 1,
+      getPage: async () => {
         controller.abort()
 
-        return null
+        return page([])
       },
     }),
     destroy,

@@ -1,4 +1,4 @@
-import { authLayout } from '@/flows/identity/components/auth-form/layout'
+import { authLayout } from '@/modules/identity/flows/components/auth-form/layout'
 import { AuthLayout } from '@/app/layout/auth-layout'
 import { PageTitle } from '@/components/layout/page-layout'
 import { LoadingRegion } from '@/components/loading-skeleton'

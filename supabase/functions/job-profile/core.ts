@@ -8,6 +8,13 @@ export const JOB_PROFILE_LIMITS = {
 
 export type JobProfile = Record<keyof typeof JOB_PROFILE_LIMITS, string | null>
 
+function normalizeSalary(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[–—~～至]/g, '-')
+}
+
 export function validateJobProfile(value: unknown, text: string): JobProfile {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('识别结果无效')
@@ -15,26 +22,17 @@ export function validateJobProfile(value: unknown, text: string): JobProfile {
   const record = value as Record<string, unknown>
   const profile = {} as JobProfile
 
-  if (Object.keys(record).some((key) => !(key in JOB_PROFILE_LIMITS)))
-    throw new Error('识别结果包含未知字段')
-
   for (const [key, limit] of Object.entries(JOB_PROFILE_LIMITS)) {
-    const field = record[key]
+    const raw = record[key]
+    const field = typeof raw === 'string' ? raw.trim() : ''
 
-    if (field == null || field === '') {
-      profile[key as keyof JobProfile] = null
+    const match =
+      key === 'salary'
+        ? normalizeSalary(text).includes(normalizeSalary(field))
+        : text.includes(field)
 
-      continue
-    }
-    if (
-      typeof field !== 'string' ||
-      field.length > limit ||
-      field.trim() !== field ||
-      !text.includes(field)
-    )
-      throw new Error('识别结果缺少原文依据')
-
-    profile[key as keyof JobProfile] = field
+    profile[key as keyof JobProfile] =
+      field && field.length <= limit && match ? field : null
   }
 
   return profile

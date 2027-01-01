@@ -8,7 +8,7 @@ import { createSkillReferences } from '@/modules/assistant/skills/references'
 import type { AiUserReference } from '@/modules/assistant/contracts/types'
 import { useSubmissionSources } from '../../hooks/composer/use-source-scope'
 import { useChatStream } from '../../hooks/use-chat-stream'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import type { ComposerKeyDownEvent, ComposerTool } from '../../types'
 
 export function useComposer() {
@@ -19,16 +19,11 @@ export function useComposer() {
     pendingConfirm,
     confirmationFeedback,
     runPhase,
-    draftStorageFailed,
-    initializing,
     bootstrapError,
     loadingMessages,
     deepThinking,
     setDeepThinking,
     activeConversationId,
-    queuedMessages,
-    pendingAssistantWrite,
-    pendingMessageUpdates,
   } = useAssistantStore(
     useShallow((state) => ({
       streaming: state.streaming,
@@ -37,20 +32,15 @@ export function useComposer() {
       pendingConfirm: state.pendingConfirm,
       confirmationFeedback: state.confirmationFeedback,
       runPhase: state.runPhase,
-      draftStorageFailed: state.draftStorageFailed,
-      initializing: state.initializing,
       bootstrapError: state.bootstrapError,
-      loadingMessages: state.loadingMessages,
+      loadingMessages: state.pendingConversationId !== null,
       deepThinking: state.deepThinking,
       setDeepThinking: state.setDeepThinking,
       activeConversationId: state.activeConversationId,
-      queuedMessages: state.queuedMessages,
-      pendingAssistantWrite: state.pendingAssistantWrite,
-      pendingMessageUpdates: state.pendingMessageUpdates,
     })),
   )
 
-  const { sendMessage, stopStreaming, compactContext } = useChatStream()
+  const { sendMessage, stopStreaming } = useChatStream()
   const uploads = useComposerUploads()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sendStatusId = useId()
@@ -68,17 +58,11 @@ export function useComposer() {
 
   const reduceMotion = useReducedMotion()
 
-  const disabled = initializing || loadingMessages || Boolean(bootstrapError)
+  const disabled = loadingMessages || Boolean(bootstrapError)
 
   const running =
     streaming ||
-    [
-      'preparing',
-      'generating',
-      'confirming',
-      'applying',
-      'compacting',
-    ].includes(runPhase)
+    ['preparing', 'generating', 'confirming', 'applying'].includes(runPhase)
 
   const awaiting = pendingConfirm?.status === 'pending'
   const asNewTask = awaiting && newTaskProposalId === pendingConfirm.id
@@ -100,15 +84,6 @@ export function useComposer() {
     !disabled && (canSend || (toolsOpen && Boolean(activeConversationId))),
   )
 
-  const compactDisabled =
-    disabled ||
-    runPhase !== 'idle' ||
-    !activeConversationId ||
-    !sourceScope.ready ||
-    Boolean(pendingConfirm || pendingAssistantWrite) ||
-    queuedMessages.length > 0 ||
-    pendingMessageUpdates.length > 0
-
   const tools = ASSISTANT_TOOLS.filter((tool) => {
     const searchable = [
       tool.name,
@@ -123,20 +98,19 @@ export function useComposer() {
         value?.toLowerCase().includes(query.toLowerCase()),
       )
     )
-  }).map((tool) =>
-    tool.action === 'compact-context'
-      ? { ...tool, disabled: compactDisabled }
-      : tool,
-  )
+  })
 
   const sendBlockedReason = uploads.tasks.length
-    ? uploads.tasks.some((task) => ['failed', 'unknown'].includes(task.status))
+    ? uploads.tasks.some((task) => task.status === 'error')
       ? '文件还未准备好，请重试或移除后再发送。'
       : '文件正在上传，完成后就可以发送。'
     : undefined
 
   const sendDisabled =
-    disabled || !canSend || Boolean(sendBlockedReason) || !sourceScope.ready
+    disabled ||
+    !canSend ||
+    Boolean(sendBlockedReason) ||
+    (sourceScope.explicit && !sourceScope.ready)
 
   const closeTools = () => {
     setManualToolsOpen(false)
@@ -164,9 +138,7 @@ export function useComposer() {
     closeTools()
     focusDraft()
 
-    if (tool.action === 'compact-context') {
-      if (!compactContext()) return
-    } else if (tool.skillId)
+    if (tool.skillId)
       state.addComposerReferences(createSkillReferences('', [tool.skillId]))
     else {
       const command = ASSISTANT_COMMANDS.find(
@@ -201,7 +173,6 @@ export function useComposer() {
         ...(replying ? { confirmationFeedback: '' } : { composerDraft: '' }),
         composerReferences: [],
         composerSkillIds: [],
-        composerLibrarySources: null,
       })
 
       setNewTaskProposalId(null)
@@ -258,7 +229,6 @@ export function useComposer() {
     references,
     pendingConfirm,
     runPhase,
-    draftStorageFailed,
     deepThinking,
     setDeepThinking,
     stopStreaming,

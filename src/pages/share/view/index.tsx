@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ReadingZoom } from './components/reading-toolbar'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -14,7 +15,6 @@ const ReadingDocument = createDeferredComponent(
   loadComponent(
     () => import('./components/reading-document'),
     'ReadingDocument',
-    'share-reader',
   ),
   '简历阅读区',
   <RouteSkeleton pathname='/share/view/loading' />,
@@ -22,7 +22,7 @@ const ReadingDocument = createDeferredComponent(
 )
 
 function prepareDocument() {
-  ReadingDocument.preload().catch(() => {})
+  ReadingDocument.preload().catch(backgroundFailure.script)
 }
 
 export default function ResumeSharePage() {
@@ -44,14 +44,18 @@ export default function ResumeSharePage() {
   }, [token])
 
   const handleCommentAccessInvalidated = useCallback(() => {
-    load(undefined, true).catch(() => undefined)
+    load(undefined, true).catch(backgroundFailure.request)
   }, [load])
 
   const handleSubmitPassword = async () => {
     setSubmitting(true)
 
     try {
-      await load(password.trim()).catch(() => undefined)
+      const result = await load(password.trim()).catch(
+        backgroundFailure.request,
+      )
+
+      if (result && !result.needPassword) setPassword('')
     } finally {
       setSubmitting(false)
     }
@@ -70,7 +74,7 @@ export default function ResumeSharePage() {
         >
           <Button
             variant='outline'
-            onClick={() => load().catch(() => undefined)}
+            onClick={() => load().catch(backgroundFailure.request)}
           >
             重新加载
           </Button>
@@ -98,7 +102,7 @@ export default function ResumeSharePage() {
               onChange={(event) => setPassword(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !submitting && password.trim())
-                  handleSubmitPassword().catch(() => undefined)
+                  handleSubmitPassword().catch(backgroundFailure.request)
               }}
               placeholder='访问密码'
               aria-label='访问密码'

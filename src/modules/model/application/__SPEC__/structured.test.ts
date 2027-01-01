@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { requestLLM, callLLM } from '@/flows/model/client'
+import { requestLLM, callLLM } from '@/modules/model/flows/client'
 import {
   parseLlmJsonObject,
   runAtsStructured,
-  runBulletRewrite,
   runJdVariantParse,
   runJdVariantRewrite,
   runJobDescriptionStructured,
-} from '@/flows/model/structured'
+} from '@/modules/model/flows/structured'
 
-const { quota, getSession } = vi.hoisted(() => ({
+const { quota, refetch, getSession } = vi.hoisted(() => ({
   quota: vi.fn(),
+  refetch: vi.fn(),
   getSession: vi.fn(),
 }))
 
@@ -18,9 +18,9 @@ vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession } },
 }))
 
-vi.mock('@/store/ai-quota', () => ({
-  captureAiQuotaIdentity: (id: string) => id,
+vi.mock('@/modules/model/store/ai-quota', () => ({
   applyAiQuotaReservation: quota,
+  refetchAiQuota: refetch,
 }))
 
 const request = vi.fn()
@@ -84,7 +84,6 @@ it('真实 SSE 解析分别积累推理和内容，结尾立即刷新最后一�
   expect(update).toHaveBeenLastCalledWith({ content: '{}', reasoning: '分析' })
 
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
-    action: 'ats',
     max_tokens: 16384,
     thinking: { type: 'enabled' },
     reasoning_effort: 'low',
@@ -103,29 +102,7 @@ it.each([
   await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow(message)
 })
 
-it('简历段落改写只在匹配岗位时附加 JD，派生和解析均可读回完整输出', async () => {
-  const args = {
-    selectionText: '原文',
-    selectionHtml: '<p>原文</p>',
-    fieldContext: {
-      sectionKey: 'self_evaluation' as const,
-      fieldLabel: '自评',
-      jobIntent: '前端',
-    },
-    jdDraft: '目标岗位文本',
-  }
-
-  for (const action of ['polish', 'align_jd'] as const) {
-    stream()
-    await runBulletRewrite({ ...args, action })
-
-    const prompt = JSON.parse(request.mock.calls.at(-1)![1].body).messages[1]
-      .content
-
-    expect(prompt).toContain('<p>原文</p>')
-    expect(prompt.includes(args.jdDraft)).toBe(action === 'align_jd')
-  }
-
+it('岗位派生和解析均可读回完整输出', async () => {
   stream()
   expect((await runJdVariantParse('开发')).content).toBe('{}')
   stream()
@@ -235,6 +212,39 @@ it('缺少余额头的响应不会生成虚假的零余额回执', async () => {
 
   await requestLLM({})
   expect(quota).not.toHaveBeenCalled()
+})
+
+it('代理失败释放预扣后不应用旧预扣余额，错误不带上游正文', async () => {
+  request.mockResolvedValueOnce(
+    new Response('私人正文', {
+      status: 503,
+      headers: {
+        'x-ai-quota-reset-at': '2027-01-01T00:00:00Z',
+        'x-ai-quota-daily-limit': '20',
+        'x-ai-quota-remaining': '1',
+      },
+    }),
+  )
+
+  await expect(requestLLM({})).rejects.not.toThrow('私人正文')
+  expect(quota).not.toHaveBeenCalled()
+})
+
+it('预扣后收到流内失败事件会重新核实余额，不重新请求模型', async () => {
+  request.mockResolvedValueOnce(
+    new Response('data: {"error":{"code":"upstream_timeout"}}\n\n', {
+      headers: {
+        'x-ai-quota-reset-at': '2027-01-01T00:00:00Z',
+        'x-ai-quota-daily-limit': '20',
+        'x-ai-quota-remaining': '1',
+      },
+    }),
+  )
+
+  await expect(runJobDescriptionStructured({}, 'JD')).rejects.toThrow()
+  expect(quota).toHaveBeenCalledOnce()
+  expect(refetch).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledOnce()
 })
 
 it('逐字节读取跨块 UTF-8、CRLF 和多行数据，忽略注释与用量，收到结束标记就释放连接', async () => {

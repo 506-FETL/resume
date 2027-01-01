@@ -52,11 +52,16 @@ function decodeHtmlText(value: string): string {
   )
 }
 
-export function normalizeCommentRichTextBlock(value: string): string {
-  return normalizeCommentText(value)
+export function normalizeCommentRichTextBlock(
+  value: string,
+  partial = false,
+): string {
+  const normalized = normalizeCommentText(value)
     .replace(/[\t\f\v ]+/gu, ' ')
     .replace(/ *\n */gu, '\n')
-    .trim()
+
+  // 选区前半段的末尾空格可能位于整段文字中间。
+  return partial ? normalized.trimStart() : normalized.trim()
 }
 
 export function projectCommentRichTextBlocks(

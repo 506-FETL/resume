@@ -1,13 +1,10 @@
 import { expect, it } from 'vitest'
 import { database, seed } from './memory-database'
-import {
-  hasPersistedAppearance,
-  readLegacyLocalAppearance,
-} from '../appearance'
-import { fetchVariantTree } from '@/composition/optimization/lineage'
+import { hasPersistedAppearance } from '@/modules/resume/contracts/schema/config/appearance'
+import { readLegacyLocalAppearance } from '../appearance'
+import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import { updateOfflineResume, updateOfflineResumeMeta } from '../mutations'
 import { assertOfflineDerivation } from '../lineage'
-import * as variants from '../variants'
 
 it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘要长度', async () => {
   seed('local-a')
@@ -15,7 +12,7 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
   seed('local-b', {
     parent_resume_id: 'local-a',
     derived_status: 'ready',
-    linked_jd_text: '岗位'.repeat(60),
+    linked_jd_text: '岗位'.repeat(39) + '前🎯端',
   })
 
   seed('local-c', { parent_resume_id: 'local-b' })
@@ -30,7 +27,7 @@ it('从中间节点查找根简历，沿索引读取派生树并限制岗位摘�
         {
           resumeId: 'local-b',
           derivedStatus: 'ready',
-          jdSnippet: '岗位'.repeat(40),
+          jdSnippet: '岗位'.repeat(39) + '前🎯',
           children: [{ resumeId: 'local-c', children: [] }],
         },
       ],
@@ -53,7 +50,7 @@ it('异常父级环路拒绝展示，父稿已删除时把现存副本当作根�
   await expect(fetchVariantTree('local-b')).rejects.toThrow('源简历不存在')
 })
 
-it('原件或草稿被删后，修改和标记操作都不能重建空白记录', async () => {
+it('原件被删后，修改正文和名称操作都不能重建空白记录', async () => {
   const id = 'local-missing'
 
   await expect(updateOfflineResume(id, () => ({}))).rejects.toThrow(
@@ -67,36 +64,6 @@ it('原件或草稿被删后，修改和标记操作都不能重建空白记录'
       { display_name: '原名' },
     ),
   ).rejects.toThrow('简历不存在')
-
-  await expect(
-    variants.cloneOfflineResumeAsDraft({
-      assertCurrent: () => {},
-      parentResumeId: id,
-      parentSnapshot: {},
-      jdText: '岗位',
-      keywords: [],
-    }),
-  ).rejects.toThrow('源简历不存在')
-
-  const draft = {
-    draftId: id,
-    parentResumeId: 'local-parent',
-    jdText: '岗位',
-    revision: 'v1',
-    snapshot: {},
-  }
-
-  await expect(
-    variants.applyOfflineVariantChanges(
-      draft,
-      { changes: [], keywords: [], matchRate: () => 0, generatedAt: 'now' },
-      () => {},
-    ),
-  ).rejects.toThrow('副本已更改或删除')
-
-  await expect(
-    variants.markOfflineVariantFailed(draft, '失败'),
-  ).rejects.toThrow('副本已更改或删除')
 
   expect(await database.count('resumes')).toBe(0)
 })
@@ -128,13 +95,10 @@ it('派生核实完整父链，四层允许、五层拒绝，旧父稿已删除�
   await expect(assertOfflineDerivation('local-5')).rejects.toThrow('循环')
 })
 
-it.each(['generating', 'failed'] as const)(
-  '未完成的来源不能继续派生 %s',
-  async (status) => {
-    seed('local-source', { derived_status: status })
+it('失败的副本不能继续派生', async () => {
+  seed('local-source', { derived_status: 'failed' })
 
-    await expect(assertOfflineDerivation('local-source')).rejects.toThrow(
-      '源简历尚未生成成功',
-    )
-  },
-)
+  await expect(assertOfflineDerivation('local-source')).rejects.toThrow(
+    '源简历尚未生成成功',
+  )
+})

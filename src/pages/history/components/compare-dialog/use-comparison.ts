@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useVersionSnapshot } from '../../hooks/use-version-snapshot'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type { ComparisonVersion } from '@/modules/resume/contracts/history-list'
-import { readComparisonNeighbor } from '@/modules/resume/public/history'
-import useUserStore from '@/store/user'
+import { readComparisonNeighbor } from '@/modules/resume/adapters/history/queries/comparison'
+import useUserStore from '@/modules/identity/store'
 import { diffSnapshots, totalChangedFields } from '../../compare'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 
 export type VersionOption = ComparisonVersion
 
@@ -17,12 +20,8 @@ export function useDefaultBase(
   error: boolean
   retry: () => void
 } {
-  const versions = useHistoryStore((state) => state.versions)
-  const total = useHistoryStore((state) => state.versionTotal)
-  const resumeId = useHistoryStore((state) => state.resumeId)
+  const { versions, versionTotal: total, resumeId } = useHistory()
   const owner = useUserStore((state) => state.currentUser?.id)
-  const [remote, setRemote] = useState<VersionOption | null>()
-  const [error, setError] = useState(false)
 
   const previous = versions.find(
     (row) => row.version_no === selected.version_no - 1,
@@ -56,41 +55,41 @@ export function useDefaultBase(
     nearest ??
     (complete || selected.version_no === 1 ? newer : undefined)
 
-  useEffect(() => {
-    if (!open || known || remote !== undefined || error || !resumeId || !owner)
-      return
+  const remote = useQuery(
+    {
+      queryKey: ['history', 'neighbor', owner, resumeId, selected.id],
+      enabled: open && !known && !!owner && !!resumeId,
+      queryFn: async () => {
+        if (!owner) throw new Error('请先登录')
 
-    let active = true
+        const read = async (direction: 'earlier' | 'later') => {
+          const { data, error } = await readComparisonNeighbor(
+            owner,
+            resumeId,
+            selected.version_no,
+            direction,
+          )
 
-    const neighbor = (direction: 'earlier' | 'later') =>
-      readComparisonNeighbor(owner, resumeId, selected.version_no, direction)
+          if (error) throw error
 
-    async function findNeighbor() {
-      if (selected.version_no > 1) {
-        const earlier = await neighbor('earlier')
+          return data
+        }
 
-        if (earlier.error || earlier.data || !active) return earlier
-      }
-      if (newer) return { data: newer, error: null }
+        const earlier = selected.version_no > 1 ? await read('earlier') : null
+        const result = earlier ?? newer ?? (await read('later'))
 
-      return neighbor('later')
-    }
+        if (!result) throw new Error('找不到可比较的版本')
 
-    findNeighbor().then(({ data, error }) => {
-      if (!active) return
-      if (error || !data) setError(true)
-      else setRemote(data)
-    })
-
-    return () => {
-      active = false
-    }
-  }, [open, known, remote, error, resumeId, owner, selected.version_no, newer])
+        return result
+      },
+    },
+    client,
+  )
 
   return {
-    choice: known ?? remote ?? undefined,
-    error,
-    retry: () => setError(false),
+    choice: known ?? remote.data,
+    error: !known && remote.isError,
+    retry: () => remote.refetch(),
   }
 }
 
@@ -102,42 +101,15 @@ export function useComparison(
   const leftId = typeof base === 'object' ? base.id : null
   const rightId = typeof target === 'object' ? target.id : null
 
-  const before = useHistoryStore((s) =>
-    base === 'current'
-      ? s.currentResume?.snapshot
-      : leftId === null
-        ? undefined
-        : s.snapshotCache[leftId],
-  )
-
-  const after = useHistoryStore((s) =>
-    target === 'current'
-      ? s.currentResume?.snapshot
-      : rightId === null
-        ? undefined
-        : s.snapshotCache[rightId],
-  )
-
-  const leftError = useHistoryStore((s) =>
-    base === 'current'
-      ? s.currentResumeError
-      : leftId === null
-        ? undefined
-        : s.snapshotErrors[leftId],
-  )
-
-  const rightError = useHistoryStore((s) =>
-    rightId === null ? s.currentResumeError : s.snapshotErrors[rightId],
-  )
-
-  const load = useHistoryStore((s) => s.loadVersionSnapshot)
-
-  useEffect(() => {
-    if (!open) return
-
-    if (leftId !== null && !before && !leftError) load(leftId)
-    if (rightId !== null && !after && !rightError) load(rightId)
-  }, [open, leftId, rightId, before, after, leftError, rightError, load])
+  const left = useVersionSnapshot(leftId, open)
+  const right = useVersionSnapshot(rightId, open)
+  const { currentResume, reloadCurrentResume } = useHistory()
+  const current = currentResume?.snapshot
+  const currentError = useHistory().currentResumeError
+  const before = base === 'current' ? current : left.snapshot
+  const after = target === 'current' ? current : right.snapshot
+  const leftError = base === 'current' ? currentError : left.error
+  const rightError = target === 'current' ? currentError : right.error
 
   const diffs = useMemo(
     () =>
@@ -148,13 +120,13 @@ export function useComparison(
   const changed = useMemo(() => totalChangedFields(diffs), [diffs])
 
   function retry() {
-    if (leftId !== null && leftError) load(leftId)
-    if (rightId !== null && rightError) load(rightId)
+    if (leftId !== null && leftError) left.retry()
+    if (rightId !== null && rightError) right.retry()
     if (
       (base === 'current' && leftError) ||
       (target === 'current' && rightError)
     )
-      useHistoryStore.getState().reloadCurrentResume()
+      reloadCurrentResume()
   }
 
   return {

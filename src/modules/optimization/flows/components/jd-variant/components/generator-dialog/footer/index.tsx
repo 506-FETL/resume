@@ -1,0 +1,127 @@
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import type { VariantTask } from '@/modules/optimization/store/types'
+import { ResponsiveDialogFooter } from '@/components/ui/responsive-dialog'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+
+export function GeneratorFooter({
+  state,
+  canStart,
+  startGenerate,
+  abort,
+  handleOpenChange,
+  opening,
+  handleOpenResult,
+  jobId: requestedJobId,
+  taskJobId,
+  busy,
+}: {
+  state: VariantTask
+  canStart: boolean
+  startGenerate: () => void
+  abort: () => void
+  handleOpenChange: (open: boolean) => void
+  opening: boolean
+  handleOpenResult: (bindingJobId?: string) => void
+  jobId?: string
+  taskJobId?: string
+  busy: boolean
+}) {
+  const localResult = isOfflineResumeId(state.draftResumeId ?? undefined)
+  const jobId = localResult ? undefined : requestedJobId
+
+  function footerHint() {
+    if (busy) return '这份简历正在生成其他版本，完成后可继续。'
+    if (state.phase === 'idle') return '另存为新简历，原稿不变'
+    if (state.phase === 'parsing' || state.phase === 'rewriting')
+      return '关闭此窗口后会继续生成'
+    if (state.phase === 'success')
+      return taskJobId && localResult
+        ? '同步到云端后，才能将这份简历用于岗位准备'
+        : '新简历已保存，可继续编辑'
+
+    return null
+  }
+
+  function actions() {
+    if (state.phase === 'idle') {
+      return (
+        <Button type='button' disabled={!canStart} onClick={startGenerate}>
+          生成岗位版本
+        </Button>
+      )
+    }
+
+    if (state.phase === 'parsing' || state.phase === 'rewriting') {
+      return (
+        <>
+          <Button type='button' variant='ghost' onClick={abort}>
+            取消生成
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => handleOpenChange(false)}
+          >
+            后台生成
+          </Button>
+        </>
+      )
+    }
+
+    if (state.phase === 'error' || state.phase === 'aborted') {
+      return (
+        <>
+          <Button
+            type='button'
+            variant='outline'
+            onClick={() => handleOpenChange(false)}
+          >
+            关闭窗口
+          </Button>
+          <Button type='button' disabled={!canStart} onClick={startGenerate}>
+            {state.phase === 'error' ? '重试' : '重新生成'}
+          </Button>
+        </>
+      )
+    }
+
+    return (
+      <>
+        <Button
+          type='button'
+          variant='outline'
+          disabled={opening}
+          onClick={() => handleOpenChange(false)}
+        >
+          完成
+        </Button>
+        <Button
+          type='button'
+          disabled={!state.draftResumeId || opening}
+          onClick={() => handleOpenResult(jobId)}
+        >
+          {opening && <Spinner />}
+          {opening
+            ? jobId
+              ? '正在关联岗位…'
+              : '正在打开…'
+            : jobId
+              ? '用于此岗位并打开'
+              : '打开新简历'}
+        </Button>
+      </>
+    )
+  }
+
+  return (
+    <ResponsiveDialogFooter className='shrink-0 gap-3 border-t bg-background px-4 py-4 sm:px-6'>
+      <div className='flex w-full flex-wrap items-center justify-between gap-2'>
+        <p className='text-xs text-muted-foreground'>{footerHint()}</p>
+        <div className='ml-auto flex flex-wrap justify-end gap-2'>
+          {actions()}
+        </div>
+      </div>
+    </ResponsiveDialogFooter>
+  )
+}

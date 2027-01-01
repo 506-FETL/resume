@@ -15,7 +15,7 @@ import { ResumeFormSync } from '../shared/resume-form-sync'
 import { SPRING } from '@/lib/motion'
 import { resumeSchema } from '@/modules/resume/contracts/schema/form'
 import { cn } from '@/lib/utils'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 function ApplicationInfoForm({ className }: { className?: string }) {
   const reduceMotion = useReducedMotion()

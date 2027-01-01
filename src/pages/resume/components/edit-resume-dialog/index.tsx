@@ -1,4 +1,4 @@
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 import type { FormEvent } from 'react'
 import type { ResumeListItem } from '@/modules/resume/contracts/catalog'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -21,22 +21,18 @@ import { getErrorMessage } from '@/utils/error'
 interface EditResumeDialogProps {
   resume: Pick<
     ResumeListItem,
-    'resume_id' | 'display_name' | 'description' | 'isOffline'
+    'resume_id' | 'display_name' | 'description' | 'isOffline' | 'updated_at'
   >
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess?: (updatedResume: {
-    display_name: string
-    description: string
-    updated_at?: string
-  }) => void
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export default function EditResumeDialog({
   resume,
   open,
   onOpenChange,
-  onSuccess,
+  onCloseAutoFocus,
 }: EditResumeDialogProps) {
   const [displayName, setDisplayName] = useState(resume.display_name || '')
   const [description, setDescription] = useState(resume.description || '')
@@ -50,7 +46,6 @@ export default function EditResumeDialog({
 
       return
     }
-
     if (originalRef.current?.resume_id === resume.resume_id) return
 
     originalRef.current = resume
@@ -67,71 +62,59 @@ export default function EditResumeDialog({
 
     setLoading(true)
 
-    const generation = useResumeListStore.getState().libraryGeneration
-
-    const isCurrent = () =>
-      generation === useResumeListStore.getState().libraryGeneration &&
-      originalRef.current === before
-
     try {
-      let updated
-
+      const id = before.resume_id
       const name = displayName.trim()
       const text = description.trim()
 
-      if (isOfflineResumeId(before.resume_id)) {
-        const { updateOfflineResumeMeta } =
-          await import('@/modules/resume/public/offline-changes')
+      const updated = isOfflineResumeId(id)
+        ? await (
+            await import('@/modules/resume/adapters/indexeddb/mutations')
+          ).updateOfflineResumeMeta(
+            id,
+            {
+              display_name: name || (before.display_name ? '未命名简历' : ''),
+              description: text,
+            },
+            before,
+          )
+        : await (
+            await import('@/modules/resume/adapters/supabase/library-events')
+          ).updateResumeLibraryMeta(
+            id,
+            {
+              display_name: name || null,
+              description: text || null,
+            },
+            before,
+          )
 
-        if (!isCurrent()) return
-
-        updated = await updateOfflineResumeMeta(
-          before.resume_id,
-          {
-            display_name: name || (before.display_name ? '未命名简历' : ''),
-            description: text,
-          },
-          before,
-        )
-      } else {
-        const { updateResumeLibraryMeta } =
-          await import('@/modules/resume/public/library-events')
-
-        if (!isCurrent()) return
-
-        updated = await updateResumeLibraryMeta(
-          before.resume_id,
-          {
-            display_name: name || null,
-            description: text || null,
-          },
-          before,
-        )
-      }
-
-      if (!isCurrent()) return
+      const library = useResumeListStore.getState()
 
       if (updated) {
-        onSuccess?.({
-          display_name: updated.display_name ?? '',
-          description: updated.description ?? '',
-          updated_at: updated.updated_at,
-        })
-
+        library.invalidateLibrary()
         toast.success('简历信息更新成功')
       }
 
       onOpenChange(false)
-    } catch (error: unknown) {
-      if (isCurrent()) toast.error(getErrorMessage(error, '更新失败，请重试'))
+    } catch (error) {
+      toast.error(getErrorMessage(error, '更新失败，请重试'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-125'>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!loading) onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-125'
+      >
         <DialogHeader>
           <DialogTitle>编辑简历信息</DialogTitle>
           <DialogDescription className='sr-only'>
@@ -150,6 +133,7 @@ export default function EditResumeDialog({
                 id='display_name'
                 placeholder='例如：前端开发简历'
                 value={displayName}
+                readOnly={loading}
                 onChange={(e) => setDisplayName(e.target.value)}
                 maxLength={50}
               />
@@ -164,6 +148,7 @@ export default function EditResumeDialog({
                 id='description'
                 placeholder='例如：前端岗位投递'
                 value={description}
+                readOnly={loading}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 maxLength={200}

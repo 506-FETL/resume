@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
-import { createResumeEntryId } from '@/composition/resume/document/initialization'
+import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { PRESET_CERTIFICATES } from '../../../const'
 
 function CertificateListEditor({

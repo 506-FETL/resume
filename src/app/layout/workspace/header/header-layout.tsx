@@ -15,7 +15,7 @@ import {
 export const headerRow =
   'relative flex w-full min-w-0 items-center gap-1 px-2 sm:px-4 lg:gap-2'
 
-export function HeaderCrumbs({ pending = false }: { pending?: boolean }) {
+export function HeaderCrumbs() {
   const crumbs = useBreadcrumbs()
 
   return (
@@ -30,11 +30,6 @@ export function HeaderCrumbs({ pending = false }: { pending?: boolean }) {
                 <BreadcrumbPage className='truncate'>
                   {crumb.label}
                 </BreadcrumbPage>
-              ) : pending ? (
-                <span className='flex min-h-9 items-center gap-1 whitespace-nowrap'>
-                  <ArrowLeft className='size-3.5 md:hidden' aria-hidden />
-                  {crumb.label}
-                </span>
               ) : (
                 <BreadcrumbLink asChild>
                   <Link

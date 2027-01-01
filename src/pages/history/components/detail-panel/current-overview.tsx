@@ -1,9 +1,9 @@
 import { formatDateTime } from '@/utils/date'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import TemplateLabel from '../shared/template-label'
 
 export default function CurrentOverview() {
-  const current = useHistoryStore((s) => s.currentResume)
+  const current = useHistory().currentResume
 
   if (!current) return null
 

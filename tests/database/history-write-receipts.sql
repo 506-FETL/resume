@@ -1,5 +1,24 @@
+do $upgrade$
+declare
+  old history_upgrade%rowtype;
+begin
+  select * into strict old from history_upgrade;
+  assert to_regclass('private.retired_version_saves') is null;
+  perform set_config('request.jwt.claim.sub',old.owner_id::text,true);
+  set local role authenticated;
+  begin
+    perform public.save_resume_version_once(old.owner_id,old.resume_id,old.operation_id,'manual',old.command || jsonb_build_object('base_updated_at','2000-01-01'));
+    raise exception '升级前的过期请求不能再次保存';
+  exception when sqlstate 'PS409' then null;
+  end;
+  reset role;
+  assert (select count(*) from public.resume_config_versions where resume_id = old.resume_id and status='frozen')=1;
+end
+$upgrade$;
+
 do $permissions$
 begin
+  assert not has_function_privilege('anon','public.restore_resume_version(uuid,uuid,bigint,timestamptz,boolean,jsonb,text[],jsonb)','execute');
   assert not has_function_privilege('authenticated', 'public.create_next_resume_version(uuid,text)', 'execute');
   assert not has_function_privilege('authenticated', 'public.freeze_share_version(uuid,uuid,text,uuid,jsonb,date)', 'execute');
   assert has_function_privilege('authenticated', 'public.save_resume_version_once(uuid,uuid,uuid,text,jsonb)', 'execute');
@@ -12,14 +31,12 @@ declare
   own uuid := gen_random_uuid();
   other uuid := gen_random_uuid();
   resume uuid := gen_random_uuid();
-  saved uuid := gen_random_uuid();
   quick uuid := gen_random_uuid();
   restored uuid := gen_random_uuid();
   active bigint;
   revision timestamptz;
   instant timestamptz;
   payload jsonb;
-  original_command jsonb;
   projection jsonb := '{
     "basics":{"name":"历史姓名"},"job_intent":{},"application_info":{},"edu_background":{},
     "work_experience":{},"internship_experience":{},"campus_experience":{},"project_experience":{},
@@ -38,7 +55,8 @@ declare
   result jsonb;
   repeated jsonb;
   target bigint;
-  target_no integer;
+  manual uuid := gen_random_uuid();
+  keyword text;
   previous_restore_rows bigint;
 begin
   insert into auth.users(id) values (own),(other);
@@ -51,18 +69,16 @@ begin
     from public.resume_config where resume_id = resume;
 
   if has_function_privilege('anon','public.save_resume_version_once(uuid,uuid,uuid,text,jsonb)','execute')
-    or has_table_privilege('authenticated','private.resume_version_save_receipts','select') then
-    raise exception '历史保存回执不能由匿名用户调用或直接读取';
+    or to_regclass('private.resume_version_save_receipts') is not null then
+    raise exception '不得匿名保存历史版本或保留旧回执表';
   end if;
 
-  payload := jsonb_build_object('version_name','历史版','snapshot',projection,'tags','[]'::jsonb,
+  payload := jsonb_build_object('version_name','历史版','snapshot',projection,'content_hash',repeat('c',64),'tags','[]'::jsonb,
     'projection_reference_date',current_date,'base_updated_at',revision);
-  original_command := payload;
-  result := public.save_resume_version_once(own,resume,saved,'manual',payload);
+  result := public.save_resume_version_once(own,resume,manual,'manual',payload);
   target := (result#>>'{version,id}')::bigint;
-  target_no := (result#>>'{version,version_no}')::integer;
   instant := (result#>>'{version,updated_at}')::timestamptz;
-  repeated := public.save_resume_version_once(own,resume,saved,'manual',payload);
+  repeated := public.save_resume_version_once(own,resume,manual,'manual',payload || '{"description":"重复请求"}');
   if (result->>'replayed')::boolean is not false or (repeated->>'replayed')::boolean is not true
      or repeated->'version' is distinct from result->'version'
      or (repeated->'version') ? 'snapshot'
@@ -71,12 +87,7 @@ begin
     raise exception '重放重复保存、泄露快照或切换了活动版';
   end if;
   begin
-    perform public.save_resume_version_once(own,resume,saved,'manual',payload || '{"version_name":"更名"}');
-    raise exception '同号异意图不得复用';
-  exception when sqlstate 'PS409' then null;
-  end;
-  begin
-    perform public.save_resume_version_once(other,resume,saved,'manual',payload);
+    perform public.save_resume_version_once(other,resume,manual,'manual',payload);
     raise exception '不可冒用账号';
   exception when insufficient_privilege then null;
   end;
@@ -91,7 +102,7 @@ begin
     raise exception '不同操作允许相同正文';
   end if;
 
-  payload := jsonb_build_object('version_name','快捷版','base_updated_at',revision,'active_id',active);
+  payload := jsonb_build_object('version_name','快捷版');
   result := public.save_resume_version_once(own,resume,quick,'quick',payload);
   repeated := public.save_resume_version_once(own,resume,quick,'quick',payload);
   if (result#>>'{version,id}')::bigint is distinct from active
@@ -108,27 +119,58 @@ begin
   select count(*) into previous_restore_rows from public.resume_config_versions
     where resume_id = resume and source_type in ('autosave','restore');
   select updated_at into revision from public.resume_config where resume_id = resume;
-  if public.inspect_resume_restore(own,resume,restored,target,target_no,instant,revision,true) then
-    raise exception '无回执时不能确认已恢复';
-  end if;
+  insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,anchor_document,document_hash,projection_reference_date)
+    values('working',own,resume,'{"nodes":[]}',repeat('a',64),current_date);
+  insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at)
+    select 'test-restore-collab-0001',resume,id,own,now()+interval '1 hour' from public.resume_comment_scopes
+    where resume_id=resume and kind='working' limit 1;
+  assert to_regclass('public.resume_yjs_states') is null;
+  assert to_regclass('private.resume_yjs_resets') is null;
+  assert to_regprocedure('public.load_resume_yjs_state(uuid)') is null;
+  update public.resume_config_versions set version_name='更名后仍可恢复',
+    description='Designer', milestone_name='春招', tags='["作品集","UI"]' where id=target;
+  update public.resume_config_versions set milestone_name=' ' where id=active;
+  set local role authenticated;
+  foreach keyword in array array['更名','designER','春招','作品','ui',''] loop
+    result := public.list_history_version_page(resume,keyword,'manual',true,false,0);
+    assert result->>'total'='1' and (result#>>'{items,0,id}')::bigint=target,
+      '版本筛选漏掉名称、描述、里程碑或标签';
+  end loop;
+  assert public.list_history_version_page(resume,'','all',true,false,0)->>'total'='1',
+    '空白名称不能算作里程碑';
+  assert public.list_history_version_page(resume,'春招','ai_optimize',true,false,0)->>'total'='0',
+    '版本来源、关键词和里程碑须同时匹配';
+  assert public.list_history_version_page(resume,'','all',false,true,0)#>>'{items,0,version_no}'='1',
+    '从旧到新按版本号排序';
+  begin
+    perform public.restore_resume_version(resume,restored,target,revision - interval '1 hour',
+      true,document,null,projection);
+    raise exception '旧稿恢复不能覆盖后续编辑';
+  exception when sqlstate 'PS409' then null; end;
   -- 用现有故障注入器中断正文写入，备份、文档和回执必须一起回滚。
   begin
     perform set_config('p0.fail_on','resume_config',true);
-    perform public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-      true,document,null,projection,repeat('a',64),repeat('b',64));
+    perform public.restore_resume_version(resume,restored,target,revision,
+      true,document,null,projection);
     raise exception '未触发预期的正文写入异常';
   exception when raise_exception then
     if sqlerrm <> 'P0 resume_config' then raise; end if;
   end;
+  reset role;
+  assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0001' and revoked_at is null),'失败恢复不能撤销他页的租约';
   if exists (select 1 from public.automerge_documents where resume_id = resume)
      or (select count(*) from public.resume_config_versions
        where resume_id = resume and source_type in ('autosave','restore')) <> previous_restore_rows
-     or public.inspect_resume_restore(own,resume,restored,target,target_no,instant,revision,true) then
+     or exists(select from public.resume_config_versions where restore_operation_id=restored) then
     raise exception '失败的恢复留下了备份、文档或回执';
   end if;
 
-  result := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-    true,document,null,projection,repeat('a',64),repeat('b',64));
+  set local role authenticated;
+  result := public.restore_resume_version(resume,restored,target,revision,
+    true,document,null,projection);
+  reset role;
+  assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0001' and revoked_at is not null),'恢复须关闭其他页的旧会话';
+  assert result#>>'{restored,description}' like '%更名后仍可恢复%';
   if result#>>'{restored,source_type}' is distinct from 'restore'
     or result#>>'{backup,source_type}' is distinct from 'autosave'
     or (select snapshot#>>'{basics,name}' from public.resume_config_versions
@@ -137,42 +179,39 @@ begin
     raise exception '恢复后正文或备份不正确';
   end if;
   set local role authenticated;
-  assert exists (select from public.pending_resume_restores(resume) r
-    where r.operation_id=restored and r.still_current and r.version_exists);
-  perform set_config('request.jwt.claim.sub',other::text,true);
-  assert not exists (select from public.pending_resume_restores(resume));
-  perform public.acknowledge_resume_restores(resume,array[restored]);
-  perform set_config('request.jwt.claim.sub',own::text,true);
+  assert not public.list_history_version_page(resume,'','all',false,false,0) ? 'pending';
+  assert exists (select from public.resume_config_versions where resume_id=resume and restore_operation_id=restored);
+  assert to_regclass('private.resume_restore_receipts') is null;
   reset role;
   update public.resume_config set basics = '{"name":"后续编辑"}' where resume_id = resume;
-  delete from public.resume_config_versions where id = target;
-  -- 删除被恢复的原版本不会删除这次恢复产生的新记录。
   set local role authenticated;
-  assert exists (select from public.pending_resume_restores(resume) r
-    where r.operation_id=restored and r.restored_id=(result#>>'{restored,id}')::bigint and r.version_exists);
-  perform public.acknowledge_resume_restores(resume,array[restored]);
-  assert not exists (select from public.pending_resume_restores(resume));
+  perform set_config('request.jwt.claim.sub',other::text,true);
+  begin
+    perform public.delete_history_version(target);
+    raise exception '不能删除别人的版本';
+  exception when no_data_found then null; end;
+  perform set_config('request.jwt.claim.sub',own::text,true);
+  begin
+    perform public.delete_history_version((select current_version_id from public.resume_config where resume_id=resume));
+    raise exception '不能删除活动版本';
+  exception when no_data_found then null; end;
+  assert public.delete_history_version(target)=target;
+  assert not exists(select from public.resume_config_versions where id=target);
   reset role;
-  if not public.inspect_resume_restore(own,resume,restored,target,target_no,instant,revision,true) then
-    raise exception '已读回执在目标删除后仍应证明原恢复成功';
-  end if;
-  repeated := public.restore_resume_version(own,resume,restored,target,target_no,instant,revision,
-    true,document,null,projection,repeat('a',64),repeat('b',64));
+  insert into public.resume_comment_collaboration_sessions(session_id,resume_id,scope_id,owner_user_id,expires_at)
+    select 'test-restore-collab-0002',resume,id,own,now()+interval '1 hour' from public.resume_comment_scopes
+    where resume_id=resume and kind='working' limit 1;
+  set local role authenticated;
+  repeated := public.restore_resume_version(resume,restored,target,revision,
+    true,document,null,projection);
+  reset role;
+  assert exists(select from public.resume_comment_collaboration_sessions where session_id='test-restore-collab-0002'
+    and revoked_at is null),'重放恢复不能关闭新开的协作';
   if (repeated->>'replayed')::boolean is not true
      or (select basics->>'name' from public.resume_config where resume_id = resume) is distinct from '后续编辑'
      or (select count(*) from public.resume_config_versions
        where resume_id = resume and source_type in ('autosave','restore')) <> previous_restore_rows + 2 then
     raise exception '重放恢复重复创建版本或覆盖后续编辑';
   end if;
-  begin
-    perform public.inspect_resume_restore(own,resume,restored,target,target_no,instant,revision,false);
-    raise exception '备份策略变化不得确认原操作';
-  exception when sqlstate 'PS409' then null;
-  end;
-  begin
-    perform public.save_resume_version_once(own,resume,saved,'manual',original_command);
-    raise exception '删除后不能重建历史';
-  exception when sqlstate 'PS410' then null;
-  end;
 end
 $test$;

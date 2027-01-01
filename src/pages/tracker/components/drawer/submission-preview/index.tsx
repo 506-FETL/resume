@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -14,8 +15,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { createDeferredComponent } from '@/components/deferred-content'
-import useTrackerStore from '../../../store'
-import { submissionMaterialKey } from '@/store/tracker/submissions'
+import useUserStore from '@/modules/identity/store'
+import { useQuery } from '@tanstack/react-query'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import { submissionMaterialQuery } from '@/modules/tracker/store/submissions'
 import { SubmissionJdContent } from '../submission-jd'
 
 const PlatformPreview = createDeferredComponent(
@@ -40,39 +43,20 @@ export default function MaterialPreview({
   const returnFocusRef = useRef(opener ?? document.activeElement)
   const [open, setOpen] = useState(true)
 
-  const resource = useTrackerStore(
-    (state) =>
-      state.submissionMaterialsByKey[
-        submissionMaterialKey(record.id, revisionId)
-      ],
-  )
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
-  const material = resource?.data
-  const error = resource?.error
+  const {
+    data: material,
+    error: cause,
+    refetch,
+  } = useQuery(submissionMaterialQuery(owner, record.id, revisionId))
+
+  const error = cause ? getTrackerErrorMessage(cause) : null
   const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    if (open) return
-
-    const timer = setTimeout(onClose, reduce ? 0 : DURATION.base * 1000)
-
-    return () => clearTimeout(timer)
-  }, [open, onClose, reduce])
-
-  useEffect(() => {
-    const state = useTrackerStore.getState()
-
-    if (
-      !state.submissionMaterialsByKey[
-        submissionMaterialKey(record.id, revisionId)
-      ]?.error
-    )
-      state.loadSubmissionMaterial(record.id, revisionId)
-  }, [record.id, revisionId, resource?.revision])
-
-  useEffect(() => {
     if (!revisionId && record.material_kind === 'platform')
-      PlatformPreview.preload().catch(() => {})
+      PlatformPreview.preload().catch(backgroundFailure.script)
   }, [record.material_kind, revisionId])
 
   useEffect(() => {
@@ -100,6 +84,7 @@ export default function MaterialPreview({
         style={{ animationDuration: `${reduce ? 0 : DURATION.base}s` }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          onClose()
 
           const target = returnFocusRef.current
 
@@ -143,9 +128,7 @@ export default function MaterialPreview({
                       .closest<HTMLElement>('[role="dialog"]')
                       ?.focus({ preventScroll: true })
 
-                    useTrackerStore
-                      .getState()
-                      .loadSubmissionMaterial(record.id, revisionId)
+                    refetch()
                   }}
                 >
                   重试

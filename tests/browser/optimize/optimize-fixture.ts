@@ -98,31 +98,26 @@ export async function openTools(
   }
 
   let fail = false
+  let failedSaves = 0
+  const original = structuredClone(cloud.config)
+  const updatedAt = cloud.summary.updated_at
   let reads = 0
   const rpc = 'https://p0.invalid/rest/v1/rpc/'
 
   type Changes = ReturnType<typeof suggestionChanges>
 
   const target = { p_report: report.id, p_resume: resumeId }
-  let pending: Array<{ ticket: string; change: Changes[number] }> = []
-  const recoveries: string[][] = []
 
   function applyChanges(changes: Changes) {
     const next: FindingsGroup = structuredClone(report.findings)
 
     expect(changes.length).toBeGreaterThan(0)
 
-    for (const { id, severity, finding, index, expected, after } of changes) {
-      const row = next[severity][finding]
+    for (const { severity, id, suggestions } of changes) {
+      const row = next[severity].find((item) => item.id === id)
 
-      expect(row.id).toBe(id)
-      expect(index).not.toBeNull()
-
-      const suggestion = row.fix.suggestions[index!]
-
-      expect(suggestion).toEqual(expected)
-      suggestion.after = after
-      suggestion.fixed = true
+      expect(row).toBeDefined()
+      row!.fix.suggestions = suggestions
     }
 
     return next
@@ -157,35 +152,6 @@ export async function openTools(
     return route.fulfill({ json: [{ ...resume, reports: [details] }] })
   })
 
-  await page.route(rpc + 'pending_ats_progress', (route) => {
-    expect(route.request().postDataJSON()).toEqual(target)
-
-    return route.fulfill({
-      json: pending.map(({ ticket, change }) => ({
-        ticket,
-        title: report.findings[change.severity][change.finding].title,
-        available: true,
-      })),
-    })
-  })
-
-  await page.route(rpc + 'recover_ats_progress', (route) => {
-    const tickets = pending.map(({ ticket }) => ticket)
-
-    expect(tickets.length).toBeGreaterThan(0)
-
-    expect(route.request().postDataJSON()).toEqual({
-      ...target,
-      p_tickets: tickets,
-    })
-
-    recoveries.push(tickets)
-    report.findings = applyChanges(pending.map(({ change }) => change))
-    pending = []
-
-    return route.fulfill({ json: report.findings })
-  })
-
   await page.route(rpc + 'save_resume_with_ats_progress', (route) => {
     const call = route.request().postDataJSON()
 
@@ -195,23 +161,28 @@ export async function openTools(
       p_report: report.id,
     })
 
+    if (fail) {
+      failedSaves++
+
+      return route.fulfill({
+        status: 400,
+        json: { code: '55P03', message: '报告锁超时，请重试' },
+      })
+    }
+
     const findings = applyChanges(call.p_changes)
     const receipt = cloud.saveDocument(call)
 
     if (receipt.status) return route.fulfill(receipt)
-    if (fail) {
-      pending = call.p_changes.map((change: Changes[number]) => ({
-        ticket: crypto.randomUUID(),
-        change,
-      }))
-    } else report.findings = findings
 
-    const ats = fail ? { status: 'pending' } : { status: 'saved', findings }
+    report.findings = findings
 
-    return route.fulfill({ json: { ...receipt.json, ats } })
+    return route.fulfill({
+      json: { ...receipt.json, ats: { status: 'saved', findings } },
+    })
   })
 
-  await page.route(rpc + 'apply_ats_suggestions', (route) => {
+  await page.route(rpc + 'set_ats_suggestions', (route) => {
     const call = route.request().postDataJSON()
 
     expect(call).toMatchObject(target)
@@ -220,7 +191,6 @@ export async function openTools(
       return route.fulfill({ status: 400, json: { message: '报告更新失败' } })
 
     report.findings = applyChanges(call.p_changes)
-    pending = []
 
     return route.fulfill({ json: report.findings })
   })
@@ -249,8 +219,15 @@ export async function openTools(
   return {
     cloud,
     report,
-    recoveries,
     reads: () => reads,
+    expectRolledBack() {
+      // 旧简历只在内存中预演，报告失败时也不留下半份文档。
+      expect(failedSaves).toBe(1)
+      expect(cloud.calls).toHaveLength(0)
+      expect(cloud.document).toBeNull()
+      expect(cloud.config).toEqual(original)
+      expect(cloud.summary.updated_at).toBe(updatedAt)
+    },
     failReport: (value: boolean) => {
       fail = value
     },

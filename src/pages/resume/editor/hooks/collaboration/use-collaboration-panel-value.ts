@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { getParticipantCount } from '@/modules/collaboration/domain/session'
-import { useCollaborationStore } from '@/flows/collaboration/session'
-import useResumeStore from '@/store/resume/form'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
+import useResumeStore from '@/modules/resume/store/form'
 import { getErrorMessage } from '@/utils/error'
 
 interface UseCollaborationPanelValueParams {
@@ -18,21 +18,12 @@ interface UseCollaborationPanelValueParams {
 
 function getConnectionPhaseLabel(phase: CollaborationPhase): string | null {
   switch (phase) {
-    case 'authenticating':
-      return '正在确认登录状态'
-    case 'authorizing':
-      return '正在验证协作权限'
-    case 'hydrating':
-      return '正在加载共享简历'
     case 'connecting':
       return '正在连接协作服务'
-    case 'syncing':
-      return '正在同步当前简历'
     case 'stopping':
       return '正在停止共享'
     case 'idle':
     case 'connected':
-    case 'ended':
     case 'error':
       return null
     default: {

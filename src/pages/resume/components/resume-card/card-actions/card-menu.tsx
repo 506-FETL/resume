@@ -1,3 +1,4 @@
+import type { EditAction } from '..'
 import { useRef } from 'react'
 import {
   Download,
@@ -23,8 +24,8 @@ export default function CardMenu({
   defaultOpen,
   local,
   downloading,
-  generating,
-  onEdit,
+  canDerive,
+  edit,
   onPreview,
   onDerive,
   onShare,
@@ -34,8 +35,8 @@ export default function CardMenu({
   defaultOpen: boolean
   local: boolean
   downloading: boolean
-  generating: boolean
-  onEdit: () => void
+  canDerive: boolean
+  edit: EditAction
   onPreview: () => void
   onDerive: () => void
   onShare: () => void
@@ -69,17 +70,19 @@ export default function CardMenu({
 
           event.preventDefault()
           actionAfterCloseRef.current = null
-          menuTriggerRef.current?.focus({ preventScroll: true })
+
+          const trigger = menuTriggerRef.current
+
+          if (!trigger?.isConnected || trigger.closest('[inert]')) return
+
+          trigger.focus({ preventScroll: true })
           action()
         }}
       >
-        <DropdownMenuItem
-          onSelect={() => {
-            actionAfterCloseRef.current = onEdit
-          }}
-        >
+        {/* 选择时即登记编辑，避免菜单退出期间上一笔岗位绑定先跳转。 */}
+        <DropdownMenuItem disabled={edit.disabled} onSelect={edit.run}>
           <PencilLine />
-          继续编辑
+          {edit.label}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
@@ -90,7 +93,7 @@ export default function CardMenu({
           放大预览
         </DropdownMenuItem>
         <DropdownMenuItem
-          disabled={generating}
+          disabled={!canDerive}
           onSelect={() => {
             actionAfterCloseRef.current = onDerive
           }}

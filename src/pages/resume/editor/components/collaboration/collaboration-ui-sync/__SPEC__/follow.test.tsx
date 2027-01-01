@@ -1,44 +1,25 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { createChannel } from '@/modules/collaboration/adapters/__SPEC__/realtime-channel'
-import {
-  COLLAB_UI_STATE_EVENT,
-  COLLAB_UI_ACTION_EVENT,
-} from '@/modules/collaboration/adapters/ui-channel/constants'
+import type { CollaborationRoom } from '@/modules/collaboration/contracts/ui'
 import {
   createUIActionPayload,
   createUIStatePayload,
 } from '@/modules/collaboration/adapters/ui-channel/channel'
 import { CollaborationUISync } from '..'
 
-const connect = vi.hoisted(() => vi.fn())
-
-vi.mock('@/lib/transport/supabase/client', () => ({
-  default: { channel: connect },
-}))
-
-vi.mock(
-  import('@/composition/collaboration/connections'),
-  async (original) => ({
-    ...(await original()),
-    createRealtimeUserId: () => 1,
-  }),
-)
-
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }))
 
 test('切换为独立浏览后仍能看见在线成员，但远端操作只在跟随模式下改变抽屉', async () => {
-  const channel = createChannel()
-
-  connect.mockReturnValue(channel)
+  const send = vi.fn()
+  const channel: CollaborationRoom = { id: 1, send }
 
   const setDrawerOpen = vi.fn()
   const peer = { userId: 2, userName: '同伴', color: '#fff' }
 
   const { unmount } = render(
     <CollaborationUISync
-      roomName='review'
+      room={channel}
       identity={{ userId: 'owner', userName: '用户', color: '#123' }}
       activeTabId='basics'
       updateActiveTabId={vi.fn()}
@@ -48,29 +29,25 @@ test('切换为独立浏览后仍能看见在线成员，但远端操作只在�
     />,
   )
 
-  await act(async () => {
-    await channel.status()
-  })
-
   act(() =>
-    channel.emit(COLLAB_UI_STATE_EVENT, {
-      payload: createUIStatePayload({
+    channel.ui?.state(
+      createUIStatePayload({
         identity: peer,
         drawerOpen: false,
         activeTabId: 'basics',
       }),
-    }),
+    ),
   )
 
   expect(screen.getByLabelText('在线协作者 1 人')).toBeInTheDocument()
 
   const remoteOpen = () =>
-    channel.emit(COLLAB_UI_ACTION_EVENT, {
-      payload: createUIActionPayload(peer, {
+    channel.ui?.action(
+      createUIActionPayload(peer, {
         kind: 'drawer-toggle',
         open: true,
       }),
-    })
+    )
 
   fireEvent.click(screen.getByRole('button', { name: '跟随中' }))
   act(remoteOpen)
@@ -79,8 +56,8 @@ test('切换为独立浏览后仍能看见在线成员，但远端操作只在�
   fireEvent.click(screen.getByRole('button', { name: '独立浏览' }))
   act(remoteOpen)
   expect(setDrawerOpen).toHaveBeenCalledWith(true)
-  act(() => channel.emit('leave', { leftPresences: [{ userId: 2 }] }))
+  act(() => channel.ui?.leave(2))
   expect(screen.queryByLabelText(/在线协作者/)).toBeNull()
   unmount()
-  expect(channel.unsubscribe).toHaveBeenCalledOnce()
+  expect(channel.ui).toBeUndefined()
 })

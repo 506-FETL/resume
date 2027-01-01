@@ -1,6 +1,4 @@
-import type { AssistantSubmission } from '@/store/assistant/slices/composer-slice'
-import { acceptCloudMessage } from '../../runtime/message-persistence'
-import { toast } from 'sonner'
+import type { AssistantSubmission } from '@/modules/assistant/store/slices/composer-slice'
 import { ChevronDown, Pencil, Play, Send, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -14,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
 import { useChatStream } from '../../hooks/use-chat-stream'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import ReferenceTags from '../reference-tags'
 import { SourceScopeSummary } from '../conversation-sources/source-scope-summary'
 
@@ -48,11 +46,6 @@ function QueueItem({ item }: { item: AssistantSubmission }) {
       transition={{ duration: reduced ? 0 : DURATION.base, ease: EASE.out }}
       className='space-y-1.5 py-1.5'
     >
-      {item.status === 'unknown' && (
-        <p className='text-xs text-muted-foreground'>
-          发送结果待核对，继续时会先检查这条消息
-        </p>
-      )}
       {item.references.length > 0 && (
         <ReferenceTags references={item.references} />
       )}
@@ -76,8 +69,12 @@ function QueueItem({ item }: { item: AssistantSubmission }) {
               onClick={() => {
                 useAssistantStore.setState((state) => ({
                   queuedMessages: state.queuedMessages.map((message) =>
-                    message.id === item.id
-                      ? { ...message, text: text.trim() }
+                    message.id === item.id && message.text !== text.trim()
+                      ? {
+                          ...message,
+                          id: crypto.randomUUID(),
+                          text: text.trim(),
+                        }
                       : message,
                   ),
                 }))
@@ -99,7 +96,6 @@ function QueueItem({ item }: { item: AssistantSubmission }) {
             size='icon-xs'
             variant='ghost'
             aria-label='编辑排队消息'
-            disabled={item.status === 'unknown'}
             onClick={() => {
               setText(item.text)
               setEditing(true)
@@ -143,26 +139,6 @@ function QueueItem({ item }: { item: AssistantSubmission }) {
 export default function QueuedMessages() {
   const items = useAssistantStore((state) => state.queuedMessages)
   const paused = useAssistantStore((state) => state.queuePaused)
-  const pendingWrite = useAssistantStore((state) => state.pendingAssistantWrite)
-
-  const pending = useAssistantStore((state) => state.pendingMessageUpdates[0])
-  const pendingUpdates = Boolean(pending)
-  const [resolving, setResolving] = useState(false)
-
-  const acceptCloud = async () => {
-    if (!pending?.conflict || resolving) return
-
-    setResolving(true)
-
-    try {
-      await acceptCloudMessage(pending)
-    } catch {
-      toast.error('暂时无法读取云端记录，请重试')
-    } finally {
-      setResolving(false)
-    }
-  }
-
   const reduced = useReducedMotion()
   const { resumeQueue } = useChatStream()
   const listRef = useRef<HTMLDivElement>(null)
@@ -199,7 +175,7 @@ export default function QueuedMessages() {
 
   return (
     <AnimatePresence initial={false}>
-      {(items.length > 0 || pendingWrite || pendingUpdates) && (
+      {items.length > 0 && (
         <motion.div
           data-composer-queue
           initial={reduced ? false : { opacity: 0, y: 8 }}
@@ -216,11 +192,7 @@ export default function QueuedMessages() {
                   size='sm'
                   className='group h-7 min-w-0 justify-start gap-1.5 px-0 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground'
                 >
-                  {pendingWrite || pendingUpdates
-                    ? '回复待保存'
-                    : paused
-                      ? '队列已暂停'
-                      : '等待发送'}
+                  {paused ? '队列已暂停' : '等待发送'}
                   {items.length > 0 && ` · ${items.length}`}
                   <ChevronDown
                     className='size-3.5 transition-transform duration-(--ui-motion-fast) group-data-[state=closed]:-rotate-90'
@@ -228,38 +200,19 @@ export default function QueuedMessages() {
                   />
                 </Button>
               </CollapsibleTrigger>
-              {pending?.conflict ? (
+              {paused && (
                 <Button
                   size='sm'
-                  variant='outline'
+                  variant='ghost'
                   className='h-7 px-2 text-xs'
-                  onClick={acceptCloud}
-                  disabled={resolving}
+                  onClick={resumeQueue}
                 >
-                  采用云端记录
+                  <Play className='size-3.5' />
+                  继续
                 </Button>
-              ) : (
-                paused && (
-                  <Button
-                    size='sm'
-                    variant='ghost'
-                    className='h-7 px-2 text-xs'
-                    onClick={resumeQueue}
-                  >
-                    <Play className='size-3.5' />
-                    继续
-                  </Button>
-                )
               )}
             </div>
             <CollapsibleContent className='overflow-hidden'>
-              {(pendingWrite || pendingUpdates) && (
-                <p role='status' className='pb-2 text-xs text-muted-foreground'>
-                  {pending?.conflict
-                    ? '消息已变化或缺少原记录。采用云端记录将放弃这次未同步的消息修改，已执行的操作仍然保留。'
-                    : '继续时会先核对并保存已有进展，不会重新执行修改。'}
-                </p>
-              )}
               <div
                 data-queue-scroll
                 className='overflow-y-auto overscroll-contain'
@@ -268,7 +221,7 @@ export default function QueuedMessages() {
                 <div ref={listRef} className='relative'>
                   <AnimatePresence initial={false}>
                     {items.map((item) => (
-                      <QueueItem key={item.id} item={item} />
+                      <QueueItem key={item.createdAt} item={item} />
                     ))}
                   </AnimatePresence>
                 </div>

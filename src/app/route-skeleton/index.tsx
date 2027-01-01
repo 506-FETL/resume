@@ -19,7 +19,7 @@ import { ProfilePageSkeleton } from '@/app/page-skeletons/profile'
 import { ReadingSkeleton, SharePageSkeleton } from '@/app/page-skeletons/share'
 import { TemplatePageSkeleton } from '@/app/page-skeletons/template'
 import { TrackerPageSkeleton } from '@/app/page-skeletons/tracker'
-import { ResumeLibrarySkeleton } from '@/flows/resume/first-open/library-skeleton'
+import { ResumeLibrarySkeleton } from '@/app/first-open/library-skeleton'
 import { normalizePath, paths } from '@/routes/policy'
 
 // 骨架随外壳就绪，避免先显示通用占位、再切换页面骨架。
@@ -28,12 +28,10 @@ export function RouteSkeleton({
   label = '正在加载页面',
   guest = false,
   location,
-  shellPending = false,
 }: {
   pathname: string
   label?: string
   guest?: boolean
-  shellPending?: boolean
   location?: { search: string; state: ExperienceLocationState | null }
 }) {
   const path = normalizePath(pathname)
@@ -60,8 +58,7 @@ export function RouteSkeleton({
   if (path === paths.history) return <HistoryPageSkeleton />
   if (path === '/profile' || path === '/settings')
     return <ProfilePageSkeleton />
-  if (path.startsWith(paths.assistant))
-    return <AssistantPageSkeleton shellPending={shellPending} />
+  if (path.startsWith(paths.assistant)) return <AssistantPageSkeleton />
 
   if (path.startsWith(paths.share + '/view/')) {
     return <ReadingSkeleton />
@@ -74,7 +71,7 @@ export function RouteSkeleton({
         className='relative flex h-full min-h-0 min-w-0 flex-1 overflow-auto p-3 md:p-8'
       >
         {getEditorOpening() ?? (
-          <PaperSkeleton className='mx-auto max-w-[794px] self-start shadow-sm' />
+          <PaperSkeleton className='mx-auto max-w-198.5 self-start shadow-sm' />
         )}
       </LoadingRegion>
     )

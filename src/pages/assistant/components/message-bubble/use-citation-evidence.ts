@@ -1,3 +1,4 @@
+import { useConversationMessages } from '../../hooks/conversation/conversation-reads'
 import { useMemo } from 'react'
 import type { AiMessage } from '@/modules/assistant/contracts/types'
 import {
@@ -5,8 +6,7 @@ import {
   collectPreviousCitationEvidence,
   type CitationEvidence,
 } from '@/modules/assistant/application/agent/evidence/citation-evidence'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../store'
+import useUserStore from '@/modules/identity/store'
 
 export function useCitationEvidence({
   id,
@@ -14,9 +14,8 @@ export function useCitationEvidence({
   role,
   parts,
 }: AiMessage) {
-  const history = useAssistantStore((state) =>
-    role === 'assistant' ? state.messages : null,
-  )
+  const messages = useConversationMessages().data?.messages
+  const history = role === 'assistant' ? messages : null
 
   const ownerId = useUserStore((state) => state.currentUser?.id ?? '')
 

@@ -4,7 +4,7 @@ import { createBlankResume, parseResumeText } from '../../parse/parse-text'
 import {
   mergeImportMapping,
   hasResumeContent,
-} from '@/composition/import/mapping'
+} from '@/modules/import/application/mapping-service'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
 
 it('旧记录没有行号时按学校和日期归并，不支持的学历名称保留在说明中', () => {

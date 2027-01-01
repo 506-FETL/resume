@@ -1,6 +1,6 @@
-export { buildAtsAssessmentInput } from './assessment-input.ts'
+export { buildAtsAssessmentInput } from './assessment-input'
 
 export {
   isSuggestionReadyToApply,
   normalizeAtsEvaluationResult,
-} from './result.ts'
+} from './result'

@@ -4,7 +4,7 @@ import {
   result,
   reject,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
-import { fetchVariantTree } from '@/composition/optimization/lineage'
+import { fetchVariantTree } from '@/modules/optimization/adapters/lineage-service'
 import { assertCloudDerivation, readCloudResumeTree } from '../lineage'
 
 function node(id: string, parent: string | null) {
@@ -19,7 +19,7 @@ function node(id: string, parent: string | null) {
   }
 }
 
-it('从当前简历向上找到根，按层读取子项，每次投影限定本人且无正文', async () => {
+it('从当前简历向上找到根，按层读取子项，不重复获取会话或读取正文', async () => {
   const child = node('copy', 'root')
   const sibling = node('sibling', 'root')
 
@@ -51,15 +51,37 @@ it('从当前简历向上找到根，按层读取子项，每次投影限定本�
     ['parent_resume_id', ['copy', 'sibling']],
   ])
 
-  expect(db.eq.mock.calls.filter(([key]) => key === 'user_id')).toEqual(
-    Array(4).fill(['user_id', 'owner']),
-  )
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 
   expect(db.select.mock.calls).toEqual(
     Array(4).fill([
       'resume_id,parent_resume_id,display_name,derived_status,generated_at:derived_metadata->>generatedAt,match_rate:derived_metadata->matchRate,jd_excerpt:resume_jd_excerpt',
     ]),
   )
+})
+
+it('云端原稿无权访问时不虚构节点', async () => {
+  result(null)
+  await expect(fetchVariantTree('missing')).rejects.toThrow('源简历不存在')
+  expect(db.in).not.toHaveBeenCalled()
+})
+
+it('派生父链出现循环就停止，不把重复节点当作根稿', async () => {
+  result(node('copy', 'parent'))
+  result(node('parent', 'copy'))
+  await expect(fetchVariantTree('copy')).rejects.toThrow('循环')
+  expect(db.in).not.toHaveBeenCalled()
+})
+
+it('父稿消失时从可见子稿开始展示', async () => {
+  result(node('copy', 'deleted'))
+  result(null)
+  result([])
+
+  expect((await fetchVariantTree('copy')).root).toMatchObject({
+    resumeId: 'copy',
+    children: [],
+  })
 })
 
 it('优化入口保留当前简历标识，后代最多读取五层', async () => {

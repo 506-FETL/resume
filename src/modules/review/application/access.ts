@@ -2,12 +2,10 @@ import { CommentError } from '../contracts/errors'
 import type { CommentAccessContext } from '../contracts/protocol'
 import type { CommentClient } from '../contracts/session'
 
-interface CommentAccessPort extends Pick<
+type CommentAccessPort = Pick<
   CommentClient,
-  'getAccessContext' | 'setAccessContext'
-> {
-  hasAuthenticatedSession(): Promise<boolean>
-}
+  'getAccessContext' | 'setAccessContext' | 'getAuthenticatedUserId'
+>
 
 interface GuestIdentityPort {
   restore(versionId: number): void
@@ -19,7 +17,8 @@ export function bindCommentAccess(
   guest: GuestIdentityPort,
 ) {
   function restoreIdentity(access: CommentAccessContext) {
-    if (access.kind === 'share') guest.restore(access.versionId)
+    if (access.kind === 'share' && !client.getAuthenticatedUserId())
+      guest.restore(access.versionId)
   }
 
   restoreIdentity(client.getAccessContext())
@@ -36,8 +35,7 @@ export function bindCommentAccess(
       if (!access.commentsEnabled)
         throw new CommentError('comments_disabled', '当前分享已关闭评论')
 
-      if (!(await client.hasAuthenticatedSession()))
-        await guest.ensure(access.versionId)
+      if (!client.getAuthenticatedUserId()) await guest.ensure(access.versionId)
     },
   }
 }

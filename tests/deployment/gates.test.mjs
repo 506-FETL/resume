@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git, checkMain } from '../../scripts/deployment/git.mjs'
@@ -8,7 +8,11 @@ import {
   verifyBusiness,
   verifySite,
 } from '../../scripts/deployment/verify-http.mjs'
-import { checkMigration } from '../../scripts/deployment/migration-policy.mjs'
+import {
+  checkMigration,
+  inspectPending,
+  checkPending,
+} from '../../scripts/deployment/migration-policy.mjs'
 import {
   migrationFiles,
   upgradeBase,
@@ -68,19 +72,22 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
   const good = {
     cards: [{ settings_revision: 1 }],
     history: { items: [{ version_no: 1 }] },
-    receipts: [],
     conversations: [{ metadata_revision: 1 }],
     messages: [{ revision: 1 }],
   }
 
   verifyBusiness(good)
 
+  assert.throws(() =>
+    verifyBusiness({ ...good, history: { ...good.history, pending: [] } }),
+  )
+
   for (const key of Object.keys(good))
     assert.throws(() => verifyBusiness({ ...good, [key]: [{}] }))
   assert.throws(() => verifyBusiness({ ...good, cards: [] }))
 })
 
-test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放测试会话', async (t) => {
+test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放测试会话', async (t) => {
   const { business } = await import('../../scripts/deployment/verify-http.mjs')
 
   const env = {
@@ -115,12 +122,22 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
       assert.equal(JSON.parse(init.body).p_page, 1)
     if (name === 'list_history_version_page')
       assert.equal(JSON.parse(init.body).p_page, 0)
-    if (name === 'experience-sources') {
-      assert.equal(JSON.parse(init.body.get('input')).action, 'list')
+    if (name === 'list_experience_sources') {
+      assert.deepEqual(JSON.parse(init.body), {
+        p_query: '',
+        p_kind: null,
+        p_offset: 0,
+      })
 
-      return Response.json(
-        badArchive ? {} : { items: [], total: 0, hasMore: false },
-      )
+      return Response.json(badArchive ? [{}] : [{ items: [], total: 0 }])
+    }
+    if (name === 'experience-sources') {
+      const { action, sourceId } = JSON.parse(init.body)
+
+      assert.equal(action, 'read')
+      assert.match(sourceId, /^[0-9a-f-]{36}$/)
+
+      return Response.json({ code: 'source_not_found' }, { status: 404 })
     }
 
     return Response.json(
@@ -129,9 +146,10 @@ test('专用账号验证实际 RPC 参数和 Edge 列表，接口异常也释放
         ai_conversations: [{ id: resume_id, metadata_revision: 1 }],
         get_share_management_cards: [{ resume_id, settings_revision: 0 }],
         list_history_version_page: { items: [{ version_no: 1 }] },
-        pending_resume_restores: [],
         ai_messages: [{ revision: 0 }],
-        company: [{ board_rank: '1' }],
+        get_tracker_job_page: [
+          { id: resume_id, created_at: '2026-12-31T00:00:00Z' },
+        ],
         ats: [{ resume_id }],
       }[name],
     )
@@ -391,7 +409,28 @@ test('目录差异覆盖共享变更、多个函数和无改动，不允许静�
   }
 })
 
-test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', () => {
+test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', (t) => {
+  // 固定一条可增量执行的迁移。工作树末项也可能是只能在维护窗口执行的收权。
+  const original = process.cwd()
+  const fixture = mkdtempSync(join(tmpdir(), 'gresume-ledger-'))
+
+  t.after(() => {
+    process.chdir(original)
+    rmSync(fixture, { recursive: true, force: true })
+  })
+
+  process.chdir(fixture)
+  mkdirSync('supabase/migrations', { recursive: true })
+
+  writeFileSync(
+    'supabase/migrations/20010101000000_base.sql',
+    'create table public.a (id int);',
+  )
+
+  const next = 'supabase/migrations/20010102000000_field.sql'
+
+  writeFileSync(next, 'alter table public.a add column name text;')
+
   const files = migrationFiles()
 
   const rows = files.map((file) => ({
@@ -431,6 +470,40 @@ test('远端未知迁移、同版异名、预演偏差和迁移未完成均报�
   assert.equal(pushes, 0)
   assert.throws(() => database(call, () => {}), /迁移未完成/)
   assert.equal(pushes, 1)
+  writeFileSync(next, 'drop table public.a;')
+  assert.throws(() => database(call, () => {}), /维护窗口/)
+  assert.equal(pushes, 1)
+
+  const file = files.at(-1)
+
+  const marked =
+    'begin;\n-- release: maintenance\nrevoke delete on public.a from authenticated;\ncommit;'
+
+  writeFileSync(next, marked)
+
+  const plan = inspectPending([file])
+
+  assert.deepEqual(plan.maintenance, [file])
+  assert.match(plan.digest, /^[a-f0-9]{64}$/)
+  assert.throws(() => database(call, () => {}), /维护窗口/)
+
+  const authorization = sha + ':' + plan.digest
+
+  for (const invalid of ['', sha, 'yes', '0'.repeat(40) + ':' + plan.digest]) {
+    assert.throws(() => checkPending([file], sha, invalid), /维护窗口/)
+  }
+
+  assert.doesNotThrow(() => checkPending([file], sha, authorization))
+  assert.throws(() => checkPending(files, sha, authorization), /维护窗口/)
+  writeFileSync(next, marked.replace('delete', 'update'))
+  assert.throws(() => checkPending([file], sha, authorization), /维护窗口/)
+  writeFileSync(next, marked.replace('commit;', 'commit; drop table public.a;'))
+  assert.throws(() => inspectPending([file]), /事务/)
+  writeFileSync(next, marked.replace('commit;', "select 'bad;"))
+  assert.throws(() => inspectPending([file]), /无法解析/)
+  writeFileSync(next, 'revoke delete on public.a from authenticated;')
+  assert.throws(() => inspectPending([file]), /维护窗口/)
+  assert.equal(pushes, 1)
   applied = rows
   database(call, () => {})
   assert.equal(pushes, 1)
@@ -450,11 +523,6 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
       ),
     '/assets/site.js': () =>
       new Response('js', { headers: { 'content-type': 'text/javascript' } }),
-    '/api/workspace-start': () =>
-      new Response('', {
-        status: 400,
-        headers: { 'cache-control': 'no-store' },
-      }),
     '/api/experience-file-view': () =>
       Response.json({ error: '请先登录后查看资料。' }, { status: 401 }),
   }
@@ -481,7 +549,6 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
     '/': () => new Response('200'),
     '/workspace': () => Response.redirect('https://wrong.invalid'),
     '/assets/site.js': () => new Response('html'),
-    '/api/workspace-start': () => new Response('', { status: 400 }),
     '/api/experience-file-view': () => Response.json({}),
     '/gresume-release.json': () => Response.json({ sha, run: '41' }),
   })) {
@@ -495,7 +562,10 @@ test('候选站核实发布标记、入口脚本和拒绝响应，不跟随跨�
 
 test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级', () => {
   const head = git('rev-parse', 'HEAD')
-  const files = migrationFiles()
+
+  const files = git('ls-tree', '--name-only', head + ':supabase/migrations')
+    .split('\n')
+    .filter((file) => file.endsWith('.sql'))
 
   assert.equal(upgradeBase(head, files), files.length)
   assert.equal(upgradeBase('0'.repeat(40), files), files.length)
@@ -508,6 +578,34 @@ test('演练基线取自 Git，只有末尾新增的文件进入旧数据升级'
 
   assert.throws(() => upgradeBase(head, files.slice(1)), /末尾追加/)
   assert.throws(() => upgradeBase('not-a-ref', files))
+})
+
+test('维护授权覆盖协作、精简迁移以及岗位和投递写入升级', () => {
+  const files = migrationFiles().filter(
+    (file) => file.slice(0, 14) > '20261224091900',
+  )
+
+  const plan = inspectPending(files)
+
+  assert.equal(files.length, 69)
+  assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
+  assert.equal(files.at(-1), '20270101140000_tracker_retry_comment_access.sql')
+
+  assert.deepEqual(
+    plan.maintenance,
+    files.filter((file) => file !== '20261230070000_yjs_peer_priority.sql'),
+  )
+
+  assert.throws(() => checkPending(files), /维护窗口/)
+
+  const incomplete = inspectPending(plan.maintenance)
+
+  assert.throws(
+    () => checkPending(files, sha, sha + ':' + incomplete.digest),
+    /维护窗口/,
+  )
+
+  assert.doesNotThrow(() => checkPending(files, sha, sha + ':' + plan.digest))
 })
 
 test('即使检查已通过，生产写入仍拒绝过期的 main 和非 push 触发', (t) => {

@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/collapsible'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION } from '@/lib/motion'
-import { SECTION_LABELS } from '@/modules/optimization/domain/preparation/const'
+import { SECTION_LABELS } from '@/modules/resume/contracts/fields'
 import { CHECK_LEVELS } from '../../../../utils/check-presentation'
 import { getCheckCategories } from '../../utils'
 

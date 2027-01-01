@@ -1,5 +1,4 @@
 import type { DeclarativeRendererProps, TemplateRenderContext } from './types'
-import { TEMPLATE_LIMITS } from '@/modules/template/domain/declarative/constraints/validate'
 import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 import { completeProfileFields } from '@/modules/template/domain/declarative/binding/complete-profile-fields'
 import type {
@@ -18,20 +17,7 @@ export function createTemplateRenderer({
   definition,
   content,
   environment,
-  assetUrls,
 }: DeclarativeRendererProps) {
-  let renderedNodes = 0
-
-  const chargeNodes = (count: number) => {
-    renderedNodes += count
-
-    if (renderedNodes > TEMPLATE_LIMITS.renderedNodes)
-      throw new TemplateResolutionError(
-        'RESOURCE_LIMIT',
-        '简历展开超过渲染预算，请减少内容或更换模板',
-      )
-  }
-
   const primaryFields = new Set<string>()
   const additionalProfileFields = completeProfileFields(definition, content)
 
@@ -49,9 +35,7 @@ export function createTemplateRenderer({
   const context: TemplateRenderContext = {
     definition,
     environment,
-    assetUrls,
     additionalProfileFields,
-    chargeNodes,
     claimProjection,
   }
 
@@ -75,8 +59,6 @@ export function createTemplateRenderer({
       const radians = (Math.abs(rotation) * Math.PI) / 180
       const outerWidth = width * Math.cos(radians) + height * Math.sin(radians)
       const outerHeight = width * Math.sin(radians) + height * Math.cos(radians)
-
-      chargeNodes(2)
 
       return (
         <div
@@ -114,8 +96,6 @@ export function createTemplateRenderer({
   function renderNode(node: TemplateNode, scope: RenderScope): ReactNode {
     if (!conditionMatches(node.when, scope)) return null
 
-    chargeNodes(1)
-
     const style = resolveTemplateStyle(
       node.style ? definition.styles[node.style] : undefined,
       environment,
@@ -128,7 +108,6 @@ export function createTemplateRenderer({
         style.marginLeft =
           0
     }
-    if (style.backgroundColor) chargeNodes(2)
 
     const paint = <TemplatePaint style={style} />
 

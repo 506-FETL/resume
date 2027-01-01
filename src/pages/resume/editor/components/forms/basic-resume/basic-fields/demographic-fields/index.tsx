@@ -115,7 +115,7 @@ export function DemographicFields({ form }: DemographicFieldsProps) {
           <FormItem>
             <FormLabel>民族</FormLabel>
             <FormControl>
-              <Input placeholder='请输入民族' {...field} />
+              <Input {...field} />
             </FormControl>
           </FormItem>
         )}

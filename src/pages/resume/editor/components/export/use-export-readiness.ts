@@ -1,5 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
-import useResumeExportStore from '@/store/resume/export'
+import useResumeExportStore from '@/modules/resume/store/export'
 
 export function useExportReadiness() {
   const { documentState, sourceRef, handlePrint, isSourceCurrent } =

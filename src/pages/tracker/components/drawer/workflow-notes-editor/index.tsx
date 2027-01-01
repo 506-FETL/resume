@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
 import { memo, useCallback } from 'react'
-import { SimpleEditor } from '@/flows/editor/rich-text/simple/simple-editor'
+import { SimpleEditor } from '@/modules/resume/rich-text/simple/simple-editor'
 import useTrackerStore from '../../../store'
 
 type WorkflowNotesEditorProps = { jobId: string } & (
@@ -16,9 +16,7 @@ function WorkflowNotesEditor({
 }: WorkflowNotesEditorProps) {
   const notes = useTrackerStore((state) => {
     const job =
-      state.selectedJob?.id === jobId
-        ? state.selectedJob
-        : state.jobs.find((item) => item.id === jobId)
+      state.selectedJob?.id === jobId ? state.selectedJob : state.findJob(jobId)
 
     return (
       (kind === 'stage'

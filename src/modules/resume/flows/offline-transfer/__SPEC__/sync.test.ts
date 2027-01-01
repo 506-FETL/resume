@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { offlineOptionsQuery } from '../../../library/store/library/queries'
+import { beforeEach, afterEach, expect, test, vi } from 'vitest'
+import { toast } from 'sonner'
+import store from '@/modules/resume/library/store'
+import { syncResumes } from '../sync'
+
+const api = vi.hoisted(() => ({
+  sync: vi.fn(),
+}))
+
+vi.mock('@/modules/resume/library/adapters/local-documents', () => ({
+  getOfflineResumeById: vi.fn(),
+}))
+
+vi.mock('@/modules/resume/adapters/migration', () => ({
+  syncOfflineResumesToCloud: api.sync,
+}))
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+  },
+}))
+
+const state = store.getState
+
+const local = {
+  resume_id: 'local-a',
+  display_name: '本地简历',
+  description: '',
+  data: {},
+  created_at: '2026-01-01',
+  type: 'default' as const,
+  isOffline: true,
+}
+
+const refresh = vi.fn()
+
+const synced = [{ id: 'local-a', status: 'synced', targetId: 'remote-a' }]
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  api.sync.mockResolvedValue(synced)
+
+  client.setQueryData(offlineOptionsQuery.queryKey, [local])
+
+  store.setState({
+    invalidateLibrary: refresh,
+  })
+})
+
+afterEach(() => {
+  client.clear()
+  store.setState(store.getInitialState(), true)
+})
+
+test('部分同步成功仅移除成功项，不打开列表时只使缓存失效', async () => {
+  client.setQueryData(offlineOptionsQuery.queryKey, [
+    local,
+    { ...local, resume_id: 'local-b' },
+  ])
+
+  store.setState({ showSyncDialog: true })
+
+  api.sync.mockResolvedValueOnce([
+    ...synced,
+    { id: 'local-b', status: 'failed', message: '读取失败' },
+  ])
+
+  const pending = syncResumes(['local-a', 'local-b'])
+
+  expect(state().syncingIds).toEqual(new Set(['local-a', 'local-b']))
+  await pending
+  expect(refresh).toHaveBeenCalledOnce()
+
+  expect(
+    client.getQueryData(offlineOptionsQuery.queryKey)!.map((r) => r.resume_id),
+  ).toEqual(['local-b'])
+
+  expect(state()).toMatchObject({ isSyncing: false, showSyncDialog: true })
+  expect(toast.success).toHaveBeenCalledOnce()
+  expect(toast.error).toHaveBeenCalledOnce()
+})
+
+test('同步失败保留原件，重试成功只刷新活跃的分页视图', async () => {
+  store.setState({ showSyncDialog: true })
+  api.sync.mockRejectedValueOnce(Error('网络断开'))
+  await syncResumes(['local-a'])
+  expect(client.getQueryData(offlineOptionsQuery.queryKey)!).toHaveLength(1)
+  expect(state().isSyncing).toBe(false)
+  await syncResumes(['local-a'])
+  expect(state().showSyncDialog).toBe(false)
+  expect(client.getQueryData(offlineOptionsQuery.queryKey)!).toEqual([])
+  expect(refresh).toHaveBeenCalledOnce()
+})
+
+test('仅确认上传但本地清理未完成时刷新云端，保留原件与同步入口', async () => {
+  store.setState({ showSyncDialog: true })
+
+  api.sync.mockResolvedValueOnce([
+    {
+      id: 'local-a',
+      status: 'cleanup-pending',
+      targetId: 'remote-a',
+      message: '等待清理',
+    },
+  ])
+
+  await syncResumes(['local-a'])
+  expect(client.getQueryData(offlineOptionsQuery.queryKey)!).toHaveLength(1)
+  expect(state().showSyncDialog).toBe(true)
+  expect(refresh).toHaveBeenCalledOnce()
+
+  expect(toast.warning).toHaveBeenCalledWith(
+    expect.stringContaining('已上传，请核对本地副本和检查记录后重试'),
+  )
+
+  expect(toast.success).not.toHaveBeenCalled()
+})
+
+test('多份简历同步时部分失败，只有确认成功项移除并合并为一次分页刷新', async () => {
+  const items = [
+    ...synced,
+    { id: 'local-b', status: 'failed', message: '未完成' },
+    { id: 'local-c', status: 'cleanup-pending', message: '清理失败' },
+    { id: 'local-d', status: 'missing' },
+    {
+      id: 'local-e',
+      status: 'cleanup-pending',
+      targetId: 'e',
+      message: '检查记录未复制',
+    },
+  ]
+
+  const selected = items.map(({ id }) => id)
+  const records = selected.map((id) => ({ ...local, resume_id: id }))
+
+  store.setState({
+    showSyncDialog: true,
+  })
+
+  client.setQueryData(offlineOptionsQuery.queryKey, records)
+  api.sync.mockResolvedValueOnce(items)
+
+  const issues = await syncResumes(selected)
+
+  expect(issues).toEqual(
+    new Map([
+      ['local-b', expect.stringContaining('未能上传')],
+      ['local-c', expect.stringContaining('已上传')],
+      ['local-e', expect.stringContaining('已上传')],
+    ]),
+  )
+
+  const retained = records.filter(
+    (r) => !['local-a', 'local-d'].includes(r.resume_id),
+  )
+
+  expect(client.getQueryData(offlineOptionsQuery.queryKey)!).toEqual(retained)
+  expect(state()).toMatchObject({ isSyncing: false, showSyncDialog: true })
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith('已同步 1 个简历到云端')
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith('1 份简历未能上传')
+
+  expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining('2 份已上传'),
+  )
+})

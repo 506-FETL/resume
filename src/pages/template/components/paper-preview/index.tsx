@@ -9,7 +9,7 @@ import {
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'

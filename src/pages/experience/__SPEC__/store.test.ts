@@ -7,20 +7,12 @@ const success = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({ toast: { success } }))
 
-vi.mock('@/flows/experience/sources', async () => {
-  const { createStore } = await import('zustand/vanilla')
-
-  return {
-    useExperienceSourcesStore: createStore(() => ({ generation: 1, remove })),
-  }
-})
-
-import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
+vi.mock('@/modules/experience/store', () => ({ removeExperience: remove }))
 
 const read = page.getState
-const a = { id: 'a', updatedAt: '2026-12-20T00:00:00Z', name: '笔记' }
-const b = { id: 'b', updatedAt: '2026-12-21T00:00:00Z', name: '报告' }
-const c = { id: 'c', updatedAt: '2026-12-22T00:00:00Z', name: '作品' }
+const a = { id: 'a', currentVersionId: '2026-12-20T00:00:00Z', name: '笔记' }
+const b = { id: 'b', currentVersionId: '2026-12-21T00:00:00Z', name: '报告' }
+const c = { id: 'c', currentVersionId: '2026-12-22T00:00:00Z', name: '作品' }
 const uploaded = { sourceId: 'd', versionId: 'new', name: '附件' }
 
 afterEach(() => {
@@ -76,11 +68,7 @@ test('删除成功项立即移出选择，失败项可单独重试，等待期�
   expect(success).not.toHaveBeenCalled()
   await read().deleteSources()
 
-  expect(remove).toHaveBeenLastCalledWith(
-    'b',
-    b.updatedAt,
-    expect.any(AbortSignal),
-  )
+  expect(remove).toHaveBeenLastCalledWith('b', b.currentVersionId)
 
   expect(read()).toMatchObject({
     selectionMode: false,
@@ -90,29 +78,6 @@ test('删除成功项立即移出选择，失败项可单独重试，等待期�
   })
 
   expect(success).toHaveBeenCalledOnce()
-})
-
-test('切换账号取消删除队列，迟到的失败不带回原账户选择', async () => {
-  const pending = deferred<void>()
-
-  remove.mockReturnValue(pending.promise)
-  read().requestDelete([a, b, c])
-
-  const operation = read().deleteSources()
-
-  expect(remove).toHaveBeenCalledTimes(2)
-  sources.setState({ generation: sources.getState().generation + 1 })
-  expect(remove.mock.calls[0][2].aborted).toBe(true)
-  pending.reject(new Error('旧账号'))
-  await operation
-  expect(remove).toHaveBeenCalledTimes(2)
-
-  expect(read()).toMatchObject({
-    deleting: false,
-    deleteTargets: [],
-    deleteOpen: false,
-    deleteError: null,
-  })
 })
 
 test('上传后默认选择最后一份，期间浏览过其他资料则保持用户选择', () => {

@@ -1,35 +1,29 @@
-let selected = false
-let leave: (() => void) | undefined
+import { backgroundFailure } from '@/lib/diagnostics'
 
-export function selectResumeLibrary(active: boolean) {
-  if (selected === active) return
+export function preloadResumeLibrary(owner: string | null) {
+  Promise.all([
+    import('@/lib/data/query-client'),
+    import('@/modules/resume/library/store'),
+    import('@/modules/resume/library/store/library/queries'),
+  ])
+    .then(
+      ([
+        { workspaceQueryClient: client },
+        { default: library },
+        { libraryQuery, libraryCountsQuery },
+      ]) => {
+        const { filterMode, libraryQuery: search } = library.getState()
 
-  selected = active
+        if (owner)
+          import('@/pages/resume/store/cards')
+            .then((m) => m.preloadCards())
+            .catch(backgroundFailure.script)
 
-  if (!active) {
-    leave?.()
-    leave = undefined
+        client.prefetchInfiniteQuery(libraryQuery(owner, filterMode, search))
+        client.prefetchQuery(libraryCountsQuery(owner))
 
-    return
-  }
-
-  const visit = import('@/pages/resume/store/visit')
-
-  import('@/pages/resume/store/cards')
-    .then(({ prepareAccountCards }) => {
-      if (!selected || leave) return
-
-      const stop = prepareAccountCards()
-
-      return visit.finally(stop)
-    })
-    .catch(() => {})
-
-  visit
-    .then(({ openLibraryVisit }) => {
-      if (selected && !leave) leave = openLibraryVisit()
-    })
-    .catch(() => {
-      selected = false
-    })
+        if (search) client.prefetchQuery(libraryCountsQuery(owner, search))
+      },
+    )
+    .catch(backgroundFailure.request)
 }

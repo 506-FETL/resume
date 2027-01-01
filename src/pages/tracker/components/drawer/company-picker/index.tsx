@@ -1,9 +1,12 @@
 import { OptionRowsSkeleton } from '@/components/loading-skeleton'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Building2, Plus, RotateCcw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useShallow } from 'zustand/react/shallow'
+import {
+  useCompanyHints,
+  useCompanyOptions,
+} from '@/modules/tracker/flows/use-company-reads'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { PresenceDiv } from '@/components/motion/presence-item'
@@ -13,7 +16,6 @@ import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useTrackerStore from '../../../store'
 
 export function CompanyPicker({
   id,
@@ -38,6 +40,10 @@ export function CompanyPicker({
   inputClassName?: string
   feedbackPlacement?: 'below' | 'inline'
 }) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState<string | null>(null)
+  const query = (allowCreate ? name : (search ?? '')).trim()
+
   const {
     companies,
     companiesLoading,
@@ -45,46 +51,10 @@ export function CompanyPicker({
     loadCompanies,
     complete,
     initialized,
-    boundName,
     nextName,
-    hints,
-    loadHints,
-  } = useTrackerStore(
-    useShallow((state) => ({
-      companies: state.companies,
-      companiesLoading: state.companiesLoading,
-      companiesError: state.companiesError,
-      loadCompanies: state.loadCompanies,
-      initialized: state.companiesInitialized,
-      complete: state.companyOptionsComplete,
-      nextName: state.companyNextName,
-      hints: state.companyHints,
-      loadHints: state.loadCompanyHints,
-      boundName: value
-        ? state.jobs.find((job) => job.tracker_company_id === value)?.company
-        : '',
-    })),
-  )
+  } = useCompanyOptions(open, query)
 
   const reduce = useReducedMotion()
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState<string | null>(null)
-  const query = allowCreate ? name.trim() : (search ?? '')
-  const [limit, setLimit] = useState(30)
-
-  const matches = useMemo(
-    () =>
-      query
-        ? companies.filter((company) =>
-            company.name
-              .toLocaleLowerCase()
-              .includes(query.toLocaleLowerCase()),
-          )
-        : companies,
-    [companies, query],
-  )
-
-  const shown = useMemo(() => matches.slice(0, limit), [matches, limit])
 
   const createOption = useMemo(
     () => (allowCreate && query ? { id: '', name: query } : null),
@@ -92,20 +62,16 @@ export function CompanyPicker({
   )
 
   const options = useMemo(
-    () => (createOption ? [...shown, createOption] : shown),
-    [createOption, shown],
+    () => (createOption ? [...companies, createOption] : companies),
+    [createOption, companies],
   )
 
-  const sameName = matches.some((company) => company.name === query)
-  const more = matches.length > limit || !complete
+  const sameName = companies.some((company) => company.name === query)
+  const more = !complete
 
   const nextPage = () => {
-    if (more && shown.length === limit) setLimit(limit + 30)
+    if (more && !companiesLoading && !companiesError) loadCompanies()
   }
-
-  const selectedName =
-    companies.find((company) => company.id === value)?.name ??
-    (name || boundName || '')
 
   const duplicates = useMemo(() => {
     const names = new Set<string>()
@@ -124,15 +90,13 @@ export function CompanyPicker({
 
   const sameNames = useMemo(
     () =>
-      shown
+      companies
         .filter((company) => duplicates.has(company.name))
         .map((company) => company.id),
-    [shown, duplicates],
+    [companies, duplicates],
   )
 
-  useEffect(() => {
-    if (open) loadHints(sameNames)
-  }, [open, sameNames, loadHints])
+  const hints = useCompanyHints(sameNames, open)
 
   const inlineFeedback = feedbackPlacement === 'inline'
   const showLoading = useDelayedBusy(companiesLoading)
@@ -142,25 +106,6 @@ export function CompanyPicker({
     : companiesError
       ? 'error'
       : 'ready'
-
-  useEffect(() => {
-    if (
-      open &&
-      !complete &&
-      !companiesLoading &&
-      !companiesError &&
-      matches.length < limit
-    )
-      loadCompanies()
-  }, [
-    open,
-    complete,
-    companiesLoading,
-    companiesError,
-    matches.length,
-    limit,
-    loadCompanies,
-  ])
 
   return (
     <div className='flex min-w-0 flex-col gap-2'>
@@ -175,14 +120,12 @@ export function CompanyPicker({
                 (allowCreate
                   ? '输入公司名称，选择或新建'
                   : '搜索并选择已有公司')),
-          value: allowCreate ? name : (search ?? selectedName),
+          value: allowCreate ? name : (search ?? name),
           onChange: (event) => {
             const input = event.target.value
 
             if (allowCreate) onChange(null, input, false)
             else setSearch(input)
-
-            setLimit(30)
           },
           'aria-busy':
             open && (companiesLoading || (!initialized && !companiesError)),
@@ -194,7 +137,6 @@ export function CompanyPicker({
           allLabel || allowCreate
             ? () => {
                 setSearch(null)
-                setLimit(30)
                 onChange(null, '', false)
               }
             : undefined
@@ -204,16 +146,17 @@ export function CompanyPicker({
 
           if (!next) {
             setSearch(null)
-            setLimit(30)
           }
         }}
         onHighlight={(key) => {
-          if (key === shown.at(-1)?.id) nextPage()
+          if (key === companies.at(-1)?.id) nextPage()
         }}
         items={options.map((company) => ({
           value: company.id || 'create',
           selected: company.id ? company.id === value : confirmed && !value,
-          onSelect: () => onChange(company.id || null, company.name, true),
+          onSelect: () => {
+            onChange(company.id || null, company.name, true)
+          },
           label: company.id ? (
             <span className='flex min-w-0 flex-col gap-0.5'>
               <span className='truncate'>{company.name}</span>

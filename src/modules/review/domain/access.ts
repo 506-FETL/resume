@@ -13,9 +13,7 @@ export function getAccessIdentityKey(access: CommentAccessContext) {
   if (access.kind === 'collaborator')
     return `collaborator:${access.sessionId}:${access.resumeId}:${access.userId}`
 
-  // 15 分钟访问令牌只是同一发布批次的凭据轮换，不能被当成 scope 切换，
-  // 否则每次心跳刷新都会清空本地草稿和当前线程。
-  return `share-version:${access.versionId}`
+  return `share:${access.shareId}:${access.releaseId}:${access.versionId}`
 }
 
 export function accessChangedVersion(
@@ -25,7 +23,7 @@ export function accessChangedVersion(
   return (
     previous.kind === 'share' &&
     next.kind === 'share' &&
-    previous.versionId !== next.versionId
+    getAccessIdentityKey(previous) !== getAccessIdentityKey(next)
   )
 }
 

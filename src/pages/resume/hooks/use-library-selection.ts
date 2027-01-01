@@ -1,5 +1,4 @@
-import type { ResumeDeletionTarget } from '@/modules/resume/contracts/deletion'
-import { deleteLibraryResumes } from '@/flows/resume/delete-library-resumes'
+import { deleteLibraryResumes } from '@/modules/resume/flows/delete-library-resumes'
 import {
   useCallback,
   useLayoutEffect,
@@ -7,8 +6,8 @@ import {
   useState,
   type RefObject,
 } from 'react'
-import type { ResumeItem } from '@/store/resume-library/items/item'
-import useResumeListStore from '@/store/resume-library'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import useResumeListStore from '@/modules/resume/library/store'
 import { toast } from 'sonner'
 
 type Selection = Pick<
@@ -23,8 +22,11 @@ type Selection = Pick<
   | 'parent_resume_id'
 >
 
-export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
-  const generation = useResumeListStore((s) => s.libraryGeneration)
+export function useLibrarySelection(
+  results: RefObject<HTMLDivElement | null>,
+  complete?: ReadonlySet<string>,
+) {
+  const removed = useResumeListStore((s) => s.removedLocalIds)
   const query = useResumeListStore((s) => s.libraryQuery)
   const filter = useResumeListStore((s) => s.filterMode)
   const syncing = useResumeListStore((s) => s.syncingIds)
@@ -32,6 +34,10 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
   const [selection, setSelection] = useState<Map<string, Selection> | null>(
     null,
   )
+
+  const deletable = selection
+    ? [...selection.values()].filter((item) => !syncing.has(item.resume_id))
+    : []
 
   const [rows, setRows] = useState<Selection[]>([])
   const [open, setOpen] = useState(false)
@@ -44,7 +50,30 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setSelection(null)
     setOpen(false)
     setBusy(false)
-  }, [generation, query, filter])
+  }, [query, filter])
+
+  // 翻页、筛选或搜索都可能隐藏仍存在的稿件。只有完整的整库结果能证明缺失。
+  useLayoutEffect(() => {
+    if (!selection?.size) return
+
+    const missing = (id: string) =>
+      removed?.has(id) || (complete && !complete.has(id))
+
+    setSelection((current) => {
+      if (!current) return current
+
+      const next = new Map(current)
+
+      for (const id of current.keys()) if (missing(id)) next.delete(id)
+
+      return next.size === current.size ? current : next
+    })
+
+    if (rows.some((row) => missing(row.resume_id))) {
+      submittedRef.current = true
+      setOpen(false)
+    }
+  }, [removed, complete, rows, selection?.size])
 
   const toggle = useCallback((items: ResumeItem[], checked: boolean) => {
     setSelection((previous) => {
@@ -80,21 +109,14 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     })
   }, [])
 
-  async function confirm(targets: ResumeDeletionTarget[]) {
-    const store = useResumeListStore.getState()
-
-    if (!open || !rows.length || busy || generation !== store.libraryGeneration)
-      return
+  async function confirm(targets: string[]) {
+    if (!open || !rows.length || busy) return
 
     setBusy(true)
 
     try {
-      const { unknown, busy: blocked } = await deleteLibraryResumes(targets)
-
-      if (generation !== useResumeListStore.getState().libraryGeneration) return
-
-      // 已变化的版本需要重新选择，未知结果只允许带原修订核对。
-      const pending = new Set([...unknown, ...blocked])
+      const removed = await deleteLibraryResumes(targets)
+      const pending = new Set(targets.filter((id) => !removed.includes(id)))
 
       const retry = new Map(
         rows
@@ -108,13 +130,13 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     } catch {
       toast.error('删除结果无法确认，请刷新后核对')
     } finally {
-      if (generation === useResumeListStore.getState().libraryGeneration)
-        setBusy(false)
+      setBusy(false)
     }
   }
 
   return {
     selection,
+    deletable,
     rows,
     toggle,
     deleteRef,
@@ -126,13 +148,16 @@ export function useLibrarySelection(results: RefObject<HTMLDivElement | null>) {
     setOpen: (value: boolean) => {
       if (busy) return
 
-      if (value) setRows(Array.from(selection?.values() ?? []))
+      if (value) setRows(deletable)
 
       submittedRef.current = false
       setOpen(value)
     },
     restoreFocus: () => {
-      const target = submittedRef.current ? results.current : deleteRef.current
+      const target =
+        submittedRef.current || !deleteRef.current?.isConnected
+          ? results.current
+          : deleteRef.current
 
       setRows([])
       target?.focus({ preventScroll: true })

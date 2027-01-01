@@ -73,7 +73,7 @@ export async function business(env) {
 
     assert(uuid.test(conversation), '专用验收账户缺少助手会话')
 
-    const [cards, history, receipts, messages, jobs, reports] =
+    const [cards, history, messages, jobs, reports, sources] =
       await Promise.all([
         read('rpc/get_share_management_cards', {
           p_keyword: '',
@@ -89,40 +89,57 @@ export async function business(env) {
           p_oldest_first: false,
           p_page: 0,
         }),
-        read('rpc/pending_resume_restores', { p_resume_id: id }),
         read(
           'ai_messages?select=revision&conversation_id=eq.' +
             conversation +
             '&limit=1',
         ),
-        read('company?select=id,board_rank&limit=1'),
+        read('rpc/get_tracker_job_page', {
+          p_archived: false,
+          p_board: true,
+          p_limit: 1,
+        }),
         read('ats?select=id,resume_id&limit=1'),
+        read('rpc/list_experience_sources', {
+          p_query: '',
+          p_kind: null,
+          p_offset: 0,
+        }),
       ])
 
-    const form = new FormData()
-
-    form.set('input', JSON.stringify({ action: 'list', limit: 1, offset: 0 }))
-
-    const sources = await request(base + '/functions/v1/experience-sources', {
-      method: 'POST',
-      headers: { apikey: headers.apikey, authorization: headers.authorization },
-      body: form,
-    })
-
-    const archive = await sources.json()
+    const archive = sources[0]
 
     assert(
-      Array.isArray(archive.items) &&
-        Number.isInteger(archive.total) &&
-        typeof archive.hasMore === 'boolean',
-      '职业档案函数未返回有效列表',
+      Array.isArray(archive?.items) && Number.isInteger(archive.total),
+      '职业档案列表返回值异常',
     )
 
-    verifyBusiness({ cards, history, receipts, conversations, messages })
+    const missing = await request(
+      base + '/functions/v1/experience-sources',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          action: 'read',
+          sourceId: crypto.randomUUID(),
+          offset: 0,
+        }),
+      },
+      [404],
+    )
+
+    assert.equal(
+      (await missing.json()).code,
+      'source_not_found',
+      '职业档案读取接口异常',
+    )
+
+    verifyBusiness({ cards, history, conversations, messages })
 
     assert(
       cards.some((card) => card.resume_id === id) &&
-        jobs[0]?.board_rank &&
+        uuid.test(jobs[0]?.id) &&
+        Number.isFinite(Date.parse(jobs[0].created_at)) &&
         reports[0]?.resume_id,
       '测试分享、岗位或 ATS 样本不完整',
     )
@@ -135,13 +152,7 @@ export async function business(env) {
   }
 }
 
-export function verifyBusiness({
-  cards,
-  history,
-  receipts,
-  conversations,
-  messages,
-}) {
+export function verifyBusiness({ cards, history, conversations, messages }) {
   const one = (items, field) =>
     Array.isArray(items) &&
     items.length > 0 &&
@@ -150,14 +161,8 @@ export function verifyBusiness({
   assert(one(cards, 'settings_revision'), '需要带设置修订号的测试分享')
 
   assert(
-    one(history?.items, 'version_no') &&
-      Array.isArray(receipts) &&
-      receipts.every(
-        (row) =>
-          typeof row.operation_id === 'string' &&
-          typeof row.still_current === 'boolean',
-      ),
-    '历史版本或恢复回执不符',
+    one(history?.items, 'version_no') && !('pending' in history),
+    '历史版本列表返回值异常',
   )
 
   assert(
@@ -223,25 +228,6 @@ export async function verifySite(origin = primary, headers = {}) {
     page(origin, '/', headers),
     page(origin, '/workspace', headers),
   ])
-
-  const start = await request(
-    origin + '/api/workspace-start',
-    {
-      method: 'POST',
-      headers: {
-        ...headers,
-        'content-type': 'application/json',
-        'x-workspace-start': '1',
-      },
-      body: '{}',
-    },
-    [400],
-  )
-
-  assert(
-    start.headers.get('cache-control')?.includes('no-store'),
-    '工作台错误响应缓存设置不符',
-  )
 
   const view = await request(
     origin + '/api/experience-file-view',

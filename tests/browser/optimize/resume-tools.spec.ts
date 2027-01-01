@@ -133,7 +133,10 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   page,
   baseURL,
 }) => {
-  const { cloud, report, failReport } = await openTools(page, baseURL)
+  const { cloud, report, failReport, expectRolledBack } = await openTools(
+    page,
+    baseURL,
+  )
 
   await page.getByRole('button', { name: /修改建议/ }).click()
 
@@ -157,24 +160,26 @@ test('批量修改只写勾选字段，取消不保存，报告失败后重试�
   await multi.click()
   await panel.getByText('全选可用项').click()
   await review.click()
-  await expect(panel.getByRole('alert')).toContainText('报告未同步')
-  expect(cloud.config.job_intent.jobIntent).toBe('前端开发工程师')
+  await expect(panel.getByRole('alert')).toBeVisible()
+  expectRolledBack()
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
 
-  const saves = cloud.calls.length
-
   failReport(false)
-  await panel.getByRole('button', { name: '同步报告' }).click()
+  await review.click()
 
   await expect
     .poll(() => report.findings.high[0].fix.suggestions[0].fixed)
     .toBe(true)
 
+  expect(
+    cloud.calls.filter((call) => Object.keys(call.p_config).length),
+  ).toHaveLength(1)
+
   await expect(
     panel.getByRole('checkbox', { name: '选择核对意向岗位' }),
   ).toHaveCount(0)
 
-  expect(cloud.calls.length).toBe(saves)
+  expect(cloud.config.job_intent.jobIntent).toBe('前端开发工程师')
   expect(cloud.config.job_intent.intentionalCity).toBe('')
   await expect(multi).toHaveCount(0)
   await panel.getByRole('textbox').fill('苏州')

@@ -51,5 +51,3 @@ export interface WorkspaceInsights {
   }[]
   weeklyEdits: Record<string, number>
 }
-
-export type WorkspaceSection = keyof WorkspaceInsights

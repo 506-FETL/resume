@@ -1,55 +1,140 @@
 // @vitest-environment jsdom
-import { expect, test, vi } from 'vitest'
-import {
-  startDiagnostics,
-  record,
-  measureSave,
-  measureRequest,
-} from '../diagnostics'
+import { beforeEach, expect, test, vi } from 'vitest'
 
-test('默认关闭，主动开启后只在本页保留最近一百次结果及毫秒数', async () => {
-  startDiagnostics()
-  expect(window).not.toHaveProperty('gresumeDiagnostics')
-  sessionStorage.setItem('gresume:diagnostics', '1')
-  startDiagnostics()
+let diagnostics: typeof import('../diagnostics')
 
-  const read = Reflect.get(window, 'gresumeDiagnostics')
-  const error = new Error('私人内容')
+beforeEach(async () => {
+  vi.resetModules()
+  diagnostics = await import('../diagnostics')
 
-  for (let index = 0; index < 105; index++) record('lcp', 'ok', index)
-  expect(read()[0].ms).toBe(5)
+  const listeners = vi.spyOn(window, 'addEventListener')
 
-  const save = async () => {
-    throw error
+  return () => {
+    for (const [type, listener] of listeners.mock.calls) {
+      window.removeEventListener(type, listener)
+    }
+
+    delete window.gresumeDiagnostics
+    sessionStorage.removeItem('gresume:diagnostics')
+    vi.unstubAllGlobals()
   }
+})
 
-  await expect(measureSave(save)).rejects.toBe(error)
-  expect(await measureSave(async () => '姓名')).toBe('姓名')
+function enableDiagnostics() {
+  sessionStorage.setItem('gresume:diagnostics', '1')
+  diagnostics.startDiagnostics()
 
-  const response = new Response('文件名', { status: 403 })
+  return window.gresumeDiagnostics!
+}
 
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(response)
-  expect(await measureRequest('https://demo.invalid/?key=密钥')).toBe(response)
+test('启用诊断后 Supabase 请求仍使用 SDK 自带的传输', async () => {
+  enableDiagnostics()
 
-  vi.spyOn(globalThis, 'fetch').mockRejectedValue(
-    new DOMException('内容', 'AbortError'),
-  )
+  const createClient = vi.fn()
 
-  await expect(measureRequest('https://demo.invalid')).rejects.toMatchObject({
-    name: 'AbortError',
+  vi.doMock('@supabase/supabase-js', () => ({ createClient }))
+  await import('@/lib/transport/supabase/client')
+  expect(createClient.mock.calls[0][2].global).not.toHaveProperty('fetch')
+  vi.doUnmock('@supabase/supabase-js')
+})
+
+test('默认关闭，无法读取会话存储时也不影响保存', async () => {
+  diagnostics.startDiagnostics()
+  expect(window).not.toHaveProperty('gresumeDiagnostics')
+
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
+    throw new DOMException('禁止访问', 'SecurityError')
   })
 
-  window.dispatchEvent(new ErrorEvent('error', { error }))
+  diagnostics.startDiagnostics()
+
+  const now = vi.spyOn(performance, 'now')
+
+  expect(await diagnostics.measureSave(async () => '已保存')).toBe('已保存')
+  expect(now).not.toHaveBeenCalled()
+  expect(window).not.toHaveProperty('gresumeDiagnostics')
+})
+
+test('重复启动只监听一次，记录浏览器错误类型和 LCP 候选时间', () => {
+  const observe = vi.fn()
+
+  vi.stubGlobal(
+    'PerformanceObserver',
+    class {
+      static supportedEntryTypes = ['largest-contentful-paint']
+
+      constructor(
+        callback: (list: { getEntries: () => { startTime: number }[] }) => void,
+      ) {
+        callback({ getEntries: () => [{ startTime: 12.6 }] })
+      }
+
+      observe = observe
+    },
+  )
+
+  const read = enableDiagnostics()
+
+  diagnostics.startDiagnostics()
+  window.dispatchEvent(new ErrorEvent('error', { message: '私人内容' }))
+  window.dispatchEvent(new Event('unhandledrejection'))
+
+  expect(observe).toHaveBeenCalledExactlyOnceWith({
+    type: 'largest-contentful-paint',
+    buffered: true,
+  })
+
+  expect(read()).toEqual([
+    { op: 'lcp', result: 'ok', ms: 13 },
+    { op: 'script', result: 'failed', ms: 0 },
+    { op: 'rejection', result: 'failed', ms: 0 },
+  ])
+})
+
+test('只保留最近一百条样本，修改读出的快照不影响后续读取', () => {
+  const read = enableDiagnostics()
+
+  for (let index = 0; index < 105; index++) {
+    diagnostics.record('lcp', 'ok', index)
+  }
 
   const data = read()
 
   expect(data).toHaveLength(100)
+  expect(data[0].ms).toBe(5)
+  expect(data.at(-1)?.ms).toBe(104)
 
-  expect(
-    data.slice(-5).map(({ result }: { result: string }) => result),
-  ).toEqual(['failed', 'ok', 'failed', 'cancelled', 'failed'])
-
-  expect(JSON.stringify(data)).not.toMatch(/私人|内容|姓名|文件名|demo|密钥/)
   data[0].ms = -1
-  expect(read()[0].ms).toBeGreaterThan(0)
+  expect(read()[0].ms).toBe(5)
+})
+
+test('保存保留原始结果与异常，样本只包含类型、状态和耗时', async () => {
+  const read = enableDiagnostics()
+  const { measureSave } = diagnostics
+  const aborted = new DOMException('私人内容', 'AbortError')
+
+  vi.spyOn(performance, 'now').mockReturnValueOnce(10).mockReturnValue(25)
+
+  expect(await measureSave(async () => '姓名')).toBe('姓名')
+  await expect(measureSave(() => Promise.reject(aborted))).rejects.toBe(aborted)
+
+  expect(read()).toEqual([
+    { op: 'save', result: 'ok', ms: 15 },
+    { op: 'save', result: 'failed', ms: 0 },
+  ])
+})
+
+test('后台任务区分普通失败、请求中止和查询取消', async () => {
+  const read = enableDiagnostics()
+  const { backgroundFailure } = diagnostics
+
+  await Promise.reject(new Error('私人内容')).catch(backgroundFailure.save)
+  backgroundFailure.request(new DOMException('内容', 'AbortError'))
+  backgroundFailure.request(new Error('CancelledError'))
+
+  expect(read()).toEqual([
+    { op: 'save', result: 'failed', ms: 0 },
+    { op: 'request', result: 'cancelled', ms: 0 },
+    { op: 'request', result: 'cancelled', ms: 0 },
+  ])
 })

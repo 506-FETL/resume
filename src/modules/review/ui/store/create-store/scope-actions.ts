@@ -1,10 +1,11 @@
-import { mergePendingCreationsIntoThreads } from '../pending-creations.ts'
-import {
-  indexCommentThreadReadStates,
-  mergeCommentThreadReadStateMaps,
-} from '../read-state.ts'
+import { mergeThreadReads } from '../read-state.ts'
 import type { ResumeCommentStore, ResumeCommentStoreState } from '../types.ts'
-import { threadView } from './thread-view'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import type {
+  CommentApiSuccess,
+  CommentScopeSnapshot,
+} from '../../../contracts/protocol'
+import { orderThreads } from './order-threads'
 
 function rememberDrafts(state: ResumeCommentStoreState) {
   const { scope, draftsByScopeId, draftsByThreadKey, editTargetsByKey } = state
@@ -36,45 +37,40 @@ export function createScopeActions(
       set((state) => {
         const scopeChanged = state.scope?.id !== input.scope.id
 
-        if (
-          !scopeChanged &&
-          input.eventSeq <
-            Math.max(state.lastEventSeq, state.events.at(-1)?.eventSeq ?? 0)
-        )
-          return state
+        if (!scopeChanged && input.eventSeq < state.lastEventSeq) return state
 
         const lastReadEventSeq = scopeChanged
           ? input.lastReadEventSeq
           : Math.max(state.lastReadEventSeq, input.lastReadEventSeq)
 
-        const pendingCreationsByRequestId = scopeChanged
-          ? {}
-          : state.pendingCreationsByRequestId
+        const queryKey =
+          input.queryKey ??
+          (state.queryKey.length
+            ? state.queryKey
+            : ['comments', crypto.randomUUID()])
 
-        const threadsById = mergePendingCreationsIntoThreads(
-          input.threads,
-          state.baseThreadsById,
-          pendingCreationsByRequestId,
+        // 编辑器保存后的独立校准和实时查询共用同一份讨论列表。
+        if (!input.queryKey)
+          workspaceQueryClient.setQueryData<
+            CommentApiSuccess<CommentScopeSnapshot>
+          >(queryKey, (old) => ({
+            eventSeq: input.eventSeq,
+            data: {
+              ...old?.data,
+              scope: input.scope,
+              threads: orderThreads(input.threads, input.scope),
+              threadReadStates: input.threadReadStates ?? [],
+              lastReadEventSeq: input.lastReadEventSeq,
+            },
+          }))
+
+        const liveThreadIds = new Set(input.threads.map((item) => item.id))
+
+        const threadReadStateById = mergeThreadReads(
+          liveThreadIds,
+          input.threadReadStates,
+          scopeChanged ? undefined : state.threadReadStateById,
         )
-
-        const liveThreadIds = new Set(Object.keys(threadsById))
-
-        const incomingThreadReadStates = Object.fromEntries(
-          Object.entries(
-            indexCommentThreadReadStates(input.threadReadStates),
-          ).filter(([threadId]) => liveThreadIds.has(threadId)),
-        )
-
-        const threadReadStateById = scopeChanged
-          ? incomingThreadReadStates
-          : mergeCommentThreadReadStateMaps(
-              Object.fromEntries(
-                Object.entries(state.threadReadStateById).filter(([threadId]) =>
-                  liveThreadIds.has(threadId),
-                ),
-              ),
-              incomingThreadReadStates,
-            )
 
         const draftsByScopeId = rememberDrafts(state)
         const saved = draftsByScopeId[input.scope.id]
@@ -82,23 +78,7 @@ export function createScopeActions(
         return {
           scope: input.scope,
           scopeEpoch: scopeChanged ? state.scopeEpoch + 1 : state.scopeEpoch,
-          version: input.version,
-          accessibleScopes: input.accessibleScopes.map((scope) =>
-            scope.id === input.scope.id
-              ? {
-                  ...scope,
-                  lastReadEventSeq: Math.max(
-                    scope.lastReadEventSeq,
-                    lastReadEventSeq,
-                  ),
-                }
-              : scope,
-          ),
-          ...threadView(threadsById, {
-            scope: input.scope,
-            optimisticMutations: scopeChanged ? {} : state.optimisticMutations,
-          }),
-          events: input.events ?? [],
+          queryKey,
           activeThreadId:
             !scopeChanged &&
             state.activeThreadId &&
@@ -127,25 +107,15 @@ export function createScopeActions(
           // 把刚刚在界面里确认过的已读状态回滚成“有新评论”。
           lastReadEventSeq,
           threadReadStateById,
-          lastError: null,
           pendingEntities: scopeChanged ? {} : state.pendingEntities,
-          pendingCreationsByRequestId,
-          commentRenderKeys: scopeChanged ? {} : state.commentRenderKeys,
           mutationErrors: scopeChanged ? {} : state.mutationErrors,
-          contentNotice: null,
         }
       }),
     beginScopeSwitch: () =>
       set((state) => ({
         scope: null,
         scopeEpoch: state.scopeEpoch + 1,
-        version: null,
-        counts: { unresolved: 0, resolved: 0, detached: 0 },
-        threadsById: {},
-        baseThreadsById: {},
-        optimisticMutations: {},
-        orderedThreadIds: [],
-        events: [],
+        queryKey: [],
         activeThreadId: null,
         hoveredThreadId: null,
         selection: null,
@@ -157,10 +127,7 @@ export function createScopeActions(
         lastEventSeq: 0,
         lastReadEventSeq: 0,
         threadReadStateById: {},
-        connection: 'connecting',
         pendingEntities: {},
-        pendingCreationsByRequestId: {},
-        commentRenderKeys: {},
         mutationErrors: {},
         contentNotice: null,
       })),

@@ -1,7 +1,3 @@
-import {
-  canReuseConnection,
-  canReleaseConnection,
-} from '../../domain/connection'
 import type { Repo } from '@automerge/automerge-repo'
 import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
 import { SupabaseNetworkAdapter } from './supabase-network-adapter'
@@ -18,15 +14,13 @@ interface CollaborationSessionManagerOptions {
 
 export interface CollaborationSessionActivation {
   adapter: SupabaseNetworkAdapter
-  activationId: number
 }
 
 export class CollaborationSessionManager {
   private readonly options: CollaborationSessionManagerOptions
   private adapter: SupabaseNetworkAdapter | null = null
   private currentSessionId: string | null = null
-  private activationSequence = 0
-  private currentActivationId: number | null = null
+  private callbacks?: CollaborationCallbacks
 
   constructor(options: CollaborationSessionManagerOptions) {
     this.options = options
@@ -42,28 +36,20 @@ export class CollaborationSessionManager {
       throw new Error('Automerge 文档尚未初始化')
     }
 
-    const activationId = ++this.activationSequence
+    this.callbacks = callbacks
 
-    if (
-      this.adapter &&
-      canReuseConnection(
-        this.currentSessionId,
-        sessionId,
-        this.adapter.isReady(),
-      )
-    ) {
+    if (this.adapter?.isReady() && this.currentSessionId === sessionId) {
       this.adapter.setCallbacks(callbacks)
-      this.currentActivationId = activationId
       this.syncHandle(handle)
 
-      return { adapter: this.adapter, activationId }
+      return { adapter: this.adapter }
     }
 
     this.disable()
 
     const adapter = new SupabaseNetworkAdapter(
-      this.options.resumeId,
       sessionId,
+      handle.documentId,
       callbacks,
     )
 
@@ -71,23 +57,14 @@ export class CollaborationSessionManager {
 
     this.adapter = adapter
     this.currentSessionId = sessionId
-    this.currentActivationId = activationId
-    this.syncHandle(handle)
+    this.callbacks = callbacks
 
-    return { adapter, activationId }
+    return { adapter }
   }
 
-  disable(expectedActivationId?: number) {
-    if (!canReleaseConnection(this.currentActivationId, expectedActivationId)) {
-      return false
-    }
-
-    if (!this.adapter) {
-      this.currentSessionId = null
-      this.currentActivationId = null
-
-      return true
-    }
+  disable(expected?: CollaborationCallbacks) {
+    if (expected && this.callbacks !== expected) return false
+    if (!this.adapter) return true
 
     try {
       this.adapter.disconnect()
@@ -98,13 +75,13 @@ export class CollaborationSessionManager {
     this.options.repo.networkSubsystem.removeNetworkAdapter(this.adapter)
     this.adapter = null
     this.currentSessionId = null
-    this.currentActivationId = null
+    this.callbacks = undefined
 
     return true
   }
 
-  syncHandle(handle: SessionHandle | null = this.options.getHandle()) {
-    this.adapter?.setLocalDocumentId(handle?.documentId ?? null)
+  syncHandle(handle: SessionHandle) {
+    this.adapter?.setLocalDocumentId(handle.documentId)
   }
 
   getChannelName(): string | null {
@@ -113,13 +90,5 @@ export class CollaborationSessionManager {
 
   getSessionId(): string | null {
     return this.currentSessionId
-  }
-
-  broadcastControlMessage(type: string, data: Record<string, unknown> = {}) {
-    if (!this.adapter) {
-      throw new Error('协作连接尚未建立')
-    }
-
-    return this.adapter.broadcastControlMessage(type, data)
   }
 }

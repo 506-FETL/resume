@@ -1,5 +1,5 @@
 import { AuthLayout } from '@/app/layout/auth-layout'
-import useAlreadyLoggedRedirect from '@/flows/identity/hooks/use-redirect'
+import useAlreadyLoggedRedirect from '@/modules/identity/flows/hooks/use-redirect'
 import { SignUpForm } from './components/sign-up-form'
 import { useSearchParams } from 'react-router-dom'
 import { sanitizeAppRedirect } from '@/modules/identity/application/auth/redirect'

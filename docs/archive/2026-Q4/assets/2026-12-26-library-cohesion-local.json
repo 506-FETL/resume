@@ -1,0 +1,436 @@
+{
+  "scope": "简历库第二阶段。仅限隔离 Chromium CDP、真实浏览器 IndexedDB、本机专用 Supabase 和合成账户。",
+  "backend": {
+    "node": "v24.12.0",
+    "dbTests": 29,
+    "deploymentTests": 35,
+    "migrations": 135,
+    "migrationPermissions": true,
+    "denoCheck": true,
+    "functionsBundled": 9,
+    "denoTests": 12
+  },
+  "authorization": {
+    "accountAValidated": true,
+    "crossAccountJob": "42501",
+    "crossAccountResume": "42501",
+    "otherAccountReadRows": 0,
+    "staleExpected": "PS409",
+    "retryWithFreshBinding": true
+  },
+  "live": {
+    "finalCandidateStart": "18:53:37",
+    "mode": "Vite 本地开发服务，合成账户 A、B 和官方模板数据。仅两组对照的本地测试库启用 resume_config 变更发布，未读取线上环境。",
+    "controlledFaults": [
+      "客户端丢弃已提交的上传回执和四次后续确认读取",
+      "主动中止本地清理事务",
+      "主动中止检查记录复制事务",
+      "暂缓回执并切换登录账户",
+      "传输时在 IndexedDB 更新原稿"
+    ],
+    "warningVerified": "已上传，请核对本地副本和检查记录后重试",
+    "details": {
+      "unmodified": {
+        "migrations": 135,
+        "published": false,
+        "users": 0
+      },
+      "fixturePublicationAdded": true,
+      "version": {
+        "baseline": false
+      },
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "permissions": {
+        "otherJob": "42501",
+        "otherResume": "42501",
+        "bindingUnchanged": true,
+        "foreignRows": 0
+      },
+      "list": {
+        "accountRows": 14,
+        "pages": 2,
+        "visible": 10,
+        "foreignRows": 0,
+        "oldTemplate": 1,
+        "duplicates": 4
+      },
+      "off-page-search": {
+        "hits": 1
+      },
+      "bind": {
+        "writes": 1,
+        "expectedNull": true,
+        "dbAndUITarget": true,
+        "stayed": true
+      },
+      "stale": {
+        "writes": 1,
+        "externalBindingUnchanged": true,
+        "stayed": true,
+        "warning": true
+      },
+      "reopened-job": {
+        "current": 1,
+        "rowIndices": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "jobButtons": 10
+      },
+      "edit": {
+        "writes": 1,
+        "dbAndUITarget": true,
+        "expectedMatched": true,
+        "navigation": true
+      },
+      "realtime": {
+        "update": true,
+        "uiChanged": true
+      },
+      "cleanup-pending": {
+        "posts": 1,
+        "rows": 1,
+        "firstReservedTargetMatched": true,
+        "localUnchanged": true,
+        "ownerMatched": true,
+        "fieldsMatched": 22,
+        "guestAndOwnerMerged": true,
+        "otherAccountExcluded": true,
+        "realInsertEcho": true
+      },
+      "retry": {
+        "additionalPosts": 0,
+        "rows": 1,
+        "localGone": true,
+        "sameReservation": true,
+        "fieldsMatched": 22,
+        "preparationUnchanged": true,
+        "cloudShownAfterReload": true,
+        "localShownAfterReload": false
+      },
+      "delete-echo": {
+        "removed": true,
+        "ownerReadAfterDelete": 0,
+        "subscribedUserFilter": true,
+        "sameSocketBeforeAfter": true,
+        "frameSequence": [
+          "UPDATE",
+          "UPDATE"
+        ],
+        "deleteFrames": 0,
+        "oldKeys": [],
+        "includesResumeId": false,
+        "waitBeforeNextControlMs": 6000,
+        "visibleBeforeNextControl": true,
+        "visibleAfterNextUpdate": false,
+        "visibleAfterReload": false
+      },
+      "copy-retry": {
+        "copyTransactionAborted": true,
+        "firstCopyClaims": false,
+        "localKeptThenRemoved": true,
+        "sameTarget": true,
+        "posts": 1,
+        "guestAndOwnerMerged": true
+      },
+      "account-switch": {
+        "sequence": "A-B-A",
+        "closedReopenedLocked": true,
+        "previousReceiptIgnored": true,
+        "postsByB": 0,
+        "otherAccountReservation": false,
+        "accountGenerationChangedTwice": true,
+        "localKept": true,
+        "retrySameTarget": true,
+        "totalPosts": 1
+      },
+      "unknown-retry": {
+        "serverCommitted": true,
+        "clientReceiptLost": true,
+        "confirmationReadsInterrupted": 4,
+        "localKept": true,
+        "posts": 1,
+        "sameReservation": true,
+        "localClearedOnRetry": true
+      },
+      "conflict": {
+        "localUpdated": true,
+        "cloudOriginal": true,
+        "sameReservation": true,
+        "posts": 1,
+        "conflictAfterRetry": true,
+        "bothVisibleAfterReload": true
+      },
+      "complete": {
+        "pageErrors": [
+          {
+            "stage": "copy-failure",
+            "error": "AbortError",
+            "name": "AbortError"
+          }
+        ],
+        "httpErrors": [
+          [
+            400,
+            "[id]"
+          ]
+        ],
+        "reauth": true
+      }
+    },
+    "diagnostics": "HTTP 400 对应过期岗位绑定。强制检查记录写入事务中断后有 1 个未处理的 AbortError，两版同题均可复现。"
+  },
+  "controls": {
+    "sameAcrossBothVersions": [
+      "delete-echo",
+      "legacy-result",
+      "copy-retry",
+      "complete"
+    ],
+    "phase1": {
+      "unmodified": {
+        "migrations": 135,
+        "published": false,
+        "users": 0
+      },
+      "fixturePublicationAdded": true,
+      "version": {
+        "baseline": true
+      },
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "permissions": {
+        "otherJob": "42501",
+        "otherResume": "42501",
+        "bindingUnchanged": true,
+        "foreignRows": 0
+      },
+      "delete-echo": {
+        "removed": true,
+        "ownerReadAfterDelete": 0,
+        "subscribedUserFilter": true,
+        "sameSocketBeforeAfter": true,
+        "frameSequence": [
+          "UPDATE",
+          "UPDATE"
+        ],
+        "deleteFrames": 0,
+        "oldKeys": [],
+        "includesResumeId": false,
+        "waitBeforeNextControlMs": 6000,
+        "visibleBeforeNextControl": true,
+        "visibleAfterNextUpdate": false,
+        "visibleAfterReload": false
+      },
+      "copy-retry": {
+        "copyTransactionAborted": true,
+        "firstCopyClaims": false,
+        "localKeptThenRemoved": true,
+        "sameTarget": true,
+        "posts": 1,
+        "guestAndOwnerMerged": true
+      },
+      "legacy-result": {
+        "onlyMissingOrder": true,
+        "orderInInsert": false,
+        "dbDefaultLength": 12,
+        "cloudOrderIsDbDefault": true,
+        "cloudOrderIsCurrentDefault": false,
+        "cloudOrderArray": true,
+        "otherFieldsMatched": 21,
+        "copyAborted": true,
+        "firstLocalRetained": true,
+        "conflictOnRetry": true,
+        "copyOnRetry": false,
+        "localUnchangedOnRetry": true,
+        "sameTarget": true,
+        "posts": 1,
+        "cloudRows": 1
+      },
+      "complete": {
+        "pageErrors": [
+          {
+            "stage": "copy-failure",
+            "error": "AbortError",
+            "name": "AbortError"
+          },
+          {
+            "stage": "legacy-only-order",
+            "error": "AbortError",
+            "name": "AbortError"
+          }
+        ],
+        "httpErrors": [],
+        "reauth": true
+      }
+    },
+    "phase2": {
+      "unmodified": {
+        "migrations": 135,
+        "published": false,
+        "users": 0
+      },
+      "fixturePublicationAdded": true,
+      "version": {
+        "baseline": false
+      },
+      "sign-in": {
+        "chromium": "147.0.7727.15"
+      },
+      "permissions": {
+        "otherJob": "42501",
+        "otherResume": "42501",
+        "bindingUnchanged": true,
+        "foreignRows": 0
+      },
+      "delete-echo": {
+        "removed": true,
+        "ownerReadAfterDelete": 0,
+        "subscribedUserFilter": true,
+        "sameSocketBeforeAfter": true,
+        "frameSequence": [
+          "UPDATE",
+          "UPDATE"
+        ],
+        "deleteFrames": 0,
+        "oldKeys": [],
+        "includesResumeId": false,
+        "waitBeforeNextControlMs": 6000,
+        "visibleBeforeNextControl": true,
+        "visibleAfterNextUpdate": false,
+        "visibleAfterReload": false
+      },
+      "copy-retry": {
+        "copyTransactionAborted": true,
+        "firstCopyClaims": false,
+        "localKeptThenRemoved": true,
+        "sameTarget": true,
+        "posts": 1,
+        "guestAndOwnerMerged": true
+      },
+      "legacy-result": {
+        "onlyMissingOrder": true,
+        "orderInInsert": false,
+        "dbDefaultLength": 12,
+        "cloudOrderIsDbDefault": true,
+        "cloudOrderIsCurrentDefault": false,
+        "cloudOrderArray": true,
+        "otherFieldsMatched": 21,
+        "copyAborted": true,
+        "firstLocalRetained": true,
+        "conflictOnRetry": true,
+        "copyOnRetry": false,
+        "localUnchangedOnRetry": true,
+        "sameTarget": true,
+        "posts": 1,
+        "cloudRows": 1
+      },
+      "complete": {
+        "pageErrors": [
+          {
+            "stage": "copy-failure",
+            "error": "AbortError",
+            "name": "AbortError"
+          },
+          {
+            "stage": "legacy-only-order",
+            "error": "AbortError",
+            "name": "AbortError"
+          }
+        ],
+        "httpErrors": [],
+        "reauth": true
+      }
+    },
+    "ws": {
+      "empty": {
+        "migrations": 135,
+        "published": false,
+        "users": 0
+      },
+      "published": true,
+      "schema": {
+        "pk": "PRIMARY KEY (id)",
+        "relreplident": "d",
+        "relrowsecurity": true
+      },
+      "publication": {
+        "pubinsert": true,
+        "pubupdate": true,
+        "pubdelete": true
+      },
+      "removed": true,
+      "rowsAfter": 0,
+      "afterWaitMs": 9000,
+      "events": [
+        {
+          "event": "INSERT",
+          "hasOldId": false,
+          "hasNewId": true
+        },
+        {
+          "event": "UPDATE",
+          "hasOldId": false,
+          "hasNewId": true
+        },
+        {
+          "event": "INSERT",
+          "hasOldId": false,
+          "hasNewId": true
+        },
+        {
+          "event": "UPDATE",
+          "hasOldId": false,
+          "hasNewId": true
+        },
+        {
+          "event": "UPDATE",
+          "control": "before",
+          "hasOldId": false,
+          "hasNewId": true
+        },
+        {
+          "event": "UPDATE",
+          "control": "after",
+          "hasOldId": false,
+          "hasNewId": true
+        }
+      ],
+      "channelStates": [
+        "SUBSCRIBED"
+      ],
+      "deletes": 0
+    },
+    "observations": [
+      "135 个迁移的原始空库未发布 resume_config。本机仅为订阅测试补充发布，未改 RLS、复制标识或权限。不能由此推断线上配置。",
+      "真实权限下按 user_id 订阅，删除前后同一连接各有 1 次 UPDATE，中间未收到 DELETE 帧。6 秒后仍显示原稿，后续 UPDATE 引发刷新才消失。",
+      "仅缺 order 的旧稿首次入库由数据库补 12 项默认数组。检查记录写入失败后重试出现冲突，旧稿未删，预留目标不变，云端只 1 份。两版均如此。"
+    ],
+    "files": [
+      "db-only.log",
+      "phase1-cases.json",
+      "phase2-cases.json",
+      "ws-control.json",
+      "phase2-results.json",
+      "dual-phase2-2.log",
+      "cleanup.log"
+    ]
+  },
+  "cleanup": {
+    "owned_containers": 0,
+    "owned_volumes": 0,
+    "owned_networks": 0,
+    "ports_live": 0
+  }
+}

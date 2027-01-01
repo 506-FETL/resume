@@ -4,7 +4,6 @@ import type {
   ExperienceRelationChange,
   ExperienceSearchMatch,
   ExperienceSource,
-  ExperienceSourceMetadata,
   ExperienceSourceReadResult,
   ExperienceSourceReference,
   ExperienceSourceRelation,
@@ -20,20 +19,6 @@ type RelationTarget = {
   target: 'conversation' | 'resume'
   targetId: string
   signal?: AbortSignal
-}
-
-export function listExperienceSources(
-  options: {
-    query?: string
-    kind?: 'files' | 'paste'
-    offset?: number
-    limit?: number
-    signal?: AbortSignal
-  } = {},
-): Promise<{ items: ExperienceSource[]; total: number; hasMore: boolean }> {
-  const { signal, ...input } = options
-
-  return request({ action: 'list', ...input }, { signal })
 }
 
 export function readExperienceSource(
@@ -68,39 +53,29 @@ export async function renameExperienceSource(
   expectedName: string,
   signal?: AbortSignal,
 ): Promise<ExperienceSource> {
-  try {
-    return await request(
-      { action: 'rename', sourceId, newName: name, expectedName },
-      { signal },
+  const source = await request<ExperienceSource>(
+    { action: 'rename', sourceId, newName: name, expectedName },
+    { signal },
+  )
+
+  if (source?.id !== sourceId || !source.name)
+    throw new ExperienceSourceError(
+      '未能确认资料名称，请刷新后核对。',
+      'rename_unknown',
+      'unknown',
     )
-  } catch (cause) {
-    if (
-      !(cause instanceof ExperienceSourceError) ||
-      cause.outcome !== 'unknown'
-    )
-      throw cause
 
-    const current = await readExperienceSource({
-      sourceId,
-      limit: 1,
-      signal,
-    }).catch(() => null)
-
-    if (current?.source.name === name) return current.source
-
-    throw cause
-  }
+  return source
 }
 
 export async function deleteExperienceSource(
-  ownerId: string,
   sourceId: string,
-  revision: string,
+  versionId: string | null,
   signal?: AbortSignal,
 ): Promise<void> {
   const result = await request<{ deleted: boolean; sourceId: string }>(
-    { action: 'delete-archive', sourceId, revision },
-    { signal, ownerId },
+    { action: 'delete-archive', sourceId, versionId },
+    { signal },
   )
 
   if (result?.deleted !== true || result.sourceId !== sourceId)
@@ -113,12 +88,10 @@ export async function deleteExperienceSource(
 
 export async function deleteConversationExperienceSources(
   conversationId: string,
-  ownerId: string,
-  stamp: string,
   signal?: AbortSignal,
 ): Promise<void> {
   const result = await request<{ deleted: boolean }>(
-    { action: 'remove-confirmed-conversation', conversationId, ownerId, stamp },
+    { action: 'remove-confirmed-conversation', conversationId },
     { signal },
   )
 
@@ -154,51 +127,10 @@ export function getExperienceRelations(
   return request({ action: 'relations', ...input }, { signal })
 }
 
-export async function setExperienceRelations(
+export function setExperienceRelations(
   options: RelationTarget & { changes: ExperienceRelationChange[] },
 ): Promise<ExperienceSourceRelation[]> {
   const { signal, changes, ...target } = options
 
-  try {
-    return await request(
-      { action: 'set-relations', ...target, changes },
-      { signal },
-    )
-  } catch (cause) {
-    if (
-      !(cause instanceof ExperienceSourceError) ||
-      cause.outcome !== 'unknown'
-    )
-      throw cause
-
-    const current = await getExperienceRelations({ ...target, signal }).catch(
-      () => null,
-    )
-
-    if (!current) throw cause
-
-    const versions = new Map(
-      current.map((item) => [item.sourceId, item.versionId]),
-    )
-
-    if (
-      changes.every(
-        ({ sourceId, versionId }) =>
-          (versions.get(sourceId) ?? null) === versionId,
-      )
-    )
-      return current
-
-    throw cause
-  }
-}
-
-export function getExperienceSourceMetadata(
-  sourceIds: string[],
-  signal?: AbortSignal,
-  ownerId?: string,
-): Promise<{ items: ExperienceSourceMetadata[]; missingIds: string[] }> {
-  if (!sourceIds.length) return Promise.resolve({ items: [], missingIds: [] })
-
-  return request({ action: 'metadata', sourceIds }, { signal, ownerId })
+  return request({ action: 'set-relations', ...target, changes }, { signal })
 }

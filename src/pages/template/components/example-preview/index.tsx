@@ -1,25 +1,20 @@
-import CachedPreview from '../cached-preview'
-import {
-  keepPreviewPaper,
-  readPreviewPaper,
-  previewViewport,
-} from '../../store/preview-paper'
-import { useTemplateImageStore } from '@/store/resume-template/images'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type {
   ExampleRef,
   TemplateCardSummary,
 } from '@/modules/template/contracts/source'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import TemplateResourceStatus from '@/modules/template/ui/template-resource-status'
-import { useResolvedResumeTemplate } from '@/flows/template/preview/use-resolved-resume-template'
+import { useResolvedResumeTemplate } from '@/modules/template/flows/preview/use-resolved-resume-template'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
-import { useTemplateExample } from '../../hooks/use-template-example'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { exampleQuery } from '@/modules/template/store'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 import { usePreviewReady } from '../../hooks/use-preview-ready'
-import { catalogTemplateRef } from '@/flows/template/catalog/utils.ts'
+import { catalogTemplateRef } from '@/modules/template/flows/catalog/utils'
 
 interface PreviewProps {
   item: TemplateCardSummary
@@ -32,29 +27,6 @@ export default function ExamplePreview({
   example,
   preview,
 }: PreviewProps) {
-  const key = `${item.templateId}@${item.currentVersion}:${example.exampleId}@${example.version}`
-  const [paper, setPaper] = useState(() => readPreviewPaper(key))
-
-  useEffect(() => {
-    if (!paper) return
-
-    const resize = () => {
-      if (paper.viewport !== previewViewport()) setPaper(undefined)
-    }
-
-    window.addEventListener('resize', resize)
-
-    return () => window.removeEventListener('resize', resize)
-  }, [paper])
-
-  return paper?.key === key ? (
-    <CachedPreview paper={paper} />
-  ) : (
-    <LivePreview item={item} example={example} preview={preview} />
-  )
-}
-
-function LivePreview({ item, example, preview }: PreviewProps) {
   const previewRef = useRef<HTMLDivElement>(null)
   const ready = usePreviewReady(previewRef)
 
@@ -78,7 +50,11 @@ function PreviewDocument({
 }: PreviewProps & {
   renderDocument: boolean
 }) {
-  const { resource, retry } = useTemplateExample(example)
+  const {
+    data: sample,
+    error,
+    refetch,
+  } = useQuery(exampleQuery(example), workspaceQueryClient)
 
   const template = useResolvedResumeTemplate({
     binding: toTemplateBinding(catalogTemplateRef(item)),
@@ -86,53 +62,30 @@ function PreviewDocument({
 
   const data = useMemo(
     () =>
-      renderDocument && resource?.status === 'ready'
-        ? buildTemplateResumeData({ ...resource.data.content, type: 'default' })
+      renderDocument && sample
+        ? buildTemplateResumeData({ ...sample.content, type: 'default' })
         : null,
-    [resource, renderDocument],
+    [sample, renderDocument],
   )
 
   const thumbnail = useTemplatePreview(preview, true)
   const contentKey = `${item.templateId}@${item.currentVersion}:${example.exampleId}@${example.version}`
   const [revealedKey, setRevealedKey] = useState<string | null>(null)
 
-  const pagesRef = useRef<HTMLDivElement>(null)
-
-  const definition =
-    template.resource.status === 'ready' ? template.resource.data : undefined
-
   const onDocumentStateChange = useCallback<ResumeDocumentStateChange>(
     (state) => {
-      const pages = pagesRef.current
-
-      if (
-        state.status === 'ready' &&
-        pages?.offsetWidth &&
-        definition &&
-        template.assetUrls.size === definition.assets.length
-      ) {
-        const release = definition.assets.map((asset) =>
-          useTemplateImageStore.getState().retain(asset.sha256),
-        )
-
-        keepPreviewPaper(contentKey, pages, () =>
-          release.forEach((done) => done()),
-        )
-      }
       if (state.status === 'ready' || state.status === 'error')
         setRevealedKey(contentKey)
     },
-    [contentKey, definition, template.assetUrls],
+    [contentKey],
   )
 
   // 冷启动完整排版时复用已展示的首页；失败仍展示真实错误和重试入口。
   if (
     thumbnail.url &&
-    resource?.status !== 'error' &&
+    !error &&
     template.resource.status !== 'error' &&
-    (!renderDocument ||
-      resource?.status !== 'ready' ||
-      template.resource.status !== 'ready')
+    (!renderDocument || !sample || template.resource.status !== 'ready')
   )
     return (
       <img
@@ -143,13 +96,11 @@ function PreviewDocument({
         className='h-auto w-full'
       />
     )
-  if (resource?.status !== 'ready' || !data)
+  if (!sample || !data)
     return (
       <TemplateResourceStatus
-        error={
-          resource?.status === 'error' ? resource.error.message : undefined
-        }
-        onRetry={retry}
+        error={error?.message}
+        onRetry={() => refetch()}
       />
     )
   if (template.resource.status !== 'ready')
@@ -186,12 +137,10 @@ function PreviewDocument({
         aria-hidden={showThumbnail || undefined}
       >
         <ScaledReadonlyPreview
-          documentRef={pagesRef}
           data={data}
           definition={template.resource.data}
-          assetUrls={template.assetUrls}
           appearance={template.resource.data.appearanceDefaults}
-          projectionReferenceDate={resource.data.projectionReferenceDate}
+          projectionReferenceDate={sample.projectionReferenceDate}
           onDocumentStateChange={onDocumentStateChange}
         />
       </div>

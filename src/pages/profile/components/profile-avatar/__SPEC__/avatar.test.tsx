@@ -4,26 +4,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { ProfileAvatar } from '..'
 import { MAX_AVATAR_SIZE } from '../../../const'
-import { changeAvatar } from '@/composition/identity/profile'
+import { changeAvatar } from '@/modules/identity/adapters/profile-service'
 import { createCroppedImageFile } from '@/lib/media/crop-image'
 
-vi.mock('@/flows/identity/components/current-user-avatar', () => ({
+vi.mock('@/modules/identity/flows/components/current-user-avatar', () => ({
   CurrentUserAvatar: () => null,
 }))
 
-vi.mock('@/composition/identity/profile', () => ({
-  beginProfileEdit: (field: string) => ({
-    field,
-    owner: 'owner',
-    accountRevision: 1,
-    expected:
-      field === 'email'
-        ? 'old@example.org'
-        : field === 'full_name'
-          ? '原名'
-          : null,
-  }),
-  isCurrentProfileEdit: () => true,
+vi.mock('@/modules/identity/adapters/profile-service', () => ({
   changeAvatar: vi.fn(),
 }))
 
@@ -126,12 +114,7 @@ test('裁剪完成才可提交，上传失败保留所选形状，重试上传�
     expect.objectContaining({ shape: 'circle' }),
   )
 
-  expect(changeAvatar).toHaveBeenLastCalledWith(avatar, {
-    field: 'avatar_url',
-    owner: 'owner',
-    accountRevision: 1,
-    expected: null,
-  })
+  expect(changeAvatar).toHaveBeenLastCalledWith(avatar)
 
   unmount()
   expect(release).toHaveBeenCalledWith('blob:portrait')

@@ -21,11 +21,9 @@ export function createInteractionActions(
   | 'cancelRelink'
   | 'setRelinkError'
   | 'setHighlightsHidden'
-  | 'setConnection'
   | 'setAccessState'
   | 'markReadLocally'
   | 'markThreadReadLocally'
-  | 'markAllReadLocally'
 > {
   return {
     beginPending: (entityKey) =>
@@ -90,9 +88,9 @@ export function createInteractionActions(
         if (threadKey.startsWith('edit:') && !editTargetsByKey[threadKey]) {
           const id = threadKey.slice('edit:'.length)
 
-          const thread = Object.values(state.baseThreadsById).find((item) =>
-            item.comments.some((comment) => comment.id === id),
-          )
+          const thread = state
+            .threads()
+            .find((item) => item.comments.some((comment) => comment.id === id))
 
           const target = thread && captureCommentEdit(thread, id)
 
@@ -127,28 +125,15 @@ export function createInteractionActions(
       set({ relinkThreadId: null, relinkError: null, selection: null }),
     setRelinkError: (relinkError) => set({ relinkError }),
     setHighlightsHidden: (hidden) => set({ highlightsHidden: hidden }),
-    setConnection: (connection) => set({ connection }),
-    setAccessState: (accessState, lastError = null) =>
-      set({ accessState, lastError }),
+    setAccessState: (accessState) => set({ accessState }),
     markReadLocally: (eventSeq) =>
-      set((state) => {
-        const lastReadEventSeq = Math.max(state.lastReadEventSeq, eventSeq)
-
-        return {
-          lastReadEventSeq,
-          accessibleScopes: state.scope
-            ? state.accessibleScopes.map((scope) =>
-                scope.id === state.scope!.id
-                  ? { ...scope, lastReadEventSeq }
-                  : scope,
-              )
-            : state.accessibleScopes,
-        }
-      }),
+      set((state) => ({
+        lastReadEventSeq: Math.max(state.lastReadEventSeq, eventSeq),
+      })),
     markThreadReadLocally: (threadId, eventSeq) => {
       const state = get()
 
-      if (!state.baseThreadsById[threadId]) return
+      if (!state.threads().some((thread) => thread.id === threadId)) return
 
       const current = state.threadReadStateById[threadId]
 
@@ -167,40 +152,6 @@ export function createInteractionActions(
             ),
           },
         },
-      })
-    },
-    markAllReadLocally: (eventSeq) => {
-      const state = get()
-
-      set({
-        lastReadEventSeq: Math.max(state.lastReadEventSeq, eventSeq),
-        threadReadStateById: Object.fromEntries(
-          Object.entries(state.threadReadStateById).map(
-            ([threadId, threadState]) => [
-              threadId,
-              {
-                ...threadState,
-                lastReadEventSeq: Math.max(
-                  threadState.lastReadEventSeq,
-                  threadState.latestCommentEventSeq,
-                ),
-              },
-            ],
-          ),
-        ),
-        accessibleScopes: state.scope
-          ? state.accessibleScopes.map((scope) =>
-              scope.id === state.scope!.id
-                ? {
-                    ...scope,
-                    lastReadEventSeq: Math.max(
-                      scope.lastReadEventSeq,
-                      eventSeq,
-                    ),
-                  }
-                : scope,
-            )
-          : state.accessibleScopes,
       })
     },
   }

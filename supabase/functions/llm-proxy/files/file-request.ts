@@ -10,7 +10,6 @@ export interface FileSource {
 
 export interface ExperienceFiles {
   conversationId: string
-  userMessageId?: string
   sources: FileSource[]
 }
 
@@ -19,9 +18,6 @@ export function isExperienceFiles(value: unknown): value is ExperienceFiles {
     !isRecord(value) ||
     typeof value.conversationId !== 'string' ||
     !UUID.test(value.conversationId) ||
-    (value.userMessageId !== undefined &&
-      (typeof value.userMessageId !== 'string' ||
-        !UUID.test(value.userMessageId))) ||
     !Array.isArray(value.sources) ||
     !value.sources.length ||
     value.sources.length > 20

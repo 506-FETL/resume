@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { DashboardShell } from '@/app/layout/workspace/dashboard-shell'
+import * as shell from '../dashboard-shell'
+import { DashboardLayout } from '../dashboard-layout'
 
 const api = vi.hoisted(() => ({
   mobile: vi.fn(),
   stars: vi.fn(),
   schedule: vi.fn(),
-  ready: vi.fn(),
 }))
 
 vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: api.mobile }))
@@ -17,7 +17,7 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
 }))
 
-vi.mock('@/store/user', async () => ({
+vi.mock('@/modules/identity/store', async () => ({
   default: (await import('zustand')).create(() => ({
     currentUser: { id: 'owner' },
     authStatus: 'ready',
@@ -26,7 +26,6 @@ vi.mock('@/store/user', async () => ({
 
 vi.mock('@/routes/workspace/home', () => ({
   isWorkspaceHome: (path: string) => path === '/workspace',
-  afterWorkspaceList: api.ready,
 }))
 
 vi.mock('@/routes/workspace/mobile-navigation', () => ({
@@ -68,9 +67,9 @@ function Layout() {
   const { pathname } = useLocation()
 
   return (
-    <DashboardShell routeKey={pathname}>
+    <DashboardLayout shell={shell} routeKey={pathname}>
       <p>{pathname}</p>
-    </DashboardShell>
+    </DashboardLayout>
   )
 }
 
@@ -94,7 +93,7 @@ beforeEach(() => {
   })
 
   api.mobile.mockReturnValue(false)
-  api.stars.mockResolvedValue({ stars: 42 })
+  api.stars.mockResolvedValue(42)
 })
 
 afterEach(() => {
@@ -135,12 +134,11 @@ it('恢复收起偏好，点击展开后落盘；离开编辑页才读取星标�
   expect(api.stars).toHaveBeenCalledOnce()
 })
 
-it('工作台等待列表读取通知，星标接口失败时仍可切换导航', async () => {
+it('工作台延迟读取星标，接口失败时仍可切换导航', async () => {
   api.stars.mockRejectedValueOnce(new Error('离线'))
+
   show('/workspace')
-  expect(api.ready).toHaveBeenCalledOnce()
   expect(api.stars).not.toHaveBeenCalled()
-  act(() => api.ready.mock.calls[0][0]())
   await waitFor(() => expect(api.stars).toHaveBeenCalledOnce())
   expect(screen.queryByRole('link', { name: /GitHub/ })).toBeNull()
   expect(screen.getByRole('button', { name: '切换导航栏' })).toBeEnabled()

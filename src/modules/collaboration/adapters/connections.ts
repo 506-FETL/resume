@@ -1,0 +1,21 @@
+import {
+  connectDocumentSession as activate,
+  type DocumentSessionOptions,
+} from '@/modules/collaboration/adapters/session/activation'
+import { createSessionCallbacks } from '@/modules/collaboration/adapters/session/callbacks'
+
+export {
+  joinCollaborationCommentSession,
+  leaveCollaborationCommentSession,
+  registerCollaborationCommentSession,
+} from '@/modules/collaboration/adapters/session/service'
+
+export function connectDocumentSession(options: DocumentSessionOptions) {
+  return activate(options, createSessionCallbacks)
+}
+
+export { createCollaborationSessionId } from '@/modules/collaboration/adapters/shared/session'
+
+export { openCollaborationChannel } from '@/modules/collaboration/adapters/realtime-channel'
+
+export { useRealtimeCursors } from '@/modules/collaboration/adapters/cursor/hook'

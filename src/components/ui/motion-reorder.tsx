@@ -12,24 +12,6 @@ export const MOTION_REORDER_TRANSITION = {
   damping: 40,
 }
 
-export function findScrollableAncestor(
-  element: HTMLElement | null,
-  axis: DragAxis,
-): HTMLElement | null {
-  let current = element?.parentElement ?? null
-
-  while (current) {
-    const style = window.getComputedStyle(current)
-    const overflow = axis === 'x' ? style.overflowX : style.overflowY
-
-    if (overflow === 'auto' || overflow === 'scroll') return current
-
-    current = current.parentElement
-  }
-
-  return null
-}
-
 function arraysEqual<T>(left: T[], right: T[]): boolean {
   return (
     left.length === right.length &&

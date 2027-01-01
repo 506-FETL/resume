@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
   act,
   cleanup,
@@ -8,10 +9,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { share, version } from '@/flows/share/__SPEC__/fixtures'
-import useShareStore, { clearManagementCache } from '@/flows/share/store'
+import { share, version } from '@/modules/share/flows/__SPEC__/fixtures'
+import useShareStore, {
+  managementQueries,
+  preloadManagement,
+} from '@/modules/share/store'
+import QueryProvider from '@/lib/data/query-provider'
+import type { ShareManagementPage } from '@/modules/share/contracts/management'
+import { cardsKey } from '@/modules/share/store/data/management'
 import Management from '../index'
 
 const {
@@ -23,7 +31,6 @@ const {
   create,
   toggle,
   width,
-  readShare,
   remove,
   archive,
 } = vi.hoisted(() => ({
@@ -34,14 +41,13 @@ const {
   create: vi.fn(),
   toggle: vi.fn(),
   width: { value: 450 },
-  readShare: vi.fn(),
   remove: vi.fn(),
   archive: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
-vi.mock('@/store/user', () => {
-  const user = { currentUser: { id: 'owner' }, accountRevision: 2 }
+vi.mock('@/modules/identity/store', () => {
+  const user = { currentUser: { id: 'owner' } }
 
   return {
     default: Object.assign((read: (s: object) => unknown) => read(user), {
@@ -67,22 +73,20 @@ vi.mock('@/modules/resume/contracts/catalog-options', () => ({
   SHARE_OPTION_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/modules/resume/public/catalog', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/share', () => ({
   listShareResumeOptions: options,
-  getShareVersionOption: async () => version,
   listShareVersionOptions: async () => [version],
 }))
 
-vi.mock('@/composition/share/view', () => ({
+vi.mock('@/modules/share/adapters/view-service', () => ({
   fetchSharedResume: view,
 }))
 
 vi.mock('@/modules/share/adapters/supabase/records', () => ({
-  getResumeShareRecord: readShare,
   listResumeShares: vi.fn(),
 }))
 
-vi.mock('@/flows/share/publication/create', () => ({
+vi.mock('@/modules/share/flows/publication/create', () => ({
   createResumeShareRelease: create,
 }))
 
@@ -103,7 +107,7 @@ vi.mock('react-use-measure', () => ({
   default: () => [null, { width: width.value }, () => {}],
 }))
 
-vi.mock('@/store/tracker/job-context', () => ({
+vi.mock('@/modules/tracker/store/job-context', () => ({
   useJobContextStore: () => null,
 }))
 
@@ -130,7 +134,7 @@ const scroll = vi.fn()
 
 beforeEach(() => {
   vi.clearAllMocks()
-  clearManagementCache()
+  client.clear()
   useShareStore.setState(useShareStore.getInitialState(), true)
   page.mockResolvedValue(cards)
   counts.mockResolvedValue(summary)
@@ -138,7 +142,7 @@ beforeEach(() => {
   options.mockResolvedValue([{ resume_id: 'resume', display_name: '开发简历' }])
   toggle.mockResolvedValue({ is_active: false, settings_revision: 2 })
 
-  readShare.mockResolvedValue({
+  archive.mockResolvedValue({
     ...row,
     is_active: false,
     archivedAt: row.updated_at,
@@ -180,12 +184,44 @@ async function show() {
     <MemoryRouter>
       <Management />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await screen.findByRole('article', { name: /开发简历 · 评审/ })
 
   return app
 }
+
+test('预取和挂载共用卡片和统计查询，单独刷新统计不重取卡片', async () => {
+  preloadManagement(state())
+  await show()
+  expect(page).toHaveBeenCalledOnce()
+  expect(counts).toHaveBeenCalledOnce()
+
+  act(() => state().invalidateManagement({ cards: false }))
+  await waitFor(() => expect(counts).toHaveBeenCalledTimes(2))
+  expect(page).toHaveBeenCalledOnce()
+})
+
+test('返回管理页时按缓存时效刷新列表和统计，离开时关闭创建框', async () => {
+  const app = await show()
+  const { cards: query, stats } = managementQueries(state())
+  const old = { updatedAt: Date.now() - 60_000 }
+
+  act(() => {
+    client.setQueryData(query.queryKey, cards, old)
+    client.setQueryData(stats.queryKey, summary, old)
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+
+  await waitFor(() => expect(counts).toHaveBeenCalledTimes(2))
+  expect(page).toHaveBeenCalledTimes(2)
+  focusManager.setFocused(undefined)
+  act(() => state().setCreateDialogOpen(true))
+  app.unmount()
+  expect(state().createDialogOpen).toBe(false)
+})
 
 test('分享管理初次列表和统计可独立重试，刷新失败保留已有链接，离开后停止管理读取', async () => {
   page.mockRejectedValueOnce(new Error('离线'))
@@ -195,6 +231,7 @@ test('分享管理初次列表和统计可独立重试，刷新失败保留已�
     <MemoryRouter>
       <Management />
     </MemoryRouter>,
+    { wrapper: QueryProvider },
   )
 
   await screen.findByText('离线')
@@ -209,7 +246,11 @@ test('分享管理初次列表和统计可独立重试，刷新失败保留已�
   await click('重试')
   await waitFor(() => expect(screen.queryByText(/分享链接刷新失败/)).toBeNull())
   app.unmount()
-  expect(state().managementOpen).toBe(false)
+  page.mockClear()
+  counts.mockClear()
+  await state().invalidateManagement()
+  expect(page).not.toHaveBeenCalled()
+  expect(counts).not.toHaveBeenCalled()
 })
 
 test('翻页先聚焦页码再滚动到顶部，输入法组字期间不提交查询，搜索、清空和重置回到第一页', async () => {
@@ -307,7 +348,6 @@ test('创建分享先选云端简历，创建失败保留输入，重试成功�
     expect.objectContaining({ label: '校招', purpose: 'review' }),
     expect.objectContaining({
       ownerId: 'owner',
-      assertCurrent: expect.any(Function),
       invalidateVersions: expect.any(Function),
     }),
   )
@@ -334,6 +374,7 @@ test('折叠行复制失败可重试，展开行可预览、编辑，关闭链�
 
   fireEvent.click(copy)
   await screen.findByRole('button', { name: '链接已复制' })
+  expect(screen.queryByRole('dialog')).toBeNull()
 
   expect(writeText).toHaveBeenCalledWith(
     location.origin + '/share/view/' + row.token,
@@ -366,7 +407,7 @@ test('折叠行复制失败可重试，展开行可预览、编辑，关闭链�
     )
   }
 
-  expect(toggle).toHaveBeenCalledWith(share.id, false, share.settings_revision)
+  expect(toggle).toHaveBeenCalledWith(share, false)
 })
 
 test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置'])(
@@ -399,14 +440,14 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
       )
 
       if (name === '归档分享') {
-        expect(readShare).toHaveBeenCalledWith(row.id)
-
         const card = await screen.findByRole('article', { name: /内部/ })
 
         await within(card).findByText('已归档')
 
         expect(
-          state().pageShares.find((item) => item.id === row.id),
+          client
+            .getQueryData<ShareManagementPage>(cardsKey('owner', state()))
+            ?.shares.find((item) => item.id === row.id),
         ).toMatchObject({
           is_active: false,
           archivedAt: row.updated_at,

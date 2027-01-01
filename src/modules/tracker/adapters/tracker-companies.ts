@@ -10,11 +10,17 @@ export async function listTrackerCompanies(
   owner: string,
   from: number,
   size: number,
+  keyword = '',
 ): Promise<TrackerCompanyOption[]> {
-  const { data, error, status } = await supabase
+  const query = supabase
     .from('tracker_companies')
     .select('id,name')
     .eq('user_id', owner)
+
+  if (keyword)
+    query.ilike('name', '%' + keyword.replace(/[\\_%]/g, '\\$&') + '%')
+
+  const { data, error, status } = await query
     .order('name')
     .order('id')
     .range(from, from + size)
@@ -24,7 +30,10 @@ export async function listTrackerCompanies(
   return data
 }
 
-export async function readCompanyPositionHints(owner: string, ids: string[]) {
+export async function readCompanyPositionHints(
+  owner: string,
+  ids: string[],
+): Promise<Record<string, string | null>> {
   const { data, error, status } = await supabase
     .from('tracker_companies')
     .select('id,company(position)')
@@ -44,11 +53,13 @@ export async function readCompanyPositionHints(owner: string, ids: string[]) {
 export async function updateTrackerCompanyPolicy(
   id: string,
   policy: CompanyProcessPolicy,
+  expected: CompanyProcessPolicy,
 ): Promise<Pick<TrackerCompany, 'process_policy'>> {
   const { data, error, status } = await supabase
     .rpc('update_tracker_company_policy', {
       p_company_id: id,
       p_policy: policy,
+      p_expected: expected,
     })
     .select('process_policy')
     .single<Pick<TrackerCompany, 'process_policy'>>()

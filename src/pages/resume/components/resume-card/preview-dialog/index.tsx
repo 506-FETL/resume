@@ -1,3 +1,4 @@
+import type { EditAction } from '..'
 import { PencilLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -6,21 +7,21 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import ResumeFocusPreview from '@/flows/template/preview/components/resume-focus-preview'
-import type { ResumePreviewRequest } from '@/flows/template/preview/preview-types'
+import ResumeFocusPreview from '@/modules/template/flows/preview/components/resume-focus-preview'
+import type { ResumePreviewRequest } from '@/modules/template/flows/preview/preview-types'
 
 export default function PreviewDialog({
   name,
   request,
   open,
   onOpenChange,
-  onEdit,
+  edit,
 }: {
   name: string
   request: ResumePreviewRequest
   open: boolean
   onOpenChange: (open: boolean) => void
-  onEdit: () => void
+  edit: EditAction
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -35,9 +36,9 @@ export default function PreviewDialog({
           <DialogDescription className='sr-only'>
             简历首页预览
           </DialogDescription>
-          <Button size='sm' onClick={onEdit}>
+          <Button size='sm' disabled={edit.disabled} onClick={edit.run}>
             <PencilLine />
-            继续编辑
+            {edit.label}
           </Button>
         </div>
         <div className='min-h-0 overflow-y-auto overscroll-contain bg-muted p-3 sm:p-7'>

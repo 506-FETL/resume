@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import * as React from 'react'
 import type { loadHighlighter } from '@/lib/code/highlighter'
 
@@ -22,7 +23,7 @@ export function useHighlightedCode(value: string, language: string) {
           setLoaded({ language, highlighter: next })
         }
       })
-      .catch(() => {})
+      .catch(backgroundFailure.render)
 
     return () => {
       cancelled = true

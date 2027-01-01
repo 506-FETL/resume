@@ -1,37 +1,35 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { useTemplateCreation } from '../../hooks/use-template-creation'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { Ref } from 'react'
-import { useTemplateCreationDraftStore } from '../../store/creation'
+import { type Ref } from 'react'
 
 export default function TemplateCreationForm({
   formId,
   formRef,
   creation,
-  onCreate,
 }: {
   formId: string
   formRef: Ref<HTMLFormElement>
   creation: ReturnType<typeof useTemplateCreation>
-  onCreate: () => void
 }) {
-  const { loading, locked, ready } = creation
-  const draft = useTemplateCreationDraftStore((state) => state.draft)
-  const patchDraft = useTemplateCreationDraftStore((state) => state.patch)
-  const disabled = !ready || loading || locked
+  const { loading, ready, draft, patchDraft } = creation
+  const disabled = !ready || loading
 
   return (
     <form
       id={formId}
       ref={formRef}
       onFocus={() =>
-        import('../../store/submit-creation').catch(() => undefined)
+        import('@/modules/resume/creation/submit').catch(
+          backgroundFailure.script,
+        )
       }
       onSubmit={(event) => {
         event.preventDefault()
 
-        if (ready && !loading) onCreate()
+        creation.create()
       }}
     >
       <FieldGroup className='gap-5'>

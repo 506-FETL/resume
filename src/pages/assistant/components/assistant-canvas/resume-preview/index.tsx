@@ -11,7 +11,7 @@ import {
   EmptyDescription,
 } from '@/components/ui/empty'
 import { useCanvasPreview } from '../../../hooks/canvas/use-canvas-preview'
-import useAssistantStore from '../../../store'
+import { invalidateCanvasSnapshot } from '../../../hooks/canvas/canvas-resources'
 import { PreviewHeader } from './preview-header'
 
 const LoadedPreview = createDeferredComponent(
@@ -47,9 +47,7 @@ export default function ResumePreview() {
                 <Button
                   size='sm'
                   variant='ghost'
-                  onClick={() =>
-                    useAssistantStore.getState().bumpCanvasRefresh()
-                  }
+                  onClick={() => invalidateCanvasSnapshot()}
                 >
                   重试
                 </Button>
@@ -60,10 +58,7 @@ export default function ResumePreview() {
             </div>
           </>
         ) : (
-          <div
-            data-feature-guide-preview-status={status}
-            className='flex h-full min-h-0 flex-col'
-          >
+          <div className='flex h-full min-h-0 flex-col'>
             <PreviewHeader name={resume?.name} />
             <div className='min-h-0 flex-1 overflow-y-auto p-3'>
               {status === 'loading' && <AssistantCanvasPreviewSkeleton />}
@@ -75,9 +70,7 @@ export default function ResumePreview() {
                   <Button
                     variant='outline'
                     size='sm'
-                    onClick={() =>
-                      useAssistantStore.getState().bumpCanvasRefresh()
-                    }
+                    onClick={() => invalidateCanvasSnapshot()}
                   >
                     重新加载
                   </Button>

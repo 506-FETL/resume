@@ -1,16 +1,23 @@
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { binding, database, seed } from './memory-database'
+import { subscribeResumeReadChanges } from '../../../application/read-events'
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import { readStoredResume } from '../read-model'
 import {
-  exportOfflineResume,
   importOfflineResume,
   parseBackup,
+  serializeBackup,
 } from '../storage/backup'
-import { restoreBackup } from '../../../public/backup'
+import { backupFiles } from '../backup'
+
+const { downloadBackupFile, restoreBackup } = backupFiles
 
 const source = 'local-source'
 const snapshot = buildResumeSnapshot({ templateBinding: binding })
+const changed = vi.fn()
+
+beforeEach(() => subscribeResumeReadChanges(changed))
 
 async function backup() {
   seed(source, {
@@ -19,7 +26,7 @@ async function backup() {
     parent_resume_id: 'local-old',
   })
 
-  return exportOfflineResume(readStoredResume, source)
+  return serializeBackup((await readStoredResume(source))!)
 }
 
 it('备份还原只新增带独立身份的本地简历，保留内容、顺序和模板，不继承原简历或父稿身份', async () => {
@@ -30,17 +37,14 @@ it('备份还原只新增带独立身份的本地简历，保留内容、顺序�
 
   const file = new File([json], 'resume.json')
 
-  const record = await restoreBackup(
-    readStoredResume,
-    file,
-    new AbortController().signal,
-  )
+  const record = await restoreBackup(file, new AbortController().signal)
 
   expect(record.resume_id).toMatch(/^local-/)
   expect(record.resume_id).not.toEqual(source)
   expect(record.display_name).toBe('测试简历')
   expect(record.data).toEqual(snapshot)
   expect(record.parent_resume_id).toBeUndefined()
+  expect(changed.mock.calls).toEqual([[record.resume_id]])
 
   expect(await readStoredResume(source)).toMatchObject({
     parent_resume_id: 'local-old',
@@ -50,9 +54,7 @@ it('备份还原只新增带独立身份的本地简历，保留内容、顺序�
 })
 
 it('缺失、损坏、模板引用无效或栏目排序重复的备份不能写入', async () => {
-  await expect(exportOfflineResume(readStoredResume, source)).rejects.toThrow(
-    '找不到',
-  )
+  expect(() => downloadBackupFile(undefined)).toThrow('找不到')
 
   const json = await backup()
   const record = JSON.parse(json)
@@ -73,6 +75,7 @@ it('缺失、损坏、模板引用无效或栏目排序重复的备份不能写�
   }
 
   expect(await database.count('resumes')).toBe(1)
+  expect(changed).not.toHaveBeenCalled()
 })
 
 it('读取文件时取消，不产生副本；超大文件不读取内容', async () => {
@@ -86,9 +89,9 @@ it('读取文件时取消，不产生副本；超大文件不读取内容', asyn
     return json
   })
 
-  await expect(
-    restoreBackup(readStoredResume, file, controller.signal),
-  ).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(restoreBackup(file, controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  })
 
   const large = new File([], 'large.json')
 
@@ -97,19 +100,71 @@ it('读取文件时取消，不产生副本；超大文件不读取内容', asyn
   const read = vi.spyOn(large, 'text')
 
   await expect(
-    restoreBackup(readStoredResume, large, new AbortController().signal),
+    restoreBackup(large, new AbortController().signal),
   ).rejects.toThrow('不能超过')
 
   expect(read).not.toHaveBeenCalled()
   expect(await database.count('resumes')).toBe(1)
+  expect(changed).not.toHaveBeenCalled()
 })
 
-it('已导入但读回失败时明确提示检查简历库，不再创建第二份副本', async () => {
+it('返回实际提交的副本，不重复读回或创建第二份副本', async () => {
   const file = new File([await backup()], 'resume.json')
+  const add = vi.spyOn(database, 'add')
+  const get = vi.spyOn(database, 'get')
+  const item = await restoreBackup(file, new AbortController().signal)
 
-  await expect(
-    restoreBackup(async () => undefined, file, new AbortController().signal),
-  ).rejects.toThrow('无法读回')
-
+  expect(add).toHaveBeenCalledExactlyOnceWith('resumes', item)
+  expect(changed.mock.calls).toEqual([[item.resume_id]])
+  expect(get).not.toHaveBeenCalled()
   expect(await database.count('resumes')).toBe(2)
+})
+
+it('恰好 10 MiB 可读取，保留自定义顺序并为旧备份补齐外观，无需再次写回', async () => {
+  const record = JSON.parse(await backup())
+  const order = ['basics', ...snapshot.order.slice(1).reverse()]
+
+  record.data.order = order
+  delete record.data.theme
+  delete record.data.font
+  delete record.data.spacing
+
+  const file = new File([JSON.stringify(record)], 'resume.JSON')
+
+  Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 })
+
+  const read = vi.spyOn(file, 'text')
+  const get = vi.spyOn(database, 'get')
+  const tx = vi.spyOn(database, 'transaction')
+
+  const restored = await restoreBackup(file, new AbortController().signal)
+
+  expect(read).toHaveBeenCalledOnce()
+  expect(get).not.toHaveBeenCalled()
+  expect(restored.data).toEqual({ ...snapshot, order })
+  expect(tx).not.toHaveBeenCalled()
+  expect(await readStoredResume(restored.resume_id)).toEqual(restored)
+})
+
+it('写入未完成时不通知，写入被拒绝后不读回、不新增', async () => {
+  const file = new File([await backup()], 'resume.json')
+  const get = vi.spyOn(database, 'get')
+  const pending = deferred<never>()
+  const started = deferred<void>()
+
+  vi.spyOn(database, 'add').mockImplementationOnce(() => {
+    started.resolve()
+
+    return pending.promise
+  })
+
+  const result = restoreBackup(file, new AbortController().signal)
+
+  await started.promise
+  expect(changed).not.toHaveBeenCalled()
+  pending.reject(new Error('写入失败'))
+  await expect(result).rejects.toThrow('写入失败')
+  expect(get).not.toHaveBeenCalled()
+  expect(changed).not.toHaveBeenCalled()
+  expect(await database.count('resumes')).toBe(1)
 })

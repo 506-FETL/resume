@@ -197,6 +197,7 @@ async function run() {
   assert.deepEqual(current.config[key], work)
 
   const date = '2026-12-24'
+
   const operation = randomUUID()
 
   const history = () =>
@@ -217,11 +218,12 @@ async function run() {
       ],
     )
 
-  await history()
+  const firstSave = (await history()).rows[0].receipt
 
   const { receipt } = (await history()).rows[0]
 
   assert.equal(receipt.replayed, true)
+  assert.equal(receipt.version.id, firstSave.version.id)
 
   const variant = resumeSchema.parse({
     ...saved,
@@ -233,6 +235,7 @@ async function run() {
   const { job } = (
     await query('select (public.create_tracker_process($1)).id as job', [
       {
+        id: randomUUID(),
         company: '新城',
         position: '前端负责人',
         location: '上海',
@@ -243,19 +246,45 @@ async function run() {
 
   const token = randomBytes(32).toString('hex')
 
+  // 与 PostgREST 的日期字符串保持一致，避免本机零点转 UTC 后落到前一天。
   const published = await query(
-    `select public.create_resume_share_release_tracked($1,$2,$3,false,c.resume_id,$4,v.id,$5,'{}','岗位简历','current',null,null,null,null,'{"nodes":[]}', $6,v.projection_reference_date,v.document_revision,null,null,'review',true,true,true,true),to_jsonb(c.updated_at) as revision
- from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id where c.resume_id=$7`,
+    `select v.id,v.projection_reference_date::text,v.document_revision
+ from public.resume_config c join public.resume_config_versions v on v.id=c.current_version_id where c.resume_id=$1`,
+    [target],
+  )
+
+  const working = published.rows[0]
+
+  assert.match(working.projection_reference_date, /^\d{4}-\d{2}-\d{2}$/)
+  await query('set local role service_role')
+
+  const release = await query(
+    'select public.create_share_once($1,$2,null) as created',
     [
       owner,
-      randomUUID(),
-      job,
-      token,
-      variant,
-      hashBytes(JSON.stringify(variant)),
-      target,
+      {
+        p_operation_id: randomUUID(),
+        p_job_id: job,
+        p_resume_id: target,
+        p_token: token,
+        p_version_id: working.id,
+        p_snapshot: variant,
+        p_template_manifest: {},
+        p_display_name: '岗位简历',
+        p_source_kind: 'current',
+        p_anchor_document: { nodes: [] },
+        p_document_hash: hashBytes(JSON.stringify(variant)),
+        p_projection_reference_date: working.projection_reference_date,
+        p_expected_document_revision: working.document_revision,
+        p_purpose: 'review',
+        p_show_phone: true,
+        p_show_email: true,
+        p_allow_comments: true,
+      },
     ],
   )
+
+  assert.equal(release.rows[0].created.record.is_active, true)
 
   const submission = randomUUID()
 
@@ -263,15 +292,11 @@ async function run() {
     submittedOn: date,
     channel: '官网',
     note: null,
-    expectedWorkflowRevision: 0,
-    sourceUpdatedAt: published.rows[0].revision,
   }
-
-  await query('set local role service_role')
 
   const submit = () =>
     query(
-      "select public.save_job_submission_material($1,$2,$3,$4,$5,false,false,'') as receipt",
+      "select public.save_job_submission_material($1,$2,$3,$4,$5,false,'') as receipt",
       [
         owner,
         submission,
@@ -281,8 +306,17 @@ async function run() {
       ],
     )
 
-  await submit()
   assert.equal((await submit()).rows[0].receipt.id, submission)
+  await query('savepoint duplicate')
+
+  await assert.rejects(submit(), {
+    code: '23505',
+    message: 'submission_already_recorded',
+    detail: submission,
+  })
+
+  await query('rollback to savepoint duplicate')
+
   // 管理连接只核对落库的内部快照，普通用户另读授权摘要。
   await query('reset role')
 
@@ -300,7 +334,7 @@ async function run() {
   await query('set local role authenticated')
 
   const visible = await query(
-    'select id,resume_id from public.job_submissions where job_id=$1 and is_primary',
+    'select id,resume_id from public.job_submissions where job_id=$1',
     [job],
   )
 

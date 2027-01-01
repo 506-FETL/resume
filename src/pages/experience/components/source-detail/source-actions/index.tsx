@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import { useIsPresent } from 'motion/react'
+import { useRef, useState } from 'react'
 import {
   Download,
   Link2,
@@ -9,7 +8,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -19,22 +18,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DeferredExperienceUploadDialog as ExperienceUploadDialog } from '@/flows/experience/upload/deferred-dialog'
+import { DeferredExperienceUploadDialog as ExperienceUploadDialog } from '@/modules/experience/flows/upload/deferred-dialog'
 import { deferDialog } from '@/components/deferred-dialog'
-import { experienceError } from '@/flows/experience/library/utils'
+import { experienceError } from '@/modules/experience/flows/library/utils'
 import type {
   ExperienceSourceReadResult,
   ExperienceSourceReference,
   ExperienceSource,
 } from '@/modules/experience/contracts/types'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { downloadExperienceOriginal } from '@/modules/experience/store'
 import { useExperiencePageStore } from '../../../store'
 import { RenameSourceDialog } from '../rename-dialog'
 import { DeleteSourceDialog } from '../delete-dialog'
 import { CopySourceButton } from '../copy-source-button'
 
 const RelationsDialog = deferDialog(
-  () => import('@/flows/experience/relations'),
+  () => import('@/modules/experience/flows/relations'),
   '关联到简历',
   'ExperienceResumeRelations',
 )
@@ -45,20 +44,18 @@ export function SourceActions({
   detail,
   versionReady,
   reference,
-  onRenamed,
 }: {
   sourceId: string
   source: ExperienceSource
   detail: ExperienceSourceReadResult
   versionReady: boolean
   reference: ExperienceSourceReference
-  onRenamed: (source: ExperienceSource) => void
 }) {
   const [renameOpen, setRenameOpen] = useState(false)
 
   const [deletion, setDeletion] = useState<{
     id: string
-    revision: string
+    versionId: string | null
   } | null>(null)
 
   const deleteOpen = deletion?.id === sourceId
@@ -67,33 +64,8 @@ export function SourceActions({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const menuRef = useRef<HTMLButtonElement>(null)
-  const lifecycleRef = useRef({ mounted: false, selectionGeneration: 0 })
-  const uploadSelectionRef = useRef<number | null>(null)
   const pendingDialogRef = useRef<(() => void) | null>(null)
   const navigate = useNavigate()
-  const location = useLocation()
-  const present = useIsPresent()
-
-  useEffect(() => {
-    const lifecycle = lifecycleRef.current
-
-    lifecycle.mounted = true
-
-    const unsubscribe = useExperiencePageStore.subscribe((state, previous) => {
-      if (
-        state.sourceId !== previous.sourceId ||
-        state.versionId !== previous.versionId ||
-        state.blockId !== previous.blockId ||
-        state.navigationGeneration !== previous.navigationGeneration
-      )
-        lifecycle.selectionGeneration++
-    })
-
-    return () => {
-      lifecycle.mounted = false
-      unsubscribe()
-    }
-  }, [])
 
   async function perform(action: () => Promise<void>) {
     setBusy(true)
@@ -113,13 +85,7 @@ export function SourceActions({
   }
 
   async function download() {
-    const generation = useExperienceSourcesStore.getState().generation
-
-    const blob = await useExperienceSourcesStore
-      .getState()
-      .original(sourceId, detail.version.id)
-
-    if (generation !== useExperienceSourcesStore.getState().generation) return
+    const blob = await downloadExperienceOriginal(sourceId, detail.version.id)
 
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
@@ -207,14 +173,7 @@ export function SourceActions({
             <DropdownMenuItem
               onPointerEnter={ExperienceUploadDialog.preload}
               onFocus={ExperienceUploadDialog.preload}
-              onSelect={() =>
-                requestDialog(() => {
-                  uploadSelectionRef.current =
-                    lifecycleRef.current.selectionGeneration
-
-                  setUpdateOpen(true)
-                })
-              }
+              onSelect={() => requestDialog(() => setUpdateOpen(true))}
             >
               <Upload />
               上传新版本
@@ -231,7 +190,11 @@ export function SourceActions({
               onSelect={() =>
                 requestDialog(() => {
                   setError(null)
-                  setDeletion({ id: sourceId, revision: source.updatedAt })
+
+                  setDeletion({
+                    id: sourceId,
+                    versionId: source.currentVersionId,
+                  })
                 })
               }
             >
@@ -254,26 +217,18 @@ export function SourceActions({
         onOpenChange={setUpdateOpen}
         sourceId={sourceId}
         sourceName={source.name}
-        sourceRevision={source.updatedAt}
+        currentVersionId={source.currentVersionId}
         onComplete={(references) => {
           const reference = references.find(
             (item) => item.sourceId === sourceId,
           )
 
           const selection = useExperiencePageStore.getState()
-          const lifecycle = lifecycleRef.current
 
           if (
             !reference ||
-            !lifecycle.mounted ||
-            !present ||
-            location.pathname !== '/experience'
-          )
-            return
-          if (
             !selection.detailOpen ||
-            selection.sourceId !== sourceId ||
-            uploadSelectionRef.current !== lifecycle.selectionGeneration
+            selection.sourceId !== sourceId
           )
             return
 
@@ -299,13 +254,12 @@ export function SourceActions({
         sourceName={source.name}
         open={renameOpen}
         onOpenChange={setRenameOpen}
-        onRenamed={onRenamed}
         operation={{ busy, error, perform }}
       />
       <DeleteSourceDialog
         sourceId={sourceId}
         open={deleteOpen}
-        revision={deletion?.revision ?? ''}
+        versionId={deletion?.versionId ?? null}
         onOpenChange={(open) => {
           if (!open) setDeletion(null)
         }}

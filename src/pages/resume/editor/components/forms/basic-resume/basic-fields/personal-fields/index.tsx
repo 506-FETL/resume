@@ -43,7 +43,7 @@ export function PersonalFields({ form }: PersonalFieldsProps) {
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger leadingIcon={<UserRound />}>
-                  <SelectValue placeholder='请选择性别' />
+                  <SelectValue />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>

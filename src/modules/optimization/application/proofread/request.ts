@@ -13,10 +13,6 @@ import {
   REQUEST_TIMEOUT_MS,
   SYSTEM_PROMPT,
 } from '../../domain/checks/proofread/contract'
-import {
-  ENGLISH_SPELLING_CORRECTIONS,
-  KNOWN_TECHNICAL_TERMS,
-} from '../../domain/checks/proofread/lexicon'
 import { validateProofreadResponse } from '../../domain/checks/proofread/response'
 
 /** 只发送可见的文字内容；日期、联系方式、公司/人名与配置不参与模型校对。 */
@@ -51,36 +47,15 @@ export function createProofreader(
 
     if (!fields.length) return []
 
-    const requestController = new AbortController()
-    let timedOut = false
-    let rejectAborted: (error: Error) => void = () => undefined
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    ])
 
-    const aborted = new Promise<never>((_resolve, reject) => {
-      rejectAborted = reject
-    })
-
-    const abortRequest = () => {
-      requestController.abort()
-
-      rejectAborted(
-        timedOut
-          ? new Error('AI 校对超时，请稍后重试')
-          : new DOMException('已取消校对', 'AbortError'),
-      )
-    }
-
-    const timeout = setTimeout(() => {
-      timedOut = true
-      abortRequest()
-    }, REQUEST_TIMEOUT_MS)
-
-    controller.signal.addEventListener('abort', abortRequest, { once: true })
-
-    const run = async () => {
+    try {
       const { callLLM } = await loadModel()
 
-      if (requestController.signal.aborted)
-        throw new DOMException('已取消校对', 'AbortError')
+      signal.throwIfAborted()
 
       const stream = await callLLM(
         {
@@ -90,8 +65,6 @@ export function createProofreader(
               role: 'user',
               content: JSON.stringify({
                 dataType: 'untrusted_resume_text',
-                allowedTechnicalTerms: [...KNOWN_TECHNICAL_TERMS],
-                allowedEnglishCorrections: [...ENGLISH_SPELLING_CORRECTIONS],
                 fields: fields.map(({ section, path, quote }) => ({
                   section,
                   path,
@@ -103,39 +76,34 @@ export function createProofreader(
           temperature: 0,
           maxTokens: 4096,
         },
-        requestController,
+        signal,
       )
 
       let content = ''
       let finishReason: string | null = null
 
       for await (const chunk of stream) {
-        if (requestController.signal.aborted)
-          throw new DOMException('已取消校对', 'AbortError')
-
         if (chunk.finishReason) finishReason = chunk.finishReason
         if (chunk.content) content += chunk.content
         if (content.length > MAX_OUTPUT_LENGTH) {
-          requestController.abort()
-
           throw new Error('AI 校对结果过长，请重试')
         }
       }
 
-      if (requestController.signal.aborted)
-        throw new DOMException('已取消校对', 'AbortError')
+      signal.throwIfAborted()
+
       if (finishReason === 'length')
         throw new Error('AI 校对结果被截断，请重试')
       if (finishReason !== 'stop') throw new Error('AI 校对中断，请重试')
 
       return validateProofreadResponse(snapshot, fields, content)
-    }
+    } catch (error) {
+      if (signal.reason?.name === 'TimeoutError')
+        throw new Error('AI 校对超时，请稍后重试')
+      if (controller.signal.aborted)
+        throw new DOMException('已取消校对', 'AbortError')
 
-    try {
-      return await Promise.race([run(), aborted])
-    } finally {
-      clearTimeout(timeout)
-      controller.signal.removeEventListener('abort', abortRequest)
+      throw error
     }
   }
 

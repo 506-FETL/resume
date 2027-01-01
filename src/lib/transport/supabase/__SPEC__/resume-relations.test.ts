@@ -7,7 +7,7 @@ import {
 
 test('岗位与发布记录只读取已公开的关联字段，保留空关联与归属过滤', () => {
   expect(jobResumeReference).toBe(
-    'resume:resume_config!company_resume_id_fkey(type,display_name)',
+    'resume:resume_config!company_resume_id_fkey(display_name)',
   )
 
   expect(jobResumeOwner).toBe('resume.user_id')

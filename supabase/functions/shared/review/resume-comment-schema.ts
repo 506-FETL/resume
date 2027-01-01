@@ -3,16 +3,22 @@ import {
   normalizeCommentText,
 } from '../resume-comment-core.ts'
 
+export interface VersionSnapshot {
+  ownerUserId: string
+  resumeId: string
+  versionId: number
+  documentRevision: number
+  snapshot: Record<string, unknown>
+  projectionReferenceDate: string
+}
+
 export const COMMENT_API_OPS = [
   'register_collaboration_session',
   'join_collaboration_session',
-  'renew_collaboration_session',
   'leave_collaboration_session',
   'create_anonymous_identity',
   'bootstrap_scope',
   'sync_working_document',
-  'list_threads',
-  'list_events',
   'create_thread',
   'create_reply',
   'edit_comment',
@@ -23,7 +29,6 @@ export const COMMENT_API_OPS = [
   'relink_anchor',
   'mark_read',
   'mark_thread_read',
-  'issue_realtime_token',
 ] as const
 
 export type CommentApiOp = (typeof COMMENT_API_OPS)[number]
@@ -36,7 +41,6 @@ export const COMMENT_ERROR_CODES = [
   'stale_document',
   'stale_revision',
   'invalid_selection',
-  'anchor_detached',
   'rate_limited',
   'database_deadlock',
   'content_too_long',
@@ -50,21 +54,6 @@ export type CommentErrorCode =
   | 'owner_must_host'
   | 'collaboration_session_conflict'
   | 'session_id_retired'
-  | 'member_protocol_conflict'
-  | 'member_lease_conflict'
-  | 'member_lease_retired'
-  | 'attempt_limit'
-  | 'upgrade_required'
-
-export interface CommentApiErrorBody {
-  code: CommentErrorCode
-  message: string
-  retryAfterSeconds?: number
-}
-
-export type CommentApiResponse<T> =
-  | { ok: true; data: T; eventSeq: number }
-  | { ok: false; error: CommentApiErrorBody }
 
 export interface CommentAnchorInput {
   nodeKey: string
@@ -257,15 +246,5 @@ export function readCommentAnchor(value: unknown): CommentAnchorInput {
     suffix,
     nodeTextHash,
     createdAtContentHash,
-  }
-}
-
-export function isSafeCommentLink(value: string): boolean {
-  try {
-    const url = new URL(value)
-
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol)
-  } catch {
-    return false
   }
 }

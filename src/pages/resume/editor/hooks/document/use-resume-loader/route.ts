@@ -13,12 +13,6 @@ export type CollaborationRoute =
   | { kind: 'host-recovery'; resumeId: string; sessionId: string }
   | { kind: 'invalid' }
 
-export interface LoadedDocumentIdentity {
-  resumeId: string
-  source: 'owner' | 'collaboration'
-  loadKey: string
-}
-
 function loadUrlParser() {
   return import('./document-url').then(
     ({ parseAutomergeUrl }) => parseAutomergeUrl,
@@ -50,7 +44,7 @@ function parseCollaborationRoute(
   const documentUrl = params.get('docUrl')
 
   if (!hasSessionId && !hasDocumentUrl) return { kind: 'none' }
-  if (resumeId && sessionId && hasSessionId && !hasDocumentUrl)
+  if (resumeId && sessionId && !hasDocumentUrl)
     return { kind: 'host-recovery', resumeId, sessionId }
   if (!resumeId || !sessionId || !documentUrl || !parseAutomergeUrl)
     return { kind: 'invalid' }

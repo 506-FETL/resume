@@ -16,6 +16,7 @@ const testUser = {
 
 const quota = {
   plan: 'free',
+  unlimited: false,
   remaining: 18,
   used_today: 12,
   daily_limit: 30,
@@ -134,15 +135,10 @@ test('用户名原位编辑，取消、失败重试、保存回焦并读回', as
   let saved = ''
 
   await page.route('https://p0.invalid/auth/v1/user*', async (route) => {
-    const { full_name: name, gresume_profile_edit: edit } = route
-      .request()
-      .postDataJSON().data
+    const metadata = route.request().postDataJSON().data
+    const { full_name: name } = metadata
 
-    expect(edit).toEqual({
-      owner: ownerId,
-      expected: testUser.user_metadata.full_name,
-      field: 'full_name',
-    })
+    expect(metadata).toEqual({ full_name: '林青' })
 
     attempts++
 
@@ -201,6 +197,17 @@ test('更换邮箱保留已验证地址，切换主题不丢草稿', async ({ pa
 
     requested = route.request().postDataJSON().email
 
+    if (requested === 'used@example.com')
+      return route.fulfill({
+        status: 422,
+        headers: { 'x-supabase-api-version': '2024-01-01' },
+        json: {
+          code: 'email_exists',
+          error_code: 'email_exists',
+          msg: 'Email already registered',
+        },
+      })
+
     return route.fulfill({ json: { ...testUser, new_email: requested } })
   })
 
@@ -214,6 +221,10 @@ test('更换邮箱保留已验证地址，切换主题不丢草稿', async ({ pa
   await input.press('Enter')
   await expect(page.getByText('请输入有效的邮箱地址')).toBeVisible()
   expect(requested).toBe('')
+  await input.fill('used@example.com')
+  await input.press('Enter')
+  await expect(page.getByText(/邮箱已注册/)).toBeVisible()
+  await expect(input).toBeFocused()
   await input.fill('new@example.com')
   await page.getByText('浅色', { exact: true }).click()
   await page.keyboard.press('ArrowRight')

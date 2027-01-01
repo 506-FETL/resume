@@ -18,54 +18,54 @@ const io = vi.hoisted(() => ({
     isInitialized: true,
     documentParentResumeId: null as string | null,
   },
+  session: { resumeId: 'r', role: null as string | null },
   current: { resumeId: 'r', setCurrentResume: vi.fn() },
 }))
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => io.navigate }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/collaboration/store/session', () => ({
+  useCollaborationStore: (select: (s: typeof io.session) => unknown) =>
+    select(io.session),
+}))
+
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: typeof io.current) => unknown) => select(io.current),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof io.form) => unknown) => select(io.form),
     { getState: () => io.form },
   ),
 }))
 
-vi.mock('@/composition/resume/history/commands', () => ({
+vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createNextResumeVersion: io.create,
 }))
 
-vi.mock('@/store/resume-library', () => ({
-  default: {
-    getState: () => ({
-      libraryParents: { parent: { type: 'modern' } },
-      resumes: [],
+vi.mock(
+  '@/modules/optimization/flows/components/jd-variant/hooks/use-lineage',
+  () => ({
+    useVariantLineage: () => ({
+      loading: false,
+      error: null,
+      tree: {},
+      refresh: io.refresh,
     }),
-  },
-}))
-
-vi.mock('@/flows/optimization/components/jd-variant/hooks/use-lineage', () => ({
-  useVariantLineage: () => ({
-    loading: false,
-    error: null,
-    tree: {},
-    refresh: io.refresh,
   }),
-}))
+)
 
 vi.mock(
-  '@/flows/optimization/components/jd-variant/components/lineage-tree',
+  '@/modules/optimization/flows/components/jd-variant/components/lineage-tree',
   () => ({
     VariantLineagePath: () => <div>父版本</div>,
   }),
 )
 
 vi.mock(
-  '@/flows/optimization/components/jd-variant/components/lineage-dialog',
+  '@/modules/optimization/flows/components/jd-variant/components/lineage-dialog',
   () => ({
     VariantLineageTreeDialog: ({
       open,
@@ -92,6 +92,7 @@ const trigger = () => screen.getByRole('button', { name: '历史版本' })
 beforeEach(() => {
   vi.resetAllMocks()
   current.resumeId = 'r'
+  io.session.role = null
   io.create.mockResolvedValue({ versionId: 4, replayed: false })
 
   Object.assign(form, {
@@ -103,7 +104,7 @@ beforeEach(() => {
   })
 })
 
-test('保存新版本前等待同步，期间拒绝重复提交，成功后通知当前简历', async () => {
+test('保存新版本前等待同步，期间拒绝重复提交，成功后关闭弹窗', async () => {
   form.pendingChanges = true
 
   let finish!: () => void
@@ -117,12 +118,6 @@ test('保存新版本前等待同步，期间拒绝重复提交，成功后通�
         }
       }),
   )
-
-  const event = vi.fn()
-
-  window.addEventListener('resume-active-version-created', event, {
-    once: true,
-  })
 
   open()
 
@@ -139,8 +134,12 @@ test('保存新版本前等待同步，期间拒绝重复提交，成功后通�
     finish()
   })
 
-  expect(io.create).toHaveBeenCalledExactlyOnceWith('r', '投递版')
-  expect(event.mock.calls[0][0].detail).toEqual({ resumeId: 'r' })
+  expect(io.create).toHaveBeenCalledExactlyOnceWith(
+    'r',
+    '投递版',
+    expect.any(String),
+  )
+
   expect(close).toHaveBeenCalledWith(false)
 })
 
@@ -162,7 +161,8 @@ test('同步未完成或创建失败时保留输入，空白名称按默认版�
   expect(close).not.toHaveBeenCalled()
   fireEvent.click(save())
   await waitFor(() => expect(close).toHaveBeenCalledWith(false))
-  expect(io.create).toHaveBeenLastCalledWith('r', null)
+  expect(io.create).toHaveBeenLastCalledWith('r', null, expect.any(String))
+  expect(io.create.mock.calls[1]).toEqual(io.create.mock.calls[0])
 })
 
 test('离线、历史审阅和未初始化时禁用版本入口，恢复后可以跳转', async () => {
@@ -174,6 +174,7 @@ test('离线、历史审阅和未初始化时禁用版本入口，恢复后可�
 
   expect(trigger()).toBeDisabled()
   current.resumeId = 'r'
+  io.session.role = null
   rerender(<Menu reviewActive />)
   expect(trigger()).toBeDisabled()
   form.isInitialized = false
@@ -183,6 +184,20 @@ test('离线、历史审阅和未初始化时禁用版本入口，恢复后可�
   rerender(<Menu />)
   await user.click(trigger())
   await user.click(await screen.findByText('查看历史版本'))
+  expect(io.navigate).toHaveBeenCalledWith('/history')
+})
+
+test('协作期间只禁止切换工作版本，仍可浏览历史', async () => {
+  const user = userEvent.setup()
+
+  io.session.role = 'host'
+  render(<Menu />)
+  await user.click(trigger())
+
+  const quick = await screen.findByRole('menuitem', { name: /快速保存/ })
+
+  expect(quick).toHaveAttribute('aria-disabled', 'true')
+  await user.click(screen.getByText('查看历史版本'))
   expect(io.navigate).toHaveBeenCalledWith('/history')
 })
 
@@ -203,7 +218,7 @@ test('快速保存对话框随当前目标变化关闭', async () => {
   expect(io.create).not.toHaveBeenCalled()
 })
 
-test('派生简历可以从完整关系中切换到原简历并沿用模板类型', async () => {
+test('派生简历可以从完整关系中切换到原简历', async () => {
   const user = userEvent.setup()
 
   form.documentParentResumeId = 'parent'
@@ -212,7 +227,7 @@ test('派生简历可以从完整关系中切换到原简历并沿用模板类�
   await user.click(await screen.findByText('查看派生关系'))
   await user.click(await screen.findByText('查看完整派生关系'))
   await user.click(await screen.findByText('打开源简历'))
-  expect(current.setCurrentResume).toHaveBeenCalledWith('parent', 'modern')
+  expect(current.setCurrentResume).toHaveBeenCalledWith('parent')
   expect(io.navigate).toHaveBeenCalledWith('/resume/editor')
 })
 

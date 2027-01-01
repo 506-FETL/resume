@@ -65,12 +65,25 @@ SELECT extensions.ok(
         OR has_function_privilege('service_role', functions.oid, 'EXECUTE')
         OR (
           has_function_privilege('authenticated', functions.oid, 'EXECUTE')
-          AND functions.oid <>
-            'private.current_user_owns_resume(uuid)'::regprocedure
+          AND functions.oid NOT IN (
+            'private.ats_nonempty_text(jsonb)'::regprocedure,
+            'private.can_join_collaboration(text)'::regprocedure,
+            'private.end_resume_collaboration(uuid)'::regprocedure,
+            'private.current_user_owns_resume(uuid)'::regprocedure,
+            'private.dashboard_ats_assessment_rows(uuid,integer,integer,text[],text[])'::regprocedure,
+            'private.share_management_matches(text,uuid[])'::regprocedure,
+            'private.share_option_match(text,text)'::regprocedure,
+            'private.tracker_has_response(text,jsonb,jsonb)'::regprocedure,
+            'private.tracker_matches_search(text,text,text,text,uuid,timestamp with time zone,jsonb)'::regprocedure,
+            'private.tracker_matches_stage(text,boolean,date,timestamp with time zone,jsonb)'::regprocedure,
+            'private.tracker_pending(text,boolean,date,timestamp with time zone,date,timestamp with time zone)'::regprocedure,
+            'private.tracker_sort_value(timestamp with time zone,timestamp with time zone,text,jsonb)'::regprocedure,
+            'private.tracker_stage_source(text,jsonb,jsonb)'::regprocedure
+          )
         )
       )
   ),
-  'private functions deny clients except the authenticated RLS ownership helper'
+  'only authenticated policy, editor and read helpers may run under a client role'
 );
 
 SELECT extensions.ok(
@@ -89,9 +102,9 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   NOT has_schema_privilege('anon', 'private', 'USAGE')
-  AND NOT has_schema_privilege('authenticated', 'private', 'USAGE')
+  AND has_schema_privilege('authenticated', 'private', 'USAGE')
   AND NOT has_schema_privilege('service_role', 'private', 'USAGE'),
-  'private schema remains owner-internal'
+  'only signed-in clients can resolve private RLS and query helpers'
 );
 
 SELECT extensions.ok(
@@ -104,7 +117,6 @@ SELECT extensions.ok(
       ('resume_comment_threads'),
       ('resume_comments'),
       ('resume_comment_events'),
-      ('resume_comment_requests'),
       ('resume_comment_collaboration_sessions'),
       ('resume_comment_collaboration_members')
     ) AS protected(table_name)
@@ -144,16 +156,16 @@ SELECT extensions.ok(
   )
   AND NOT has_function_privilege(
     'authenticated',
-    'public.record_backend_operation(uuid,text,text,text,text,text,integer,integer)',
+    'public.save_experience_source(uuid,uuid,jsonb)',
     'EXECUTE'
   ),
-  'browser clients cannot mutate AI or observability ledgers'
+  'browser clients cannot reserve credits or commit uploads directly'
 );
 
 SELECT extensions.ok(
   has_function_privilege(
     'service_role',
-    'public.resolve_resume_comment_access_v1(integer,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,smallint,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND has_function_privilege(
@@ -163,7 +175,7 @@ SELECT extensions.ok(
   )
   AND NOT has_function_privilege(
     'anon',
-    'public.resolve_resume_comment_access_v1(integer,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,text,uuid,text,smallint,uuid)',
+    'public.resume_comment_context(text,text,uuid,uuid,uuid,bigint,uuid,uuid,text,text,uuid,text,uuid)',
     'EXECUTE'
   )
   AND NOT has_function_privilege(

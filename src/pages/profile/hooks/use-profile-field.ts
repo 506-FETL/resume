@@ -1,20 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  beginProfileEdit,
-  isCurrentProfileEdit,
-  updateProfile,
-} from '@/composition/identity/profile'
+import { authErrorMessage } from '@/modules/identity/adapters/auth-error'
+import { updateProfile } from '@/modules/identity/adapters/profile-service'
 import type { ProfileField } from '../types'
 
 export function useProfileField(field: ProfileField, value: string) {
   const isEmail = field === 'email'
   const label = isEmail ? '邮箱地址' : '用户名'
-  const [editing, setEditing] = useState(false)
+  const [original, setOriginal] = useState<string | null>(null)
+  const editing = original !== null
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const intentRef = useRef<ReturnType<typeof beginProfileEdit>>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const wasEditingRef = useRef(false)
@@ -30,22 +27,15 @@ export function useProfileField(field: ProfileField, value: string) {
   const changeOpen = (open: boolean) => {
     if (saving) return
     if (open) {
-      const edit = beginProfileEdit(isEmail ? 'email' : 'full_name')
-
-      if (!edit || (edit.expected ?? '') !== value) return
-
-      intentRef.current = edit
       setDraft(value)
       setError('')
     }
 
-    setEditing(open)
+    setOriginal(open ? value : null)
   }
 
   const save = async () => {
-    const edit = intentRef.current
-
-    if (saving || !editing || !edit || !isCurrentProfileEdit(edit)) return
+    if (saving || !editing) return
 
     const next = draft.trim()
 
@@ -57,7 +47,13 @@ export function useProfileField(field: ProfileField, value: string) {
     }
 
     if (next === value) {
-      setEditing(false)
+      setOriginal(null)
+
+      return
+    }
+
+    if (original !== value) {
+      setError(label + '已变化，请重新打开后编辑')
 
       return
     }
@@ -66,22 +62,23 @@ export function useProfileField(field: ProfileField, value: string) {
     setError('')
 
     try {
-      await updateProfile(edit, next)
-
-      if (!isCurrentProfileEdit(edit)) return
+      const result = await updateProfile(isEmail ? 'email' : 'full_name', next)
 
       toast.success(
-        isEmail ? '请查收验证邮件，按邮件提示完成更换' : '用户名已更新',
+        result === 'pending'
+          ? '请查收验证邮件，按邮件提示完成更换'
+          : label + '已更新',
       )
 
-      setEditing(false)
-    } catch {
-      if (!isCurrentProfileEdit(edit)) return
-
+      setOriginal(null)
+    } catch (reason) {
       setError(
-        isEmail
-          ? '邮箱更换未确认，请刷新后核对'
-          : '用户名保存未确认，请刷新后核对',
+        authErrorMessage(
+          reason,
+          isEmail
+            ? '邮箱更换未确认，请刷新后核对'
+            : '用户名保存未确认，请刷新后核对',
+        ),
       )
 
       inputRef.current?.focus()

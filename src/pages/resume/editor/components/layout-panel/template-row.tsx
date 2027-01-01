@@ -7,14 +7,17 @@ import {
   themeOptions,
   themeColorMap,
 } from '@/modules/resume/contracts/schema/config/theme'
-import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
-import { useResumeTemplateStore } from '@/store/resume-template'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { definitionQuery } from '@/modules/template/store'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
-import { useTemplateCatalogDetails } from '../../template-switch/const'
-import { useTemplateSwitchStore } from '../../template-switch/store'
+import {
+  useTemplateSwitchStore,
+  useTemplateUndo,
+} from '../../template-switch/store'
 import TemplateSwitchDialog from '../template-switch-dialog'
 
 function PaperSample({ color, columns }: { color: string; columns: boolean }) {
@@ -92,17 +95,18 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
   const binding = useResumeStore((s) => s.templateBinding)
   const current = useTemplateCatalogEntry(binding?.templateId)
 
-  const definition = useResumeTemplateStore((s) =>
-    binding ? s.definitions[templateKey(binding)] : undefined,
+  const { data: definition } = useQuery(
+    definitionQuery(binding),
+    workspaceQueryClient,
   )
 
-  const undo = useTemplateSwitchStore((s) => s.undoRecord)
+  const undo = useTemplateUndo()
   const theme = useResumeConfigStore((s) => s.theme.theme)
   const updateTheme = useResumeConfigStore((s) => s.updateTheme)
 
   const color =
-    theme === 'default' && definition?.status === 'ready'
-      ? definition.data.tokens.primary
+    theme === 'default' && definition
+      ? definition.tokens.primary
       : themeColorMap[theme].primaryColor
 
   const category = current.item?.category
@@ -116,15 +120,7 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
         />
         <div className='min-w-0 flex-1'>
           {!current.item && current.error && binding ? (
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() =>
-                useTemplateCatalogDetails
-                  .getState()
-                  .load(binding.templateId, true)
-              }
-            >
+            <Button variant='ghost' size='sm' onClick={() => current.refetch()}>
               重新加载模板
             </Button>
           ) : binding && current.item === undefined ? (
@@ -159,9 +155,7 @@ export function TemplateRow({ disabled }: { disabled: boolean }) {
           size='sm'
           disabled={disabled}
           onClick={() => {
-            if (
-              useTemplateSwitchStore.getState().undoTemplate(undo.operationId)
-            )
+            if (useTemplateSwitchStore.getState().undoTemplate(undo))
               toast.success('已撤销模板更换')
             else toast.info('简历状态已变化，无法撤销这次更换')
           }}

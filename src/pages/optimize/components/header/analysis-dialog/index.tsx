@@ -5,13 +5,14 @@ import {
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog'
-import useAiQuotaStore from '@/store/ai-quota'
-import useAtsStore from '../../../store'
+import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
+import useAtsStore, { useAtsReport } from '../../../store'
 import { ANALYSIS_COST } from '../../../const'
 import AnalysisProgress from './progress'
 
 interface AnalysisDialogProps {
   open: boolean
+  retrySave: boolean
   onClose: (viewReport?: boolean) => void
   onRetry: () => void
   opener: HTMLElement | null
@@ -19,19 +20,18 @@ interface AnalysisDialogProps {
 
 export function AnalysisDialog({
   open,
+  retrySave,
   onClose,
   onRetry,
   opener,
 }: AnalysisDialogProps) {
   const progress = useAtsStore((s) => s.analysisState)
-  const error = useAtsStore((s) => s.analysisError)
-  const unlimited = useAiQuotaStore((s) => s.quota?.unlimited)
+  const { error } = progress
+  const unlimited = useAiQuota().quota?.unlimited
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
-  const name = useAtsStore((s) => s.selectedResumeOption?.display_name)
-
-  const report = useAtsStore((s) =>
-    s.currentAtsConfig?.id === progress.reportId ? s.currentAtsConfig : null,
-  )
+  const { option, report: current } = useAtsReport()
+  const name = option?.display_name
+  const report = current?.id === progress.reportId ? current : null
 
   return (
     <ResponsiveDialog
@@ -64,11 +64,15 @@ export function AnalysisDialog({
           <X />
         </Button>
       </header>
-      <AnalysisProgress progress={progress} report={report} error={error} />
+      <AnalysisProgress progress={progress} report={report} />
       <footer className='flex shrink-0 flex-wrap items-center justify-end gap-3 border-t px-5 py-4 pb-[max(env(safe-area-inset-bottom),1rem)] md:px-6'>
         {report ? (
           <Button className='max-md:w-full' onClick={() => onClose(true)}>
             查看报告 <ArrowRight />
+          </Button>
+        ) : retrySave ? (
+          <Button onClick={onRetry}>
+            <RefreshCcw /> 重试保存
           </Button>
         ) : error ? (
           <>

@@ -60,6 +60,13 @@ export function describeTrackerActivity(
   activity: TrackerActivity,
 ): TrackerActivity {
   if (
+    activity.type === 'workflow_resume' &&
+    activity.resume_details &&
+    !activity.label
+  )
+    return { ...activity, label: '恢复流程' }
+
+  if (
     activity.type !== 'status_change' ||
     activity.from_stage === undefined ||
     activity.to_stage === undefined
@@ -85,7 +92,7 @@ export function changeTimelineNotes(
 ): TrackerActivity[] {
   if (command.kind === 'remove') {
     const retained = current.filter(
-      (item) => !canEditNote(item) || command.notes.get(item.id) !== item.label,
+      (item) => !canEditNote(item) || !command.notes.has(item.id),
     )
 
     if (
@@ -106,7 +113,7 @@ export function changeTimelineNotes(
 
   const target = current.find((item) => item.id === command.id)
 
-  if (!target || !canEditNote(target) || target.label !== command.original)
+  if (!target || !canEditNote(target))
     throw new Error('笔记已变化，请核对后再编辑')
 
   return current.map((item) =>

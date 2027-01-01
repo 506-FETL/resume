@@ -1,15 +1,11 @@
 import { test, expect } from '../../support/playwright/test'
 import { setupNetwork } from '../../support/playwright/network'
-import { signIn } from '../../support/playwright/auth'
+import { ownerId, signIn } from '../../support/playwright/auth'
 import { api, visit } from './tracker-workspace-data'
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
   await signIn(page)
-
-  await page.route(api + 'get_app_github_stars', (r) =>
-    r.fulfill({ json: null }),
-  )
 })
 
 test('跟进按日期排列，翻页后可打开详情并回到原来的事项', async ({ page }) => {
@@ -36,6 +32,213 @@ test('跟进按日期排列，翻页后可打开详情并回到原来的事项',
   await expect(page.getByRole('dialog')).toContainText('山谷笔记')
   await page.keyboard.press('Escape')
   await expect(item).toBeFocused()
+})
+
+test('投递失败保留表单，可原位修改后重试', async ({ page }) => {
+  const attempts: string[] = []
+  let recorded: { id: string; jobId: string; channel: string } | undefined
+
+  await page.route('**/rest/v1/job_submissions?*', (route) =>
+    route.fulfill({
+      json: recorded
+        ? [
+            {
+              id: recorded.id,
+              job_id: recorded.jobId,
+              user_id: ownerId,
+              channel: recorded.channel,
+              material_kind: 'pending',
+            },
+          ]
+        : [],
+    }),
+  )
+
+  await page.route('**/rest/v1/company?*', (route) =>
+    recorded
+      ? route.fulfill({
+          json: [
+            {
+              status: 'applied',
+              workflow_revision: 1,
+              activities: [],
+              stage_details: [],
+              interview_sub_stages: [],
+              job_submissions: { id: recorded.id },
+            },
+          ],
+        })
+      : route.fallback(),
+  )
+
+  await page.route('**/functions/v1/job-submissions*', async (route) => {
+    const request = route.request()
+
+    const input = request.postDataJSON()
+
+    expect(request.headers()['content-type']).toContain('application/json')
+    attempts.push(input.id)
+
+    if (attempts.length === 1)
+      return route.fulfill({ status: 503, json: { error: '服务暂时不可用' } })
+
+    recorded = input
+
+    return route.fulfill({
+      json: {
+        id: input.id,
+        job_id: input.jobId,
+        user_id: ownerId,
+        channel: input.channel,
+        material_kind: 'pending',
+      },
+    })
+  })
+
+  await visit(page)
+
+  await page
+    .getByRole('region', { name: '跟进安排' })
+    .getByRole('button', { name: /询问进度/ })
+    .click()
+
+  await page.getByRole('tab', { name: '阶段详情' }).click()
+
+  const open = page.getByRole('button', { name: '记录投递', exact: true })
+  const dialog = page.getByRole('dialog', { name: '记录投递' })
+  const channel = dialog.getByLabel(/投递渠道/)
+  const submit = dialog.getByRole('button', { name: '确认已投递' })
+
+  await open.click()
+  await channel.fill('内推')
+  await submit.click()
+  await expect(dialog).toContainText('服务暂时不可用')
+  await expect(channel).toHaveValue('内推')
+  await channel.fill('官网申请')
+  await submit.click()
+  await expect(dialog).toBeHidden()
+
+  await expect(page.getByRole('region', { name: '投递详情' })).toContainText(
+    '官网申请',
+  )
+
+  expect(attempts[0]).toBeTruthy()
+  expect(attempts).toEqual([attempts[0], attempts[0]])
+})
+
+test('窄屏更正原件失败可直接重试，上传的文件字节不变', async ({ page }) => {
+  const id = crypto.randomUUID()
+  let attempts = 0
+
+  await page.route('**/rest/v1/job_submissions?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+
+    return route.fulfill({
+      json: [
+        {
+          id,
+          job_id: params.get('job_id')?.slice(3),
+          user_id: ownerId,
+          material_kind: 'file',
+          file_name: '旧原件.pdf',
+          file_mime: 'application/pdf',
+          supplemented_at: null,
+        },
+      ],
+    })
+  })
+
+  await page.route('**/functions/v1/job-submissions*', async (route) => {
+    const request = route.request()
+
+    const form = await new Response(new Uint8Array(request.postDataBuffer()!), {
+      headers: request.headers(),
+    }).formData()
+
+    const input = JSON.parse(String(form.get('input')))
+
+    expect(input).toMatchObject({
+      action: 'correct-material',
+      id,
+    })
+
+    expect((form.get('file') as File).name).toBe('新原件.pdf')
+    attempts++
+
+    if (attempts === 1)
+      return route.fulfill({ status: 503, json: { error: '暂时不可用' } })
+
+    return route.fulfill({
+      json: {
+        id,
+        job_id: input.jobId,
+        user_id: ownerId,
+        material_kind: 'file',
+        file_name: '新原件.pdf',
+        file_mime: 'application/pdf',
+        supplemented_at: new Date().toISOString(),
+      },
+    })
+  })
+
+  await visit(page, 390)
+
+  // WebKit 的路由拦截结果省略文件字节，直接读取交给 fetch 的两份原件。
+  const uploads = await page.evaluateHandle(() => {
+    const files: File[] = []
+    const send = window.fetch
+
+    window.fetch = (input, init) => {
+      const file = init?.body instanceof FormData && init.body.get('file')
+
+      if (file instanceof File) files.push(file)
+
+      return send(input, init)
+    }
+
+    return files
+  })
+
+  await page
+    .getByRole('region', { name: '跟进安排' })
+    .getByRole('button', { name: /询问进度/ })
+    .click()
+
+  await page.getByRole('tab', { name: '阶段详情' }).click()
+  await page.getByRole('button', { name: '投递原件操作' }).click()
+  await page.getByRole('menuitem', { name: '更正原件' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '更正原件' })
+
+  await dialog.getByRole('combobox', { name: /原件来源/ }).click()
+  await page.getByRole('option', { name: '上传原件' }).click()
+
+  const bytes = Buffer.from([
+    0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a, 0, 0xff, 0x80,
+  ])
+
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: '新原件.pdf',
+    mimeType: 'application/pdf',
+    buffer: bytes,
+  })
+
+  await dialog.getByRole('button', { name: '保存更正' }).click()
+  await expect(dialog).toContainText('暂时不可用')
+  await dialog.getByRole('button', { name: '保存更正' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('新原件.pdf')).toBeVisible()
+  expect(attempts).toBe(2)
+
+  expect(
+    await uploads.evaluate((files) =>
+      Promise.all(
+        files.map(async (file) =>
+          Array.from(new Uint8Array(await file.arrayBuffer())),
+        ),
+      ),
+    ),
+  ).toEqual([[...bytes], [...bytes]])
 })
 
 test('看板按列翻动，拖到录用需确认，取消回焦，结束列可反向收起', async ({

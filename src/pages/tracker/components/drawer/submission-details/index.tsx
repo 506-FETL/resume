@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { useRef, useState } from 'react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
@@ -13,14 +14,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { updateJobSubmissionDetails } from '@/composition/tracker/material'
+import { updateJobSubmissionDetails } from '@/modules/tracker/adapters/material-service'
 import { DURATION } from '@/lib/motion'
 import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
-import {
-  createTrackerAccountGuard,
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import WorkflowDateField from '../workflow-date-field'
@@ -35,20 +31,15 @@ export default function SubmissionDetails({
   const reduce = useReducedMotion()
   const returnFocusRef = useRef(document.activeElement)
   const [open, setOpen] = useState(true)
-  const [scope] = useState(getTrackerAccountScope)
   const [date, setDate] = useState(record.submitted_on)
   const [channel, setChannel] = useState(record.channel ?? '')
   const [note, setNote] = useState(record.note ?? '')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
 
   const save = async () => {
-    if (!reason.trim()) return setError('请填写更正原因')
-
     if (
-      !saved &&
       date === record.submitted_on &&
       (channel.trim() || null) === record.channel &&
       (note.trim() || null) === record.note
@@ -58,52 +49,33 @@ export default function SubmissionDetails({
       return
     }
 
-    if (
-      busy ||
-      !isTrackerAccountScopeCurrent(scope) ||
-      scope.userId !== record.user_id
-    )
-      return
-
-    let confirmed = saved
+    if (busy) return
 
     setBusy(true)
     setError(null)
 
     try {
-      if (!saved) {
-        const updated = await updateJobSubmissionDetails(
-          record,
-          {
-            submittedOn: date,
-            channel: channel.trim() || null,
-            note: note.trim() || null,
-            reason: reason.trim(),
-          },
-          createTrackerAccountGuard(scope),
-        )
+      const updated = await updateJobSubmissionDetails(record, {
+        submittedOn: date,
+        channel: channel.trim() || null,
+        note: note.trim() || null,
+        reason: reason.trim(),
+      })
 
-        if (!isTrackerAccountScopeCurrent(scope)) return
+      useTrackerStore.getState().notifySubmissionChanged(updated)
+      setOpen(false)
 
-        useTrackerStore.getState().notifySubmissionChanged(updated)
-        confirmed = true
-        setSaved(true)
-      }
-
-      if (!isTrackerAccountScopeCurrent(scope)) return
-
-      await useTrackerStore.getState().refreshSubmissionJob(record.job_id)
-
-      if (isTrackerAccountScopeCurrent(scope)) setOpen(false)
+      if (updated.submitted_on !== record.submitted_on)
+        useTrackerStore
+          .getState()
+          .refreshSubmissionJob(record.job_id)
+          .catch(() => {
+            toast.warning('更正已保存，职位进度读取失败，请刷新查看。')
+          })
     } catch (cause) {
-      if (isTrackerAccountScopeCurrent(scope))
-        setError(
-          confirmed
-            ? `更正已保存，但职位进度读取失败：${getTrackerErrorMessage(cause)}。请重新读取，无需再次提交。`
-            : getTrackerErrorMessage(cause),
-        )
+      setError(getTrackerErrorMessage(cause))
     } finally {
-      if (isTrackerAccountScopeCurrent(scope)) setBusy(false)
+      setBusy(false)
     }
   }
 
@@ -132,11 +104,11 @@ export default function SubmissionDetails({
         <DialogHeader className='shrink-0 pr-7'>
           <DialogTitle>更正投递信息</DialogTitle>
           <DialogDescription>
-            更正原记录，保留修改前的信息和材料。当前流程阶段不变。
+            填写更正原因后，修改前的信息会保存在更正历史中。
           </DialogDescription>
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
-          <fieldset disabled={busy || saved} className='space-y-4'>
+          <fieldset disabled={busy} className='space-y-4'>
             <WorkflowDateField
               label='投递日期'
               value={date}
@@ -161,7 +133,7 @@ export default function SubmissionDetails({
               />
             </div>
             <div className='space-y-2'>
-              <Label htmlFor='edit-submission-reason'>更正原因</Label>
+              <Label htmlFor='edit-submission-reason'>更正原因（选填）</Label>
               <Textarea
                 id='edit-submission-reason'
                 maxLength={1000}
@@ -182,16 +154,10 @@ export default function SubmissionDetails({
             disabled={busy}
             onClick={() => setOpen(false)}
           >
-            {saved ? '关闭' : '取消'}
+            取消
           </Button>
           <Button disabled={busy} onClick={save}>
-            {saved
-              ? busy
-                ? '正在读取…'
-                : '重新读取职位'
-              : busy
-                ? '正在保存…'
-                : '保存更正'}
+            {busy ? '正在保存…' : '保存更正'}
           </Button>
         </DialogFooter>
       </DialogContent>

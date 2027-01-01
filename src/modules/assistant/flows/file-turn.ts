@@ -1,0 +1,44 @@
+import { assistantCitations } from './citations'
+import { ExperienceFileTurn } from '@/modules/assistant/application/agent/reading/experience-file-input'
+import {
+  readExperience,
+  downloadExperienceOriginal,
+} from '@/modules/experience/store'
+
+export function createFileTurn(conversationId: string) {
+  return new ExperienceFileTurn(conversationId, {
+    citationUrl: assistantCitations().href,
+    async readVersion({ sourceId, versionId }) {
+      const { version } = await readExperience(
+        sourceId,
+        versionId,
+        0,
+        false,
+        undefined,
+        0,
+      )
+
+      return version
+    },
+    async render({ sourceId, versionId }, target, name, mime, signal) {
+      const { isOfficeFileView, renderExperienceFileView } =
+        await import('@/modules/experience/adapters/file-view/render')
+
+      signal?.throwIfAborted()
+
+      const blob = isOfficeFileView(name, mime)
+        ? undefined
+        : await downloadExperienceOriginal(sourceId, versionId)
+
+      signal?.throwIfAborted()
+
+      return renderExperienceFileView(
+        blob,
+        name,
+        { ...target, sourceId, versionId },
+        signal,
+        mime,
+      )
+    },
+  })
+}

@@ -1,4 +1,5 @@
-import { create } from 'zustand'
+import { infiniteQueryOptions, useInfiniteQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { getErrorMessage } from '@/utils/error'
 
 export interface OptionWindow<Row> {
@@ -9,77 +10,52 @@ export interface OptionWindow<Row> {
   error: string | null
 }
 
-type Purpose = 'probe' | 'open' | 'more'
+const PAGE_SIZE = 10
 
-const pageSize = 10
-
-export function createOptionWindow<Row>(
+export function optionQuery<Row>(
+  key: readonly unknown[],
+  owner: string,
   read: (owner: string, offset: number, limit: number) => Promise<Row[]>,
+  initial?: { items: Row[]; hasMore: boolean },
 ) {
-  const initial: OptionWindow<Row> = {
-    items: [],
-    hasMore: true,
-    ready: false,
-    loading: false,
-    error: null,
+  return infiniteQueryOptions({
+    queryKey: ['history-options', ...key, owner],
+    initialPageParam: 0,
+    initialData: initial ? { pages: [initial], pageParams: [0] } : undefined,
+    queryFn: async ({ pageParam }) => {
+      const rows = await read(owner, pageParam, PAGE_SIZE + 1)
+
+      return {
+        items: rows.slice(0, PAGE_SIZE),
+        hasMore: rows.length > PAGE_SIZE,
+      }
+    },
+    getNextPageParam: (last, pages) =>
+      last.hasMore
+        ? pages.reduce((total, page) => total + page.items.length, 0)
+        : undefined,
+  })
+}
+
+export function useOptionWindow<Row>(
+  options: ReturnType<typeof optionQuery<Row>>,
+  enabled = false,
+) {
+  const query = useInfiniteQuery({ ...options, enabled }, workspaceQueryClient)
+  const { data, isFetching, error, hasNextPage, fetchNextPage, refetch } = query
+  const ready = !!data
+  const more = () => fetchNextPage({ cancelRefetch: false })
+
+  return {
+    items: data?.pages.flatMap((page) => page.items) ?? [],
+    ready,
+    hasMore: hasNextPage,
+    loading: isFetching,
+    error: error ? getErrorMessage(error, '选项加载失败') : null,
+    open: () => {
+      if (!ready && !isFetching) return more()
+    },
+    more,
+    retry: refetch,
   }
-
-  let pending: Promise<void> | undefined
-
-  return create<
-    OptionWindow<Row> & {
-      load: (owner: string, purpose: Purpose) => Promise<void>
-      reset: () => void
-    }
-  >((set, get) => ({
-    ...initial,
-    reset: () => {
-      pending = undefined
-      set(initial)
-    },
-    load: (owner, purpose) => {
-      const { items, ready, hasMore } = get()
-
-      if (
-        !hasMore ||
-        (purpose === 'probe' && (ready || items.length)) ||
-        (purpose === 'open' && ready)
-      )
-        return Promise.resolve()
-      if (pending) return pending
-
-      const count =
-        purpose === 'probe' ? 1 : ready ? pageSize : pageSize - items.length
-
-      const limit = purpose === 'probe' ? 1 : count + 1
-
-      set({ loading: true, error: null })
-
-      const task = read(owner, items.length, limit)
-        .then((rows) => {
-          if (pending !== task) return
-
-          set({
-            items: [...items, ...rows.slice(0, count)],
-            ready: purpose !== 'probe' || !rows.length,
-            hasMore: rows.length === limit,
-            loading: false,
-          })
-        })
-        .catch((error) => {
-          if (pending === task)
-            set({
-              loading: false,
-              error: getErrorMessage(error, '选项加载失败'),
-            })
-        })
-        .finally(() => {
-          if (pending === task) pending = undefined
-        })
-
-      pending = task
-
-      return task
-    },
-  }))
 }

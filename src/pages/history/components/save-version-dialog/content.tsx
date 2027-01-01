@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import { applyMetadataDraftPatch, createMetadataDraft } from '../../utils'
 import VersionTagInput from '../shared/tag-input'
 
@@ -39,8 +39,7 @@ export default function SaveVersionDialog({
   onSaved,
   returnFocusTo,
 }: SaveVersionDialogProps) {
-  const savingCurrent = useHistoryStore((s) => s.savingCurrent)
-  const { saveCurrentVersion } = useHistoryStore.getState()
+  const { savingCurrent, saveCurrentVersion } = useHistory()
   const [draft, setDraft] = useState<VersionMetadataDraft>(EMPTY_DRAFT)
 
   const handleClose = () => {

@@ -7,7 +7,7 @@ import {
 } from '../../../../../lib/transport/supabase/__SPEC__/query-client'
 import { getResumeSummaries } from '../catalog/summaries'
 import * as library from '../catalog/library'
-import { readLatestAtsSelection } from '@/composition/optimization/reports'
+import { readLatestAtsSelection } from '@/modules/optimization/adapters/reports-service'
 import * as ats from '../../../../optimization/adapters/ats'
 import { collectPages } from '../../../../../lib/transport/supabase/pagination'
 
@@ -22,11 +22,13 @@ it('摘要按页读取，指定数量时限制结果且不改写模板', async (
   expect(await getResumeSummaries(3)).toMatchObject([{ templateBinding: null }])
   expect(db.range).toHaveBeenLastCalledWith(0, 2)
   expect(db.update).not.toHaveBeenCalled()
+  result(null)
+  await expect(getResumeSummaries()).rejects.toThrow('返回格式异常')
   await expect(collectPages(async () => [], 0)).rejects.toThrow('正整数')
 })
 
 it('列表各筛选条件独立，搜索传正文，父简历分批取名称', async () => {
-  for (const filter of ['roots', 'variants', 'pending'] as const) {
+  for (const filter of ['all', 'roots', 'variants'] as const) {
     result([{ ...item, derived_match_rate: '80' }])
 
     expect(
@@ -36,7 +38,6 @@ it('列表各筛选条件独立，搜索传正文，父简历分批取名称', a
 
   expect(db.is).toHaveBeenCalledWith('parent_resume_id', null)
   expect(db.eq).toHaveBeenCalledWith('derived_status', 'ready')
-  expect(db.in).toHaveBeenCalledWith('derived_status', ['generating', 'failed'])
   expect(db.range).toHaveBeenLastCalledWith(20, 29)
   result([])
   await library.getResumeLibraryPage('owner', 'all', 10, 10, '经历')
@@ -45,12 +46,6 @@ it('列表各筛选条件独立，搜索传正文，父简历分批取名称', a
     'search_resume_library_page',
     expect.objectContaining({ p_query: '经历', p_offset: 10 }),
   )
-
-  result([item])
-
-  expect(await library.getResumeLibraryOptionsPage('owner', 0)).toMatchObject([
-    { isOffline: false },
-  ])
 
   const ids = Array.from({ length: 11 }, (_, i) => String(i))
 
@@ -151,5 +146,5 @@ it('评估结果丢弃非可写字段，只有写成功后刷新统计', async (
     '未确认',
   )
 
-  expect(notify.mock.calls).toEqual([['owner', 'ats', 'trend']])
+  expect(notify.mock.calls).toEqual([['owner', 'summary']])
 })

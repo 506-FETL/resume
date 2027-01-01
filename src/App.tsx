@@ -1,36 +1,40 @@
-import { AnimatePresence } from 'motion/react'
-import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { useLocation, useRoutes } from 'react-router-dom'
-import routes from '~react-pages'
-import { authSession } from '@/flows/identity/components/auth-session/load'
-import { AuthRequired } from '@/flows/identity/components/auth-required'
-import { PresencePage } from '@/components/motion/presence-item'
-import { MotionProvider } from '@/components/motion/motion-provider'
+import { AuthRequired } from '@/app/auth-required'
+import { DashboardLayout } from '@/app/layout/workspace/dashboard-layout'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
-import { DashboardOpening } from '@/app/layout/workspace/dashboard-opening'
 import { RouteSkeleton } from '@/app/route-skeleton'
+import { MotionProvider } from '@/components/motion/motion-provider'
+import { PresencePage } from '@/components/motion/presence-item'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
+import { usePreloadedComponent } from '@/hooks/loading/use-preloaded-component'
+import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
+import { authSession } from '@/modules/identity/flows/components/auth-session/load'
+import useUserStore from '@/modules/identity/store'
+import useUpgradeDialogStore from '@/modules/model/store/upgrade-dialog'
 import { ACCOUNT_PAGES } from '@/routes/account/pages'
 import { describeRoute, paths } from '@/routes/policy'
 import { selectWorkspaceVisit } from '@/routes/visit'
-import useUpgradeDialogStore from '@/store/upgrade-dialog'
-import useUserStore from '@/store/user'
+import { AnimatePresence } from 'motion/react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useLocation, useRoutes } from 'react-router-dom'
+import routes from '~react-pages'
+
+const QueryProvider = lazy(() => import('@/lib/data/query-provider'))
 
 const JobContextGate = lazy(() =>
-  import('@/flows/tracker/components/job-context').then((module) => ({
+  import('@/app/job-context').then((module) => ({
     default: module.JobContextGate,
   })),
 )
 
 const UpgradeDialog = lazy(() =>
-  import('@/flows/model/components/quota/upgrade-dialog').then((module) => ({
-    default: module.UpgradeDialog,
-  })),
+  import('@/modules/model/flows/components/quota/upgrade-dialog').then(
+    (module) => ({
+      default: module.UpgradeDialog,
+    }),
+  ),
 )
 
 const loadRecoveryGate = () =>
@@ -52,26 +56,26 @@ function App() {
 
   const authStatus = useUserStore((state) => state.authStatus)
 
+  const owner = useUserStore((s) =>
+    s.authStatus === 'unknown' ? undefined : (s.currentUser?.id ?? null),
+  )
+
   const route = useMemo(
     () => describeRoute(location.pathname, location.search, hasAuthCallback),
     [location.pathname, location.search],
   )
 
   useEffect(() => {
-    selectWorkspaceVisit(route, location.key)
-  }, [route, location.key])
-
-  const assistantPage = route.path === paths.assistant
+    selectWorkspaceVisit(route, owner)
+  }, [route, owner, location.key])
 
   const isAssistantRoute =
-    assistantPage || route.path.startsWith(paths.assistant + '/')
+    route.path === paths.assistant ||
+    route.path.startsWith(paths.assistant + '/')
 
   const isShareViewRoute = route.isShareView
 
-  const DashboardShell = usePreloadedComponent(
-    dashboardShell,
-    !isShareViewRoute,
-  )
+  const shell = usePreloadedComponent(dashboardShell, !isShareViewRoute)
 
   const accountPage = ACCOUNT_PAGES[route.path]
 
@@ -82,13 +86,23 @@ function App() {
   )
 
   const page = accountPage ? (
-    <AuthRequired {...accountPage}>{contextualElement}</AuthRequired>
+    <AuthRequired {...accountPage}>
+      <QueryProvider>{contextualElement}</QueryProvider>
+    </AuthRequired>
   ) : (
     contextualElement
   )
 
+  const skeleton = (
+    <RouteSkeleton
+      pathname={location.pathname}
+      location={location}
+      guest={authStatus === 'anonymous'}
+    />
+  )
+
   const guardedPage = hasAuthCallback ? (
-    <RecoveryGate>{page}</RecoveryGate>
+    <RecoveryGate fallback={skeleton}>{page}</RecoveryGate>
   ) : (
     page
   )
@@ -117,48 +131,19 @@ function App() {
               className='h-dvh w-full'
             >
               {isShareViewRoute ? (
-                <Suspense
-                  fallback={
-                    <RouteSkeleton
-                      pathname={location.pathname}
-                      guest={authStatus === 'anonymous'}
-                    />
-                  }
-                >
-                  {guardedPage}
-                </Suspense>
-              ) : DashboardShell ? (
-                <DashboardShell
+                <Suspense fallback={skeleton}>{guardedPage}</Suspense>
+              ) : (
+                <DashboardLayout
+                  shell={shell}
                   routeKey={location.pathname}
                   fullBleed={isAssistantRoute && authStatus !== 'anonymous'}
                 >
-                  <Suspense
-                    fallback={
-                      <RouteSkeleton
-                        pathname={location.pathname}
-                        location={location}
-                        guest={authStatus === 'anonymous'}
-                      />
-                    }
-                  >
-                    {guardedPage}
+                  <Suspense fallback={skeleton}>
+                    {shell || (accountPage && authStatus === 'anonymous')
+                      ? guardedPage
+                      : skeleton}
                   </Suspense>
-                </DashboardShell>
-              ) : (
-                <DashboardOpening
-                  fullBleed={assistantPage && authStatus !== 'anonymous'}
-                >
-                  {accountPage && authStatus === 'anonymous' ? (
-                    guardedPage
-                  ) : (
-                    <RouteSkeleton
-                      shellPending
-                      pathname={location.pathname}
-                      location={location}
-                      guest={authStatus === 'anonymous'}
-                    />
-                  )}
-                </DashboardOpening>
+                </DashboardLayout>
               )}
             </PresencePage>
           </AnimatePresence>

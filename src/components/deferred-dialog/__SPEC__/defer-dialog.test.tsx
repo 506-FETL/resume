@@ -8,20 +8,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('加载失败后就地重试，成功预加载复用同一个入口', async () => {
-  function Content() {
-    return <div>已打开</div>
-  }
-
+it('分包失败时提示刷新，可取消并回到原操作', async () => {
   const load = vi
-    .fn()
-    .mockRejectedValueOnce(new Error('分包失败'))
-    .mockResolvedValueOnce({ Content })
+    .fn<() => Promise<{ Content: () => null }>>()
+    .mockRejectedValue(new Error('分包失败'))
 
+  const close = vi.fn()
   const Panel = deferDialog(load, '创建', 'Content')
 
   render(
-    <Panel open onClose={vi.fn()}>
+    <Panel open onClose={close}>
       {(View) => <View />}
     </Panel>,
   )
@@ -30,10 +26,10 @@ it('加载失败后就地重试，成功预加载复用同一个入口', async (
     '暂时无法打开「创建」',
   )
 
-  fireEvent.click(screen.getByRole('button', { name: '重试' }))
-  expect(await screen.findByText('已打开')).toBeInTheDocument()
-  Panel.preload()
-  expect(load).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('button', { name: '刷新页面' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+  expect(close).toHaveBeenCalledOnce()
+  expect(load).toHaveBeenCalledOnce()
 })
 
 it('预载未完成时取消不会被迟到结果重新打开，再次打开可立即显示', async () => {
@@ -70,7 +66,7 @@ it('预载未完成时取消不会被迟到结果重新打开，再次打开可�
   expect(load).toHaveBeenCalledOnce()
 })
 
-it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，其他入口操作取消等待', () => {
+it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，无关操作不触发取消', () => {
   vi.useFakeTimers()
 
   render(
@@ -100,6 +96,14 @@ it('父弹窗内显示延迟反馈，点击取消或 Escape 回焦，其他入�
   cancel.focus()
   fireEvent.keyDown(cancel, { key: 'Escape' })
   expect(opener).toHaveFocus()
-  fireEvent.keyDown(screen.getByText('外部'), { key: 'Enter' })
+  fireEvent.keyDown(opener, { key: 'Escape' })
+
+  const outside = screen.getByText('外部')
+
+  outside.focus()
+  fireEvent.pointerDown(outside)
+  fireEvent.keyDown(outside, { key: 'Enter' })
+  fireEvent.keyDown(outside, { key: 'Escape' })
+  expect(outside).toHaveFocus()
   expect(close).toHaveBeenCalledTimes(3)
 })

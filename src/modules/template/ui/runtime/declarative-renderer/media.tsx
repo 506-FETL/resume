@@ -5,9 +5,9 @@ import type {
 import type { TemplateRenderContext, NodePresentation } from './types'
 import type { ReactNode } from 'react'
 import { resolveBinding } from '@/modules/template/domain/declarative/binding/bindings'
+import { templateAssetUrl } from '@/modules/template/domain/asset-url'
 import { ShapeView } from '../template-shapes'
 import { resolveColor } from '@/modules/template/domain/declarative/styles/styles'
-import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
 
 export function renderMediaNode(
   node: Extract<TemplateNode, { type: 'shape' | 'meter' | 'photo' | 'image' }>,
@@ -15,7 +15,7 @@ export function renderMediaNode(
   context: TemplateRenderContext,
   presentation: NodePresentation,
 ): ReactNode {
-  const { definition, environment, assetUrls, chargeNodes } = context
+  const { definition, environment } = context
   const { style, common, paint } = presentation
 
   switch (node.type) {
@@ -30,8 +30,6 @@ export function renderMediaNode(
           : node.shapes
 
       if (!shapes.length) return null
-
-      chargeNodes(1 + shapes.length)
 
       return (
         <div
@@ -57,8 +55,6 @@ export function renderMediaNode(
     }
 
     case 'meter': {
-      chargeNodes(3)
-
       const value = Number(resolveBinding(node.binding, scope))
 
       return (
@@ -119,31 +115,16 @@ export function renderMediaNode(
     }
 
     case 'image': {
-      const asset = definition.assets.find((asset) => asset.id === node.asset)!
+      const asset = definition.assets.find((asset) => asset.id === node.asset)
 
-      const url = assetUrls?.get(asset.id)
-
-      if (!url) {
-        if (asset.required)
-          throw new TemplateResolutionError(
-            'LOAD_FAILED',
-            '模板必需素材尚未就绪',
-          )
-
-        return null
-      }
-      if (!url.startsWith('blob:'))
-        throw new TemplateResolutionError(
-          'INVALID_DEFINITION',
-          '模板素材必须由校验后的本地资源呈现',
-        )
+      if (!asset) return null
 
       return (
         <img
           key={node.id}
           {...common}
           data-resume-decoration
-          src={url}
+          src={templateAssetUrl(asset.sha256)}
           alt={node.alt}
           width={asset.width}
           height={asset.height}

@@ -9,7 +9,6 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { useOverflowState } from '../hooks/use-overflow-state'
 import { useHistoryDialogCloseReset } from '../hooks/use-history-dialog-motion'
 import VersionPdfExportButton from '../components/version-pdf-export'
 import PaperZoom from '../components/detail-panel/paper-zoom'
@@ -58,56 +57,6 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   vi.useRealTimers()
-})
-
-test('溢出容许一像素误差，监听容器与首个子节点，合并连续测量并在节点释放后停止监听', () => {
-  vi.useFakeTimers()
-
-  const observe = vi.fn()
-  const stop = vi.fn()
-  let resize!: () => void
-
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(callback: () => void) {
-        resize = callback
-      }
-      observe = observe
-      disconnect = stop
-    },
-  )
-
-  const container = document.createElement('div')
-
-  container.appendChild(document.createElement('p'))
-
-  let height = 101
-
-  Object.defineProperties(container, {
-    scrollHeight: { get: () => height },
-    clientHeight: { value: 100 },
-  })
-
-  const { result } = renderHook(() => useOverflowState())
-
-  act(() => result.current.ref(container))
-  expect(observe).toHaveBeenCalledWith(container)
-  expect(observe).toHaveBeenCalledWith(container.firstElementChild)
-  act(() => vi.advanceTimersToNextFrame())
-  expect(result.current.overflowing).toBe(false)
-  height = 102
-
-  act(() => {
-    resize()
-    fireEvent(window, new Event('resize'))
-    vi.advanceTimersToNextFrame()
-  })
-
-  expect(result.current.overflowing).toBe(true)
-  act(() => result.current.ref(null))
-  expect(result.current.overflowing).toBe(false)
-  expect(stop).toHaveBeenCalledOnce()
 })
 
 test('导出等待当前版本就绪，等待中出现快照错误则解除忙碌；重新请求成功后只打印一次', async () => {

@@ -1,20 +1,16 @@
 import { createRequestContext } from '../shared/http/request-context.ts'
 import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { createAdminClient } from './transport/client.ts'
-import {
-  scheduleBackground,
-  recordOperationMetric,
-} from '../shared/monitor/operation-metrics.ts'
 import { readShareRequest } from './transport/input.ts'
 import { updateShareSettings } from './owner/owner-settings.ts'
 import { readPublicShare } from './reader/public-read.ts'
 import { SupabaseAuthenticationError } from '../shared/auth/supabase-auth.ts'
 
 export async function handleShareRequest(req: Request) {
-  const context = createRequestContext(req, 'resume-share', 'public')
+  const context = createRequestContext(req, 'resume-share')
 
   if (req.method === 'OPTIONS') {
-    const response = corsPreflightResponse(req, 'public')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', context.requestId)
 
@@ -42,44 +38,22 @@ export async function handleShareRequest(req: Request) {
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
   let operation = 'share_access'
 
-  const json = (body: unknown, status = 200, metricErrorCode?: string) => {
-    const responseErrorCode =
-      body &&
-      typeof body === 'object' &&
-      'error' in body &&
-      typeof body.error === 'string'
-        ? body.error
-        : undefined
-
-    const errorCode = metricErrorCode ?? responseErrorCode
-
-    const outcome =
-      status >= 500
-        ? ('server_error' as const)
-        : status >= 400
-          ? ('client_error' as const)
-          : ('success' as const)
-
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: 'resume-share',
-        operation,
-        outcome,
-        errorCode,
-        status,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
-
+  const json = (body: unknown, status = 200) => {
     if (status >= 500) {
+      const errorCode =
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        typeof body.error === 'string'
+          ? body.error
+          : 'unexpected'
+
       context.log({
         level: 'error',
         event: 'request_failed',
         operation,
         status,
-        errorCode: errorCode ?? 'unexpected',
+        errorCode,
       })
     }
 
@@ -90,29 +64,30 @@ export async function handleShareRequest(req: Request) {
   }
 
   // 统一「不可用」文案：不区分不存在、关闭或过期，降低探测。
-  const unavailable = () =>
-    json({ error: 'unavailable' }, 404, 'share_unavailable')
+  const unavailable = () => json({ error: 'unavailable' }, 404)
 
   try {
     const input = await readShareRequest(req)
 
     operation = input.operation
 
-    if (input.op === 'set_password' || input.op === 'update_settings')
+    if (operation === 'owner_write')
       return await updateShareSettings({
         req,
         admin,
         supabaseUrl,
-        serviceRoleKey,
         context,
         json,
         input,
       })
 
+    if (input.op) return json({ error: 'invalid_operation' }, 400)
+
     return await readPublicShare({
       req,
       admin,
-      serviceRoleKey,
+      commentTokenSecret:
+        Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ?? serviceRoleKey,
       context,
       json,
       unavailable,

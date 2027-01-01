@@ -1,11 +1,12 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { ShareViewResult } from '@/modules/share/contracts/share.types'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStore } from 'zustand'
 import { CommentError } from '@/modules/review/contracts/errors'
-import { fetchSharedResume } from '@/composition/share/view'
+import { fetchSharedResume } from '@/modules/share/adapters/view-service'
 import { takeShareOpening } from '@/routes/share/view'
 import { createShareViewStore } from '../store'
-import { applyShareResult, refreshDelay } from '../utils'
+import { applyShareResult } from '../utils'
 
 export function useShareView(
   token: string | undefined,
@@ -14,84 +15,52 @@ export function useShareView(
   const store = useMemo(createShareViewStore, [token])
   const state = useStore(store, (value) => value.state)
 
-  const lifecycleRef = useRef({
-    generation: 0,
-    failures: 0,
-    password: undefined as string | undefined,
-    controller: null as AbortController | null,
-    pending: null as Promise<ShareViewResult | undefined> | null,
-  })
+  const pendingRef = useRef<Promise<ShareViewResult | undefined> | null>(null)
+  const controllerRef = useRef<AbortController | null>(null)
 
   const load = useCallback(
     (
       password?: string,
       refresh = false,
     ): Promise<ShareViewResult | undefined> => {
-      const session = lifecycleRef.current
-
-      if (session.pending) return session.pending
+      if (pendingRef.current) return pendingRef.current
       if (!token) {
         store.getState().setState({ phase: 'unavailable' })
 
         return Promise.resolve(undefined)
       }
 
-      const generation = session.generation
       const previous = store.getState().state
+      const ready = previous.phase === 'ready' ? previous : null
 
       const opening =
-        previous.phase === 'loading' && !refresh && password === undefined
-          ? takeShareOpening(token)
-          : undefined
+        previous.phase === 'loading' ? takeShareOpening(token) : undefined
 
       const controller = opening?.controller ?? new AbortController()
 
-      session.controller = controller
+      controllerRef.current = controller
 
       if (previous.phase === 'error')
         store.getState().setState({ phase: 'loading' })
 
-      const request = async () => {
-        try {
-          const result = await fetchSharedResume(
-            token,
-            password ?? session.password,
-            {
-              refresh,
-              opening: opening?.response,
-              signal: controller.signal,
-              prepareDocument,
-              knownContentRevision:
-                previous.phase === 'ready'
-                  ? previous.contentRevision
-                  : undefined,
-              accessToken:
-                previous.phase === 'ready'
-                  ? previous.commentAccess?.context.accessToken
-                  : undefined,
-            },
-          )
+      const pending = fetchSharedResume(token, password, {
+        refresh,
+        opening: opening?.response,
+        signal: controller.signal,
+        prepareDocument,
+        knownContentRevision: ready?.contentRevision,
+        accessToken:
+          ready?.readAccessToken ?? ready?.commentAccess?.accessToken,
+      })
+        .then((result) => {
+          if (controller.signal.aborted) return undefined
 
-          if (generation !== session.generation || controller.signal.aborted)
-            return undefined
-
-          session.failures = 0
-
-          if (result.needPassword || result.unavailable)
-            session.password = undefined
-          else if (password !== undefined) session.password = password
-
-          store
-            .getState()
-            .setState(applyShareResult(store.getState().state, result))
+          store.getState().setState(applyShareResult(previous, result))
 
           return result
-        } catch (error) {
-          if (generation !== session.generation || controller.signal.aborted)
-            return undefined
-
-          session.failures += 1
-
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) return undefined
           if (previous.phase === 'password')
             store.getState().setState({
               phase: 'password',
@@ -99,101 +68,50 @@ export function useShareView(
               rateLimited: false,
               error: '暂时无法验证密码，请重试。',
             })
-          else if (store.getState().state.phase !== 'ready')
-            store.getState().setState({ phase: 'error' })
+          else if (!ready) store.getState().setState({ phase: 'error' })
 
           throw error
-        } finally {
-          if (generation === session.generation) {
-            session.pending = null
-            session.controller = null
-          }
-        }
-      }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) pendingRef.current = null
+        })
 
-      session.pending = request()
+      pendingRef.current = pending
 
-      return session.pending
+      return pending
     },
     [store, token, prepareDocument],
   )
 
   useEffect(() => {
-    const session = lifecycleRef.current
-
-    session.generation += 1
-    session.failures = 0
-    session.password = undefined
-    session.pending = null
-
-    // 跳过同一轮已卸载的挂载，避免开发模式重复计次。
-    const generation = session.generation
+    let disposed = false
+    let lastRefresh = 0
 
     queueMicrotask(() => {
-      if (generation === session.generation) load().catch(() => undefined)
+      if (!disposed) load().catch(backgroundFailure.request)
     })
 
-    return () => {
-      session.generation += 1
-      session.controller?.abort()
-      session.pending = null
-    }
-  }, [load])
-
-  useEffect(() => {
-    let disposed = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-
-    function schedule() {
-      clearTimeout(timer)
+    function onReturn() {
+      const current = store.getState().state
 
       if (
-        disposed ||
         document.hidden ||
-        store.getState().state.phase !== 'ready'
+        current.phase !== 'ready' ||
+        Date.now() - lastRefresh < 30_000
       )
         return
 
-      timer = setTimeout(
-        check,
-        refreshDelay(store.getState().state, lifecycleRef.current.failures),
-      )
+      lastRefresh = Date.now()
+      load(undefined, true).catch(backgroundFailure.request)
     }
 
-    function check() {
-      clearTimeout(timer)
-
-      if (
-        disposed ||
-        document.hidden ||
-        store.getState().state.phase !== 'ready'
-      )
-        return
-
-      load(undefined, true)
-        .catch(() => undefined)
-        .finally(schedule)
-    }
-
-    const visibility = () => {
-      if (document.hidden) clearTimeout(timer)
-      else check()
-    }
-
-    const unsubscribe = store.subscribe(schedule)
-
-    document.addEventListener('visibilitychange', visibility)
-    window.addEventListener('focus', check)
-    window.addEventListener('online', check)
-    schedule()
+    document.addEventListener('visibilitychange', onReturn)
 
     return () => {
       disposed = true
-      clearTimeout(timer)
-      unsubscribe()
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('focus', check)
-      window.removeEventListener('online', check)
+      controllerRef.current?.abort()
+      pendingRef.current = null
+      document.removeEventListener('visibilitychange', onReturn)
     }
   }, [load, store])
 
@@ -207,7 +125,7 @@ export function useShareView(
         '分享访问状态已变化，请重新验证',
       )
 
-    return current.commentAccess.context
+    return current.commentAccess
   }, [load, store])
 
   return { state, load, refreshCommentAccess }

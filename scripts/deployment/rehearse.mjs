@@ -2,6 +2,7 @@ import {
   copyFileSync,
   mkdtempSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
   rmSync,
 } from 'node:fs'
@@ -11,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { checkPending } from './migration-policy.mjs'
+import { inspectPending } from './migration-policy.mjs'
 import { migrationFiles, upgradeBase } from './migrations.mjs'
 
 async function rehearse(files, count) {
@@ -78,6 +79,50 @@ async function rehearse(files, count) {
       ],
     )
 
+    const interrupted = files
+      .slice(count)
+      .includes('20261231061500_derived_resumes.sql')
+
+    if (interrupted) {
+      await client.query(
+        "select set_config('request.jwt.claim.sub',$1,false)",
+        [user],
+      )
+
+      await client.query(
+        `insert into public.resume_config(user_id,display_name,parent_resume_id,derived_status)
+         values ($1,'interrupted',$2,'generating'), ($1,'completed',$2,'ready')`,
+        [user, resume],
+      )
+    }
+
+    const retireLegacy = files
+      .slice(count)
+      .includes('20261230130000_retire_unused.sql')
+
+    if (retireLegacy) {
+      await client.query(
+        "insert into public.ai_usage_logs(user_id,action,cost) values($1,'upgrade',2)",
+        [user],
+      )
+
+      await client.query(
+        "insert into public.resume_templates(user_id,family_id,name,manifest) values($1,'upgrade','旧模板','{}')",
+        [user],
+      )
+
+      await client.query(
+        `with scope as (
+          insert into public.resume_comment_scopes(kind,owner_user_id,resume_id,version_id,anchor_document,document_hash,projection_reference_date)
+          select 'version',user_id,resume_id,current_version_id,'{"nodes":[]}',repeat('a',64),current_date
+          from public.resume_config where resume_id=$1 returning id,version_id
+        )
+        insert into public.resume_comment_scope_version_migrations(legacy_scope_id,version_id,canonical_scope_id)
+        select id,version_id,id from scope`,
+        [resume],
+      )
+    }
+
     copy(files.slice(count))
     process.stdout.write('在隔离库执行待发布的迁移\n')
     cli('db', 'push', '--skip-vault', '--yes')
@@ -100,26 +145,115 @@ async function rehearse(files, count) {
       '升级后旧数据不可读',
     )
 
-    await client.query('select * from public.pending_resume_restores($1)', [
-      resume,
-    ])
-
     await client.query(
       "select * from public.get_share_management_cards('',array[$1::uuid],'all',1)",
       [resume],
     )
 
-    await client.query(
-      "select public.list_history_version_page($1,'','all',false,false,0)",
+    if (interrupted) {
+      const variants = await client.query(
+        'select derived_status from public.resume_config where parent_resume_id=$1 order by display_name',
+        [resume],
+      )
+
+      assert.deepEqual(variants.rows, [
+        { derived_status: 'ready' },
+        { derived_status: 'failed' },
+      ])
+    }
+
+    const history = await client.query(
+      "select public.list_history_version_page($1,'','all',false,false,0) as page",
       [resume],
     )
 
+    assert(
+      Array.isArray(history.rows[0].page.items) &&
+        !('pending' in history.rows[0].page),
+      '历史时间线返回结构不符',
+    )
+
     await client.query(
-      'select metadata_revision from public.ai_conversations limit 1',
+      'select public.get_workspace_job_summary($1,current_date,now(),current_date),public.get_tracker_job_counts(current_date,now())',
+      [user],
+    )
+
+    await client.query(
+      "select * from public.list_experience_sources('',null,0)",
     )
 
     await client.query('select revision from public.ai_messages limit 1')
-    await client.query('select board_rank from public.company limit 1')
+
+    await client.query(
+      'select id, created_at from public.get_tracker_job_page(false,true,1)',
+    )
+
+    if (retireLegacy) {
+      const lookup = `select name,cost from public.resume_templates join public.ai_usage_logs using(user_id)
+        where family_id='upgrade' and action='upgrade'`
+
+      assert.deepEqual(
+        (await client.query(lookup)).rows,
+        [{ name: '旧模板', cost: 2 }],
+        '本人应能读取原模板和用量',
+      )
+
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        randomUUID(),
+      ])
+
+      assert.equal(
+        (
+          await client.query(
+            'select count(*)::int as total from public.resume_templates',
+          )
+        ).rows[0].total,
+        0,
+        '不能读取其他账号的旧模板',
+      )
+
+      assert.equal(
+        (
+          await client.query(
+            'select count(*)::int as total from public.ai_usage_logs',
+          )
+        ).rows[0].total,
+        0,
+        '不能读取其他账号的用量',
+      )
+
+      await client.query("select set_config('request.jwt.claim.sub',$1,true)", [
+        user,
+      ])
+    }
+
+    await client.query('reset role')
+
+    if (retireLegacy) {
+      const mapping = await client.query(
+        `select legacy_scope_id=canonical_scope_id as retained,
+        has_table_privilege('authenticated','public.resume_comment_scope_version_migrations','select') as exposed
+        from public.resume_comment_scope_version_migrations`,
+      )
+
+      assert.deepEqual(
+        mapping.rows,
+        [{ retained: true, exposed: false }],
+        '旧评论映射必须保留且不能被用户直接读取',
+      )
+    } else {
+      const legacy = await client.query(
+        `select name from unnest(array['ai_usage_logs','resume_templates','resume_comment_scope_version_migrations']) as name
+        where to_regclass('public.'||name) is not null`,
+      )
+
+      assert.deepEqual(legacy.rows, [], '重建时应清除空的旧表')
+    }
+
+    await client.query(
+      readFileSync(new URL('./verify-upgrade.sql', import.meta.url), 'utf8'),
+    )
+
     await client.query('rollback')
 
     const { rows } = await client.query(ledgerQuery)
@@ -145,7 +279,14 @@ if (import.meta.main) {
   const files = migrationFiles()
   const count = upgradeBase(process.env.MIGRATION_BASE, files)
 
-  checkPending(files.slice(count))
+  const pending = files.slice(count)
+  const { maintenance, digest } = inspectPending(pending)
+
+  if (maintenance.length) {
+    process.stdout.write('需要维护窗口的迁移 ' + maintenance.join(', ') + '\n')
+    process.stdout.write('待执行清单摘要 ' + digest + '\n')
+  }
+
   process.stdout.write('从空库重放全部迁移\n')
   await rehearse(files, files.length)
 

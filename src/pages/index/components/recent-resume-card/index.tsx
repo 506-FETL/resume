@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { Resume } from '../../types'
 import { Cloud, FileCheck2, HardDrive, Pencil } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -5,12 +6,12 @@ import { createDeferredComponent } from '@/components/deferred-content'
 import { PaperSkeleton } from '@/components/loading-skeleton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
 import { loadEditor } from '@/routes/resume/editor/load'
-import useCurrentResumeStore from '@/store/resume/current'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import { formatRelativeTime } from '@/utils/date'
 
 const editor = preloadComponent(
@@ -18,9 +19,9 @@ const editor = preloadComponent(
 )
 
 const loadPreview = loadComponent(
-  () => import('@/flows/template/preview/components/resume-focus-preview'),
+  () =>
+    import('@/modules/template/flows/preview/components/resume-focus-preview'),
   'default',
-  'resume-focus-preview',
 )
 
 const placeholder = <PaperSkeleton label='正在加载简历预览' compact />
@@ -28,7 +29,7 @@ const placeholder = <PaperSkeleton label='正在加载简历预览' compact />
 // 只有桌面纸页需要预览和编辑器的只读交接，手机列表不下载这两个模块。
 const Preview = createDeferredComponent(
   () => {
-    editor.load().catch(() => {})
+    editor.load().catch(backgroundFailure.script)
 
     return loadPreview()
   },
@@ -36,7 +37,6 @@ const Preview = createDeferredComponent(
   placeholder,
   {
     wrapFallback: false,
-    revealOnLoad: true,
     errorClassName: 'bg-white text-neutral-700',
   },
 )
@@ -68,9 +68,7 @@ export default function RecentResumeCard({
   }
 
   function openResume(check = false) {
-    useCurrentResumeStore
-      .getState()
-      .setCurrentResume(resume.resume_id, resume.type)
+    useCurrentResumeStore.getState().setCurrentResume(resume.resume_id)
 
     if (!mobile && editor.ready) editor.ready(request)
     else loadEditor(resume.resume_id)

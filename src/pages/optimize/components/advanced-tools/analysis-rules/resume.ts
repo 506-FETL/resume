@@ -1,7 +1,8 @@
 import type { ResumeSchema } from '@/modules/resume/contracts/schema/form'
 import { isMeaningfulAtsValue } from '@/modules/optimization/domain/ats/assessment-input/fields'
 import { resumeHtmlToText } from '@/lib/html/resume-text'
-import { SECTION_LABEL_MAP } from './const'
+import { SECTION_LABELS } from '@/modules/resume/contracts/fields'
+import { FIELD_LABELS } from '@/modules/resume/contracts/field-labels'
 import {
   isStructurallyEmpty,
   normalizeDateRange,
@@ -38,7 +39,7 @@ function buildExperienceBlock(
     description: string
   }>,
 ) {
-  const label = SECTION_LABEL_MAP[key]
+  const label = SECTION_LABELS[key]
   const samples: WritingSample[] = []
 
   const lines = entries.flatMap((entry, index) => {
@@ -155,8 +156,8 @@ function readSections(resume: ResumeSchema): ResumeSection[] {
     .map(([label, value]) => `${label}：${value}`)
 
   const applicationInfoLines = [
-    ['报考学校', resume.application_info.applicationSchool],
-    ['报考专业', resume.application_info.applicationMajor],
+    [FIELD_LABELS.applicationSchool, resume.application_info.applicationSchool],
+    [FIELD_LABELS.applicationMajor, resume.application_info.applicationMajor],
   ]
     .filter(([, value]) => !isStructurallyEmpty(value))
     .map(([label, value]) => `${label}：${value}`)
@@ -304,17 +305,17 @@ function readSections(resume: ResumeSchema): ResumeSection[] {
   return [
     {
       key: 'basics' as const,
-      label: SECTION_LABEL_MAP.basics,
+      label: SECTION_LABELS.basics,
       lines: [...basicsLines, ...customFieldLines],
     },
     {
       key: 'job_intent' as const,
-      label: SECTION_LABEL_MAP.job_intent,
+      label: SECTION_LABELS.job_intent,
       lines: jobIntentLines,
     },
     {
       key: 'application_info' as const,
-      label: SECTION_LABEL_MAP.application_info,
+      label: SECTION_LABELS.application_info,
       lines: applicationInfoLines,
     },
     educationBlock,
@@ -324,22 +325,22 @@ function readSections(resume: ResumeSchema): ResumeSection[] {
     projectBlock,
     {
       key: 'skill_specialty' as const,
-      label: SECTION_LABEL_MAP.skill_specialty,
+      label: SECTION_LABELS.skill_specialty,
       lines: skillLines,
     },
     {
       key: 'honors_certificates' as const,
-      label: SECTION_LABEL_MAP.honors_certificates,
+      label: SECTION_LABELS.honors_certificates,
       lines: certificateLines,
     },
     {
       key: 'self_evaluation' as const,
-      label: SECTION_LABEL_MAP.self_evaluation,
+      label: SECTION_LABELS.self_evaluation,
       lines: selfEvaluationLines,
     },
     {
       key: 'hobbies' as const,
-      label: SECTION_LABEL_MAP.hobbies,
+      label: SECTION_LABELS.hobbies,
       lines: hobbyLines,
     },
   ]

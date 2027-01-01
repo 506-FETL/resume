@@ -16,13 +16,3 @@ export async function readStoredResume(id: string, signal?: AbortSignal) {
 
   return db.get('resumes', id)
 }
-
-// 回访时仍向 IndexedDB 核对，其他窗口可能已创建第一份简历。
-export async function isOfflineResumeStoreEmpty() {
-  try {
-    return (await countOfflineResumes()) === 0
-  } catch {
-    // 不能确认空库时仍走完整读取，由原有错误提示提供重试。
-    return false
-  }
-}

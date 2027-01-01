@@ -30,99 +30,13 @@ test('历史版本列表失败可重试，空账户不显示无效控件', async
   ).toHaveCount(0)
 })
 
-test('恢复回执暂不可读时仍展示正文，刷新后仅确认原操作，不重放恢复', async ({
-  page,
-}) => {
-  await page.goto('/tests/browser/fixtures/assistant/assistant.html')
-  await waitForAssistant(page)
-  await serveCloudResume(page)
-
-  await page.evaluate((id) => {
-    localStorage.setItem(
-      'current-resume-storage',
-      JSON.stringify({
-        version: 1,
-        state: { resumeId: id, resumeType: 'default' },
-      }),
-    )
-  }, resumeId)
-
-  const operation = '12345678-1111-4444-9999-000000000001'
-  const acknowledged: unknown[] = []
-  let unavailable = true
-  let restores = 0
-
-  await page.route(rest + '/rpc/restore_resume_version', (route) => {
-    restores++
-
-    return route.abort()
-  })
-
-  await page.route(rest + '/rpc/list_history_version_page', (route) =>
-    route.fulfill({ json: { items: [], total: 0, latest: null } }),
-  )
-
-  await page.route(rest + '/rpc/pending_resume_restores', (route) => {
-    expect(route.request().postDataJSON()).toEqual({ p_resume_id: resumeId })
-
-    if (unavailable)
-      return route.fulfill({
-        status: 404,
-        json: { code: 'PGRST202', message: '未找到函数' },
-      })
-
-    return route.fulfill({
-      json: [
-        {
-          operation_id: operation,
-          target_no: 3,
-          restored_id: 7,
-          still_current: false,
-          version_exists: false,
-        },
-      ],
-    })
-  })
-
-  await page.route(rest + '/rpc/acknowledge_resume_restores', (route) => {
-    acknowledged.push(route.request().postDataJSON())
-
-    return route.fulfill({ status: 204 })
-  })
-
-  await page.goto('/history')
-
-  await expect(
-    page.getByText('暂时无法核对上次恢复结果，请刷新版本记录后再试'),
-  ).toBeVisible()
-
-  const preview = page.getByRole('region', { name: '简历预览' })
-
-  await expect(preview).toContainText('原文')
-  expect(acknowledged).toEqual([])
-
-  unavailable = false
-  await page.reload()
-
-  await expect(
-    page.getByText('此前已恢复到 V3。恢复记录后来已被删除。'),
-  ).toBeVisible()
-
-  await expect(preview).toContainText('原文')
-
-  expect(acknowledged).toEqual([
-    { p_resume_id: resumeId, p_operations: [operation] },
-  ])
-
-  expect(restores).toBe(0)
-})
-
 test('历史版本先选云端简历，保存首版后显示版本记录', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/assistant/assistant.html')
   await waitForAssistant(page)
 
   const cloud = await serveCloudResume(page)
   const writes: unknown[] = []
+  const versions: unknown[] = []
 
   await page.route(rest + '/resume_config?*', (route) => {
     const params = new URL(route.request().url()).searchParams
@@ -136,12 +50,12 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
 
   await page.route(rest + '/rpc/list_history_version_page', (route) =>
     route.fulfill({
-      json: { items: [], total: 0, latest: null },
+      json: {
+        items: versions,
+        total: versions.length,
+        latest: versions[0] ?? null,
+      },
     }),
-  )
-
-  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
-    route.fulfill({ json: [] }),
   )
 
   await page.route(rest + '/rpc/save_resume_version_once', (route) => {
@@ -149,6 +63,20 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
     const { snapshot, ...metadata } = body.p_command
     const created = new Date().toISOString()
 
+    const version = {
+      ...metadata,
+      id: 1,
+      user_id: ownerId,
+      resume_id: resumeId,
+      version_no: 1,
+      created_at: created,
+      updated_at: created,
+      source_type: 'manual',
+      status: 'frozen',
+      document_revision: 1,
+    }
+
+    versions.push(version)
     writes.push(body)
     expect(snapshot).toHaveProperty('templateBinding')
 
@@ -159,18 +87,7 @@ test('历史版本先选云端简历，保存首版后显示版本记录', async
         kind: body.p_kind,
         replayed: false,
         active_id: null,
-        version: {
-          ...metadata,
-          id: 1,
-          user_id: ownerId,
-          resume_id: resumeId,
-          version_no: 1,
-          created_at: created,
-          updated_at: created,
-          source_type: 'manual',
-          status: 'frozen',
-          document_revision: 1,
-        },
+        version,
       },
     })
   })

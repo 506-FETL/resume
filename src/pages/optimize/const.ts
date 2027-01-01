@@ -1,3 +1,4 @@
+import { FIELD_LABELS } from '@/modules/resume/contracts/field-labels'
 import type {
   AnalysisState,
   Severity,
@@ -6,8 +7,7 @@ import type {
 } from './types'
 import { AlertCircle, AlertTriangle, Info } from 'lucide-react'
 
-// 对应 llm-proxy/pricing.ts 中 ATS 评估的固定费用。
-export const ANALYSIS_COST = 3
+export { ANALYSIS_COST } from '../../../supabase/functions/shared/model-contract'
 
 export const SCORE_LABELS = {
   job_match: '岗位定位与相关性',
@@ -56,60 +56,12 @@ export const severityConfig: Record<Severity, SeverityConfigVariant> = {
 }
 
 export const FIELD_LABEL_MAP: Record<string, string> = {
-  // 基本信息
+  ...FIELD_LABELS,
   name: '姓名',
-  gender: '性别',
-  birthMonth: '出生年月',
-  phone: '手机号',
-  email: '邮箱',
-  workYears: '工作年限',
-  maritalStatus: '婚姻状况',
-  heightCm: '身高(cm)',
-  weightKg: '体重(kg)',
-  nation: '民族',
-  nativePlace: '籍贯',
-  politicalStatus: '政治面貌',
-  customFields: '自定义字段',
-
-  // 求职意向
-  jobIntent: '求职意向',
-  intentionalCity: '意向城市',
-  expectedSalary: '期望薪资',
-  dateEntry: '到岗时间',
-
-  // 教育背景
-  schoolName: '学校名称',
-  professional: '专业',
-  degree: '学历',
-  duration: '时间段',
-  eduInfo: '教育经历描述',
-
-  // 工作经历
-  companyName: '公司名称',
-  position: '职位',
-  workDuration: '工作时间',
-  workInfo: '工作描述',
-
-  // 项目经历
-  projectName: '项目名称',
-  participantRole: '担任角色',
-  projectDuration: '项目时间',
-  projectInfo: '项目描述',
-
-  // 技能特长
   label: '技能名称',
-  proficiencyLevel: '熟练度',
-  displayType: '展示方式',
   skills: '技能列表',
-  description: '描述',
-
-  // 荣誉证书
   certificates: '证书列表',
-
-  // 自我评价
-  selfEvaluation: '自我评价',
-  self_evaluation: '自我评价',
-  content: '内容',
+  eduInfo: '教育经历描述',
 }
 
 // 熟练度对应百分比

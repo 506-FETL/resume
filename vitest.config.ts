@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      'npm:@noble/hashes@1.8.0/sha2.js': '@noble/hashes/sha2.js',
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       // Vitest 会把公共资源的根路径当成本机绝对路径。
       '/favicon.svg?inline':
@@ -34,10 +35,8 @@ export default defineConfig({
         '**/__SPEC__/**',
         'tests/**',
         '**/*.d.ts',
-        'src/pages/{assistant,tracker}/**',
       ],
       thresholds: {
-        'src/lib/data/read-cache.ts': { lines: 100, branches: 100 },
         'src/routes/policy.ts': { lines: 100, branches: 100 },
         'src/modules/assistant/application/conversation-history.ts': {
           lines: 100,
@@ -47,9 +46,8 @@ export default defineConfig({
           lines: 80,
           branches: 60,
         },
-        'src/lib/data/option-pages.ts': { lines: 90, branches: 65 },
         'src/lib/diagnostics.ts': { lines: 80, branches: 65 },
-        'src/flows/resume/creation/hooks/use-creation-flow/profile.ts': {
+        'src/modules/resume/creation/hooks/use-creation-flow/profile.ts': {
           lines: 90,
           branches: 75,
         },

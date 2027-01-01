@@ -1,217 +1,54 @@
 import { expect, it, vi } from 'vitest'
-import { binding, database, seed, transaction } from './memory-database'
-import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
-import type { RewritePlan } from '../../../domain/variant/apply-changes'
-import {
-  applyOfflineVariantChanges,
-  cloneOfflineResumeAsDraft,
-  deleteOfflineDraftVariant,
-  markOfflineVariantFailed,
-} from '../variants'
-import { getOfflineResumeById } from '@/composition/library/local-documents'
-import { updateOfflineResume } from '../mutations'
-import {
-  reserveDerivedPreparationId,
-  completeDerivedPreparation,
-} from '@/modules/optimization/adapters/preparation/storage'
+import { database, seed } from './memory-database'
+import { saveOfflineVariant } from '../variants'
 
-const parentResumeId = 'local-original'
-const draftId = 'local-copy'
-
-const parentSnapshot = buildResumeSnapshot({
-  templateBinding: binding,
-  self_evaluation: { content: '原文' },
-})
-
-const keywords = ['前端']
-
-const args = {
-  assertCurrent: () => {},
-  parentResumeId,
-  draftId,
-  parentSnapshot,
-  jdText: '职位要求',
-  keywords,
-}
-
-const plan: RewritePlan = {
-  changes: [
-    {
-      section: 'self_evaluation',
-      fieldPath: 'content',
-      itemId: 'whole',
-      before: '原文',
-      after: '改写后',
-      matchedKeywords: keywords,
-      reason: '职责',
-    },
-  ],
-  keywords,
-  generatedAt: '2026-12-22T00:00:00Z',
-  matchRate: () => 1,
-}
-
-async function openDraft() {
-  seed(parentResumeId, { data: parentSnapshot })
-
-  return cloneOfflineResumeAsDraft(args)
-}
-
-it('同一读写事务内比对实际副本和原文，写出完成回执后保留父稿', async () => {
-  const draft = await openDraft()
-
-  transaction.mockClear()
-
-  const receipt = await applyOfflineVariantChanges(draft, plan, vi.fn())
-
-  expect(transaction).toHaveBeenCalledExactlyOnceWith('resumes', 'readwrite')
-
-  expect(await getOfflineResumeById(draftId)).toMatchObject({
-    data: { self_evaluation: { content: '改写后' } },
-    derived_metadata: receipt.metadata,
-    derived_status: 'ready',
-  })
-
-  expect((await getOfflineResumeById(parentResumeId))?.data).toEqual(
-    parentSnapshot,
-  )
-
-  expect((await cloneOfflineResumeAsDraft(args)).completed).toEqual(
-    receipt.metadata,
-  )
-
-  await expect(markOfflineVariantFailed(draft, '响应超时')).rejects.toThrow(
-    '副本已更改',
-  )
-
-  await expect(
-    deleteOfflineDraftVariant({ ...draft, status: 'generating' }),
-  ).rejects.toThrow('副本已更改')
-})
-
-it('同一毫秒多次编辑也校验实际内容，重试相同编号时保留手工改写', async () => {
-  const draft = await openDraft()
-  const copy = await getOfflineResumeById(draftId)
-
-  seed(draftId, {
-    ...copy,
-    data: { ...draft.snapshot, self_evaluation: { content: '手工改写' } },
-  })
-
-  await expect(
-    applyOfflineVariantChanges(draft, plan, vi.fn()),
-  ).rejects.toThrow('副本已更改')
-
-  await expect(cloneOfflineResumeAsDraft(args)).rejects.toThrow('副本已更改')
-
-  expect(
-    (await getOfflineResumeById(draftId))?.data.self_evaluation?.content,
-  ).toBe('手工改写')
-})
-
-it('已删除的副本不能被改写重建，任务取消时正文与状态一起保留', async () => {
-  const draft = await openDraft()
-
-  expect(await cloneOfflineResumeAsDraft(args)).toEqual(draft)
-
-  await expect(
-    applyOfflineVariantChanges(draft, plan, () => {
-      throw new Error('账户已切换')
-    }),
-  ).rejects.toThrow('账户已切换')
-
-  expect(await getOfflineResumeById(draftId)).toMatchObject({
-    data: parentSnapshot,
-    derived_status: 'generating',
-  })
-
-  await deleteOfflineDraftVariant({ ...draft, status: 'generating' })
-
-  await expect(
-    applyOfflineVariantChanges(draft, plan, vi.fn()),
-  ).rejects.toThrow('副本已更改或删除')
-
-  expect(await database.get('resumes', draftId)).toBeUndefined()
-})
-
-it('回收旧任务的重试编号不能误删下一轮目标', async () => {
-  const key = '任务'
-  const original = await reserveDerivedPreparationId(key, true)
-
-  await completeDerivedPreparation(key, original)
-
-  const next = await reserveDerivedPreparationId(key, true)
-
-  expect(next).not.toBe(original)
-  await completeDerivedPreparation(key, original)
-  expect(await reserveDerivedPreparationId(key, true)).toEqual(next)
-})
-
-it('可以丢弃本次离线岗位版结果，不能丢弃旧任务的修订', async () => {
-  const draft = await openDraft()
-  const { revision } = await applyOfflineVariantChanges(draft, plan, vi.fn())
-  const target = { ...draft, status: 'ready' as const, revision }
-
-  await expect(
-    deleteOfflineDraftVariant({ ...target, revision: draft.revision }),
-  ).rejects.toThrow('副本已更改')
-
-  await expect(
-    deleteOfflineDraftVariant({ ...target, parentResumeId: 'local-other' }),
-  ).rejects.toThrow('副本已更改')
-
-  await deleteOfflineDraftVariant(target)
-  expect(await getOfflineResumeById(draftId)).toBeUndefined()
-
-  expect((await getOfflineResumeById(parentResumeId))?.data).toEqual(
-    parentSnapshot,
-  )
-})
-
-it.each(['failed', 'ready'] as const)(
-  '处于 %s 的副本经人工改写后不能被旧任务丢弃',
-  async (status) => {
-    const draft = await openDraft()
-
-    const revision =
-      status === 'ready'
-        ? (await applyOfflineVariantChanges(draft, plan, vi.fn())).revision
-        : await markOfflineVariantFailed(draft, '已取消')
-
-    await updateOfflineResume(draftId, () => ({
-      self_evaluation: { content: '手工改写' },
-    }))
-
-    await expect(
-      deleteOfflineDraftVariant({ ...draft, revision, status }),
-    ).rejects.toThrow('副本已更改')
-
-    expect(
-      (await getOfflineResumeById(draftId))?.data.self_evaluation?.content,
-    ).toBe('手工改写')
+const input = {
+  parent_resume_id: 'parent',
+  display_name: '新简历',
+  description: '岗位版本',
+  linked_jd_text: '岗位描述',
+  derived_status: 'ready' as const,
+  derived_metadata: {
+    keywords: ['开发'],
+    changes: [],
+    matchRate: 1,
+    generatedAt: 'now',
   },
-)
+  snapshot: { self_evaluation: { content: '已改写' } },
+}
 
-it('离线首次复制和恢复前校验任务，取消后不创建也不重置失败副本', async () => {
-  seed(parentResumeId, { data: parentSnapshot })
+it('生成成功直接写入完整副本，原稿内容不变', async () => {
+  seed('parent', { data: { self_evaluation: { content: '原文' } } })
 
-  const cancelled = () =>
-    cloneOfflineResumeAsDraft({
-      ...args,
-      assertCurrent() {
-        throw new Error('任务已失效')
-      },
-    })
+  const { draftId, revision } = await saveOfflineVariant(input, vi.fn())
 
-  await expect(cancelled()).rejects.toThrow('任务已失效')
-  expect(await database.get('resumes', draftId)).toBeUndefined()
+  expect(draftId).toMatch(/^local-/)
 
-  const draft = await openDraft()
-
-  await markOfflineVariantFailed(draft, '已取消')
-  await expect(cancelled()).rejects.toThrow('任务已失效')
-
-  expect(await getOfflineResumeById(draftId)).toMatchObject({
-    derived_status: 'failed',
+  expect(await database.get('resumes', draftId)).toMatchObject({
+    parent_resume_id: 'parent',
+    derived_status: 'ready',
+    updated_at: revision,
+    data: input.snapshot,
+    derived_metadata: input.derived_metadata,
   })
+
+  expect(await database.get('resumes', 'parent')).toMatchObject({
+    data: { self_evaluation: { content: '原文' } },
+  })
+})
+
+it('原稿已删或已取消时不创建副本', async () => {
+  await expect(saveOfflineVariant(input, vi.fn())).rejects.toThrow(
+    '源简历不存在',
+  )
+
+  seed('parent')
+
+  await expect(
+    saveOfflineVariant(input, () => {
+      throw new Error('已取消')
+    }),
+  ).rejects.toThrow('已取消')
+
+  expect(await database.count('resumes')).toBe(1)
 })

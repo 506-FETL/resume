@@ -7,8 +7,7 @@
 | 验证对象                       | 位置与示例                                                                                                                                                   | 执行入口                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | 领域规则与用例                 | [分享发布与版本校准](../src/modules/share/application/__SPEC__/release.test.ts)、[岗位关联](../src/modules/tracker/application/__SPEC__/job-context.test.ts) | `pnpm test src/modules/share/application src/modules/tracker/application` |
-| 前端函数、状态、Hook 和组件    | [简历预览缓存](../src/flows/template/preview/__SPEC__/preview-cache-state.test.ts)                                                                           | `pnpm test src/flows/template/preview`                                    |
-| 服务端处理器                   | [工作台启动](../server/workspace-start/__SPEC__/handler.test.ts)                                                                                             | `pnpm test server/workspace-start`                                        |
+| 前端函数、状态、Hook 和组件    | [简历预览缓存](../src/modules/template/flows/preview/__SPEC__/preview-cache-state.test.ts)                                                                   | `pnpm test src/modules/template/flows/preview`                            |
 | 跨模块协作                     | [导入时的会话、取消和回退](integration/resume-import/organize.test.ts)                                                                                       | `pnpm test tests/integration`                                             |
 | 前后端字段、工程和部署约定     | [导入字段](contracts/edge/resume-import.test.ts)、[架构契约](contracts/engineering/architecture.test.ts)                                                     | `pnpm test tests/contracts`                                               |
 | 正式页面的用户操作             | [我的简历](browser/library/library-gallery.spec.ts)                                                                                                          | `pnpm test:e2e tests/browser/library/`                                    |
@@ -36,7 +35,7 @@
 
 ## 前端覆盖率
 
-安装 Chromium 后运行 `pnpm test:coverage:frontend`。本地依次执行 Vitest 和 Chromium 开发服务回归，任一套失败或全量行覆盖率低于 95% 时返回非零状态。只排查 Vitest 时可用 `pnpm test:coverage`，它保留各关键模块已有的行与分支门槛。
+安装 Chromium 后运行 `pnpm test:coverage:frontend`。本地依次执行 Vitest 和 Chromium 开发服务回归，合并输出前端覆盖率报告（不再设全仓 95% 强阻断门槛，避免为凑行覆盖率维护死代码测试）。只排查 Vitest 时可用 `pnpm test:coverage`，它保留各关键模块已有的行与分支门槛。
 
 CI 并行运行 Vitest 和两组 Chromium 用例，每组用 3 个进程。覆盖率作业读取本次运行的单测报告、两个分片的脚本和命中记录，再按与本地相同的规则汇总。缺少分片、分片为空或用例重复都会失败。WebKit 独立使用开发服务，只有生产包冒烟测试需要先等构建产物。
 
@@ -47,9 +46,9 @@ CI 并行运行 Vitest 和两组 Chromium 用例，每组用 3 个进程。覆�
 | 回溯源码位置与执行次数         | `coverage/frontend/coverage-final.json`   |
 | 单独的 Vitest 报告             | `coverage/index.html`                     |
 
-- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明、`__SPEC__` 和暂缓的 `src/pages/assistant`、`src/pages/tracker` 两个页面目录。助手和跟进在 `src/modules/`、`src/flows/` 与 `src/store/` 的业务代码仍计入，移动路径时同步核对覆盖率配置和报告分母。原有浏览器回归继续运行。
+- 统计 `src` 下的 TS、TSX 和 MJS 可执行代码，包括一次都没有导入的文件。排除类型声明与 `__SPEC__` 测试目录。助手和跟进的页面、业务代码均计入。原有浏览器回归继续运行。
 - [浏览器夹具](support/playwright/test.ts)只在汇总命令中开启 Chromium 的 CDP 采集。记录默认测试页，独立弹窗和手动新建的页面不额外采集。WebKit、生产包冒烟和数据库回归单独验收。
-- [汇总脚本](frontend-coverage/report.mjs)核对浏览器源码映射中的内容，按原文件和唯一源码位置对齐。相同代码只算一次，无法唯一匹配的浏览器命中不会提高覆盖率。达标按实际覆盖行数计算，分支、函数和语句另行报告。
+- [汇总脚本](frontend-coverage/report.mjs)核对浏览器源码映射中的内容，按原文件和唯一源码位置对齐。相同代码只算一次，无法唯一匹配的浏览器命中不会提高覆盖率。95% 仅供对照，分支、函数和语句另行报告。
 - 每次汇总使用独立临时目录。下次运行覆盖率命令会重建 `coverage/`，需保留报告时先另存。跑浏览器测试时保持 4176 端口空闲。
 
 ## 运行方式
@@ -72,6 +71,20 @@ docker stop gresume-test-db
 ## 本地耗时与异常
 
 需要排查时，在当前站点控制台运行 `sessionStorage.setItem('gresume:diagnostics', '1')` 后刷新。复现后用 `window.gresumeDiagnostics()` 读取本页最新 100 条样本。`request` 是 Supabase 返回响应头的耗时，`save` 是云端简历事务到校验回执的耗时，`lcp` 是浏览器报告的候选值。渲染、脚本、入口和未处理的 Promise 异常仅记类型。无 URL、文本、身份或错误栈，不发送到外部。运行 `sessionStorage.removeItem('gresume:diagnostics')` 后刷新关闭。刷新也会清空样本。
+
+## Office 预览
+
+PR 中的 `office-preview` 作业安装完整工作区依赖，用与部署相同的文件规则打包函数。测试从独立解压目录加载入口、字体和 WASM，读回 DOCX、XLSX 导出 PDF 的中文正文，验证匿名和无权响应，再请求 PNG 与指定工作表。输入由测试生成，不读取用户文件。
+
+本机已安装完整工作区依赖时，可在独立目录安装构建器并复验。
+
+```bash
+office_tools=$(mktemp -d)
+npm install --prefix "$office_tools" --ignore-scripts --no-audit --no-fund @vercel/node@33.0.0 @vercel/build-utils@15.6.0
+OFFICE_BUILDER_ROOT="$office_tools" node --test tests/office/preview.test.mjs
+```
+
+`tests/office/verify-preview.mjs` 只用于有合成下载服务的独立 Preview。将地址设为 `OFFICE_PREVIEW_ORIGIN`，通过标准输入传入临时测试值。不要传入实际项目的登录令牌或使用生产库。
 
 ## 生产发布门禁
 

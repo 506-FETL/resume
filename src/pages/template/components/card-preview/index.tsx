@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button'
 import { exampleKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
 import { TEMPLATE_PREVIEW_ROOT_MARGIN } from '../../const'
-import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useTemplateIntersection } from '@/modules/template/flows/catalog/hooks/use-template-intersection'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 
 export default function CardPreview({
   item,

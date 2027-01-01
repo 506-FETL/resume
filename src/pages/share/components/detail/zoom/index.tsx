@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { useState, useRef } from 'react'
 import { Expand } from 'lucide-react'
-import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
+import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

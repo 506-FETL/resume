@@ -5,11 +5,6 @@ import type {
 } from '../protocol/types.ts'
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { RequestContext } from '../../shared/http/request-context.ts'
-import {
-  scheduleBackground,
-  recordOperationMetric,
-} from '../../shared/monitor/operation-metrics.ts'
-import { FUNCTION_NAME, OPERATION } from '../protocol/constants.ts'
 import { readSqlState } from '../protocol/values.ts'
 
 export function quotaHeaders(reservation: ReservationResult) {
@@ -31,27 +26,7 @@ export function createQuotaLedger(
   admin: SupabaseClient,
   context: RequestContext,
 ) {
-  const record = (
-    outcome: 'success' | 'client_error' | 'server_error',
-    status: number,
-    errorCode?: string,
-    sqlState?: string,
-  ) =>
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: FUNCTION_NAME,
-        operation: OPERATION,
-        outcome,
-        errorCode,
-        sqlState,
-        status,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
-
-  const recordFinalizationFailure = (sqlState?: string) => {
+  const logFinalizationFailure = (sqlState?: string) => {
     context.log({
       level: 'error',
       event: 'quota_finalization_failed',
@@ -60,20 +35,6 @@ export function createQuotaLedger(
       errorCode: 'quota_finalization_failed',
       sqlState,
     })
-
-    scheduleBackground(
-      recordOperationMetric(admin, {
-        requestId: context.requestId,
-        functionName: FUNCTION_NAME,
-        operation: 'quota_finalization',
-        outcome: 'server_error',
-        errorCode: 'quota_finalization_failed',
-        sqlState,
-        status: 500,
-        durationMs: context.durationMs(),
-      }),
-      'operation_metric_failed',
-    )
   }
 
   let userId: string | null = null
@@ -89,7 +50,7 @@ export function createQuotaLedger(
 
     const ok = !error && Boolean((data as LedgerResult | null)?.ok)
 
-    if (!ok) recordFinalizationFailure(readSqlState(error))
+    if (!ok) logFinalizationFailure(readSqlState(error))
 
     return ok
   }
@@ -103,7 +64,7 @@ export function createQuotaLedger(
   }) => {
     if (!userId) return false
 
-    const { data, error } = await admin.rpc('settle_ai_credit_request', {
+    const input = {
       p_request_id: context.requestId,
       p_user_id: userId,
       p_delivery_state: params.deliveryState,
@@ -113,18 +74,23 @@ export function createQuotaLedger(
       p_finish_reason: params.finishReason,
       p_upstream_request_id: params.upstreamRequestId,
       p_failure_code: params.failureCode ?? null,
-    })
+    }
 
-    const ok = !error && Boolean((data as LedgerResult | null)?.ok)
+    // 首次结算未落库会被超时任务退回预扣，用同一请求号补记一次。
+    let result = await admin.rpc('settle_ai_credit_request', input)
 
-    if (!ok) recordFinalizationFailure(readSqlState(error))
+    if (result.error)
+      result = await admin.rpc('settle_ai_credit_request', input)
+
+    const ok =
+      !result.error && Boolean((result.data as LedgerResult | null)?.ok)
+
+    if (!ok) logFinalizationFailure(readSqlState(result.error))
 
     return ok
   }
 
   return {
-    record,
-    recordFinalizationFailure,
     release,
     settle,
     set userId(value: string | null) {

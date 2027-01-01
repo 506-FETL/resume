@@ -4,18 +4,16 @@ import type { UIAction } from '@/modules/collaboration/contracts/ui'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { useConfigBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-config-broadcast'
 import { useRealtimeCollaborationUI } from '@/pages/resume/editor/hooks/collaboration/use-realtime-collaboration-ui'
 import { useRemoteCollaborationAction } from '@/pages/resume/editor/hooks/collaboration/use-remote-collaboration-action'
 import { useScrollSync } from '@/pages/resume/editor/hooks/collaboration/use-scroll-sync'
 import { useSectionToggleBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-section-toggle-broadcast'
 import { useTabDrawerBroadcast } from '@/pages/resume/editor/hooks/collaboration/use-tab-drawer-broadcast'
-import useResumeConfigStore from '@/store/resume/config'
 import { FollowModeToggle } from './follow-mode-toggle'
 import { OnlineCollaborators } from './online-collaborators'
 
 interface CollaborationUISyncProps {
-  roomName: string
+  room: import('@/modules/collaboration/contracts/ui').CollaborationRoom
   identity: CollaborationIdentity
   drawerOpen: boolean
   setDrawerOpen: (open: boolean) => void
@@ -25,7 +23,7 @@ interface CollaborationUISyncProps {
 }
 
 export function CollaborationUISync({
-  roomName,
+  room,
   identity,
   drawerOpen,
   setDrawerOpen,
@@ -34,9 +32,6 @@ export function CollaborationUISync({
   scrollContainerRef,
 }: CollaborationUISyncProps) {
   const [followMode, setFollowMode] = useState(true)
-  const spacing = useResumeConfigStore((state) => state.spacing)
-  const font = useResumeConfigStore((state) => state.font)
-  const theme = useResumeConfigStore((state) => state.theme)
   const isApplyingRemoteRef = useRef(false)
   const broadcastUIActionRef = useRef<(action: UIAction) => void>(() => {})
 
@@ -44,7 +39,7 @@ export function CollaborationUISync({
     broadcastUIActionRef.current(action)
   }, [])
 
-  const { suppressScrollSync, animateRemoteScrollTo } = useScrollSync({
+  const animateRemoteScrollTo = useScrollSync({
     scrollContainerRef,
     isApplyingRemote: isApplyingRemoteRef,
     followMode,
@@ -56,12 +51,11 @@ export function CollaborationUISync({
     isApplyingRemote: isApplyingRemoteRef,
     setDrawerOpen,
     updateActiveTabId,
-    suppressScrollSync,
     animateRemoteScrollTo,
   })
 
   const { broadcastUIAction, remoteUsers } = useRealtimeCollaborationUI({
-    roomName,
+    room,
     userName: identity.userName,
     color: identity.color,
     actionBroadcastEnabled: followMode,
@@ -82,14 +76,6 @@ export function CollaborationUISync({
   })
 
   useSectionToggleBroadcast({
-    isApplyingRemote: isApplyingRemoteRef,
-    broadcastUIAction,
-  })
-
-  useConfigBroadcast({
-    spacing,
-    font,
-    theme,
     isApplyingRemote: isApplyingRemoteRef,
     broadcastUIAction,
   })

@@ -1,6 +1,6 @@
-import { read, utils } from 'xlsx'
+import { read, utils } from '@e965/xlsx'
 import { fileTypeFromBuffer } from 'file-type'
-import type { CellObject, WorkBook, WorkSheet } from 'xlsx'
+import type { CellObject, WorkBook, WorkSheet } from '@e965/xlsx'
 import type {
   SpreadsheetRequest,
   SpreadsheetPage,

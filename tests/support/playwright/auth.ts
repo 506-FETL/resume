@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 export const ownerId = '00000000-0000-4000-8000-000000000001'
 
 export async function signIn(page: Page) {
-  await page.addInitScript((id) => {
+  return page.addInitScript((id) => {
     localStorage.setItem(
       'sb-p0-auth-token',
       JSON.stringify({

@@ -93,11 +93,13 @@ export function isSuggestionTypeCompatibleWithBefore(
 }
 
 export function isSuggestionReadyToApply(suggestion: Suggestion): boolean {
-  if (
-    suggestionNeedsUserInput(suggestion) ||
-    !isSuggestionTypeCompatibleWithBefore(suggestion)
+  return (
+    !suggestionNeedsUserInput(suggestion) && isValidSuggestionValue(suggestion)
   )
-    return false
+}
+
+export function isValidSuggestionValue(suggestion: Suggestion): boolean {
+  if (!isSuggestionTypeCompatibleWithBefore(suggestion)) return false
 
   const { after, kind, locate, valueType } = suggestion
 

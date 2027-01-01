@@ -1,10 +1,13 @@
 import { InputGroupButton } from '@/components/ui/input-group'
-import type { useSourceScope } from '../../hooks/composer/use-source-scope'
+import type { useSubmissionSources } from '../../hooks/composer/use-source-scope'
 
 export function SourceScopeFeedback({
   scope,
 }: {
-  scope: Pick<ReturnType<typeof useSourceScope>, 'error' | 'loading' | 'retry'>
+  scope: Pick<
+    ReturnType<typeof useSubmissionSources>,
+    'error' | 'loading' | 'retry'
+  >
 }) {
   if (scope.error)
     return (

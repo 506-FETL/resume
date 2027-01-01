@@ -1,7 +1,5 @@
 import type { CommentAnchor } from '@/modules/review/contracts/anchors.ts'
 
-export type CommentScopeKind = 'version'
-
 export type CommentAuthor =
   | {
       kind: 'user'
@@ -24,42 +22,6 @@ export interface CommentPermissions {
   currentAnonymousId: string | null
 }
 
-export interface CommentScopeReference {
-  id: string
-  kind: CommentScopeKind
-  resumeId: string
-  ownerUserId: string
-  documentHash: string
-  documentRevision: number
-  projectionReferenceDate: string
-  source: { kind: 'version'; versionId: number }
-}
-
-export interface CommentVersionReference {
-  versionId: number
-  versionNo: number
-  versionName: string | null
-  status: 'active' | 'frozen'
-  documentHash: string
-  documentRevision: number
-  projectionReferenceDate: string
-  sharedLinkCount: number
-}
-
-export interface CommentThreadCounts {
-  unresolved: number
-  resolved: number
-  detached: number
-}
-
-export type CommentDeliveryState = 'sending' | 'failed'
-
-export interface CommentDelivery {
-  requestId: string
-  state: CommentDeliveryState
-  errorMessage: string | null
-}
-
 export interface ResumeComment {
   id: string
   threadId: string
@@ -70,7 +32,6 @@ export interface ResumeComment {
   deletedAt: string | null
   createdAt: string
   updatedAt: string
-  delivery?: CommentDelivery
 }
 
 export interface ResumeCommentThread {
@@ -85,31 +46,6 @@ export interface ResumeCommentThread {
   lastActivityAt: string
   deletedAt: string | null
   comments: ResumeComment[]
-  localOnly?: boolean
-}
-
-export type ResumeCommentEventType =
-  | 'thread_created'
-  | 'comment_replied'
-  | 'comment_edited'
-  | 'comment_deleted'
-  | 'thread_deleted'
-  | 'thread_resolved'
-  | 'thread_reopened'
-  | 'anchor_moved'
-  | 'anchor_detached'
-  | 'anchor_relinked'
-  | 'document_synced'
-  | 'settings_changed'
-
-export interface ResumeCommentEvent {
-  eventSeq: number
-  type: ResumeCommentEventType
-  threadId: string | null
-  createdAt: string
-  isOwn?: boolean
-  clientRequestId?: string
-  commentId?: string
 }
 
 export interface CommentThreadReadState {
@@ -126,7 +62,6 @@ export type CommentErrorCode =
   | 'stale_document'
   | 'stale_revision'
   | 'invalid_selection'
-  | 'anchor_detached'
   | 'rate_limited'
   | 'database_deadlock'
   | 'content_too_long'
@@ -135,7 +70,7 @@ export type CommentErrorCode =
 
 export interface CommentScopeSummary {
   id: string
-  kind: CommentScopeKind
+  kind: 'version'
   resumeId: string
   ownerUserId: string
   versionId: number
@@ -144,16 +79,4 @@ export interface CommentScopeSummary {
   nodeOrder: string[]
   projectionReferenceDate: string
   nextEventSeq: number
-}
-
-export interface AccessibleCommentScopeSummary {
-  id: string
-  kind: CommentScopeKind
-  resumeId: string
-  versionId: number
-  projectionReferenceDate: string
-  documentRevision: number
-  nextEventSeq: number
-  lastReadEventSeq: number
-  updatedAt: string
 }

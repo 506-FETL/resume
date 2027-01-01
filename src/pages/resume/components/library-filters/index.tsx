@@ -1,11 +1,11 @@
 import type { Ref } from 'react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import useResumeListStore from '@/store/resume-library'
-import type { ResumeLibraryCounts } from '@/store/resume-library/library/cache-model'
-import { getFilterTotal } from '@/store/resume-library/listing/queries'
-import type { ResumeFilterMode } from '@/store/resume-library/selection/resume-ui'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeLibraryCounts } from '@/modules/resume/library/store/library/queries'
+import { getFilterTotal } from '@/modules/resume/library/store/listing/queries'
+import type { ResumeLibraryFilter } from '@/modules/resume/contracts/catalog'
 
-import { libraryFilters } from '@/flows/resume/first-open/library-layout'
+import { libraryFilters } from '@/app/first-open/library-layout'
 
 export function LibraryFilters({
   disabled,
@@ -24,7 +24,7 @@ export function LibraryFilters({
   return (
     <Tabs
       value={filterMode}
-      onValueChange={(value) => setLibraryFilter(value as ResumeFilterMode)}
+      onValueChange={(value) => setLibraryFilter(value as ResumeLibraryFilter)}
       className='min-w-0'
     >
       <TabsList className='max-w-full' aria-label='简历分类'>

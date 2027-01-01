@@ -1,8 +1,9 @@
 import type { RefObject } from 'react'
 import { AnimatePresence } from 'motion/react'
-import { CommentBookmark } from '@/flows/review/threads/components/threads/comment-bookmark.tsx'
-import { CommentSurface } from '@/flows/review/threads/components/panel/comment-surface.tsx'
-import { useResumeCommentStore } from '@/flows/review/threads/context'
+import FeatureGuide from '@/components/onboarding'
+import { CommentBookmark } from '@/modules/review/flows/threads/components/comment-bookmark'
+import { CommentSurface } from '@/modules/review/flows/threads/components/panel/comment-surface'
+import { useResumeCommentStore } from '@/modules/review/flows/threads/context'
 import { useWorkingDocumentCommentSync } from '../../../hooks/use-comment-review-mode'
 
 export function WorkingResumeComments({
@@ -13,6 +14,7 @@ export function WorkingResumeComments({
   currentUserId,
   open,
   bookmarkVisible,
+  guideReady,
   onOpenChange,
   layoutRevision,
 }: {
@@ -23,6 +25,7 @@ export function WorkingResumeComments({
   currentUserId: string | null
   open: boolean
   bookmarkVisible: boolean
+  guideReady: boolean
   onOpenChange: (open: boolean) => void
   layoutRevision: string
 }) {
@@ -40,10 +43,15 @@ export function WorkingResumeComments({
     <>
       <AnimatePresence initial={false}>
         {!open && bookmarkVisible ? (
-          <CommentBookmark
-            unread={hasUnread}
-            onOpen={() => onOpenChange(true)}
-          />
+          <FeatureGuide
+            account={guideReady && syncWorkingDocument ? currentUserId : null}
+            id='comments'
+          >
+            <CommentBookmark
+              unread={hasUnread}
+              onOpen={() => onOpenChange(true)}
+            />
+          </FeatureGuide>
         ) : null}
       </AnimatePresence>
       <CommentSurface

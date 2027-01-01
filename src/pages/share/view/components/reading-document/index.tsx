@@ -1,4 +1,4 @@
-import { readingLayout } from '@/flows/share/reading-layout'
+import { readingLayout } from '@/modules/share/flows/reading-layout'
 import type { ReadingZoom } from '../reading-toolbar'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import type { ViewState } from '../../types'
@@ -6,7 +6,7 @@ import type { useShareView } from '../../hooks/use-share-view'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { A4_PAGE_WIDTH } from '@/modules/template/ui/pagination/const'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import { DEFAULT_RESUME_FONT_FAMILY_NAME } from '@/modules/resume/contracts/schema/config/font'
 import PdfExport from '../../../components/pdf-export'
 import { ReadingToolbar } from '../reading-toolbar'
@@ -114,7 +114,7 @@ export function ReadingDocument({
         <Suspense fallback={null}>
           <ShareResumeComments
             key={state.commentAccess.privacyKey}
-            access={state.commentAccess.context}
+            access={state.commentAccess}
             refreshAccess={refreshCommentAccess}
             onAccessInvalidated={onAccessInvalidated}
             rootRef={documentRef}

@@ -39,6 +39,12 @@ function normalize(
   )
 }
 
+test('新建议不能自行推断空原值的类型', () => {
+  expect(
+    normalize(field('basics.value', null), { valueType: 'number', after: 1 }),
+  ).toBeNull()
+})
+
 test.each([
   { valueType: 'number', before: 2, after: 0, invalid: NaN },
   { valueType: 'boolean', before: true, after: false, invalid: 'false' },
@@ -52,7 +58,7 @@ test.each([
     expect(isSuggestionReadyToApply(suggestion!)).toBe(true)
     expect(normalize(target, { valueType, after: invalid })).toBeNull()
 
-    const pending = buildFallbackSuggestion(target, '补充数据', [])
+    const pending = buildFallbackSuggestion(target, '补充数据')
 
     expect(pending.after).toBe(before)
     expect(hasUnresolvedSuggestionInput([suggestion!, pending])).toBe(true)
@@ -94,13 +100,20 @@ test('修正日期需要起止两个值，旧报告中的残缺区间也不能�
     ).toBe(false)
   }
 
-  const fallback = buildFallbackSuggestion(target, '补齐日期', [])
+  const fallback = buildFallbackSuggestion(target, '补齐日期')
 
   expect(fallback.kind).toBe('normalize_date')
 
+  expect(fallback.after).toEqual(target.rawValue)
+  expect(isSuggestionReadyToApply(fallback)).toBe(false)
+
   expect(
-    isSuggestionReadyToApply({ ...fallback, requiresUserInput: false }),
-  ).toBe(false)
+    isSuggestionReadyToApply({
+      ...fallback,
+      after: ['2020-01', '至今'],
+      requiresUserInput: false,
+    }),
+  ).toBe(true)
 })
 
 const skill = {
@@ -112,6 +125,12 @@ const skill = {
 
 const certificate = { entryId: 'c', name: '教师资格证' }
 const hobby = { entryId: 'h', name: '游泳' }
+
+test('新建议不能自行推断空原值的类型', () => {
+  expect(
+    normalize(field('basics.value', null), { valueType: 'number', after: 1 }),
+  ).toBeNull()
+})
 
 test.each([
   {
@@ -159,9 +178,13 @@ test.each([
       ).toBe(false)
     }
 
-    const fallback = buildFallbackSuggestion(target, '补齐信息', [])
+    const fallback = buildFallbackSuggestion(target, '补齐信息')
 
-    expect(fallback).toMatchObject({ valueType: type, requiresUserInput: true })
+    expect(fallback).toMatchObject({
+      valueType: type,
+      requiresUserInput: true,
+      after: [],
+    })
 
     expect(
       isSuggestionReadyToApply({ ...fallback, requiresUserInput: false }),

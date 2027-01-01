@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
-import { readExperienceFile } from '@/modules/experience/public/read-file'
+import { readExperienceFile } from '@/modules/experience/adapters/read-file'
 import { extractResumeFile } from '../extract-file'
 import { extractDocx } from '../docx'
 import { validateText } from '../file-input'
@@ -45,7 +45,7 @@ it.each([
   ['加密', 8, 1, '密码'],
   ['名称越界', 28, 65535, '目录'],
 ] as const)(
-  '拒绝异常 DOCX 目录（%s）',
+  '导入按实际正文流读取，存档原件仍检查 DOCX 目录（%s）',
   async (_name, offset, value, reason) => {
     const data = archive()
     const view = new DataView(data)
@@ -56,20 +56,38 @@ it.each([
       true,
     )
 
-    await expect(extractDocx(data)).rejects.toThrow(reason)
+    expect((await extractDocx(data)).text).toContain('正文')
     await expect(original(data)).rejects.toThrow(reason)
   },
 )
 
-it('校验目录、正文声明大小和实际解压体积', async () => {
+it('跨分片读取大段 DOCX 正文时保留连续文本，并可在片间取消', async () => {
+  const data = zipSync(
+    {
+      'word/document.xml': strToU8('<p><t>' + '简'.repeat(30000) + '</t></p>'),
+    },
+    { level: 0 },
+  ).slice().buffer
+
+  expect((await extractDocx(data)).text).toBe('简'.repeat(30000))
+
+  const controller = new AbortController()
+
+  setTimeout(() => controller.abort(), 0)
+
+  await expect(extractDocx(data, controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+})
+
+it('按实际解压体积限制内容，不依赖目录声明大小或条目数', async () => {
   const data = archive()
   const view = new DataView(data)
   const cursor = view.getUint32(data.byteLength - 6, true)
 
   view.setUint32(cursor + 24, MAX_DOCX_XML_BYTES + 1, true)
-  await expect(extractDocx(data)).rejects.toThrow('解压后的内容过大')
   view.setUint16(data.byteLength - 12, 2049, true)
-  await expect(extractDocx(data)).rejects.toThrow('结构异常')
+  expect((await extractDocx(data)).text).toContain('正文')
 
   const oversized = archive('a'.repeat(MAX_DOCX_XML_BYTES + 1))
   const xml = new DataView(oversized)
@@ -81,7 +99,7 @@ it('校验目录、正文声明大小和实际解压体积', async () => {
 it('缺失正文、截断目录、加密签名和损坏 XML 分别提示', async () => {
   const missing = zipSync({ 'word/other.xml': strToU8('x') }).slice().buffer
 
-  await expect(extractDocx(missing)).rejects.toThrow('有效的 DOCX')
+  await expect(extractDocx(missing)).rejects.toThrow('正文不完整')
   await expect(original(missing)).rejects.toThrow('没有 DOCX 正文')
   await expect(original(new ArrayBuffer(32))).rejects.toThrow('不完整')
   await expect(original(archive('<p>'))).rejects.toThrow('正文格式错误')
@@ -132,7 +150,7 @@ it('读取前检查总文件大小，对不完整目录和非法 XML 保留各�
 
   const truncated = new File([new ArrayBuffer(44)], 'truncated.docx')
 
-  await expect(extractResumeFile(truncated)).rejects.toThrow('DOCX 文件已损坏')
+  await expect(extractResumeFile(truncated)).rejects.toThrow('正文不完整')
 
   const unsafe = new File(
     [archive('<!DOCTYPE p><p><t>原文</t></p>')],
@@ -160,19 +178,16 @@ it('段落内部显式换行和制表符按原顺序提取', async () => {
   expect(imported.text).toContain('姓名\t小林\n经历\n工作')
 })
 
-it.each([52, 54, 55])(
-  '目录与压缩条目的正文名称不一致时拒绝假完整正文（17:%i）',
-  async (minute) => {
-    const data = archive(undefined, new Date(2026, 11, 22, 17, minute, 22))
-    // 本地文件头固定为 30 字节。二进制时间戳解码成 UTF-8 后，字符索引可能比字节偏移少一到两位。
-    const header = new DataView(data)
+it('实际正文缺失或相同条目重复时拒绝导入', async () => {
+  const data = archive()
+  const bytes = new Uint8Array(data)
 
-    expect(header.getUint32(0, true)).toBe(0x04034b50)
+  bytes[30] = 120
+  await expect(extractDocx(data)).rejects.toThrow('正文不完整')
 
-    const name = new Uint8Array(data, 30, header.getUint16(26, true))
+  const repeated = new Uint8Array(data.byteLength * 2)
 
-    expect(new TextDecoder().decode(name)).toBe('word/document.xml')
-    name[0] = 120
-    await expect(extractDocx(data)).rejects.toThrow('正文不完整')
-  },
-)
+  repeated.set(new Uint8Array(archive()))
+  repeated.set(new Uint8Array(archive()), data.byteLength)
+  await expect(extractDocx(repeated.buffer)).rejects.toThrow('重复正文')
+})

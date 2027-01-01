@@ -1,5 +1,4 @@
 import type { JobSubmissionMaterial } from '../../contracts/submissions'
-import type { TrackerRequestGuard } from '../../contracts/account'
 import { invokeSubmission } from './invoke'
 
 type PlatformMaterial = Extract<JobSubmissionMaterial, { kind: 'platform' }>
@@ -14,14 +13,12 @@ interface MaterialDecoders {
 export function createSubmissionMaterialReader(decode: MaterialDecoders) {
   return async function getJobSubmissionMaterial(
     id: string,
-    assertUser?: TrackerRequestGuard,
     revisionId?: string,
   ): Promise<JobSubmissionMaterial> {
-    const data = await invokeSubmission(
-      { id, revisionId, action: 'material' },
-      undefined,
-      assertUser,
-    )
+    const data = await invokeSubmission({ id, revisionId, action: 'material' })
+
+    if (!data || !['pending', 'platform', 'file'].includes(data.kind))
+      throw new Error('无法读取投递材料，请重试')
 
     const common = {
       jdText: data.jdText,
@@ -43,11 +40,14 @@ export function createSubmissionMaterialReader(decode: MaterialDecoders) {
       }
     }
     if (data.kind === 'file') {
-      const file = await invokeSubmission(
-        { id, revisionId, action: 'download' },
-        undefined,
-        assertUser,
-      )
+      const file = await invokeSubmission({
+        id,
+        revisionId,
+        action: 'download',
+      })
+
+      if (!(file instanceof Blob) || file.size !== data.fileSize)
+        throw new Error('无法读取完整投递原件，请重试')
 
       return {
         ...common,

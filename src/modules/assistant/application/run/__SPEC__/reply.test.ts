@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import type { AiMessage, AiMessagePart } from '../../../contracts/types'
 import { call, message } from '../../agent/__SPEC__/messages'
-import { completeAssistantReply, persistAssistantReply } from '../reply'
+import { completeAssistantReply } from '../reply'
 
 const generated: AiMessagePart[] = [
   call('save_resume', { saved: true }),
@@ -29,7 +29,6 @@ function setup() {
       .fn<(message: AiMessage) => Promise<AiMessage>>()
       .mockImplementation(async (row) => row),
     now: () => final.createdAt,
-    currentOwner: vi.fn(() => true),
   }
 
   return {
@@ -47,7 +46,7 @@ it('只有确认消息落库后才完成整轮', async () => {
   expect(session.save).toHaveBeenCalledWith(final)
 })
 
-it('最终保存丢回执时保留完整输出、原编号，恢复只补存，不重跑工具', async () => {
+it('保存未确认时保留完整输出和原编号，不自动重跑工具或补写', async () => {
   const session = setup()
 
   session.save.mockRejectedValueOnce(Error('timeout'))
@@ -56,16 +55,7 @@ it('最终保存丢回执时保留完整输出、原编号，恢复只补存，�
 
   expect(result).toMatchObject({ kind: 'paused', pending: final })
 
-  if (result.kind === 'complete' || !result.pending)
-    throw Error('应保留待写消息')
-
   expect(session.save).toHaveBeenCalledOnce()
-
-  expect(await persistAssistantReply(result.pending, session.save)).toEqual(
-    final,
-  )
-
-  expect(session.save.mock.calls[0]).toEqual(session.save.mock.calls[1])
   expect(session.generate).toHaveBeenCalledOnce()
 })
 
@@ -132,31 +122,11 @@ it('生成异常保留进展；写入也未确认时暂停并留下原载荷', a
   expect(session.save).toHaveBeenCalledOnce()
 })
 
-it('在首个片段前取消不写空消息，换账户时不向新账户落库', async () => {
+it('在首个片段前取消不写空消息', async () => {
   const session = setup()
 
   session.controller.abort()
   expect(await session.run()).toMatchObject({ kind: 'interrupted' })
   expect(session.generate).not.toHaveBeenCalled()
   expect(session.save).not.toHaveBeenCalled()
-
-  const switched = setup()
-
-  switched.currentOwner.mockReturnValue(false)
-  expect(await switched.run()).toMatchObject({ kind: 'paused', pending: final })
-  expect(switched.save).not.toHaveBeenCalled()
-})
-
-it.each([
-  { id: 'other' },
-  { conversationId: 'other' },
-  { userId: 'other' },
-  { replyTo: 'different-question' },
-  { role: 'user' as const },
-])('不接收目标不匹配的回执 %j', async (patch) => {
-  const session = setup()
-
-  session.save.mockResolvedValueOnce({ ...final, ...patch })
-  expect(await session.run()).toMatchObject({ kind: 'paused', pending: final })
-  expect(session.save).toHaveBeenCalledOnce()
 })

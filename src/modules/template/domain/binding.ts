@@ -7,12 +7,10 @@ import { templateRefSchema, TemplateResolutionError } from './definition-schema'
 
 export function resolveTemplateReference(binding: unknown): TemplateRef {
   try {
-    const value = resolveResumeTemplateBinding(binding)
+    const { templateId, templateVersion } =
+      resolveResumeTemplateBinding(binding)
 
-    return templateRefSchema.parse({
-      templateId: value.templateId,
-      templateVersion: value.templateVersion,
-    })
+    return { templateId, templateVersion }
   } catch {
     throw new TemplateResolutionError(
       'INVALID_BINDING',

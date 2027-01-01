@@ -1,3 +1,4 @@
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import type { SessionCallbacksOptions } from '../../contracts/session'
 import type { CollaborationCallbacks } from '@/modules/resume/contracts/collaboration'
 import { toast } from 'sonner'
@@ -25,6 +26,8 @@ export function createSessionCallbacks(
     presenceMetadata: { ...identity, role },
     onDisconnect: () => {
       if (isCurrentSession()) {
+        currentRichTextSession(getState().resumeId)?.disconnect()
+
         if (role === 'guest') {
           getState().handleRemoteShareEnd()
         } else {
@@ -86,11 +89,7 @@ export function createSessionCallbacks(
     },
 
     onControlMessage: ({ type }) => {
-      if (
-        isCurrentSession() &&
-        type === 'share-ended' &&
-        getState().role !== 'host'
-      ) {
+      if (isCurrentSession() && type === 'share-ended') {
         getState().handleRemoteShareEnd()
       }
     },

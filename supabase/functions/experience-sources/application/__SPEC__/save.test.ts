@@ -1,36 +1,37 @@
 import { strict as assert } from 'node:assert'
+import { hashExperienceBytes } from '../../../shared/experience-source-contract.ts'
 import { saveExperienceSource } from '../save.ts'
-import { readExperienceOperation } from '../queries.ts'
 
-function simultaneousUpload(
-  stored: string,
-  receipt: 'claim' | 'pending' | 'ready' = 'claim',
+function upload(
+  outcome: 'saved' | 'rejected' | 'unknown' | 'duplicate' = 'saved',
+  file = new File(['资料'], '作品集.bin'),
 ) {
-  const reservedAt = '2026-12-23T10:11:12.123456+00:00'
   const owner = crypto.randomUUID()
   const operationId = crypto.randomUUID()
   const id = crypto.randomUUID()
   const versionId = crypto.randomUUID()
-  const objectKey = [owner, id, versionId].join('/')
-  const file = new File(['资料'], '作品集.bin')
+  const uploaded: string[] = []
+  const removed: string[] = []
   const commands: string[] = []
-  let requestHash: string | undefined
+  let contentHash: unknown
 
   const bucket = {
-    upload(key: string, _body: ArrayBuffer, { upsert }: { upsert: boolean }) {
-      assert.equal(receipt, 'claim')
-      assert.equal(key, objectKey)
+    async upload(
+      key: string,
+      bytes: ArrayBuffer,
+      { upsert }: { upsert: boolean },
+    ) {
+      assert.deepEqual(new Uint8Array(bytes), await file.bytes())
+      assert.ok(key.startsWith(owner + '/'))
       assert.equal(upsert, false)
+      uploaded.push(key)
 
-      return { error: { statusCode: '409', message: '相同路径已有文件' } }
+      return { error: outcome === 'duplicate' ? { statusCode: '409' } : null }
     },
-    download(key: string) {
-      assert.equal(key, objectKey)
+    remove(keys: string[]) {
+      removed.push(...keys)
 
-      return { data: new Blob([stored]), error: null }
-    },
-    remove() {
-      assert.fail('同一预约的原件不能删除')
+      return { error: null }
     },
   }
 
@@ -38,207 +39,208 @@ function simultaneousUpload(
     storage: { from: () => bucket },
     rpc(name: string, args: Record<string, unknown>) {
       commands.push(name)
+      assert.equal(name, 'save_experience_source')
       assert.equal(args.p_owner, owner)
-      assert.equal(args.p_operation, operationId)
 
-      if (name === 'reserve_experience_source') {
-        assert.equal(args.p_replay_only, false)
-        assert.equal(args.p_source, null)
-        assert.equal(typeof args.p_request_hash, 'string')
-        requestHash = String(args.p_request_hash)
+      const input = args.p_input as Record<string, unknown>
 
-        if (receipt === 'pending')
-          return { error: null, data: { inFlight: true, ready: false } }
-        if (receipt === 'ready')
-          return {
-            error: null,
-            data: {
-              source: {
-                id,
-                status: 'ready',
-                name: file.name,
-                current_version_id: versionId,
-              },
-              versionId,
-              ready: true,
-              reused: true,
-            },
-          }
+      assert.equal(args.p_operation, input.sourceId ?? operationId)
 
-        return { error: null, data: { objectKey, ready: false, reservedAt } }
-      }
+      if (input.sourceId) assert.equal(input.expectedVersionId, versionId)
 
-      if (name === 'finish_experience_source') {
-        const input = args.p_input as Record<string, unknown>
+      assert.equal(input.objectKey, uploaded.at(-1))
+      assert.equal('requestHash' in input, false)
+      contentHash = input.contentHash
+      assert.equal(input.fileSize, file.size)
+      assert.ok(!('bytes' in input || 'hash' in input))
 
-        assert.equal(input.requestHash, requestHash)
-        assert.equal(input.reservedAt, reservedAt)
+      if (outcome === 'rejected')
+        return { error: { code: 'P0001', message: 'source_version_conflict' } }
+      if (outcome === 'unknown')
+        return { error: { code: '', message: 'Network error' } }
 
-        return {
-          data: {
-            source: {
-              id,
-              name: file.name,
-              status: 'ready',
-              current_version_id: versionId,
-            },
-            versionId,
-            reused: true,
+      return {
+        data: {
+          source: {
+            id,
+            name: file.name,
+            status: 'ready',
+            current_version_id: versionId,
           },
-          error: null,
-        }
+          versionId,
+          reused: false,
+          unusedObjectKey: uploaded.length === 1 ? null : input.objectKey,
+        },
+        error: null,
       }
-
-      assert.equal(name, 'fail_experience_source_upload')
-      assert.equal(args.p_request_hash, requestHash)
-      assert.equal(args.p_reserved_at, reservedAt)
-
-      return { error: null }
     },
   }
 
   type Admin = Parameters<typeof saveExperienceSource>[0]
 
-  const save = () =>
+  const save = (replace = false) =>
     saveExperienceSource(
       admin as unknown as Admin,
       owner,
       {
         action: 'save',
         name: file.name,
-        operationId,
-        replayOnly: false,
+        ...(replace
+          ? { sourceId: id, expectedVersionId: versionId }
+          : { operationId }),
         extracted: {
           kind: 'file',
           sourceName: file.name,
           text: '',
-          blocks: [],
-          extractorVersion: 1,
         },
       },
       file,
     )
 
-  return { save, commands, versionId }
+  return {
+    save,
+    uploaded,
+    removed,
+    commands,
+    versionId,
+    contentHash: () => contentHash,
+  }
 }
 
-Deno.test(
-  '首次并发上传遇到同一对象时核实字节，复用原件并按本操作确认',
-  async () => {
-    const { save, commands, versionId } = simultaneousUpload('资料')
-    const result = await save()
+Deno.test('换版仅用资料编号和原修订，按原字节上传', async () => {
+  const { save, uploaded, removed } = upload()
 
-    assert.deepEqual(commands, [
-      'reserve_experience_source',
-      'finish_experience_source',
-    ])
+  await save(true)
+  assert.equal(uploaded.length, 1)
+  assert.deepEqual(removed, [])
+})
 
-    assert.equal((result as { versionId: string }).versionId, versionId)
-  },
-)
+Deno.test('文本原件只读取一次，校验通过后直接上传', async () => {
+  const text = new File([' 资料\r\n'], '经历.txt')
+  const read = text.arrayBuffer.bind(text)
+  let reads = 0
 
-Deno.test(
-  '已有对象与请求内容不一致时不提交，按原账号、原操作和原意图登记失败',
-  async () => {
-    const { save, commands } = simultaneousUpload('另一份资料')
+  text.arrayBuffer = () => {
+    reads++
 
-    await assert.rejects(save, { statusCode: '409' })
+    return read()
+  }
 
-    assert.deepEqual(commands, [
-      'reserve_experience_source',
-      'fail_experience_source_upload',
-    ])
-  },
-)
+  const plain = upload('saved', text)
 
-Deno.test(
-  '同号重放只核实结果，不上传、不提交，也不登记另一上传者失败',
-  async () => {
-    const pending = simultaneousUpload('资料', 'pending')
+  await plain.save()
+  assert.equal(reads, 1)
+  assert.equal(plain.contentHash(), await hashExperienceBytes(await read()))
+})
 
-    await assert.rejects(pending.save, /operation_pending/)
-    assert.deepEqual(pending.commands, ['reserve_experience_source'])
+Deno.test('PDF 只计算一次原件摘要，上传内容和落库摘要一致', async () => {
+  const bytes = new TextEncoder().encode('%PDF-1.7\n\0资料\r\n')
+  const pdf = upload('saved', new File([bytes], '经历.pdf'))
+  const digest = crypto.subtle.digest
+  let hashes = 0
 
-    const ready = simultaneousUpload('资料', 'ready')
-    const result = await ready.save()
+  try {
+    crypto.subtle.digest = (algorithm, data) => {
+      if (data.byteLength === bytes.length) hashes++
 
-    assert.equal((result as { versionId: string }).versionId, ready.versionId)
-    assert.deepEqual(ready.commands, ['reserve_experience_source'])
-  },
-)
-
-Deno.test(
-  '核实同号回执时提示在途和超时，另一操作已提交当前版本时优先返回结果',
-  async () => {
-    const owner = crypto.randomUUID()
-    const operationId = crypto.randomUUID()
-    const sourceId = crypto.randomUUID()
-    const versionId = crypto.randomUUID()
-
-    const operation = {
-      operation_id: operationId,
-      source_id: sourceId,
-      version_id: versionId,
-      status: 'pending',
-      reused: false,
-      request_hash: 'request',
-      updated_at: new Date().toISOString(),
+      return digest.call(crypto.subtle, algorithm, data)
     }
 
-    const source: {
-      id: string
-      current_version_id: string | null
-      status: string
-    } = { id: sourceId, current_version_id: null, status: 'uploading' }
+    await pdf.save()
+    assert.equal(hashes, 1)
+  } finally {
+    crypto.subtle.digest = digest
+  }
 
-    const admin = {
-      from(table: string) {
-        const query = {
-          select(fields: string) {
-            if (table === 'experience_source_operations')
-              assert.ok(fields.includes('updated_at'))
+  assert.equal(pdf.contentHash(), await hashExperienceBytes(bytes))
+})
 
-            return query
-          },
-          eq() {
-            return query
-          },
-          maybeSingle() {
-            return {
-              error: null,
-              data:
-                table === 'experience_source_operations' ? operation : source,
-            }
-          },
+Deno.test('先上传独立原件，再单次提交。重试只清理本次多传的原件', async () => {
+  const { save, uploaded, removed, commands, versionId } = upload()
+
+  await save()
+
+  const result = await save()
+
+  assert.equal((result as { versionId: string }).versionId, versionId)
+
+  assert.deepEqual(commands, [
+    'save_experience_source',
+    'save_experience_source',
+  ])
+
+  assert.notEqual(uploaded[0], uploaded[1])
+  assert.deepEqual(removed, [uploaded[1]])
+})
+
+Deno.test(
+  '事务拒绝时清理本次原件，丢失回执时保留可能已经提交的原件',
+  async () => {
+    const rejected = upload('rejected')
+
+    await assert.rejects(rejected.save, { code: 'P0001' })
+    assert.deepEqual(rejected.removed, rejected.uploaded)
+
+    const unknown = upload('unknown')
+
+    await assert.rejects(unknown.save, { message: 'Network error' })
+    assert.deepEqual(unknown.removed, [])
+  },
+)
+
+Deno.test('存储冲突时不重新下载或删除其他原件，也不落库', async () => {
+  const { save, commands, removed } = upload('duplicate')
+
+  await assert.rejects(save, { statusCode: '409' })
+  assert.deepEqual(commands, [])
+  assert.deepEqual(removed, [])
+})
+
+Deno.test('粘贴文字以实际正文分块，保留标点、跨段位置和完整字符', async () => {
+  const first = '一'.repeat(1900) + '。'
+  const text = first + '二'.repeat(2399) + '😀结束\n\n第二段'
+
+  const admin = {
+    rpc(
+      _name: string,
+      {
+        p_input,
+      }: {
+        p_input: {
+          blocks: { text: string; start: number; end: number }[]
+          objectKey: string | null
         }
-
-        return query
       },
-    }
+    ) {
+      assert.equal(p_input.objectKey, null)
 
-    type Admin = Parameters<typeof readExperienceOperation>[0]
+      const { blocks } = p_input
 
-    const inspect = async () =>
-      (await readExperienceOperation(admin as unknown as Admin, owner, {
-        action: 'operation',
-        operationId,
-      })) as {
-        inFlight: boolean
-        status: string
-        result: { versionId: string; reused: boolean } | null
+      assert.equal(blocks[0].text, first)
+      assert.equal(blocks[2].text, '😀结束')
+      assert.equal(blocks[3].text, '第二段')
+
+      for (const b of blocks) assert.equal(text.slice(b.start, b.end), b.text)
+
+      return {
+        data: {
+          source: { id: crypto.randomUUID() },
+          versionId: crypto.randomUUID(),
+        },
+        error: null,
       }
+    },
+  }
 
-    assert.equal((await inspect()).inFlight, true)
-    operation.updated_at = new Date(Date.now() - 6 * 60_000).toISOString()
-    assert.equal((await inspect()).inFlight, false)
-    operation.updated_at = new Date().toISOString()
-    source.current_version_id = versionId
-    source.status = 'ready'
-
-    const committed = await inspect()
-
-    assert.equal(committed.status, 'ready')
-    assert.equal(committed.result?.versionId, versionId)
-    assert.equal(committed.result?.reused, true)
-  },
-)
+  await saveExperienceSource(
+    admin as unknown as Parameters<typeof saveExperienceSource>[0],
+    crypto.randomUUID(),
+    {
+      action: 'save',
+      operationId: crypto.randomUUID(),
+      name: '经历',
+      extracted: { kind: 'paste', sourceName: '经历', text },
+    },
+    null,
+  )
+})

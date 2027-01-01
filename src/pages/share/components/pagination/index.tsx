@@ -1,16 +1,15 @@
+import { useManagement } from '../../hooks/use-management'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { SHARE_PAGE_SIZE } from '@/modules/share/contracts/management'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/store'
 import { SHARE_LIST_ID } from '../../const'
 
 export default function SharePagination() {
   const page = useShareStore((state) => state.pageNumber)
 
-  const total = useShareStore(
-    (state) => state.pageTotal ?? state.statusCounts?.[state.statusFilter],
-  )
+  const { total } = useManagement()
 
   const setPageNumber = useShareStore((state) => state.setPageNumber)
   const statusRef = useRef<HTMLSpanElement>(null)

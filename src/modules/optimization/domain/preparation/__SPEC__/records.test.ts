@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { onlineManager } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   useDerivedMetadata,
   usePreparationRecord,
-} from '../../../../../flows/optimization/preparation/hooks'
-import { sectionFields } from '@/composition/optimization/evidence'
+} from '@/modules/optimization/flows/preparation/hooks'
+import { sectionFields } from '@/modules/optimization/adapters/evidence-service'
 import {
   findPreparation,
   loadPreparation,
@@ -26,11 +27,11 @@ const io = vi.hoisted(() => ({
 
 vi.mock('idb', () => ({ openDB: io.open }))
 
-vi.mock('@/flows/resume/access', () => ({
+vi.mock('@/modules/resume/flows/access', () => ({
   getAccessibleResumeDerivedMetadata: io.derived,
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: (selector: (value: typeof io.user) => unknown) => selector(io.user),
 }))
 
@@ -42,7 +43,27 @@ beforeEach(() => {
   io.user.authStatus = 'ready'
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  onlineManager.setOnline(true)
+})
+
+it('离线简历断网仍从 IndexedDB 读取来源和派生记录', async () => {
+  onlineManager.setOnline(false)
+
+  const record = { evidence: [{ id: 'local' }], resolutions: {} }
+
+  io.get.mockResolvedValueOnce(record)
+  io.derived.mockResolvedValueOnce({ keywords: ['本地'] })
+
+  const { result } = renderHook(() => ({
+    record: usePreparationRecord('local-1'),
+    derived: useDerivedMetadata('local-1', true),
+  }))
+
+  await waitFor(() => expect(result.current.record.record).toEqual(record))
+  expect(result.current.derived.metadata).toEqual({ keywords: ['本地'] })
+})
 
 it('打开数据库失败后重试，访客只能查询本地简历记录', async () => {
   vi.resetModules()
@@ -90,6 +111,8 @@ it('身份未确认前暂停读取，首次失败可重试，后台刷新失败�
     await updatePreparation('other', 'owner', (record) => record)
   })
 
+  expect(io.get).toHaveBeenCalledTimes(2)
+  act(() => result.current.retry())
   await waitFor(() => expect(result.current.error).toBe('读取检查记录失败'))
   expect(result.current.record).toEqual(record)
   expect(result.current.loading).toBe(false)

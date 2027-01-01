@@ -16,10 +16,6 @@ const sample = [
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
-
-  await page.route(api + '/rest/v1/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
 })
 
 async function createWithTemplate(page: Page, name?: string) {
@@ -103,7 +99,26 @@ test('窄屏下工作台直接创建空白稿，单页保留搜索和筛选，�
 
   await expect(search).toHaveValue('')
   await page.getByRole('tab', { name: '岗位版本' }).click()
+  await expect(page.getByText('还没有可用的岗位版本')).toBeVisible()
+  await search.fill('无匹配项')
+
+  const results = page.getByRole('tabpanel')
+
+  await expect(results.getByText('未找到匹配的简历')).toBeVisible()
+
+  await expect(
+    results.getByRole('button', { name: '查看全部简历' }),
+  ).toHaveCount(0)
+
+  await results.getByRole('button', { name: '清空搜索' }).click()
+  await expect(search).toBeFocused()
+  await expect(results.getByText('还没有可用的岗位版本')).toBeVisible()
   await page.getByRole('button', { name: '查看全部简历' }).click()
+
+  await expect(
+    page.getByRole('tab', { name: '全部', exact: true }),
+  ).toBeFocused()
+
   await expect(page.locator('[data-resume-row]')).toHaveCount(1)
   await removeOnlyItem(page)
 
@@ -322,6 +337,96 @@ test('在线识别补出工作经历，预览中日期和职责分开显示', as
   await expect(preview.getByText(body, { exact: true })).toBeVisible()
 })
 
+function cloudSummaries(length: number) {
+  return Array.from({ length }, (_, index) => ({
+    resume_id: '00000000-0000-4000-8000-' + String(index + 1).padStart(12, '0'),
+    display_name: '原始稿' + index,
+    type: 'default',
+    created_at: '2026-12-01T12:00:00Z',
+    updated_at: '2026-12-01T12:00:00Z',
+    template_binding: null,
+  }))
+}
+
+for (const lastRemoved of [false, true]) {
+  test(
+    lastRemoved
+      ? '第二页失败期间末项消失，重试后核对总数并隐藏失效的下一页'
+      : '翻到第二页失败后保留首页，重试仍请求第二页并将焦点交给列表',
+    async ({ page }) => {
+      await signIn(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+
+      const rows = cloudSummaries(11)
+      const offsets: number[] = []
+
+      let reads = 0
+
+      await page.route(api + '/rest/v1/rpc/get_resume_library_counts', (r) => {
+        reads++
+
+        return r.fulfill({
+          json: { ...counts, all: rows.length, roots: rows.length },
+        })
+      })
+
+      await page.route(api + '/rest/v1/resume_config?*', (r) => {
+        const query = new URL(r.request().url()).searchParams
+        const offset = Number(query.get('offset'))
+
+        if (!query.has('resume_id')) offsets.push(offset)
+        if (offset === 10 && offsets.length === 2)
+          return r.fulfill({ status: 400, json: { message: '读取失败' } })
+
+        return r.fulfill({ json: rows.slice(offset, offset + 10) })
+      })
+
+      await page.goto('/resume')
+
+      const pagination = page.getByRole('navigation', { name: '简历分页' })
+      const cards = page.locator('[data-resume-row]')
+
+      await expect(pagination).toContainText('第 1 / 2 页')
+      await expect(cards).toHaveCount(10)
+      await page.getByRole('button', { name: '下一页简历' }).click()
+
+      const error = page
+        .getByRole('status')
+        .filter({ hasText: '刷新失败，保留上次数据' })
+
+      await expect(error).toBeVisible()
+      await expect(pagination).toContainText('第 1 / 2 页')
+      await expect(cards).toHaveCount(10)
+
+      if (lastRemoved) rows.pop()
+
+      await error.getByRole('button', { name: '重试' }).click()
+
+      if (lastRemoved) {
+        await expect(pagination).toHaveCount(0)
+        await expect(cards).toHaveCount(10)
+        await expect(error).toHaveCount(0)
+
+        // 分页会先消失，等 React Query 依次刷新已读的两页再核对请求。
+        await expect
+          .poll(() => ({ reads, offsets }))
+          .toEqual({
+            reads: 2,
+            offsets: [0, 10, 10, 0, 10],
+          })
+
+        return
+      }
+
+      await expect(pagination).toContainText('第 2 / 2 页')
+      await expect(cards).toHaveCount(1)
+      await expect(cards).toContainText('原始稿10')
+      await expect(page.getByRole('tabpanel')).toBeFocused()
+      expect(offsets).toEqual([0, 10, 10])
+    },
+  )
+}
+
 test('简历数量、搜索结果和匹配数量读取失败时分别重试，不清空搜索条件', async ({
   page,
 }) => {
@@ -331,14 +436,7 @@ test('简历数量、搜索结果和匹配数量读取失败时分别重试，�
   const failure = { status: 400, json: { message: '读取失败' } }
 
   // 所有简历均已缓存时，搜索会在本地直接完成。
-  const firstPage = Array.from({ length: 10 }, (_, index) => ({
-    resume_id: '00000000-0000-4000-8000-00000000001' + index,
-    display_name: '原始稿' + index,
-    type: 'default',
-    created_at: '2026-12-01T12:00:00Z',
-    updated_at: '2026-12-01T12:00:00Z',
-    template_binding: null,
-  }))
+  const firstPage = cloudSummaries(10)
 
   await page.route(api + '/rest/v1/resume_config?*', (r) =>
     r.fulfill({ json: firstPage }),
@@ -375,10 +473,12 @@ test('简历数量、搜索结果和匹配数量读取失败时分别重试，�
 
   const retry = page
     .getByRole('status')
-    .filter({ hasText: '刷新失败，保留上次数据' })
+    .filter({ hasText: '简历加载失败' })
     .getByRole('button', { name: '重试', exact: true })
 
   await expect(retry).toBeVisible()
+  await expect(page.locator('[data-resume-row]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '多选' })).toBeDisabled()
   await expect(page.getByText('未找到匹配的简历')).toHaveCount(0)
 
   await page.route(rpc + 'search_resume_library_page?*', (r) =>
@@ -393,8 +493,79 @@ test('简历数量、搜索结果和匹配数量读取失败时分别重试，�
     r.fulfill({ json: counts }),
   )
 
-  await page.getByRole('button', { name: '重试匹配数量' }).click()
+  const retryCount = page.getByRole('button', { name: '重试匹配数量' })
+
+  await retryCount.focus()
+  await retryCount.press('Enter')
   await expect(pagination).toHaveCount(0)
+  await expect(page.getByRole('tabpanel')).toBeFocused()
   await expect(search).toHaveValue('未匹配到的名称')
   await expect(page.getByText('未找到匹配的简历')).toBeVisible()
+})
+
+test('编辑期间更新让卡片退出搜索结果，保留草稿并在关闭后回焦列表', async ({
+  page,
+}) => {
+  await page.goto('/resume')
+  await page.getByRole('button', { name: '创建简历', exact: true }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  await dialog.getByRole('button', { name: /新建空白简历/ }).click()
+  await createWithTemplate(page, '原稿标题')
+  await page.goto('/resume')
+
+  const search = page.getByRole('searchbox')
+  const card = page.locator('[data-resume-row]')
+
+  await search.fill('未命中')
+  await expect(card).toHaveCount(0)
+  await search.fill('原稿标题')
+  await expect(card).toHaveCount(1)
+
+  const id = await card.getAttribute('data-resume-row')
+
+  await card.getByRole('button', { name: '简历更多操作' }).click()
+  await page.getByRole('menuitem', { name: '编辑信息' }).click()
+
+  const field = dialog.getByRole('textbox', { name: /简历名称/ })
+
+  await field.fill('窗口里的新草稿')
+
+  // 与实时 UPDATE 使用同一失效入口，不依赖保存回执是否先到。
+  await page.evaluate(async (id) => {
+    const dbPath = '/src/modules/resume/adapters/indexeddb/storage/database.ts'
+    const storePath = '/src/modules/resume/library/store/index.ts'
+
+    const { getDB } = (await import(
+      dbPath
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
+
+    const { default: library } = (await import(
+      storePath
+    )) as typeof import('@/modules/resume/library/store')
+
+    const db = await getDB()
+    const original = await db.get('resumes', id!)
+    const updated_at = new Date().toISOString()
+
+    await db.put('resumes', {
+      ...original!,
+      display_name: '另一处已改名',
+      updated_at,
+    })
+
+    await library.getState().invalidateLibrary()
+  }, id)
+
+  await expect(card).toHaveCount(0)
+  await expect(field).toHaveValue('窗口里的新草稿')
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await expect(page.getByText(/简历信息已变化/)).toBeVisible()
+  await expect(field).toHaveValue('窗口里的新草稿')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('tabpanel')).toBeFocused()
+  await search.fill('')
+  await expect(card).toContainText('另一处已改名')
 })

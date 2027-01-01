@@ -1,19 +1,32 @@
 import { it, expect, afterEach, vi } from 'vitest'
 import { readVariantModel } from '../variant-timeout'
 
-afterEach(() => {
-  vi.useRealTimers()
-})
+afterEach(() => vi.restoreAllMocks())
 
-it('超时时主动中断模型并清理定时器', async () => {
-  vi.useFakeTimers()
+it('超时会中断请求，手动取消仍按取消处理', async () => {
+  for (const manual of [true, false]) {
+    const timeout = new AbortController()
+    const task = new AbortController()
 
-  const read = vi.fn((_ctrl: AbortController) => new Promise(() => {}))
-  const task = readVariantModel(new AbortController().signal, read)
-  const failure = expect(task).rejects.toThrow('岗位定制超时')
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(timeout.signal)
 
-  await vi.runAllTimersAsync()
-  await failure
-  expect(read.mock.calls[0][0].signal.aborted).toBe(true)
-  expect(vi.getTimerCount()).toBe(0)
+    const read = vi.fn(
+      (signal: AbortSignal) =>
+        new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        ),
+    )
+
+    const pending = readVariantModel(task.signal, read)
+
+    if (manual) {
+      task.abort()
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+    } else {
+      timeout.abort(new DOMException('', 'TimeoutError'))
+      await expect(pending).rejects.toThrow('岗位定制超时')
+    }
+
+    expect(read.mock.calls[0][0].aborted).toBe(true)
+  }
 })

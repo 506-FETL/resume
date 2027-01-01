@@ -52,17 +52,11 @@ export function createActiveResume({
       !isCurrent() ||
       !current ||
       saved.resumeId !== resumeId ||
-      (current.resumeId !== expected && current.resumeId !== resumeId) ||
-      (current.metadataRevision > saved.metadataRevision &&
-        current.cloudResumeId !== resumeId)
+      (current.resumeId !== expected && current.resumeId !== resumeId)
     )
       throw new Error('会话绑定已变化，请刷新后重新确认。')
 
-    persistBinding(
-      current.metadataRevision > saved.metadataRevision
-        ? { ...current, resumeId }
-        : saved,
-    )
+    persistBinding(saved)
   }
 
   // 会话未绑定时，禁止回退到其他会话或编辑器的修改目标。

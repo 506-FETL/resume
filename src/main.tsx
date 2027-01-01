@@ -1,16 +1,17 @@
-import { prepareWorkspaceTransport } from './app/runtime/supabase'
-import { startDiagnostics, record } from './lib/diagnostics'
-import { StrictMode } from 'react'
-import { FinishOpening } from '@/flows/resume/first-open/finish-opening'
-import { preload } from 'react-dom'
-import type { prepareFirstResume } from '@/routes/workspace/first-resume'
-import { authSession } from '@/flows/identity/components/auth-session/load'
 import { dashboardShell } from '@/app/layout/workspace/load-dashboard-shell'
-import { hasAuthCallback } from '@/composition/identity/callback'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
+import {
+  hasAuthCallback,
+  recoveryCallback,
+} from '@/modules/identity/adapters/callback'
+import { authSession } from '@/modules/identity/flows/components/auth-session/load'
 import { describeRoute } from '@/routes/policy'
-import { selectWorkspaceVisit, preloadPage } from '@/routes/visit'
+import { preloadPage, selectWorkspaceVisit } from '@/routes/visit'
+import { StrictMode } from 'react'
+import { preload } from 'react-dom'
+import { backgroundFailure, record, startDiagnostics } from './lib/diagnostics'
 
+// 启动诊断
 startDiagnostics()
 
 // 渲染器下载时即可启动身份、数据和路由加载，避免所有页面等待 React DOM 解析。
@@ -37,38 +38,30 @@ if (pathname === '/' && hasAuthCallback) {
   robots.content = 'noindex'
   document.head.append(robots)
 
+  const target = recoveryCallback.isRecovery
+    ? '/reset-password'
+    : WORKSPACE_PATH
+
   window.history.replaceState(
     window.history.state,
     '',
-    `${WORKSPACE_PATH}${search}${hash}`,
+    `${target}${search}${hash}`,
   )
 }
 
 // 先发起认证，避免外壳先挂载后访客还要等待身份骨架退出。界面不等待认证结果。
-if (!isPublicHome && !hasAuthCallback) prepareWorkspaceTransport()
-if (!isPublicHome) authSession.load().catch(() => {})
+if (!isPublicHome) authSession.load().catch(backgroundFailure.script)
 
 if (route.startSession) {
-  import('./flows/identity/components/auth-session/subscription')
+  import('./modules/identity/flows/components/auth-session/subscription')
     .then(({ startAuthSession }) => startAuthSession())
-    .catch(() => {})
+    .catch(backgroundFailure.script)
 }
 
 const loadWorkspaceApp = () => import('./workspace-app')
 const earlyWorkspaceApp = route.earlyWorkspace ? loadWorkspaceApp() : undefined
 
-if (route.startSession)
-  selectWorkspaceVisit(route, window.history.state?.key ?? 'default')
-
-let opening: ReturnType<typeof prepareFirstResume>
-
-const preparation =
-  route.startSession &&
-  !search &&
-  !hash &&
-  document.getElementById('first-resume')
-    ? import('@/routes/workspace/first-resume').catch(() => undefined)
-    : undefined
+if (route.startSession) selectWorkspaceVisit(route)
 
 async function loadPage() {
   if (isPublicHome) {
@@ -93,16 +86,14 @@ async function loadPage() {
     return <PublicHomepage />
   }
 
-  const shell = !route.isShareView
-    ? dashboardShell.load().catch(() => {})
-    : undefined
+  if (!route.isShareView) dashboardShell.load().catch(backgroundFailure.script)
 
-  const page = preloadPage(route)
+  preloadPage(route)
 
-  // Vite 会跳过已存在的样式链接。预先插入的样式也要等到可用或失败后再接管。
-  const style = document.querySelector<HTMLLinkElement>('#opening-style')
+  // 加载失败时也可能已有 sheet。等首屏脚本移除标记或失败的链接，避免 Vite 跳过样式。
+  const style = document.getElementById('opening-style')
 
-  if (style && !style.sheet) {
+  if (style) {
     await new Promise<void>((resolve) => {
       const done = () => resolve()
 
@@ -111,36 +102,9 @@ async function loadPage() {
     })
   }
 
-  // 如果渲染器先到，给本地读取一个短窗口，超时后按常规路径显示骨架。
-  if (preparation) {
-    const shellDeadline = renderer.then(
-      () =>
-        new Promise<undefined>((resolve) =>
-          window.setTimeout(() => resolve(undefined), 120),
-        ),
-    )
-
-    const starter = await Promise.race([preparation, shellDeadline])
-
-    if (style?.sheet)
-      opening = starter?.prepareFirstResume(container, route.path)
-
-    if (opening) await Promise.race([opening.ready, shellDeadline])
-  }
-
   const { default: WorkspaceApp } = await (earlyWorkspaceApp ??
     loadWorkspaceApp())
 
-  if (
-    opening?.visible ||
-    container.querySelector('#workspace-opening article button')
-  ) {
-    const [layout, content] = await Promise.all([shell, page])
-
-    if (!layout || !content) throw new Error('首屏资源加载失败')
-  }
-
-  style?.removeAttribute('id')
   document.title = 'GResume'
 
   return <WorkspaceApp />
@@ -153,19 +117,10 @@ Promise.all([renderer, loadPage()]).then(
     if (isPublicHome && container.hasChildNodes()) {
       hydrateRoot(container, app)
     } else {
-      const root = createRoot(container)
-      const resume = opening?.takeOver()
-
-      root.render(
-        <>
-          {app}
-          {resume && <FinishOpening resume={resume} />}
-        </>,
-      )
+      createRoot(container).render(app)
     }
   },
   () => {
-    opening?.takeOver()
     record('startup', 'failed')
 
     if (isPublicHome && container.hasChildNodes()) {

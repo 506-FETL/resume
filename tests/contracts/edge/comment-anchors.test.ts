@@ -26,7 +26,7 @@ test('按展示顺序生成评论目标，隐藏栏目、隐藏条目和空经�
       weightKg: 60,
     },
     order: ['work_experience', 'unknown', 'work_experience', 'basics'],
-    visibility: { self_evaluation: true },
+    visibility: { self_evaluation: true, application_info: false },
     self_evaluation: { content: '仅自己可见' },
     work_experience: {
       items: [
@@ -107,6 +107,17 @@ test('按展示顺序生成评论目标，隐藏栏目、隐藏条目和空经�
       (node) => node.text,
     ),
   ).toContain('26岁')
+
+  for (const birthMonth of ['invalid', null]) {
+    const projection = buildCommentAnchorDocument(
+      { basics: { birthMonth } },
+      date,
+    )
+
+    expect(
+      projection.document.nodes.map((node) => node.text).join(''),
+    ).not.toContain('岁')
+  }
 })
 
 test('重复身份和缺失身份能稳定补齐，属性插入顺序不影响旧条目的评论或内容哈希', () => {
@@ -288,6 +299,55 @@ test('正文重复且无法消歧、引文删除或条目被替换时不把评�
       reason: 'node_missing',
     })
   }
+})
+
+test('数据库旧栏目顺序与显隐生成的评论锚点和编辑器一致', async () => {
+  const { confirmedWorkingProjection } =
+    await import('../../../supabase/functions/resume-comments/collaboration/working-projection')
+
+  const saved = {
+    order: ['basics', 'jobIntent', 'selfEvaluation', 'hobbies'],
+    self_evaluation: { content: '自评' },
+    hobbies: { description: '摄影' },
+    application_info: { applicationSchool: '默认隐藏' },
+    jobIntent: { jobIntent: '工程师' },
+  }
+
+  const normalized = {
+    order: ['basics', 'job_intent', 'self_evaluation', 'hobbies'],
+    self_evaluation: saved.self_evaluation,
+    hobbies: saved.hobbies,
+    job_intent: saved.jobIntent,
+  }
+
+  const { document, documentHash } = buildCommentAnchorDocument(
+    normalized,
+    date,
+  )
+
+  expect(document.nodes.map((node) => node.text)).toEqual([
+    '姓名',
+    '工程师',
+    '自评',
+    '摄影',
+  ])
+
+  expect(confirmedWorkingProjection(saved, date, date, documentHash)).toEqual(
+    document,
+  )
+
+  const hidden = buildCommentAnchorDocument(
+    { ...saved, visibility: { selfEvaluation: true } },
+    date,
+  )
+
+  expect(hidden.document.nodes.map((node) => node.text)).toEqual([
+    '姓名',
+    '工程师',
+    '摄影',
+  ])
+
+  expect(saved.order[2]).toBe('selfEvaluation')
 })
 
 test('同步用已保存正文重建锚点，拒绝客户端旧正文和跨日投影', async () => {

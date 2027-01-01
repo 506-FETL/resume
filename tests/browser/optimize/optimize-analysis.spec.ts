@@ -25,9 +25,10 @@ for (const width of [1440, 320]) {
       const analysis = gate()
       const saving = gate()
       const newReportId = report.id + 1
-      let inspectedNewReport = false
       let calls = 0
       let writes = 0
+      let saved: Record<string, unknown> | undefined
+      let requestId: string
 
       await page.route(
         'https://p0.invalid/functions/v1/llm-proxy',
@@ -57,35 +58,39 @@ for (const width of [1440, 320]) {
       )
 
       await page.route('https://p0.invalid/rest/v1/ats?*', async (route) => {
-        if (route.request().method() !== 'POST') return route.fallback()
+        const request = route.request()
+
+        if (request.method() !== 'POST') {
+          const filters = new URL(request.url()).searchParams
+
+          if (!filters.has('meta->>requestId')) return route.fallback()
+
+          expect(filters.get('user_id')).toBe('eq.' + report.user_id)
+          expect(filters.get('resume_id')).toBe('eq.' + report.resume_id)
+          expect(filters.get('meta->>requestId')).toBe('eq.' + requestId)
+
+          return route.fulfill({ json: saved ? [saved] : [] })
+        }
 
         writes++
         await saving.wait
 
+        const data = request.postDataJSON()
+
+        requestId ??= data.meta.requestId
+        expect(requestId).toBeTruthy()
+        expect(data.meta.requestId).toBe(requestId)
+
+        if (width === 320 || writes > 1)
+          saved = { ...report, ...data, id: newReportId }
+
         if (writes === 1)
-          return route.fulfill({ status: 400, json: { message: '写入失败' } })
+          return route.fulfill({
+            status: 503,
+            json: { message: '写入结果未知' },
+          })
 
-        await page.route(
-          'https://p0.invalid/rest/v1/rpc/pending_ats_progress',
-          (pending) => {
-            expect(pending.request().postDataJSON()).toEqual({
-              p_report: newReportId,
-              p_resume: report.resume_id,
-            })
-
-            inspectedNewReport = true
-
-            return pending.fulfill({ json: [] })
-          },
-        )
-
-        return route.fulfill({
-          json: {
-            ...report,
-            ...route.request().postDataJSON(),
-            id: newReportId,
-          },
-        })
+        return route.fulfill({ json: saved })
       })
 
       const start = page.getByRole('button', { name: '重新检测', exact: true })
@@ -118,7 +123,7 @@ for (const width of [1440, 320]) {
       ).toHaveCount(0)
 
       saving.release()
-      await expect(dialog.getByRole('alert')).toContainText('报告未能保存')
+      await expect(dialog.getByRole('alert')).toContainText('不再扣费')
       await expect(dialog.getByRole('listitem').last()).toContainText('未完成')
       await page.keyboard.press('Escape')
       await expect(reopen).toBeFocused()
@@ -128,8 +133,21 @@ for (const width of [1440, 320]) {
         '78',
       )
 
-      await reopen.click()
-      await dialog.getByRole('button', { name: /重新检测.*3 点/ }).click()
+      const retrySave = page.getByRole('button', {
+        name: '重试保存',
+        exact: true,
+      })
+
+      await expect(retrySave).toBeVisible()
+      await expect(page.locator('#analysis-cost')).toHaveCount(0)
+
+      if (width === 320) {
+        await reopen.click()
+        await dialog.getByRole('button', { name: '重试保存' }).click()
+      } else {
+        await retrySave.click()
+      }
+
       await expect(dialog.getByText('检测报告已保存')).toBeVisible()
       await expect(dialog.getByText('已完成', { exact: true })).toHaveCount(4)
 
@@ -149,15 +167,14 @@ for (const width of [1440, 320]) {
         score!,
       )
 
-      await expect.poll(() => inspectedNewReport).toBe(true)
       await reopen.click()
       await page.keyboard.press('Escape')
       await reopen.evaluate((element) => (element as HTMLButtonElement).click())
       await expect(dialog.getByText('检测报告已保存')).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(reopen).toBeFocused()
-      expect(calls).toBe(2)
-      expect(writes).toBe(2)
+      expect(calls).toBe(1)
+      expect(writes).toBe(width === 320 ? 1 : 2)
     },
   )
 }
@@ -168,13 +185,13 @@ test('本地简历上传、失败重试及切换到云端后仍能核对上传�
 }) => {
   const { openAssistant } = await import('../fixtures/assistant/actions')
   const { signIn } = await import('../../support/playwright/auth')
-  const { resumeId } = await import('../fixtures/cloud')
 
   await signIn(page)
   await openAssistant(page, baseURL)
   await page.evaluate(() => window.assistant.createLocal('本地经历原文'))
 
   let uploads = 0
+  const targets = new Set<string>()
   const upload = gate()
 
   await page.route('https://p0.invalid/rest/v1/ats?*', (route) =>
@@ -188,6 +205,7 @@ test('本地简历上传、失败重试及切换到云端后仍能核对上传�
         return route.fulfill({ json: [] })
 
       uploads++
+      targets.add(route.request().postDataJSON().resume_id)
       await upload.wait
 
       if (uploads === 1)
@@ -196,7 +214,6 @@ test('本地简历上传、失败重试及切换到云端后仍能核对上传�
       return route.fulfill({
         json: {
           ...route.request().postDataJSON(),
-          resume_id: resumeId,
           updated_at: '2026-11-01T00:00:00Z',
         },
       })
@@ -228,4 +245,6 @@ test('本地简历上传、失败重试及切换到云端后仍能核对上传�
 
   await expect(dialog.getByText('本地简历将上传云端')).toHaveCount(0)
   expect(uploads).toBe(2)
+  expect(targets.size).toBe(1)
+  expect([...targets][0]).toBeTruthy()
 })

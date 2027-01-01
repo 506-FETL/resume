@@ -1,13 +1,11 @@
-import { useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { isResumeLibrary } from '@/routes/policy'
+import { useLocation } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
-import { jobContextUrl } from '@/routes/tracker/job-context-url'
-import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/flows/share/store'
-import useCurrentResumeStore from '@/store/resume/current'
-import { useDeriveJd } from '../../hooks/use-derive-jd'
-import type { useJobPreparation } from '../../hooks/use-job-preparation'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import useResumeListStore from '@/modules/resume/library/store'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import type { JobContext } from '@/modules/tracker/store/job-context'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import {
   LibraryShareDialog,
   LibrarySyncDialog,
@@ -17,74 +15,78 @@ import {
 
 export function LibraryActions({
   creationOpener,
-  jobPreparation,
+  resultsRef,
+  jobContext,
   resumes,
 }: {
   creationOpener: HTMLElement | null
-  jobPreparation: ReturnType<typeof useJobPreparation>
+  resultsRef: RefObject<HTMLDivElement | null>
+  jobContext: JobContext | null
   resumes: ResumeItem[]
 }) {
-  const { jobContext, routeJobId } = jobPreparation
-
   const {
     showSyncDialog,
-    libraryParents,
-    libraryOptions,
-    derivePendingFor,
+    deriveTarget,
     openDeriveFor,
     derivedJobsOpen,
     setDerivedJobsOpen,
   } = useResumeListStore(
     useShallow((s) => ({
       showSyncDialog: s.showSyncDialog,
-      libraryParents: s.libraryParents,
-      libraryOptions: s.libraryOptions,
-      derivePendingFor: s.derivePendingFor,
+      deriveTarget: s.deriveTarget,
       openDeriveFor: s.openDeriveFor,
       derivedJobsOpen: s.derivedJobsOpen,
       setDerivedJobsOpen: s.setDerivedJobsOpen,
     })),
   )
 
-  const setCurrentResume = useCurrentResumeStore((s) => s.setCurrentResume)
-  const shareOpenForResumeId = useShareStore((s) => s.openForResumeId)
-  const navigate = useNavigate()
-  const retainedDeriveParentIdRef = useRef<string | null>(derivePendingFor)
+  const shareOpenForResumeId = useQuickShare((s) => s.target?.resumeId)
+  const location = useLocation()
+  const active = isResumeLibrary(location.pathname)
 
-  if (derivePendingFor) {
-    retainedDeriveParentIdRef.current = derivePendingFor
-  }
+  const activeJobRef = useRef<JobContext | null | undefined>(undefined)
 
-  const deriveDialogParentId =
-    derivePendingFor ?? retainedDeriveParentIdRef.current
+  useLayoutEffect(() => {
+    if (!active) return
 
-  const pendingResume = useMemo(
-    () =>
-      derivePendingFor
-        ? (resumes.find((r) => r.resume_id === derivePendingFor) ??
-          libraryParents[derivePendingFor] ??
-          libraryOptions.find((r) => r.resume_id === derivePendingFor) ??
-          null)
-        : null,
-    [derivePendingFor, resumes, libraryParents, libraryOptions],
-  )
+    activeJobRef.current = jobContext
 
-  const useJobJd = jobContext?.id === routeJobId
+    return () => {
+      activeJobRef.current = undefined
 
-  const deriveJd = useDeriveJd(
-    !useJobJd &&
-      (pendingResume?.linked_jd_excerpt ||
-        pendingResume?.linked_jd_text ||
-        pendingResume?.derived_status)
-      ? derivePendingFor
-      : null,
-  )
+      const share = useQuickShare.getState()
+      const library = useResumeListStore.getState()
+
+      // StrictMode 会立即重挂当前页面。只关闭离开时的窗口，已提交任务继续运行。
+      queueMicrotask(() => {
+        if (activeJobRef.current === jobContext) return
+
+        if (share.target && share.target === useQuickShare.getState().target)
+          share.closeDialog()
+        if (
+          library.deriveTarget &&
+          library.deriveTarget === useResumeListStore.getState().deriveTarget
+        )
+          library.openDeriveFor(null)
+        if (library.derivedJobsOpen) library.setDerivedJobsOpen(false)
+      })
+    }
+  }, [active, jobContext])
+
+  // 保留退出动画期间的内容。
+  const lastTargetRef = useRef(deriveTarget)
+
+  if (deriveTarget) lastTargetRef.current = deriveTarget
+  if (!active) return null
+
+  const target = lastTargetRef.current
+  const closeVariant = () => openDeriveFor(null)
 
   return (
     <>
       <LibraryShareDialog
         open={Boolean(shareOpenForResumeId)}
-        onClose={() => useShareStore.getState().closeDialog()}
+        onClose={() => useQuickShare.getState().closeDialog()}
       >
         {(QuickDialog, opener) => (
           <QuickDialog
@@ -93,7 +95,7 @@ export function LibraryActions({
               if (!shareOpenForResumeId) throw new Error('未选择简历')
 
               const { getResumeSnapshotById } =
-                await import('@/flows/share/publication/source')
+                await import('@/modules/share/flows/publication/source')
 
               return getResumeSnapshotById(shareOpenForResumeId)
             }}
@@ -101,46 +103,24 @@ export function LibraryActions({
         )}
       </LibraryShareDialog>
 
-      {deriveDialogParentId && (
+      {target && (
         <LibraryVariantDialog
-          key={deriveDialogParentId}
-          open={Boolean(derivePendingFor)}
-          onClose={() => openDeriveFor(null)}
+          key={target.parentResumeId}
+          open={Boolean(deriveTarget)}
+          onClose={closeVariant}
         >
-          {(JdVariantDialog, opener) => (
-            <JdVariantDialog
+          {(VariantDialog, opener) => (
+            <VariantDialog
               returnFocusTo={
                 opener?.closest('[data-creation-job-source]')
                   ? creationOpener
                   : opener
               }
-              open={Boolean(derivePendingFor)}
-              onOpenChange={(o) => {
-                if (!o) openDeriveFor(null)
-              }}
-              parentResumeId={deriveDialogParentId}
-              sourceResume={pendingResume}
-              recentJds={[]}
-              initialJd={
-                jobContext?.id === routeJobId
-                  ? jobContext.jdText
-                  : deriveJd.text
-              }
-              initialJdLoading={!useJobJd && deriveJd.loading}
-              initialJdError={!useJobJd ? deriveJd.error : null}
-              onRetryInitialJd={deriveJd.retry}
-              jobId={jobContext?.id === routeJobId ? jobContext.id : undefined}
-              onOpenResume={(draftId) => {
-                const target = resumes.find((r) => r.resume_id === draftId)
-
-                setCurrentResume(draftId, target?.type ?? 'default')
-
-                navigate(
-                  jobContext?.id === routeJobId
-                    ? jobContextUrl('/resume/editor', jobContext.id)
-                    : '/resume/editor',
-                )
-              }}
+              open={Boolean(deriveTarget)}
+              onClose={closeVariant}
+              target={target}
+              resumes={resumes}
+              jobContext={jobContext}
             />
           )}
         </LibraryVariantDialog>
@@ -150,7 +130,7 @@ export function LibraryActions({
         onClose={() => useResumeListStore.getState().setShowSyncDialog(false)}
       >
         {(SyncResumesDialog, opener) => (
-          <SyncResumesDialog returnFocusTo={opener} />
+          <SyncResumesDialog returnFocusTo={opener} resultsRef={resultsRef} />
         )}
       </LibrarySyncDialog>
       <LibraryTasksDialog
@@ -162,6 +142,17 @@ export function LibraryActions({
             returnFocusTo={opener}
             open={derivedJobsOpen}
             onOpenChange={setDerivedJobsOpen}
+            onShowProgress={({ parentResumeId, job }) => {
+              const same =
+                job?.id === jobContext?.id && job?.jdText === jobContext?.jdText
+
+              openDeriveFor(
+                parentResumeId,
+                same
+                  ? undefined
+                  : { jobId: job?.id, jdText: job?.jdText ?? '' },
+              )
+            }}
           />
         )}
       </LibraryTasksDialog>

@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldFormSection } from '../shared/resume-field-form-section'
 
@@ -87,7 +87,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>学校</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入学校名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -100,7 +100,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>专业</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入所学专业' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -131,7 +131,7 @@ function EduBackgroundForm({ className }: { className?: string }) {
                         leadingIcon={<GraduationCap />}
                         className='w-full'
                       >
-                        <SelectValue placeholder='请选择学历' />
+                        <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>

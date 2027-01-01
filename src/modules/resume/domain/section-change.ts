@@ -1,8 +1,7 @@
-import isEqual from 'lodash/isEqual'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { FORM_DATA_KEYS, type FormDataMap } from '../contracts/fields'
 import { normalizeResumeSection } from '../contracts/schema/normalize'
 import { resumeSchema } from '../contracts/schema/form'
-import { mergeField } from './field-merge'
 
 export interface SectionChange {
   expected: unknown
@@ -26,29 +25,25 @@ export function planSectionChange<K extends keyof FormDataMap>(
 
     const section = normalizeResumeSection(key, value)
 
+    // 助手没有照片写权限，历史卡片也可能省略照片。
+    if ('photo' in section) section.photo = null
+
     const parsed = resumeSchema.shape[key].safeParse(section)
 
     if (!parsed.success)
       throw new Error('原修改与当前栏目格式不一致，请在编辑器中核对。')
 
-    return parsed.data
+    if ('photo' in parsed.data && 'photo' in current)
+      parsed.data.photo = current.photo
+
+    return parsed.data as FormDataMap[K]
   }
 
-  const expected = normalize(change.expected)
-  const next = normalize(change.next)
+  const proposed = normalize(change.next)
+  const changed = !isEqual(current, proposed)
 
-  // 只应用原操作拥有的差异。旧工具记录可能没有照片，不能据此清空现有照片。
-  const proposed = mergeField(key, expected, next, current, () => {
-    throw new Error('要修改的内容已在别处变化，请核对当前简历和原修改。')
-  }) as FormDataMap[K]
+  if (changed && !isEqual(current, normalize(change.expected)))
+    throw new Error('要修改的内容已在别处变化，请刷新简历后重新确认。')
 
-  if (
-    !isEqual(
-      'photo' in proposed ? proposed.photo : null,
-      'photo' in current ? current.photo : null,
-    )
-  )
-    throw new Error('照片需要在编辑器中修改。')
-
-  return { proposed, changed: !isEqual(current, proposed) }
+  return { proposed, changed }
 }

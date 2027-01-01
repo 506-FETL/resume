@@ -1,44 +1,42 @@
+import type { EditAction } from '..'
+import { useLibraryParent } from '@/modules/resume/library/store/library/parents'
 import { GitBranch } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import useResumeListStore from '@/store/resume-library'
-import type { ResumeItem } from '@/store/resume-library/items/item'
-import useCurrentResumeStore from '@/store/resume/current'
-import { RESUME_BADGE_COLORS } from '@/flows/template/preview/badge'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import { RESUME_BADGE_COLORS } from '@/modules/template/flows/preview/badge'
 import { VariantBadge } from '../variant-badge'
 
 export function VariantDetails({
   resume,
-  onEdit,
+  edit,
 }: {
   resume: ResumeItem
-  onEdit: () => void
+  edit: EditAction
 }) {
   const parentId = resume.parent_resume_id
 
-  const parent = useResumeListStore((s) =>
-    parentId ? s.libraryParents[parentId] : undefined,
-  )
-
-  const parentError = useResumeListStore((s) =>
-    parentId ? s.libraryParentErrors[parentId] : undefined,
-  )
-
-  const status = resume.derived_status
+  const {
+    data: parent,
+    error: parentError,
+    refetch,
+  } = useLibraryParent(parentId)
 
   return (
     <div className='mt-2 flex min-w-0 flex-wrap items-center gap-2'>
-      {status === 'generating' || status === 'failed' ? (
-        <Badge variant='outline' className={RESUME_BADGE_COLORS[status]}>
+      {resume.derived_status === 'failed' ? (
+        <Badge variant='outline' className={RESUME_BADGE_COLORS.failed}>
           <GitBranch aria-hidden />
-          {status === 'generating' ? '生成中' : '生成失败'}
+          生成失败
         </Badge>
       ) : parentId ? (
         <VariantBadge
-          onEdit={onEdit}
+          edit={edit}
           parentName={parent ? parent.display_name || '未命名简历' : null}
           matchRate={
             resume.derived_match_rate ??
@@ -60,7 +58,12 @@ export function VariantDetails({
           }
           className='min-w-0 max-w-full text-xs text-muted-foreground'
         >
-          <VariantSource id={parentId} parent={parent} error={parentError} />
+          <VariantSource
+            id={parentId}
+            parent={parent}
+            error={parentError?.message}
+            onRetry={refetch}
+          />
         </AnimatedContent>
       )}
     </div>
@@ -71,12 +74,15 @@ function VariantSource({
   id,
   parent,
   error,
+  onRetry,
 }: {
   id: string
   parent: ResumeItem | null | undefined
+  onRetry: () => void
   error?: string
 }) {
   const navigate = useNavigate()
+  const syncing = useResumeListStore((s) => s.syncingIds.has(id))
 
   if (parent) {
     return (
@@ -85,10 +91,9 @@ function VariantSource({
         variant='link'
         size='sm'
         className='h-auto min-w-0 max-w-full px-0 py-0 text-xs font-normal text-muted-foreground'
+        disabled={syncing}
         onClick={() => {
-          useCurrentResumeStore
-            .getState()
-            .setCurrentResume(parent.resume_id, parent.type)
+          useCurrentResumeStore.getState().setCurrentResume(parent.resume_id)
 
           navigate('/resume/editor')
         }}
@@ -111,7 +116,7 @@ function VariantSource({
           size='sm'
           className='h-auto p-0 text-xs'
           aria-label='重试读取原简历'
-          onClick={() => useResumeListStore.getState().loadLibraryParents([id])}
+          onClick={() => onRetry()}
         >
           重试
         </Button>

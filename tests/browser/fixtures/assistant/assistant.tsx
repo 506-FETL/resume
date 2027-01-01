@@ -1,26 +1,28 @@
+import { saveThread } from '@/modules/assistant/application/conversation-history'
 import { createRoot } from 'react-dom/client'
 import { useEffect } from 'react'
 import { Toaster } from 'sonner'
 import { MotionProvider } from '@/components/motion/motion-provider'
 import { getTool } from '@/modules/assistant/application/agent/tool-registry'
-import '@/flows/assistant/tools/commands/resume'
-import '@/flows/assistant/tools/commands/crud/create-resume'
+import '@/modules/assistant/flows/tools/commands/resume'
+import '@/modules/assistant/flows/tools/commands/crud/create-resume'
 import { createOfflineResumeFromSnapshot } from '@/modules/resume/adapters/indexeddb/mutations'
-import {
-  getOfflineResumeById,
-  getAllOfflineResumes,
-} from '@/composition/library/local-documents'
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+import { getOfflineResumeById } from '@/modules/resume/library/adapters/local-documents'
+import { getOrderedOfflineResumeIds } from '@/modules/resume/adapters/indexeddb/library-index'
 import { loadPreparation } from '@/modules/optimization/adapters/preparation/storage'
-import { getCurrentUser } from '@/modules/identity/public/session'
+import AuthSession from '@/modules/identity/flows/components/auth-session'
+import { SignOut } from '@/modules/identity/adapters/supabase/auth'
 import ChangeLog from '@/pages/assistant/components/assistant-canvas/change-log'
 import { useCanvasModel } from '@/pages/assistant/hooks/canvas/use-canvas-model'
 import ConfirmCard from '@/pages/assistant/components/confirm-card'
 import { useWriteConfirmBridge } from '@/pages/assistant/hooks/use-write-confirm-bridge'
-import useAssistantStore from '@/pages/assistant/store'
-import { applyResumeFieldToDocument, useResumeStore } from '@/store/resume'
+import useAssistantStore from '@/modules/assistant/store'
+import {
+  applyResumeFieldToDocument,
+  useResumeStore,
+} from '@/modules/resume/store'
 import { mapSourceToPersistedSnapshot } from '@/modules/resume/domain/snapshot'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 const editor = useResumeStore.getState
 
@@ -104,10 +106,16 @@ async function showChangeLog() {
     activeConversationId: 'test',
     runPhase: 'idle',
     pendingConfirm: null,
+    pendingConversationId: null,
+  })
+
+  saveThread('test', {
+    hasMore: false,
     messages: [
       {
         id: crypto.randomUUID(),
         conversationId: 'test',
+        revision: 0,
         role: 'assistant',
         userId,
         createdAt: new Date().toISOString(),
@@ -145,7 +153,6 @@ const fixture = {
         }[],
       ) =>
         syncAutomergeDocument(
-          resolveTemplateBinding,
           id,
           planFieldEdits(
             changes.map(({ locate, before, after }) => ({
@@ -158,23 +165,20 @@ const fixture = {
         ),
     }
   },
-  history: () => import('@/composition/template/resume-history'),
-  readHistory: () => import('@/composition/template/resume-history'),
-  comments: () => import('@/flows/review/sync/subscriptions'),
+  history: () => import('@/modules/template/application/resume-history'),
+  readHistory: () => import('@/modules/template/application/resume-history'),
+  comments: () => import('@/modules/review/flows/sync/subscriptions'),
   apply: applyResumeFieldToDocument,
   showChangeLog,
-  signOut: () => useUserStore.getState().setCurrentUser(null),
-  switchBack: () => {
-    const { currentUser, setCurrentUser } = useUserStore.getState()
-
-    if (!currentUser) throw new Error('缺少测试账户')
-
-    setCurrentUser({ ...currentUser, id: crypto.randomUUID() })
-    setCurrentUser(currentUser)
-  },
+  signOut: SignOut,
   editor,
   createLocal,
-  localRows: getAllOfflineResumes,
+  async localRows() {
+    const ids = await getOrderedOfflineResumeIds()
+    const rows = await Promise.all(ids.map((id) => getOfflineResumeById(id)))
+
+    return rows.filter((row) => row !== undefined)
+  },
   abortNextWrite,
   propose,
   proposeCreate: () => {
@@ -210,18 +214,18 @@ function Assistant() {
 
   useWriteConfirmBridge()
 
+  const ready = useUserStore((state) => state.authStatus !== 'unknown')
+
   useEffect(() => {
-    getCurrentUser().then((user) => {
-      useUserStore.getState().setCurrentUser(user)
-      window.assistant = fixture
-    })
-  }, [])
+    if (ready) window.assistant = fixture
+  }, [ready])
 
   return model.hasWrites ? <ChangeLog model={model} /> : <ConfirmCard />
 }
 
 createRoot(document.getElementById('assistant-root')!).render(
   <MotionProvider>
+    <AuthSession />
     <Assistant />
     <Toaster />
   </MotionProvider>,

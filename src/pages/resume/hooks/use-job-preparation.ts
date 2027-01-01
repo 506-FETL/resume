@@ -1,130 +1,179 @@
-import { bindJobResume } from '@/flows/tracker/job-context'
-import { useJobContextStore } from '@/store/tracker/job-context'
-import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/flows/share/store'
+import { bindJobResume } from '@/modules/tracker/flows/job-context'
 import {
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
-import useUserStore from '@/store/user'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+  useJobContextStore,
+  type JobContext,
+} from '@/modules/tracker/store/job-context'
+import useResumeListStore from '@/modules/resume/library/store'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
+import { prepareVariantInput } from '@/modules/optimization/flows/components/jd-variant/hooks/use-generator'
+import { isResumeLibrary } from '@/routes/policy'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import useUserStore from '@/modules/identity/store'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 export function useJobPreparation(loading: boolean) {
-  const user = useUserStore((state) => state.currentUser)
+  const userId = useUserStore((state) => state.currentUser?.id)
   const openDeriveFor = useResumeListStore((state) => state.openDeriveFor)
-  const jobContext = useJobContextStore((state) => state.context)
-  const [routeParams] = useSearchParams()
-  const routeJobId = routeParams.get('jobId')
+
+  const customize = useCallback(
+    (resumeId: string) => {
+      prepareVariantInput(resumeId)
+      openDeriveFor(resumeId)
+    },
+    [openDeriveFor],
+  )
+
+  const [routeParams, setRouteParams] = useSearchParams()
+  const location = useLocation()
+  const active = isResumeLibrary(location.pathname)
+  const routeJobId = active ? routeParams.get('jobId') : null
   const routeAction = routeParams.get('action')
 
-  const [preparingResume, setPreparingResume] = useState<{
-    jobId: string
-    userId: string | null
-    resumeId: string
+  const jobContext = useJobContextStore(({ context }) =>
+    context?.id === routeJobId && context.userId === userId ? context : null,
+  )
+
+  const [preparingResume, setPreparingResume] = useState<string | null>(null)
+  const activeJobRef = useRef<JobContext | null>(null)
+
+  const intentRef = useRef<{
+    key: string
+    initial: JobContext
+    handled: boolean
   } | null>(null)
 
-  const visitRef = useRef(0)
-  const prepareOperationRef = useRef(0)
-  const prepareQueueRef = useRef<Promise<void>>(Promise.resolve())
-  const lastBindingRef = useRef<typeof jobContext>(null)
-  const handledJobActionRef = useRef<string | null>(null)
-
   useEffect(() => {
+    if (!jobContext || (routeAction !== 'share' && routeAction !== 'customize'))
+      return
+
+    const key = `${location.key}:${jobContext.id}:${routeAction}`
+
+    if (intentRef.current?.key !== key)
+      intentRef.current = {
+        key,
+        initial: jobContext,
+        handled: false,
+      }
+
+    const action = intentRef.current
+    const { resumeId } = jobContext
+
     if (
-      !jobContext ||
-      jobContext.id !== routeJobId ||
-      !jobContext.resumeId ||
-      loading
+      loading ||
+      preparingResume ||
+      !resumeId ||
+      action.handled ||
+      action.initial !== jobContext
     )
       return
 
-    const key = `${user?.id}:${jobContext.id}:${jobContext.resumeId}:${routeAction}`
+    action.handled = true
 
-    if (handledJobActionRef.current === key) return
+    const next = new URLSearchParams(routeParams)
 
-    handledJobActionRef.current = key
+    next.delete('action')
+    setRouteParams(next, { replace: true })
 
-    if (routeAction === 'customize') {
-      if (!jobContext.jdText?.trim()) toast.info('请先返回岗位补充 JD 原文')
-      else openDeriveFor(jobContext.resumeId)
-    }
     if (routeAction === 'share')
-      useShareStore
-        .getState()
-        .openDialog(jobContext.resumeId, jobContext.resumeName)
-  }, [jobContext, routeJobId, routeAction, loading, openDeriveFor, user?.id])
+      useQuickShare.getState().openDialog(resumeId, jobContext.resumeName)
+    else if (!jobContext.jdText?.trim()) toast.info('请先返回岗位补充 JD 原文')
+    else customize(resumeId)
+  }, [
+    location.key,
+    jobContext,
+    routeAction,
+    routeParams,
+    setRouteParams,
+    loading,
+    preparingResume,
+    customize,
+  ])
 
   useLayoutEffect(() => {
+    activeJobRef.current = jobContext
     setPreparingResume(null)
-    lastBindingRef.current = null
 
     return () => {
-      visitRef.current += 1
-      prepareOperationRef.current += 1
+      activeJobRef.current = null
     }
-  }, [routeJobId, user?.id])
+  }, [jobContext])
 
-  async function prepareForJob(resumeId: string) {
-    if (!jobContext || jobContext.id !== routeJobId) return
+  async function prepareForJob(
+    resumeId: string,
+    openEditor?: (jobId: string) => void,
+  ) {
+    if (preparingResume) return
+    if (!jobContext) {
+      toast.error('请等岗位加载完成后再试。')
 
-    const jobId = jobContext.id
-    const scope = getTrackerAccountScope()
-    const visit = visitRef.current
-    const operation = ++prepareOperationRef.current
+      return
+    }
 
-    setPreparingResume({ jobId, userId: scope.userId, resumeId })
+    setPreparingResume(resumeId)
 
-    const isCurrent = () =>
-      operation === prepareOperationRef.current &&
-      isTrackerAccountScopeCurrent(scope) &&
-      useJobContextStore.getState().context?.id === jobId &&
-      useJobContextStore.getState().context?.userId === scope.userId
+    try {
+      const saved = await bindJobResume(
+        jobContext.id,
+        resumeId,
+        jobContext.resumeId,
+      )
 
-    // 顺序写入，防止较早的绑定请求最后落库，覆盖用户的最新选择。
-    prepareQueueRef.current = prepareQueueRef.current.then(async () => {
-      if (!isCurrent()) return
+      if (activeJobRef.current !== jobContext) return
 
-      try {
-        const original = useJobContextStore.getState().context
+      useJobContextStore.getState().setContext(saved)
 
-        // 连续切换可以承接队列里自己的落库回执，不能借用外部刷新产生的新绑定。
-        if (
-          !original ||
-          (original !== jobContext && original !== lastBindingRef.current)
-        )
-          throw new Error('岗位已更新，请核对后重新选择。')
+      if (openEditor) openEditor(saved.id)
+      else {
+        if (intentRef.current) intentRef.current.initial = saved
 
-        const sameJob = () =>
-          visitRef.current === visit &&
-          isTrackerAccountScopeCurrent(scope) &&
-          useJobContextStore.getState().context === original
-
-        const context = await bindJobResume(
-          jobId,
-          resumeId,
-          sameJob,
-          original.resumeId,
-        )
-
-        if (!sameJob()) return
-
-        lastBindingRef.current = context
-        useJobContextStore.getState().setContext(context)
-
-        if (isCurrent()) toast.success('已设为准备中的简历')
-      } catch (error) {
-        if (!isCurrent()) return
-
-        toast.error(error instanceof Error ? error.message : '关联失败，请重试')
-      } finally {
-        if (isCurrent()) setPreparingResume(null)
+        toast.success('已设为准备中的简历')
       }
-    })
-
-    return prepareQueueRef.current
+    } catch (error) {
+      if (
+        activeJobRef.current === jobContext &&
+        useJobContextStore.getState().context === jobContext
+      )
+        toast.error(error instanceof Error ? error.message : '关联失败，请重试')
+    } finally {
+      if (activeJobRef.current === jobContext) setPreparingResume(null)
+    }
   }
 
-  return { jobContext, routeJobId, preparingResume, prepareForJob }
+  function edit(resume: ResumeItem, openEditor: (jobId?: string) => void) {
+    if (!active) return
+    if (
+      resume.isOffline &&
+      useResumeListStore.getState().syncingIds.has(resume.resume_id)
+    ) {
+      toast.info('这份简历正在同步，请稍后再编辑')
+
+      return
+    }
+
+    if (!routeJobId) return openEditor()
+    if (resume.isOffline) {
+      toast.info('请先将这份简历同步到云端，再用于岗位准备')
+
+      return
+    }
+
+    return prepareForJob(resume.resume_id, openEditor)
+  }
+
+  return {
+    jobContext,
+    routeJobId,
+    preparingResume,
+    prepareForJob,
+    edit,
+    customize,
+  }
 }

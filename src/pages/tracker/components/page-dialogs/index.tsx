@@ -17,8 +17,8 @@ export function TrackerDialogs() {
     useShallow((state) => [
       state.drawerOpen,
       state.addDrawerOpen,
-      Boolean(state.submissionQueue.length),
-      Boolean(state.reopenQueue.length),
+      Boolean(state.submissionRequest),
+      Boolean(state.reopenRequest),
     ]),
   )
 

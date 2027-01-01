@@ -4,8 +4,8 @@ import {
   changed,
   reject,
   result,
-  user,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
+import { registerRichTextSession } from '../../../application/document/rich-text-session'
 import { buildResumeSnapshot } from '../../../domain/history/build-snapshot'
 import { prepareRestore, readFrozenVersion } from '../restore'
 import { versionRow } from './fixtures'
@@ -37,10 +37,9 @@ const snapshot = buildResumeSnapshot({
 
 const command = {
   operationId: crypto.randomUUID(),
-  target,
+  targetId: target.id,
   currentUpdatedAt: '2026-12-17T00:00:00Z',
-  contentHash: '正文',
-  backupHash: '备份',
+  withBackup: true,
 }
 
 const current = {
@@ -56,7 +55,7 @@ const restored = {
   id: 9,
   version_no: 5,
   source_type: 'restore',
-  content_hash: command.contentHash,
+  content_hash: '正文',
 }
 
 const backup = {
@@ -64,14 +63,12 @@ const backup = {
   id: 8,
   version_no: 4,
   source_type: 'autosave',
-  content_hash: command.backupHash,
+  content_hash: null,
 }
 
 const receipt = {
   operation_id: command.operationId,
   resume_id: resume,
-  target_id: target.id,
-  target_no: target.version_no,
   replayed: false,
   current,
   restored,
@@ -79,8 +76,6 @@ const receipt = {
 }
 
 beforeEach(() => {
-  db.auth.getSession.mockResolvedValue(user(owner))
-
   prepareDocument.mockResolvedValue({
     snapshot,
     document: { document_data: '协作稿' },
@@ -107,19 +102,14 @@ it('恢复只提交已准备的协作稿和原版本依据，投影不重复传�
   )
 
   expect(db.rpc).toHaveBeenCalledExactlyOnceWith('restore_resume_version', {
-    p_owner: owner,
     p_resume_id: resume,
     p_operation: command.operationId,
     p_target_id: target.id,
-    p_target_revision: target.updated_at,
-    p_target_no: target.version_no,
     p_expected_revision: command.currentUpdatedAt,
     p_with_backup: true,
     p_document: { document_data: '协作稿' },
     p_expected_heads: ['原基线'],
     p_snapshot: { ...snapshot, basics: { name: '测试' } },
-    p_content_hash: command.contentHash,
-    p_backup_hash: command.backupHash,
   })
 
   expect(prepared.snapshot.basics.photo).toEqual(photo)
@@ -152,7 +142,7 @@ it.each([
     { restored: { ...restored, user_id: crypto.randomUUID() } },
   ],
   ['缺少指定备份', { backup: null }],
-  ['备份正文不符', { backup: { ...backup, content_hash: '其他正文' } }],
+  ['缺少恢复版本', { restored: null }],
   ['当前简历不符', { current: { ...current, resume_id: crypto.randomUUID() } }],
 ] as const)(
   '%s 的恢复回执不作为已提交，也不擅自重试',
@@ -169,13 +159,33 @@ it.each([
   },
 )
 
-it('读取冻结版本只接受当前账号的同一份简历，返回期间换号即停止', async () => {
-  const row = {
-    id: target.id,
-    version_no: target.version_no,
-    updated_at: target.updated_at,
-    snapshot,
+it('恢复冲突时继续协作，确认提交后才丢弃旧镜像', async () => {
+  const end = vi.fn().mockResolvedValue(undefined)
+
+  const unregister = registerRichTextSession({
+    resumeId: resume,
+    end,
+    flush: vi.fn(),
+    disconnect: vi.fn(),
+  })
+
+  try {
+    const prepared = await prepareRestore(resume, owner, snapshot)
+
+    reject('版本冲突', { code: 'PS409' })
+    expect((await prepared.commit(command)).status).toBe('rejected')
+    expect(end).not.toHaveBeenCalled()
+
+    result(receipt)
+    expect((await prepared.commit(command)).status).toBe('committed')
+    expect(end).toHaveBeenCalledExactlyOnceWith(true)
+  } finally {
+    unregister()
   }
+})
+
+it('读取冻结版本按指定账号和简历筛选，不重复读取会话', async () => {
+  const row = { snapshot }
 
   result(row)
   expect(await readFrozenVersion(owner, resume, target.id)).toEqual(row)
@@ -187,13 +197,5 @@ it('读取冻结版本只接受当前账号的同一份简历，返回期间换�
     ['status', 'frozen'],
   ])
 
-  db.auth.getSession
-    .mockResolvedValueOnce(user(owner))
-    .mockResolvedValueOnce(user('another'))
-
-  result(row)
-
-  await expect(readFrozenVersion(owner, resume, target.id)).rejects.toThrow(
-    '账号已切换',
-  )
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 })

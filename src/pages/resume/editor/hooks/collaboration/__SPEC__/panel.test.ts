@@ -32,14 +32,14 @@ vi.mock('sonner', () => ({
   toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
 }))
 
-vi.mock('@/flows/collaboration/session', () => ({
+vi.mock('@/modules/collaboration/store/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof io.session) => unknown) => select(io.session),
     { getState: () => io.session },
   ),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: (select: (s: typeof io.form) => unknown) => select(io.form),
 }))
 

@@ -18,6 +18,8 @@ export const pageBoundaries = {
     type: 'problem',
     schema: [],
     messages: {
+      reverseDependency:
+        '业务模块不能反向依赖 {{target}}。请使用所在业务域的公开能力，或在应用入口完成装配。',
       eagerPage: '入口应按需加载页面 {{target}}，请使用动态导入。',
       privatePage:
         '不能从这里引用 {{target}}。把共享业务移到 modules 或 flows，把页面加载放到 routes。',
@@ -47,8 +49,24 @@ export const pageBoundaries = {
 
       const target = resolveSource(file, source)
 
-      if (!target || (target !== pages && !target.startsWith(pages + sep)))
+      if (!target) return
+
+      const [targetLayer] = relative(root, target).split(sep)
+
+      if (
+        layer === 'modules' &&
+        (targetLayer === 'app' || targetLayer === 'store')
+      ) {
+        context.report({
+          node,
+          messageId: 'reverseDependency',
+          data: { target: source },
+        })
+
         return
+      }
+
+      if (target !== pages && !target.startsWith(pages + sep)) return
       if (
         layer === 'pages' &&
         page &&

@@ -1,5 +1,6 @@
+import { presentMutation } from './transport/presentation.ts'
 import { createCommentResponses } from './transport/response.ts'
-import { corsPreflightResponse, isOriginAllowed } from '../shared/http/cors.ts'
+import { corsPreflightResponse } from '../shared/http/cors.ts'
 import {
   CommentApiError,
   readCommentOp,
@@ -11,7 +12,6 @@ import {
   authenticateSupabaseUser,
   SupabaseAuthenticationError,
 } from '../shared/auth/supabase-auth.ts'
-import type { BootstrapTimingName } from './bootstrap/bootstrap-types.ts'
 import { handleCollaborationSessionOperation } from './collaboration/collaboration-operations.ts'
 import { handleBootstrapScope } from './bootstrap/bootstrap-operation.ts'
 import { buildBootstrapInput } from './bootstrap/bootstrap-input.ts'
@@ -20,44 +20,22 @@ import {
   assertResolvedSharePasswordGeneration,
 } from './bootstrap/bootstrap-rpc.ts'
 import { createAnonymousCommentIdentity } from './access/anonymous-identity.ts'
-import { listCommentEvents, issueTopics } from './transport/events.ts'
 import { syncCommentDocument } from './collaboration/document-sync.ts'
 import { executeCommentMutation } from './threads/mutations.ts'
 import { BootstrapInternalError } from './bootstrap/bootstrap-errors.ts'
-import { mapDatabaseError } from './threads/write-payload.ts'
+import { mapDatabaseError } from './threads/database-error.ts'
 
 export async function handleCommentRequest(req: Request) {
   const responses = createCommentResponses(req)
 
-  const {
-    context,
-    requestId,
-    coldStart,
-    recordTiming,
-    timeOperation,
-    finalize,
-    json,
-    success,
-    failure,
-  } = responses
+  const { requestId, finalize, json, success, failure } = responses
 
   if (req.method === 'OPTIONS') {
-    const response = corsPreflightResponse(req, 'allowlist')
+    const response = corsPreflightResponse()
 
     response.headers.set('X-Request-Id', requestId)
 
     return response
-  }
-  if (!isOriginAllowed(req, 'allowlist')) {
-    context.log({
-      level: 'warn',
-      event: 'request_rejected',
-      operation: responses.operation,
-      status: 403,
-      errorCode: 'origin_forbidden',
-    })
-
-    return context.json({ error: 'origin_forbidden' }, 403)
   }
   if (req.method !== 'POST') {
     return finalize(
@@ -69,34 +47,22 @@ export async function handleCommentRequest(req: Request) {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
   if (!supabaseUrl || !serviceRoleKey) {
-    context.log({
-      level: 'error',
-      event: 'request_failed',
-      operation: responses.operation,
-      status: 500,
-      errorCode: 'service_not_configured',
-    })
-
-    return finalize(
-      failure(new CommentApiError('unexpected', '评论服务暂时不可用', 500)),
+    const response = failure(
+      new CommentApiError('unexpected', '评论服务暂时不可用', 500),
     )
+
+    responses.responseErrorCode = 'service_not_configured'
+
+    return finalize(response)
   }
 
   const tokenSecret =
     Deno.env.get('RESUME_COMMENT_TOKEN_SECRET') ?? serviceRoleKey
 
-  const collaboratorSecret =
-    Deno.env.get('RESUME_COMMENT_COLLABORATOR_SECRET') ?? tokenSecret
-
   const anonymousPepper =
     Deno.env.get('RESUME_COMMENT_ANONYMOUS_PEPPER') ?? tokenSecret
 
-  const realtimeSecret =
-    Deno.env.get('RESUME_COMMENT_REALTIME_SECRET') ?? tokenSecret
-
   const admin = createAdminClient(supabaseUrl, serviceRoleKey)
-
-  responses.adminForMetrics = admin
 
   try {
     const value = await req.json().catch(() => null)
@@ -110,27 +76,15 @@ export async function handleCommentRequest(req: Request) {
 
     const body = value
 
-    const authStartedAt = performance.now()
-
-    const { userId, authMode } = await authenticateSupabaseUser({
+    const { userId } = await authenticateSupabaseUser({
       request: req,
       client: admin,
       supabaseUrl,
     })
 
-    const authTimingName: BootstrapTimingName =
-      authMode === 'anonymous'
-        ? 'auth_anonymous'
-        : authMode === 'local_jwks'
-          ? 'auth_local'
-          : 'auth_legacy'
-
-    recordTiming(authTimingName, performance.now() - authStartedAt)
-
     if (
       op === 'register_collaboration_session' ||
       op === 'join_collaboration_session' ||
-      op === 'renew_collaboration_session' ||
       op === 'leave_collaboration_session'
     ) {
       const data = await handleCollaborationSessionOperation({
@@ -138,7 +92,6 @@ export async function handleCommentRequest(req: Request) {
         userId,
         body,
         admin,
-        collaboratorSecret,
       })
 
       return finalize(success(data, 0))
@@ -151,38 +104,30 @@ export async function handleCommentRequest(req: Request) {
           userId,
           body,
           tokenSecret,
-          collaboratorSecret,
           anonymousPepper,
-          realtimeSecret,
-          timeOperation,
           json,
-          coldStart,
-          authMode,
         }),
       )
     }
 
-    const accessInput = await timeOperation('access_token', () =>
-      buildBootstrapInput({
-        userId,
-        body,
-        tokenSecret,
-        collaboratorSecret,
-        anonymousPepper,
-      }),
+    const accessInput = await buildBootstrapInput({
+      userId,
+      body,
+      tokenSecret,
+      anonymousPepper,
+    })
+
+    const resolvedAccess = await resolveCommentAccessRpc(
+      admin,
+      accessInput.rpcInput,
+      op,
     )
 
-    const resolvedAccess = await timeOperation('access_rpc', () =>
-      resolveCommentAccessRpc(admin, accessInput.rpcInput),
-    )
-
-    await timeOperation('access_token', () =>
-      assertResolvedSharePasswordGeneration({
-        input: accessInput.rpcInput,
-        sharePasswordHash: resolvedAccess.sharePasswordHash,
-        tokenSecret: accessInput.shareTokenSecret,
-      }),
-    )
+    await assertResolvedSharePasswordGeneration({
+      passwordGeneration: accessInput.passwordGeneration,
+      sharePasswordHash: resolvedAccess.sharePasswordHash,
+      tokenSecret,
+    })
 
     const access = resolvedAccess.access
 
@@ -190,19 +135,19 @@ export async function handleCommentRequest(req: Request) {
       access.kind === 'share'
         ? await loadShareCommentView(
             admin,
-            {
-              shareId: access.share?.id ?? null,
-              releaseId: access.releaseId,
-              versionId: access.versionId,
-              scopeId: access.scope.id,
-            },
+            access.scope.id,
             op,
             body,
+            resolvedAccess.policy,
+            resolvedAccess.document,
           )
         : null
 
-    const send = (data: unknown, eventSeq: number) =>
-      success(view ? view.project(data) : data, eventSeq)
+    const send = (data: unknown, eventSeq: number) => {
+      const payload = view ? view.project(data) : data
+
+      return success(presentMutation(payload), eventSeq)
+    }
 
     if (op === 'create_anonymous_identity') {
       return finalize(
@@ -217,32 +162,13 @@ export async function handleCommentRequest(req: Request) {
       )
     }
 
-    if (op === 'list_threads' || op === 'list_events') {
-      return finalize(
-        await listCommentEvents({ admin, body, access, op, success: send }),
-      )
-    }
-
-    if (op === 'issue_realtime_token') {
-      const realtime = await issueTopics({
-        access,
-        realtimeSecret,
-        tokenSecret,
-      })
-
-      return finalize(success(realtime, access.scope.next_event_seq))
-    }
-
     if (op === 'sync_working_document') {
       return finalize(
         await syncCommentDocument({
-          req,
           admin,
           body,
           access,
-          op,
-          anonymousPepper,
-          realtimeSecret,
+          working: resolvedAccess.working,
           success,
         }),
       )
@@ -256,10 +182,7 @@ export async function handleCommentRequest(req: Request) {
         access,
         op,
         anonymousPepper,
-        realtimeSecret,
         success: send,
-        timeOperation,
-        recordTiming,
       }),
     )
   } catch (error) {

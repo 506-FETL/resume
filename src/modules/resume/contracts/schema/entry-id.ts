@@ -119,13 +119,9 @@ function readCollection(
 }
 
 function readEntryId(value: unknown): string | null {
-  if (!isRecord(value)) {
-    return null
-  }
+  if (!isRecord(value)) return null
 
-  const parsed = resumeEntryIdSchema.safeParse(value.entryId)
-
-  return parsed.success ? parsed.data : null
+  return resumeEntryIdSchema.safeParse(value.entryId).data ?? null
 }
 
 function withoutEntryId(value: unknown): unknown {
@@ -250,24 +246,6 @@ export function projectEntryOrder<K extends keyof ResumeSchema>(
   }
 
   return section
-}
-
-export function hasCompleteResumeEntryIds(value: unknown): boolean {
-  return RESUME_ENTRY_COLLECTIONS.every((collection) => {
-    const usedIds = new Set<string>()
-
-    return readCollection(value, collection).every((entry) => {
-      const entryId = readEntryId(entry)
-
-      if (!entryId || usedIds.has(entryId)) {
-        return false
-      }
-
-      usedIds.add(entryId)
-
-      return true
-    })
-  })
 }
 
 export function collectMissingResumeEntryIdPatches(

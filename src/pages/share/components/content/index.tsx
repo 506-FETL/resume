@@ -1,3 +1,4 @@
+import { useManagement } from '../../hooks/use-management'
 import { RefreshCcw } from 'lucide-react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
@@ -16,8 +17,8 @@ import {
   SHARE_RESULTS_CLASS,
   SHARE_WORKSPACE_CLASS,
   SHARE_SPLIT_WIDTH,
-} from '@/flows/share/const'
-import useShareStore from '@/flows/share/store'
+} from '@/modules/share/flows/const'
+import useShareStore from '@/modules/share/store'
 import { SHARE_LIST_ID } from '../../const'
 import { useLinkSelection } from '../../store'
 import SharePagination from '../pagination'
@@ -33,20 +34,21 @@ export default function Content({
 }) {
   const [measure, { width }] = useMeasure()
   const { current, choose } = useLinkSelection()
-  const pageShares = useShareStore((state) => state.pageShares)
-  const pageLoading = useShareStore((state) => state.pageLoading)
-  const pageError = useShareStore((state) => state.pageError)
-  const pageLoaded = useShareStore((state) => state.pageLoaded)
 
-  const waitingForStats = useShareStore(
-    (state) => !state.pageStats && state.statsLoading && !state.statsError,
-  )
+  const {
+    pageShares,
+    pageLoading,
+    pageError,
+    pageLoaded,
+    pageStats,
+    statsLoading,
+    statsError,
+    reloadCards,
+  } = useManagement()
 
-  const resolvingPage = useShareStore(
-    (state) => state.pageNumber > 1 && state.statsLoading,
-  )
-
-  const reloadCards = useShareStore((state) => state.reloadManagementCards)
+  const pageNumber = useShareStore((state) => state.pageNumber)
+  const waitingForStats = !pageStats && statsLoading && !statsError
+  const resolvingPage = pageNumber > 1 && statsLoading
 
   const hasFilter = useShareStore(
     (state) =>

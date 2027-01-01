@@ -5,6 +5,7 @@ import { decode, resumeId, serveCloudResume } from '../../fixtures/cloud'
 import {
   confirmChange,
   openAssistant,
+  signOutFromAssistant,
   waitForAssistant,
 } from '../../fixtures/assistant/actions'
 import { ownerId, signIn } from '../../../support/playwright/auth'
@@ -162,12 +163,12 @@ test('ATS 修复旧经历只提交目标栏目，保留修改前的条目身份�
     { id: resumeId, entryId },
   )
 
-  expect(cloud.calls).toHaveLength(2)
+  expect(cloud.calls).toHaveLength(1)
 
-  const [init, fix] = cloud.calls
+  const [fix] = cloud.calls
 
   expect(fix.p_expected_updated_at).toBe(before)
-  expect(fix.p_expected_heads).toEqual(init.p_document.heads)
+  expect(fix.p_expected_heads).toBeNull()
 
   const expected = { items: [{ ...legacy, companyName: '新公司', entryId }] }
 
@@ -175,7 +176,7 @@ test('ATS 修复旧经历只提交目标栏目，保留修改前的条目身份�
   expect(decode(fix).work_experience).toEqual(expected)
 })
 
-test('确认后复查原文期间账户 A→B→A，不再写入已打开的简历', async ({ page }) => {
+test('助手展示修改预览后退出登录，不再写入已打开的简历', async ({ page }) => {
   const cloud = await serveCloudResume(page)
 
   await page.evaluate(async (id) => {
@@ -186,27 +187,14 @@ test('确认后复查原文期间账户 A→B→A，不再写入已打开的简�
   const accept = page.getByRole('button', { name: '确认应用' })
 
   await expect(accept).toBeVisible()
-
-  await page.route(
-    'https://p0.invalid/rest/v1/resume_config?*',
-    async (route) => {
-      await page.evaluate(() => window.assistant.switchBack())
-      await route.fallback()
-    },
-    { times: 1 },
-  )
-
-  await accept.click()
-
-  expect(await page.evaluate(() => window.assistant.result())).toMatchObject({
-    error: expect.any(String),
-  })
+  await signOutFromAssistant(page)
+  await expect(accept).toHaveCount(0)
 
   expect(cloud.calls).toHaveLength(1)
   expect(cloud.config.self_evaluation.content).toBe('原文')
 })
 
-test('服务器已提交但回执丢失时，重新确认相同内容可成功并继续编辑', async ({
+test('服务器已提交但回执丢失时，手动保存确认结果并继续编辑', async ({
   page,
 }) => {
   const cloud = await serveCloudResume(page)
@@ -228,22 +216,23 @@ test('服务器已提交但回执丢失时，重新确认相同内容可成功�
 
   cloud.response = 'success'
 
-  expect(await confirmChange(page, resumeId, '第一版')).toMatchObject({
-    ok: true,
-    resumeId,
-    before: { content: '原文' },
-    after: { content: '第一版' },
+  expect(
+    await page.evaluate(() => window.assistant.editor().pendingChanges),
+  ).toBe(true)
+
+  await page.evaluate(() => window.assistant.editor().manualSync())
+  expect(cloud.calls.at(-1)?.p_document.heads).toEqual(committedHeads)
+
+  await page.evaluate(({ id }) => window.assistant.propose(id, '第一版'), {
+    id: resumeId,
   })
 
-  expect(
-    await page.evaluate((id) => window.assistant.evidence(id), resumeId),
-  ).toEqual([
-    expect.objectContaining({
-      kind: 'ai',
-      section: 'self_evaluation',
-      text: '第一版',
-    }),
-  ])
+  expect(await page.evaluate(() => window.assistant.result())).toMatchObject({
+    ok: true,
+    message: '内容未变化',
+  })
+
+  await expect(page.getByRole('button', { name: '确认应用' })).toHaveCount(0)
 
   expect(cloud.document!.heads).toEqual(committedHeads)
   expect(cloud.summary.updated_at).toBe(committedAt)

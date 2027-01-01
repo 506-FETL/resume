@@ -12,7 +12,6 @@ export type MessageCursor = Pick<AiMessage, 'createdAt' | 'id'>
 export interface MessagePageOptions {
   limit?: number
   before?: MessageCursor
-  after?: MessageCursor
   signal?: AbortSignal
 }
 
@@ -22,16 +21,6 @@ export interface ListMessagesResult {
   conversation?: AiConversation | null
 }
 
-export interface ContextCheckpoint {
-  boundary_message_id: string
-  boundary_created_at: string
-  summary: string
-  source_fingerprint: string
-  updated_at: string
-}
-
-export type MessageBranch = ReadonlyArray<{ id: string; revision: number }>
-
 export class MessageBranchConflict extends Error {
   constructor() {
     super('对话内容已变化，请先复制未保存的内容，刷新后再操作。')
@@ -39,15 +28,7 @@ export class MessageBranchConflict extends Error {
   }
 }
 
-export interface ConversationRemovalIntent {
-  id: string
-  userId: string
-  title: string
-  updatedAt: string
-  metadataRevision: number
-  cloudResumeId: string | null
-  messageCount: number
-  attachmentCount: number
-  removing: boolean
-  stamp: string
-}
+export type ConversationRemovalIntent = Pick<
+  AiConversation,
+  'id' | 'userId' | 'title'
+>

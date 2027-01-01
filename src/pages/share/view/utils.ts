@@ -1,16 +1,6 @@
 import type { ViewState } from './types'
 import type { ShareViewResult } from '@/modules/share/contracts/share.types'
-import { CURRENT_REFRESH_MS, HISTORY_REFRESH_MS, MAX_RETRY_MS } from './const'
 import { readShareCommentAccess } from './hooks/use-share-comment-access'
-
-export function refreshDelay(state: ViewState, failures: number): number {
-  const base =
-    state.phase === 'ready' && state.sourceKind === 'current'
-      ? CURRENT_REFRESH_MS
-      : HISTORY_REFRESH_MS
-
-  return Math.min(MAX_RETRY_MS, base * 2 ** Math.min(failures, 4))
-}
 
 export function applyShareResult(
   previous: ViewState,
@@ -47,7 +37,11 @@ export function applyShareResult(
         ? 'current'
         : 'history',
     contentRevision: result.contentRevision,
-    displayName: result.displayName ?? null,
+    readAccessToken: result.readAccessToken,
+    displayName:
+      result.notModified && sameContent
+        ? previous.displayName
+        : (result.displayName ?? null),
     shareId: result.shareId ?? '',
     releaseId: result.releaseId ?? '',
     releaseNo: result.releaseNo ?? null,

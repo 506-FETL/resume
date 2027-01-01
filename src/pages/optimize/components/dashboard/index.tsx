@@ -1,11 +1,11 @@
 import AnimatedContent from '@/components/motion/animated-content'
 import { OptimizeSummarySkeleton } from '@/app/page-skeletons/optimize'
-import useAtsStore from '../../store'
+import { useAtsReport } from '../../store'
 import OverviewSummaryCard from './overview-summary-card'
 
 export default function OptimizeDashboard() {
-  const reportId = useAtsStore((s) => s.currentAtsConfig?.id)
-  const loading = useAtsStore((s) => s.loading)
+  const { report, loading } = useAtsReport()
+  const reportId = report?.id
 
   if (reportId == null && !loading) return null
 

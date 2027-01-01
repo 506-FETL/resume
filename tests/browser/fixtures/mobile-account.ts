@@ -14,9 +14,5 @@ export async function prepareMobileAccount({
   await setupNetwork(page, baseURL)
   await signIn(page)
 
-  await page.route(rest + '/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
-
   await page.setViewportSize({ width: 390, height: 844 })
 }

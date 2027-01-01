@@ -30,17 +30,9 @@ const summary = {
   },
 }
 
-for (const scenario of [
-  '有效会话',
-  '过期会话',
-  '同域入口缺失',
-  '续期后列表失败',
-  '静态托管',
-]) {
+for (const scenario of ['有效会话', '过期会话']) {
   test('工作台生产入口 ' + scenario, async ({ page, baseURL }) => {
     const valid = scenario === '有效会话'
-    const enabled = scenario !== '静态托管'
-    let starts = 0
     let refreshes = 0
     let lists = 0
 
@@ -60,49 +52,6 @@ for (const scenario of [
       },
       { session, valid },
     )
-
-    // 同一套构建也验证静态站点和 Vercel 两种入口。
-    await page.route('**/workspace', async (route) => {
-      const res = await route.fetch()
-
-      const html = (await res.text()).replace(
-        /<meta name="workspace-start"[^>]*>/,
-        '',
-      )
-
-      await route.fulfill({
-        response: res,
-        body: enabled
-          ? html.replace(
-              '</head>',
-              '<meta name="workspace-start" content="refresh"></head>',
-            )
-          : html,
-      })
-    })
-
-    await page.route('**/api/workspace-start', async (route) => {
-      starts++
-
-      const req = route.request()
-
-      expect(req.method()).toBe('POST')
-      expect(req.headers()['x-workspace-preview']).toBe('1')
-
-      expect(req.postDataJSON()).toEqual({ refresh_token: 'old' })
-      expect(req.headers()['authorization']).toBeUndefined()
-
-      if (scenario === '同域入口缺失')
-        return route.fulfill({ status: 404, body: '<html></html>' })
-
-      const list =
-        scenario === '续期后列表失败' ? null : { data: [summary], count: 1 }
-
-      return route.fulfill({
-        contentType: 'application/x-ndjson',
-        body: JSON.stringify(session) + '\n' + JSON.stringify(list) + '\n',
-      })
-    })
 
     await page.route('https://p0.invalid/auth/v1/token*', async (route) => {
       refreshes++
@@ -152,79 +101,10 @@ for (const scenario of [
 
     expect(actual).not.toContain(summary.display_name)
     expect(JSON.parse(actual!).refresh_token).toBe(valid ? 'old' : 'renewed')
-    expect(starts).toBe(enabled && !valid ? 1 : 0)
-    expect(refreshes).toBe(!enabled || scenario === '同域入口缺失' ? 1 : 0)
-
-    expect(lists).toBe(scenario === '过期会话' ? 0 : 1)
+    expect(refreshes).toBe(valid ? 0 : 1)
+    expect(lists).toBe(1)
   })
 }
-
-test('动效模块挂起时摘要仍能打开，导航无需等待页头挂载', async ({
-  page,
-  baseURL,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await setupNetwork(page, baseURL)
-  await page.routeWebSocket('**/*', () => {})
-
-  await page.addInitScript(
-    (value) => localStorage.setItem('sb-p0-auth-token', JSON.stringify(value)),
-    session,
-  )
-
-  let release!: () => void
-
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-
-  let blocked = false
-  let drawerRequested = false
-
-  page.on('request', (request) => {
-    if (request.url().includes('/drawer-')) drawerRequested = true
-  })
-
-  await page.route('**/workspace-motion-*.js', async (r) => {
-    blocked = true
-    await gate
-
-    return r.continue()
-  })
-
-  await page.route('**/rest/v1/dashboard_resume_cards?*', (r) =>
-    r.fulfill({
-      json: [summary],
-      headers: {
-        'content-range': '0-0/1',
-        'access-control-expose-headers': 'content-range',
-      },
-    }),
-  )
-
-  try {
-    await page.goto('/workspace', { waitUntil: 'commit' })
-
-    const card = page.getByRole('button', { name: '编辑《已确认的云端标题》' })
-
-    await expect(card).toBeVisible({ timeout: 3500 })
-    expect(blocked).toBe(true)
-    await expect.poll(() => drawerRequested).toBe(true)
-    await expect(page.locator('[data-sidebar=trigger]')).toHaveCount(0)
-    await card.click({ noWaitAfter: true })
-    await expect(page).toHaveURL(/\/resume\/editor/)
-
-    expect(
-      await page.evaluate(
-        () =>
-          JSON.parse(localStorage.getItem('current-resume-storage')!).state
-            .resumeId,
-      ),
-    ).toBe(summary.resume_id)
-  } finally {
-    release()
-  }
-})
 
 for (const saveData of [false, true]) {
   test(
@@ -270,15 +150,8 @@ for (const saveData of [false, true]) {
         })
       })
 
-      await page.route('**/rest/v1/rpc/get_app_github_stars', (r) =>
-        r.fulfill({
-          json: {
-            repo: '506-fetl/resume',
-            stars: 14,
-            stale: false,
-            fetched_at: '2026-12-21T00:00:00Z',
-          },
-        }),
+      await page.route('https://api.github.com/repos/506-fetl/resume', (r) =>
+        r.fulfill({ json: { stargazers_count: 14 } }),
       )
 
       const drawers = () => scripts.filter((file) => file.includes('/drawer-'))

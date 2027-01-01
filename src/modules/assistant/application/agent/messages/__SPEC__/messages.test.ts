@@ -179,7 +179,6 @@ test('撤销、取消、未完成分开标记，旧目标的附件和导入材�
       ]),
     ],
     { instructions: '测试指令', data: '背景' },
-    '历史摘要',
     [],
     'new',
   )
@@ -187,7 +186,7 @@ test('撤销、取消、未完成分开标记，旧目标的附件和导入材�
   const serialized = JSON.stringify(output)
 
   expect(output[0].content).toContain('测试指令')
-  expect(output[1].content).toContain('历史摘要')
+  expect(output[1].content).toContain('背景')
 
   for (const value of ['旧资料', '旧写入', '旧回答', '组件维护'])
     expect(serialized).not.toContain(value)

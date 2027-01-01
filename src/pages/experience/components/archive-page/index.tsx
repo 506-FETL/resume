@@ -1,19 +1,12 @@
 import { useLayoutEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PageLayout } from '@/components/layout/page-layout'
-import { DeferredExperienceUploadDialog } from '@/flows/experience/upload/deferred-dialog'
+import { DeferredExperienceUploadDialog } from '@/modules/experience/flows/upload/deferred-dialog'
 import { getExperienceTarget } from '@/routes/experience/target'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
 import { useExperiencePageStore } from '../../store'
 import ExperienceWorkspace from '../workspace'
 
 export default function ExperiencePage() {
-  const generation = useExperienceSourcesStore((state) => state.generation)
-
-  return <Archive key={generation} />
-}
-
-function Archive() {
   const location = useLocation()
 
   const target = useMemo(

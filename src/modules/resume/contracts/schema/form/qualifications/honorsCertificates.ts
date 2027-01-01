@@ -15,8 +15,6 @@ export const PRESET_CERTIFICATES = [
   '10大肖年领军人才',
 ] as const
 
-export type PresetCertificate = (typeof PRESET_CERTIFICATES)[number]
-
 export const certificateItemSchema = z.object({
   entryId: resumeEntryIdSchema,
   hidden: hiddenField,

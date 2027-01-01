@@ -1,22 +1,18 @@
-import type { RecoveryIdentity, RecoveryStatus } from './types'
+import type { RecoveryStatus } from './types'
 import { create } from 'zustand'
 import {
   hasAuthCallback,
   recoveryCallback,
-} from '@/composition/identity/callback'
+} from '@/modules/identity/adapters/callback'
 import {
-  initializeRecovery,
-  verifyRecoveryToken,
-  watchRecoverySession,
+  authorizeRecovery,
   updateRecoveryPassword,
-  verifyRecoveryIdentity,
-} from '@/modules/identity/public/recovery'
+} from '@/modules/identity/adapters/recovery'
 import { INVALID_RECOVERY_MESSAGE } from './const'
-import { isSameRecovery, validateRecoveryPassword } from './utils'
+import { validateRecoveryPassword } from './utils'
 
 interface RecoveryStore {
   status: RecoveryStatus
-  identity: RecoveryIdentity | null
   error: string | null
   submitting: boolean
   shouldRedirect: boolean
@@ -26,72 +22,43 @@ interface RecoveryStore {
 }
 
 let initialization: Promise<void> | undefined
-let revision = 0
 
 const expectsRecovery =
   recoveryCallback.isResetPage || recoveryCallback.isRecovery
 
 export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
   status: hasAuthCallback ? 'checking' : 'idle',
-  identity: null,
   error: null,
   submitting: false,
   shouldRedirect: false,
   finishNavigation: () => set({ shouldRedirect: false }),
   initialize: () => {
-    initialization ??= (async () => {
-      if (!hasAuthCallback) return
+    if (!hasAuthCallback) return Promise.resolve()
 
-      const { error } = await initializeRecovery()
-
-      if (
-        recoveryCallback.hasError ||
-        (error &&
-          (expectsRecovery ||
-            recoveryCallback.hasTokens ||
-            recoveryCallback.hasCode)) ||
-        (recoveryCallback.hasCode &&
-          new URL(window.location.href).searchParams.has('code'))
-      ) {
+    // 邮件验证码只能消费一次，重复挂载共享初始化结果。
+    initialization ??= authorizeRecovery()
+      .then((ready) => {
+        if (ready) set({ status: 'ready', shouldRedirect: true })
+        else if (expectsRecovery || recoveryCallback.hasError)
+          set({
+            status: 'invalid',
+            error: INVALID_RECOVERY_MESSAGE,
+            shouldRedirect: true,
+          })
+        else set({ status: 'idle' })
+      })
+      .catch(() =>
         set({
           status: 'invalid',
           error: INVALID_RECOVERY_MESSAGE,
           shouldRedirect: true,
-        })
-
-        return
-      }
-      if (recoveryCallback.tokenHash) {
-        const { data, error: verifyError } = await verifyRecoveryToken(
-          recoveryCallback.tokenHash,
-        )
-
-        if (verifyError || !data.session)
-          throw new Error(INVALID_RECOVERY_MESSAGE)
-
-        await checkRecovery(true, data.session.access_token)
-
-        return
-      }
-      if (
-        expectsRecovery ||
-        recoveryCallback.hasTokens ||
-        recoveryCallback.hasCode
+        }),
       )
-        await checkRecovery(expectsRecovery)
-      else set({ status: 'idle' })
-    })().catch(() => {
-      set({
-        status: 'invalid',
-        error: INVALID_RECOVERY_MESSAGE,
-        shouldRedirect: true,
-      })
-    })
 
     return initialization
   },
   submit: async (password, confirmation) => {
-    if (get().submitting) return false
+    if (get().submitting || get().status !== 'ready') return false
 
     const validationError = validateRecoveryPassword(password, confirmation)
 
@@ -101,41 +68,15 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
       return false
     }
 
-    const original = get().identity
-
-    if (get().status !== 'ready' || !original) {
-      set({ status: 'invalid', error: INVALID_RECOVERY_MESSAGE })
-
-      return false
-    }
-
     set({ submitting: true, error: null })
 
     try {
-      const current = await verifyRecoveryIdentity(
-        original.session.access_token,
-      )
+      await updateRecoveryPassword(password)
+      set({ status: 'success' })
 
-      if (!isSameRecovery(original, current) || get().identity !== original)
-        throw new Error(INVALID_RECOVERY_MESSAGE)
-
-      await updateRecoveryPassword(current, password)
-      ++revision
-      set({ status: 'success', identity: null, error: null })
-
-      // Keep the current session: an automatic signOut could target a later
-      // sign-in in another tab. Signing out remains an explicit account action.
       return true
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : '密码重置失败，请稍后重试。'
-
-      set({
-        error: message,
-        ...(message === INVALID_RECOVERY_MESSAGE
-          ? { status: 'invalid' as const, identity: null }
-          : {}),
-      })
+    } catch {
+      set({ error: '密码重置失败，请稍后重试。' })
 
       return false
     } finally {
@@ -143,55 +84,3 @@ export const useRecoveryStore = create<RecoveryStore>((set, get) => ({
     }
   },
 }))
-
-async function checkRecovery(required: boolean, verifiedToken?: string) {
-  const currentRevision = ++revision
-
-  try {
-    const identity = await verifyRecoveryIdentity(verifiedToken)
-
-    if (revision === currentRevision)
-      useRecoveryStore.setState({
-        status: 'ready',
-        identity,
-        error: null,
-        shouldRedirect: true,
-      })
-  } catch {
-    if (revision === currentRevision)
-      useRecoveryStore.setState({
-        status: required ? 'invalid' : 'idle',
-        identity: null,
-        error: required ? INVALID_RECOVERY_MESSAGE : null,
-        shouldRedirect: required,
-      })
-  }
-}
-
-watchRecoverySession((event, session) => {
-  const state = useRecoveryStore.getState()
-
-  if (
-    event === 'PASSWORD_RECOVERY' &&
-    !recoveryCallback.tokenHash &&
-    state.status !== 'success'
-  ) {
-    // Auth callbacks run under the SDK lock: never await Auth methods here.
-    setTimeout(() => {
-      checkRecovery(true)
-    }, 0)
-  } else if (
-    state.identity &&
-    (event === 'SIGNED_OUT' ||
-      (event === 'SIGNED_IN' &&
-        session?.access_token !== state.identity.session.access_token))
-  ) {
-    ++revision
-
-    useRecoveryStore.setState({
-      status: 'invalid',
-      identity: null,
-      error: INVALID_RECOVERY_MESSAGE,
-    })
-  }
-})

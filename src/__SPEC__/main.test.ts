@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const app = vi.hoisted(() => ({
-  callback: false,
   auth: vi.fn(),
   start: vi.fn(),
   shell: vi.fn(),
@@ -10,8 +9,6 @@ const app = vi.hoisted(() => ({
   render: vi.fn(),
   hydrate: vi.fn(),
   record: vi.fn(),
-  prepare: vi.fn(),
-  takeOver: vi.fn(),
 }))
 
 vi.mock('react-dom/client', () => ({
@@ -19,19 +16,22 @@ vi.mock('react-dom/client', () => ({
   hydrateRoot: app.hydrate,
 }))
 
-vi.mock('@/lib/diagnostics', () => ({
+vi.mock('@/lib/diagnostics', async (original) => ({
+  ...(await original<typeof import('@/lib/diagnostics')>()),
   startDiagnostics: vi.fn(),
-  measureRequest: vi.fn(),
   record: app.record,
 }))
 
-vi.mock('@/flows/identity/components/auth-session/load', () => ({
+vi.mock('@/modules/identity/flows/components/auth-session/load', () => ({
   authSession: { load: app.auth },
 }))
 
-vi.mock('@/flows/identity/components/auth-session/subscription', () => ({
-  startAuthSession: app.start,
-}))
+vi.mock(
+  '@/modules/identity/flows/components/auth-session/subscription',
+  () => ({
+    startAuthSession: app.start,
+  }),
+)
 
 vi.mock('@/app/layout/workspace/load-dashboard-shell', () => ({
   dashboardShell: { load: app.shell },
@@ -40,20 +40,6 @@ vi.mock('@/app/layout/workspace/load-dashboard-shell', () => ({
 vi.mock('@/routes/visit', () => ({
   selectWorkspaceVisit: vi.fn(),
   preloadPage: app.page,
-}))
-
-vi.mock('@/routes/workspace/first-resume', () => ({
-  prepareFirstResume: app.prepare,
-}))
-
-vi.mock('@/flows/resume/first-open/finish-opening', () => ({
-  FinishOpening: () => null,
-}))
-
-vi.mock('@/composition/identity/callback', () => ({
-  get hasAuthCallback() {
-    return app.callback
-  },
 }))
 
 vi.mock('@/workspace-app', () => ({ default: () => null }))
@@ -66,13 +52,6 @@ beforeEach(() => {
   app.shell.mockResolvedValue(true)
   app.page.mockResolvedValue(true)
 
-  app.prepare.mockReturnValue({
-    visible: true,
-    ready: Promise.resolve(),
-    takeOver: app.takeOver,
-  })
-
-  app.callback = false
   document.body.innerHTML = '<main id="root">首屏正文</main>'
   history.replaceState(null, '', '/workspace')
 })
@@ -95,7 +74,7 @@ test('公共首页有预渲染正文时复用节点并跳过工作台认证', as
 test('旧邮件根路径移交到工作台，保留回调参数和锚点，移除公开首页元数据', async () => {
   document.head.innerHTML =
     '<link rel="canonical"><meta name="description"><meta property="og:title">'
-  app.callback = true
+
   history.replaceState({ key: 'existing' }, '', '/?code=test#recovery')
   await import('@/main')
   await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
@@ -118,37 +97,32 @@ test('旧邮件根路径移交到工作台，保留回调参数和锚点，移�
   expect(app.auth).toHaveBeenCalledOnce()
 })
 
-test('打开首份简历时等待工作区资源，失败后结束占位并明确提示刷新', async () => {
-  document.body.insertAdjacentHTML(
-    'beforeend',
-    '<template id="first-resume"></template>',
-  )
+test('工作台直接挂载，不等简历内容和预取模块完成', async () => {
+  app.page.mockReturnValue(new Promise(() => {}))
 
-  document.head.innerHTML =
-    '<style id="opening-style">body{color:black}</style>'
-
-  app.page.mockResolvedValue(false)
-  await import('@/main')
-
-  await vi.waitFor(() =>
-    expect(app.record).toHaveBeenCalledWith('startup', 'failed'),
-  )
-
-  expect(app.takeOver).toHaveBeenCalledOnce()
-  expect(document.querySelector('[role=alert]')?.textContent).toContain('刷新')
-  expect(app.render).not.toHaveBeenCalled()
-})
-
-test('预置样式加载失败仍继续渲染真实工作台', async () => {
-  document.head.innerHTML = '<link id="opening-style" rel="stylesheet">'
-
-  const style = document.querySelector('link')!
+  document.body.innerHTML =
+    '<div id="root"><div role="status">正在加载</div></div>'
 
   await import('@/main')
-  expect(app.render).not.toHaveBeenCalled()
-  style.dispatchEvent(new Event('error'))
   await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
-  expect(style.id).toBe('')
   expect(app.start).toHaveBeenCalledOnce()
-  expect(document.title).toBe('GResume')
+  expect(app.page).toHaveBeenCalledOnce()
 })
+
+test.each(['load', 'error'])(
+  '预置样式已有 sheet 时仍等到 %s 事件再挂载工作台',
+  async (event) => {
+    document.head.innerHTML = '<link id="opening-style" rel="stylesheet">'
+
+    const style = document.querySelector('link')!
+
+    Object.defineProperty(style, 'sheet', { value: new CSSStyleSheet() })
+    await import('@/main')
+    await vi.dynamicImportSettled()
+    expect(app.render).not.toHaveBeenCalled()
+    style.dispatchEvent(new Event(event))
+    await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
+    expect(app.start).toHaveBeenCalledOnce()
+    expect(document.title).toBe('GResume')
+  },
+)

@@ -2,8 +2,8 @@ import type { DashboardAction } from '../../insights'
 import { ChevronRight, PencilRuler, Search, Send } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { TodoSkeleton } from '@/flows/workspace/dashboard/skeleton'
-import { TodayHeading } from '@/flows/workspace/dashboard/layout'
+import { TodoSkeleton } from '@/modules/workspace/dashboard/skeleton'
+import { TodayHeading } from '@/modules/workspace/dashboard/layout'
 
 export function TodoCard({
   actions,

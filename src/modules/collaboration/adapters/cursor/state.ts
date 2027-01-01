@@ -1,15 +1,5 @@
 import type { CursorEventPayload, RealtimeCursorMap } from './types'
 
-export function upsertRealtimeCursor(
-  cursors: RealtimeCursorMap,
-  payload: CursorEventPayload,
-): RealtimeCursorMap {
-  return {
-    ...cursors,
-    [payload.user.id]: payload,
-  }
-}
-
 export function upsertRealtimeCursorBatch(
   cursors: RealtimeCursorMap,
   payloads: CursorEventPayload[],

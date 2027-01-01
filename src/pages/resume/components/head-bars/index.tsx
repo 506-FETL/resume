@@ -1,43 +1,51 @@
-import type { MouseEventHandler } from 'react'
+import { useCallback, type MouseEventHandler, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { CloudUpload, GitBranch, LayoutTemplate, Plus } from 'lucide-react'
-import { LibraryHeading } from '@/flows/resume/first-open/library'
+import { LibraryHeading } from '@/app/first-open/library'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import useResumeListStore from '@/store/resume-library'
-import useJdVariantStore from '@/flows/optimization/variants'
+import useResumeListStore from '@/modules/resume/library/store'
+import useJdVariantStore from '@/modules/optimization/store'
 
 export default function HeadBars({
+  counts,
   authPending,
   onCreate,
-  pending,
   showTemplates,
   offlineCount,
+  resultsRef,
   emptyLibrary,
 }: {
+  counts: ReturnType<typeof import('../../hooks/use-library').useLibrary>['all']
   authPending: boolean
   onCreate: MouseEventHandler<HTMLButtonElement>
-  pending: number
   showTemplates: boolean
   offlineCount: number
+  resultsRef: RefObject<HTMLDivElement | null>
   emptyLibrary: boolean
 }) {
-  const libraryCountsError = useResumeListStore((s) => s.libraryCountsError)
-  const libraryCountsLoading = useResumeListStore((s) => s.libraryCountsLoading)
-  const loadLibraryCounts = useResumeListStore((s) => s.loadLibraryCounts)
   const setShowSyncDialog = useResumeListStore((s) => s.setShowSyncDialog)
   const setDerivedJobsOpen = useResumeListStore((s) => s.setDerivedJobsOpen)
 
-  const running = useJdVariantStore((s) =>
-    Object.values(s.tasks).some(
-      (task) => task.phase === 'parsing' || task.phase === 'rewriting',
-    ),
+  const syncButtonRef = useCallback(
+    (button: HTMLButtonElement | null) => {
+      if (!button) return
+
+      // 用户可能先关窗，上传成功后按钮才消失。已移到别处的焦点保持不变。
+      return () => {
+        if (document.activeElement === button)
+          resultsRef.current?.focus({ preventScroll: true })
+      }
+    },
+    [resultsRef],
   )
+
+  const hasTasks = useJdVariantStore((s) => Object.keys(s.tasks).length > 0)
 
   return (
     <div>
       <LibraryHeading>
-        {!authPending && (pending > 0 || running) && (
+        {!authPending && hasTasks && (
           <Button
             variant='ghost'
             onClick={() => setDerivedJobsOpen(true)}
@@ -51,9 +59,14 @@ export default function HeadBars({
         )}
         {offlineCount > 0 && (
           <Button
+            ref={syncButtonRef}
             variant='ghost'
             className='text-muted-foreground max-lg:size-9 max-[360px]:size-8! sm:text-[13px]'
-            onClick={() => setShowSyncDialog(true)}
+            onClick={(event) => {
+              // WebKit 点按按钮时不会自动聚焦，须在弹窗记录入口之前设置。
+              event.currentTarget.focus({ preventScroll: true })
+              setShowSyncDialog(true)
+            }}
             title={`同步本地简历 (${offlineCount})`}
           >
             <CloudUpload />
@@ -86,8 +99,8 @@ export default function HeadBars({
           </Button>
         )}
       </LibraryHeading>
-      <AnimatedContent animationKey={libraryCountsError ? 'error' : 'ready'}>
-        {libraryCountsError && (
+      <AnimatedContent animationKey={counts.isError ? 'error' : 'ready'}>
+        {counts.isError && (
           <div
             role='alert'
             className='mt-2 flex items-center gap-2 text-xs text-muted-foreground'
@@ -96,8 +109,8 @@ export default function HeadBars({
             <Button
               variant='outline'
               size='sm'
-              disabled={libraryCountsLoading}
-              onClick={() => loadLibraryCounts()}
+              disabled={counts.isFetching}
+              onClick={() => counts.refetch()}
             >
               重试统计
             </Button>

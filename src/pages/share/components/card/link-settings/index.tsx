@@ -1,3 +1,4 @@
+import { useManagement } from '../../../hooks/use-management'
 import {
   ArrowUpRight,
   ArrowLeftRight,
@@ -13,8 +14,8 @@ import {
   formatSharedContacts,
   formatShareVersionSource,
   formatShareUrlForDisplay,
-} from '@/flows/share/presentation'
-import useShareStore from '@/flows/share/store'
+} from '@/modules/share/flows/presentation'
+import useShareStore from '@/modules/share/store'
 import { formatDate, formatDateTime } from '@/utils/date'
 import { linkName } from '../../../utils'
 import type { Share } from '../../../types'
@@ -29,9 +30,7 @@ export default function LinkSettings({
 }) {
   const { openVersionDialog } = useShareStore.getState()
 
-  const group = useShareStore(
-    (state) => state.pageGroups[share.resume_id]?.title,
-  )
+  const group = useManagement().pageGroups[share.resume_id]?.title
 
   const url = buildShareUrl(share.token)
   const name = linkName(share)

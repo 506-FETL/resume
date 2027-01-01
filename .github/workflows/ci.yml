@@ -37,7 +37,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - &install
-        run: pnpm install --frozen-lockfile
+        run: pnpm --filter granular-resume install --frozen-lockfile
       - run: node --test tests/deployment/*.test.mjs
       - name: 核对 PR 中的版本说明
         if: github.event_name == 'pull_request'
@@ -73,6 +73,22 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+  office-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env: *test-env
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm install --frozen-lockfile
+      - name: 安装 Vercel Node 构建器
+        run: npm install --prefix "$RUNNER_TEMP/office" --ignore-scripts --no-audit --no-fund @vercel/node@33.0.0 @vercel/build-utils@15.6.0
+      - name: 从独立函数包渲染 DOCX 和 XLSX 并核对 PDF 中文正文
+        env:
+          OFFICE_BUILDER_ROOT: ${{ runner.temp }}/office
+        run: node --test tests/office/preview.test.mjs
 
   edge-functions:
     runs-on: ubuntu-24.04
@@ -121,10 +137,7 @@ jobs:
       - name: 从空库重放全部迁移，新增迁移时另验旧数据升级
         env:
           MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund supabase@3.4.0
-          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
-          node scripts/deployment/rehearse.mjs
+        run: pnpm exec node scripts/deployment/rehearse.mjs
 
   vitest:
     runs-on: ubuntu-24.04
@@ -184,7 +197,7 @@ jobs:
         with:
           pattern: coverage-*
           path: coverage/inputs
-      - name: 按源码合并各分片，核对全量行覆盖率达到 95%
+      - name: 按源码合并各分片并输出前端覆盖率报告
         run: >-
           node tests/frontend-coverage/report.mjs
           coverage/inputs/coverage-vitest/coverage-final.json
@@ -229,6 +242,7 @@ jobs:
       - edge-functions
       - database
       - frontend-coverage
+      - office-preview
       - smoke
       - webkit
     if: always()
@@ -237,7 +251,7 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ',') }}
-        run: test "$RESULTS" = 'success,success,success,success,success,success,success'
+        run: test "$RESULTS" = 'success,success,success,success,success,success,success,success'
 
   release:
     needs: check

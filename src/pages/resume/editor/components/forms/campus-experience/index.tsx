@@ -12,7 +12,7 @@ import {
   DEFAULT_CAMPUS_EXPERIENCE,
 } from '@/modules/resume/contracts/schema/form/experience/campusExperience'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldFormSection } from '../shared/resume-field-form-section'
 
@@ -62,7 +62,7 @@ function CampusExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>经历名称</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入经历名称' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}
@@ -75,7 +75,7 @@ function CampusExperienceForm({ className }: { className?: string }) {
                 <FormItem>
                   <FormLabel>角色</FormLabel>
                   <FormControl>
-                    <Input placeholder='请输入角色' {...field} />
+                    <Input {...field} />
                   </FormControl>
                 </FormItem>
               )}

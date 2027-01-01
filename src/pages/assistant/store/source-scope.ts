@@ -1,180 +1,94 @@
+import { queryOptions } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import type {
+  AiMessage,
+  AiUserReference,
+} from '@/modules/assistant/contracts/types'
 import { freezeSourceScope } from '@/modules/assistant/domain/source-scope'
+import { readSourceCatalogPage } from '@/modules/experience/adapters/remote/source-catalog'
 import type { ExperienceSourceRelation } from '@/modules/experience/contracts/types'
-import type { AiUserReference } from '@/modules/assistant/contracts/types'
-import {
-  readSourceCatalogPage,
-  getExperienceRelations,
-} from '@/modules/experience/public/sources'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
-import useUserStore from '@/store/user'
+import { sourceKey } from '@/modules/experience/store/pages'
 import { restoreFileVersions } from './follow-up-sources'
-import type { AiMessage } from '@/modules/assistant/contracts/types'
 
-type SourceScopeTarget = {
+interface SourceScopeTarget {
   ownerId: string
   conversationId: string | null
-  resumeId: string | null
-  scopeRevision: number
 }
 
-const scopes = new Map<string, ExperienceSourceRelation[]>()
-const pending = new Map<string, Promise<ExperienceSourceRelation[]>>()
+async function readCatalog(ownerId: string, conversationId: string | null) {
+  const sources: ExperienceSourceRelation[] = []
+  let after: string | undefined
 
-export function sourceScopeKey(target: SourceScopeTarget, explicit = false) {
-  const { generation, revision } = useExperienceSourcesStore.getState()
+  do {
+    const page = await readSourceCatalogPage(ownerId, conversationId, after)
 
-  return JSON.stringify([target, generation, revision, explicit])
+    sources.push(...page.sources)
+    after = page.next
+  } while (after)
+
+  return sources
 }
 
-export function peekSourceScope(target: SourceScopeTarget, explicit = false) {
-  return scopes.get(sourceScopeKey(target, explicit))
+export function sourceScopeQuery({
+  ownerId,
+  conversationId,
+}: SourceScopeTarget) {
+  const root = [...sourceKey(ownerId), 'assistant']
+
+  const library = queryOptions({
+    queryKey: [...root, 'library'],
+    queryFn: () => readCatalog(ownerId, null),
+  })
+
+  if (!conversationId) return library
+
+  return queryOptions({
+    queryKey: [...root, conversationId],
+    queryFn: async () => {
+      const [common, attachments] = await Promise.all([
+        client.fetchQuery(library),
+        readCatalog(ownerId, conversationId),
+      ])
+
+      return [...common, ...attachments]
+    },
+  })
+}
+
+export function peekSourceScope(target: SourceScopeTarget) {
+  return client.getQueryData(sourceScopeQuery(target).queryKey)
 }
 
 export function resolveSubmissionScope(
   target: SourceScopeTarget,
   references: AiUserReference[],
-  library: ExperienceSourceRelation[] | null,
   history: AiMessage[],
 ) {
   const explicit = freezeSourceScope([], references)
 
-  if (explicit.length) {
-    const links = target.conversationId ? peekSourceScope(target, true) : []
+  if (explicit.length) return explicit
 
-    if (!links) return
+  const catalog = peekSourceScope(target)
 
-    const versions = new Map(
-      links.map((link) => [link.sourceId, link.versionId]),
+  if (catalog)
+    return restoreFileVersions(
+      catalog,
+      history,
+      target.ownerId,
+      target.conversationId,
     )
-
-    return explicit.map((item) => ({
-      ...item,
-      expectedRelationVersionId: versions.get(item.sourceId) ?? null,
-    }))
-  }
-
-  const catalog = library ?? peekSourceScope(target)
-
-  return catalog
-    ? restoreFileVersions(
-        catalog,
-        history,
-        target.ownerId,
-        target.conversationId,
-      )
-    : undefined
 }
 
-export function loadSourceScope(
+export async function loadDefaultSources(
   target: SourceScopeTarget,
-  explicit = false,
-): Promise<ExperienceSourceRelation[]> {
-  const key = sourceScopeKey(target, explicit)
-  const cached = scopes.get(key)
+  history: AiMessage[],
+) {
+  const catalog = await client.fetchQuery(sourceScopeQuery(target))
 
-  if (cached) return Promise.resolve(cached)
-
-  const pendingKey = `scope:${key}`
-  const current = pending.get(pendingKey)
-
-  if (current) return current
-
-  const load = explicit
-    ? target.conversationId
-      ? getExperienceRelations({
-          target: 'conversation',
-          targetId: target.conversationId,
-        })
-      : Promise.resolve([])
-    : Promise.all([
-        loadLibraryScope(target),
-        target.conversationId
-          ? loadSourceCatalog(target.ownerId, target.conversationId)
-          : Promise.resolve([]),
-      ]).then(([library, conversation]) => [...library, ...conversation])
-
-  const request = load
-    .then((sources) => {
-      if (
-        sourceScopeKey(target, explicit) !== key ||
-        useUserStore.getState().currentUser?.id !== target.ownerId
-      )
-        throw new Error('资料已变化，请重新读取。')
-
-      scopes.set(key, sources)
-
-      return sources
-    })
-    .finally(() => {
-      if (pending.get(pendingKey) === request) pending.delete(pendingKey)
-    })
-
-  pending.set(pendingKey, request)
-
-  return request
+  return restoreFileVersions(
+    catalog,
+    history,
+    target.ownerId,
+    target.conversationId,
+  )
 }
-
-export function loadLibraryScope(
-  target?: SourceScopeTarget,
-): Promise<ExperienceSourceRelation[]> {
-  const ownerId =
-    target?.ownerId ?? useUserStore.getState().currentUser?.id ?? ''
-
-  return loadSourceCatalog(ownerId, null)
-}
-
-function loadSourceCatalog(
-  ownerId: string,
-  conversationId: string | null,
-): Promise<ExperienceSourceRelation[]> {
-  const target = { ownerId, conversationId, resumeId: null, scopeRevision: 0 }
-  const key = `catalog:${sourceScopeKey(target)}`
-  const cached = scopes.get(key)
-
-  if (cached) return Promise.resolve(cached)
-
-  const current = pending.get(key)
-
-  if (current) return current
-
-  const request = (async () => {
-    const sources: ExperienceSourceRelation[] = []
-    let after: string | undefined
-
-    while (true) {
-      const page = await readSourceCatalogPage(ownerId, conversationId, after)
-
-      if (
-        useUserStore.getState().currentUser?.id !== ownerId ||
-        `catalog:${sourceScopeKey(target)}` !== key
-      )
-        throw new Error('资料已变化，请重新读取。')
-
-      sources.push(...page.sources)
-
-      if (page.next === undefined) break
-
-      after = page.next
-    }
-
-    scopes.set(key, sources)
-
-    return sources
-  })().finally(() => {
-    if (pending.get(key) === request) pending.delete(key)
-  })
-
-  pending.set(key, request)
-
-  return request
-}
-
-useExperienceSourcesStore.subscribe((state, previous) => {
-  if (
-    state.generation !== previous.generation ||
-    state.revision !== previous.revision
-  ) {
-    scopes.clear()
-    pending.clear()
-  }
-})

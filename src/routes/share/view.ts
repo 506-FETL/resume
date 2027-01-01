@@ -1,4 +1,5 @@
-import { requestSharedResume } from '@/composition/share/view'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { requestSharedResume } from '@/modules/share/adapters/view-service'
 import type { WorkspaceRoute } from '../policy'
 
 let opening:
@@ -34,7 +35,7 @@ export function prepareShareView({ path, authCallback }: WorkspaceRoute) {
   })
 
   // 失败可能早于页面挂载。保留原 Promise，让页面呈现错误和重试入口。
-  response.catch(() => {})
+  response.catch(backgroundFailure.request)
   opening = { token, controller, response }
   window.addEventListener('pagehide', cancelOpening)
   window.addEventListener('popstate', cancelOpening)

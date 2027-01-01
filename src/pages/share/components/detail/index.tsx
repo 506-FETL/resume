@@ -6,7 +6,10 @@ import {
   SharePreviewSkeleton,
 } from '@/app/page-skeletons/share'
 import { Button } from '@/components/ui/button'
-import { SHARE_DETAIL_CLASS, SHARE_STATUS_META } from '@/flows/share/const'
+import {
+  SHARE_DETAIL_CLASS,
+  SHARE_STATUS_META,
+} from '@/modules/share/flows/const'
 import { deriveShareStatus } from '@/modules/share/domain/status'
 import { SHARE_DETAIL_ID } from '../../const'
 import { linkName } from '../../utils'

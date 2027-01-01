@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
 import { createPdfTextAssembler } from '@/lib/media/text/pdf-text'
 import { checkAbort, createFileContent } from './shared'
@@ -23,7 +24,7 @@ export async function readPdf(data: ArrayBuffer, signal?: AbortSignal) {
   const interrupt = (error: Error) => {
     interrupted = true
     rejectInterruption(error)
-    task.destroy().catch(() => {})
+    task.destroy().catch(backgroundFailure.cleanup)
     worker.destroy()
     port.terminate()
   }
@@ -73,7 +74,7 @@ export async function readPdf(data: ArrayBuffer, signal?: AbortSignal) {
           }
         }
       } finally {
-        const cancellation = reader.cancel().catch(() => {})
+        const cancellation = reader.cancel().catch(backgroundFailure.cleanup)
 
         if (!interrupted) await cancellation
 
@@ -124,7 +125,7 @@ export async function readPdf(data: ArrayBuffer, signal?: AbortSignal) {
     signal?.removeEventListener('abort', abort)
     port.removeEventListener('error', workerError)
 
-    const destruction = task.destroy().catch(() => {})
+    const destruction = task.destroy().catch(backgroundFailure.cleanup)
 
     // 已终止的 port 不会再响应 PDF.js 的清理握手，不能继续等待它。
     if (!interrupted) await destruction

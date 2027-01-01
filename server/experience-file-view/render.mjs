@@ -10,7 +10,7 @@ const oleSignature = Buffer.from('d0cf11e0a1b11ae1', 'hex')
 const require = createRequire(import.meta.url)
 let engine
 
-function converter() {
+export function officeConverter() {
   engine ??= createConverter({
     // 固定使用同一套可随 Vercel 分发的 WASM 引擎；宿主无需安装 Office。
     resolveEnginePackage(name) {
@@ -23,7 +23,7 @@ function converter() {
     },
     fontDirectories: [
       dirname(
-        require.resolve('@expo-google-fonts/noto-sans-sc/400Regular/NotoSansSC_400Regular.ttf'),
+        require.resolve('@yudaocode/univer-pdf-fonts/fonts/NotoSansSC-Regular.ttf'),
       ),
     ],
     initialFontFamilies: ['Noto Sans SC'],
@@ -57,7 +57,7 @@ export async function renderOfficeView(bytes, extension, target, signal) {
     signal?.throwIfAborted()
     await writeFile(original, bytes)
 
-    const office = await converter()
+    const office = await officeConverter()
     const page = target.page ?? 1
     let renderPath = original
     let number = page

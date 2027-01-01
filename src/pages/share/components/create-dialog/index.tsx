@@ -1,9 +1,9 @@
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import type {
   CreateShareOptions,
   ShareVersionSelection,
 } from '@/modules/share/contracts/share.types'
-import { CreateForm } from '@/flows/share/components/create-form'
+import { CreateForm } from '@/modules/share/flows/components/create-form'
 import { ChevronsUpDown, Plus } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useId, useLayoutEffect, useState } from 'react'
@@ -19,10 +19,9 @@ import {
 } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { DURATION, EASE } from '@/lib/motion'
-import useShareStore, { readShareGeneration } from '@/flows/share/store'
-import { captureSubmission } from '@/flows/share/publication/guard'
+import useShareStore from '@/modules/share/store'
 import { IncompleteShareCreation } from '@/modules/share/contracts/publication'
-import ShareDrawer from '@/flows/share/components/share-drawer'
+import ShareDrawer from '@/modules/share/flows/components/share-drawer'
 
 interface CreateDialogProps {
   open: boolean
@@ -66,10 +65,8 @@ export default function CreateDialog({
   ) => {
     if (!resumeId) return false
 
-    const { generation, assertCurrent } = captureSubmission()
-
     try {
-      await createRelease(
+      const result = await createRelease(
         resumeId,
         { selection, displayName: resume?.display_name ?? null },
         {
@@ -78,13 +75,16 @@ export default function CreateDialog({
         },
       )
 
-      assertCurrent()
-      toast.success('分享链接已生成')
+      toast.success(
+        result === 'replayed'
+          ? '已找回上次创建的链接，请核对原有设置'
+          : '分享链接已生成',
+      )
+
       onOpenChange(false)
 
       return true
     } catch (error) {
-      if (generation !== readShareGeneration()) return false
       if (error instanceof IncompleteShareCreation) throw error
 
       toast.error(error instanceof Error ? error.message : '创建失败，请重试')

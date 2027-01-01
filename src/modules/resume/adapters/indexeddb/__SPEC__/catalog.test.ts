@@ -94,15 +94,17 @@ it('读取岗位描述只返回指定内容，非法栏目在读取数据库前�
 
   expect(transaction).not.toHaveBeenCalled()
 
-  seed('local-a', { linked_jd_text: '职位描述' })
+  seed('local-a', { linked_jd_text: '职位描述', updated_at: 'r1' })
   seed('local-b')
 
   expect(await readOfflineResumeJobDescription('local-a')).toEqual({
     linked_jd_text: '职位描述',
+    updated_at: 'r1',
   })
 
   expect(await readOfflineResumeJobDescription('local-b')).toEqual({
     linked_jd_text: null,
+    updated_at: '2026-02-01',
   })
 })
 
@@ -139,10 +141,10 @@ it('完整追溯父链后限制返回深度和摘要，不暴露数据库记录�
   expect(transaction.mock.calls).toEqual([['resumes', 'readonly']])
 })
 
-it('派生分组和就绪统计来自一次只读事务，生成中和失败副本继续可见', async () => {
+it('派生分组和就绪统计来自一次只读事务，失败副本继续可见', async () => {
   seed('a')
   seed('b', { parent_resume_id: 'a', derived_status: 'ready' })
-  seed('c', { parent_resume_id: 'a', derived_status: 'generating' })
+  seed('c', { parent_resume_id: 'a', derived_status: 'failed' })
   seed('d', { parent_resume_id: 'c', derived_status: 'failed' })
 
   const groups = await getOfflineResumeLibraryGroups()

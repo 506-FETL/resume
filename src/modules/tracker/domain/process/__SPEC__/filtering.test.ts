@@ -3,7 +3,7 @@ import {
   appendStatusChangeActivity,
   buildStatusChangeActivity,
 } from '../activities'
-import { filterJobs, matchesMetric, sortJobs } from '../filtering'
+import { sortJobs } from '../filtering'
 import {
   comparePendingFollowUpUrgency,
   getDaysInStage,
@@ -28,7 +28,7 @@ test.each([
 
     expect(getDaysUntil(now, date)).toBe(distance)
     expect(getNextActionBadge(now, row)?.label).toBe(label)
-    expect(matchesMetric(now, row, 'pending')).toBe(distance <= 0)
+    expect(isJobPendingFollowUp(now, row)).toBe(distance <= 0)
 
     for (const state of [
       { archived: true },
@@ -77,42 +77,8 @@ test('无日期按七天阈值，紧急程度先按计划日、再按更新时�
 test('同一份岗位按传入时刻判断七天阈值，统计和筛选使用相同口径', () => {
   const row = job('pending')
 
-  expect(matchesMetric(now - 1, row, 'pending')).toBe(false)
-  expect(filterJobs(now - 1, [row], null, '', false, 'pending')).toEqual([])
-  expect(matchesMetric(now, row, 'pending')).toBe(true)
-  expect(filterJobs(now, [row], null, '', false, 'pending')).toEqual([row])
-})
-
-test('归档、关注和单阶段筛选与在办统计相互独立，搜索支持薪资和地点', () => {
-  const interview = job('a', { status: 'interview', focused_at: '2026-02-09' })
-
-  const rows = [
-    interview,
-    job('b', { archived: true }),
-    job('c', { status: 'offer' }),
-    job('d', { status: 'written', salary: null }),
-  ]
-
-  expect(filterJobs(now, rows, null, '杭州', true)).toEqual([rows[1]])
-
-  expect(filterJobs(now, rows, null, ' EXAMPLE ', false, 'applied')).toEqual([
-    interview,
-    rows[3],
-  ])
-
-  expect(filterJobs(now, rows, 'interview', '20k', false, null, true)).toEqual([
-    interview,
-  ])
-
-  expect(filterJobs(now, rows, null, '前端', false, 'offer')).toEqual([rows[2]])
-
-  expect(filterJobs(now, rows, null, '20K', false, 'interview')).toEqual([
-    interview,
-  ])
-
-  expect(filterJobs(now, rows, null, '', false, null, true)).toEqual([
-    interview,
-  ])
+  expect(isJobPendingFollowUp(now - 1, row)).toBe(false)
+  expect(isJobPendingFollowUp(now, row)).toBe(true)
 })
 
 test('按日期、阶段、公司排序保留原列表，缺少日期排在已知日期之前', () => {

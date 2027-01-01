@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from 'vitest'
-import { utils, write } from 'xlsx'
-import { readExperienceFile } from '../../public/read-file'
+import { utils, write } from '@e965/xlsx'
+import { readExperienceFile } from '../../adapters/read-file'
 import { readSpreadsheet } from '../../adapters/read-file/spreadsheet'
 import { createSpreadsheetSession } from '../../adapters/files/spreadsheet-session'
 import { extractExperienceText } from '../../domain/extract-text'
@@ -192,16 +192,8 @@ it('工作线程成功、出错或取消时都能结束，预览服务故障通�
   })
 })
 
-it('长资料按标点和完整字符拆分，块坐标可回读，并拒绝超出上限与空白输入', () => {
-  const first = '一'.repeat(1900) + '。'
-  const text = first + '二'.repeat(2399) + '😀结束'
-  const value = extractExperienceText('  ' + text + '\r\n\r\n第二段 ')
-
-  expect(value.blocks[0].text).toBe(first)
-  expect(value.blocks[2].text).toBe('😀结束')
-
-  for (const block of value.blocks)
-    expect(value.text.slice(block.start, block.end)).toBe(block.text)
+it('粘贴文字仅提交规范化正文，拒绝超出上限与空白输入', () => {
+  expect(extractExperienceText('  原文\r\n第二段 ').text).toBe('原文\n第二段')
   expect(() => extractExperienceText(' '.repeat(3))).toThrow('填写')
   expect(() => extractExperienceText('字'.repeat(60001))).toThrow('超过')
 })

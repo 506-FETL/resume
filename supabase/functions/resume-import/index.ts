@@ -3,10 +3,8 @@
 import type { ImportReservation } from './handler.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import { IMPORT_MAPPING_VERSION } from '../shared/resume-import-contract.ts'
-import {
-  authenticateSupabaseUser,
-  SupabaseAuthenticationError,
-} from '../shared/auth/supabase-auth.ts'
+import { authenticateSupabaseUser } from '../shared/auth/supabase-auth.ts'
+import { cacheRecognition } from '../shared/recognition-cache.ts'
 import { ImportError } from '../shared/http/bounded-json.ts'
 import { readDailyLimit } from './core.ts'
 import { modelProfile } from '../shared/model-profile.ts'
@@ -47,39 +45,20 @@ Deno.serve(async (request: Request) => {
 
       if (!admin) throw new ImportError('unavailable')
 
-      try {
-        const identity = await authenticateSupabaseUser({
-          request: incoming,
-          client: admin,
-          supabaseUrl: url,
-        })
+      const { userId } = await authenticateSupabaseUser({
+        request: incoming,
+        client: admin,
+        requireConfirmed: true,
+      })
 
-        if (!identity.userId) return null
-
-        const jwt = incoming.headers.get('Authorization')!.slice(7).trim()
-        const { data, error } = await admin.auth.getUser(jwt)
-
-        if (
-          error ||
-          !data.user ||
-          data.user.id !== identity.userId ||
-          data.user.is_anonymous ||
-          (!data.user.email_confirmed_at && !data.user.phone_confirmed_at)
-        )
-          return null
-
-        return identity.userId
-      } catch (error) {
-        if (error instanceof SupabaseAuthenticationError) return null
-
-        throw new ImportError('unavailable')
-      }
+      return userId
     },
     reserve: async ({ userId, contentHash, signal }) => {
       if (!admin) throw new ImportError('unavailable')
 
       const { data, error } = await admin
-        .rpc('reserve_resume_import', {
+        .rpc('reserve_recognition', {
+          p_kind: 'resume',
           p_user_id: userId,
           p_content_hash: contentHash,
           p_version: IMPORT_MAPPING_VERSION,
@@ -98,22 +77,14 @@ Deno.serve(async (request: Request) => {
 
       return data as ImportReservation
     },
-    finish: async ({ userId, contentHash, leaseId, mapping, signal }) => {
-      if (!admin) throw new ImportError('unavailable')
-
-      const { data, error } = await admin
-        .rpc('finish_resume_import', {
-          p_user_id: userId,
-          p_content_hash: contentHash,
-          p_version: IMPORT_MAPPING_VERSION,
-          p_lease_id: leaseId,
-          p_mapping: mapping,
-        })
-        .abortSignal(signal)
-
-      if (error) throw new ImportError('unavailable')
-
-      return data === true
-    },
+    cache: async ({ userId, contentHash, mapping }) =>
+      cacheRecognition(
+        admin!,
+        'resume',
+        userId,
+        contentHash,
+        IMPORT_MAPPING_VERSION,
+        mapping,
+      ),
   })
 })

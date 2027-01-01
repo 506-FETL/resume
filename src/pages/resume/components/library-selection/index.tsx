@@ -1,9 +1,9 @@
-import { libraryLayout } from '@/flows/resume/first-open/library-layout'
+import { libraryLayout } from '@/app/first-open/library-layout'
 import { ListChecks, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { deferDialog } from '@/components/deferred-dialog'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import type { LibrarySelection } from '../../hooks/use-library-selection'
 
 const SelectionDialog = deferDialog(
@@ -77,7 +77,7 @@ export function SelectionBar({
         <Button
           variant='destructive'
           ref={state.deleteRef}
-          disabled={busy || loading || !selection.size}
+          disabled={busy || loading || !state.deletable.length}
           className='cursor-pointer px-2.5 sm:px-3'
           onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true })

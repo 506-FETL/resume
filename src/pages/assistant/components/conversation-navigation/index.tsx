@@ -1,5 +1,6 @@
 import { ChevronDown, MessageSquare, Search, SquarePen, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import ConversationSearch from '../conversation-search'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -17,19 +18,25 @@ import {
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { readableConversationTitle } from '../../composer-references'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import ConversationList from '../conversation-list'
 
 export default function ConversationNavigation({ title }: { title: string }) {
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const isMobile = useIsMobile()
   const { startNewConversation, openSearch } = useAssistantNavigation()
-  const initializing = useAssistantStore((state) => state.initializing)
+
+  const choosing = useAssistantStore(
+    (state) => state.pendingConversationId === undefined,
+  )
+
   const reduceMotion = useReducedMotion()
 
   const trigger = (
     <Button
+      ref={triggerRef}
       variant='ghost'
       className='max-w-full justify-start gap-2 rounded-xl px-2.5'
       aria-label={`切换对话：${readableConversationTitle(title)}`}
@@ -70,7 +77,7 @@ export default function ConversationNavigation({ title }: { title: string }) {
           variant='ghost'
           className='justify-start'
           data-assistant-new-conversation=''
-          disabled={initializing}
+          disabled={choosing}
           onClick={() => {
             startNewConversation()
             setOpen(false)
@@ -101,27 +108,24 @@ export default function ConversationNavigation({ title }: { title: string }) {
     setOpen(next)
   }
 
-  if (isMobile)
-    return (
-      <ResponsiveDialog
-        open={open}
-        onOpenChange={handleOpenChange}
-        trigger={trigger}
-        contentClassName='h-[min(34rem,80dvh)]'
-      >
-        <ResponsiveDialogHeader className='shrink-0 pb-2'>
-          <ResponsiveDialogTitle>切换对话</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription className='sr-only'>
-            搜索近期对话、打开完整历史，或创建新的对话。
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
-        <div className='flex min-h-0 flex-1 flex-col gap-3 px-3 pb-4'>
-          {content}
-        </div>
-      </ResponsiveDialog>
-    )
-
-  return (
+  const menu = isMobile ? (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      trigger={trigger}
+      contentClassName='h-[min(34rem,80dvh)]'
+    >
+      <ResponsiveDialogHeader className='shrink-0 pb-2'>
+        <ResponsiveDialogTitle>切换对话</ResponsiveDialogTitle>
+        <ResponsiveDialogDescription className='sr-only'>
+          搜索近期对话、打开完整历史，或创建新的对话。
+        </ResponsiveDialogDescription>
+      </ResponsiveDialogHeader>
+      <div className='flex min-h-0 flex-1 flex-col gap-3 px-3 pb-4'>
+        {content}
+      </div>
+    </ResponsiveDialog>
+  ) : (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
@@ -133,5 +137,12 @@ export default function ConversationNavigation({ title }: { title: string }) {
         {content}
       </PopoverContent>
     </Popover>
+  )
+
+  return (
+    <>
+      {menu}
+      <ConversationSearch triggerRef={triggerRef} />
+    </>
   )
 }

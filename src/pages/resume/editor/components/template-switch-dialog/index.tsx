@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { DURATION, EASE } from '@/lib/motion'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 
@@ -29,9 +29,7 @@ export default function TemplateSwitchDialog({
   origin?: 'toolbar' | 'layout'
   triggerRef: RefObject<HTMLButtonElement | null>
 }) {
-  const open = useTemplateSwitchStore(
-    (state) => state.open && state.origin === origin,
-  )
+  const open = useTemplateSwitchStore((state) => state.open === origin)
 
   const close = useTemplateSwitchStore((state) => state.closeDialog)
   const reduceMotion = useReducedMotion()

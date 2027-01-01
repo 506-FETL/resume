@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
+import { checkAssistantDelete } from './assistant-delete.ts'
 import { other, owner, waitForLock } from './fixture.ts'
 
 const migrations = [
@@ -13,6 +14,7 @@ const migrations = [
   '20261013092227_truncate_ai_messages',
   '20261114123139_assistant_context_checkpoints',
   '20261114123149_experience_sources',
+  '20261201010000_experience_model_files',
   '20261115074802_career_archive_name_dedup',
   '20261115090242_file_previews',
   '20261115102101_assistant_conversation_files',
@@ -24,75 +26,53 @@ const migrations = [
   '20261223081000_assistant_conversation_removal',
   '20261223092000_assistant_source_versions',
   '20261223092100_experience_upload_reservations',
+  '20261229113000_checkpoint',
+  '20261229130000_source_row_locks',
+  '20261230030000_experience_upload',
+  '20261231013000_experience',
+  '20261231014000_model_files',
+  '20261230040000_assistant_delete',
+  '20261231017000_assistant_messages',
+  '20261231040000_experience',
+  '20261231050000_retire_context_checkpoints',
 ]
 
 interface Upload {
   ownerId: string
   operation: string
-  requestHash: string
-  reservedAt?: string
+  objectKey: string
   name: string
   hash: string
-  kind: 'file' | 'image'
+  fileSize?: number
   conversationId?: string
-  target?: { id: string; updated_at: string }
+  target?: { id: string; current_version_id: string }
 }
 
 function upload(fields: Partial<Upload> = {}): Upload {
   return {
     ownerId: owner,
     operation: randomUUID(),
-    requestHash: randomUUID(),
+    objectKey: (fields.ownerId ?? owner) + '/' + randomUUID(),
     name: '作品集',
     hash: randomUUID(),
-    kind: 'file',
+
     ...fields,
   }
 }
 
-function retry(input: Upload) {
-  return upload({
-    ...input,
-    reservedAt: undefined,
-    operation: randomUUID(),
-    requestHash: randomUUID(),
-  })
-}
-
-async function reserve(client: Client, input: Upload, verify = false) {
+async function save(client: Client, input: Upload) {
   const { rows } = await client.query(
-    'select public.reserve_experience_source($1,$2,$3,$4,$5,$6,$7,true,$8,null,$9,$10) as receipt',
-    [
-      input.ownerId,
-      input.operation,
-      input.target?.id ?? null,
-      input.name,
-      input.kind,
-      input.hash,
-      input.requestHash,
-      input.conversationId ?? null,
-      input.target?.updated_at ?? null,
-      verify,
-    ],
-  )
-
-  const { reservedAt, ...receipt } = rows[0].receipt
-
-  if (reservedAt) input.reservedAt = reservedAt
-
-  return receipt
-}
-
-async function finish(client: Client, input: Upload) {
-  const { rows } = await client.query(
-    'select public.finish_experience_source($1,$2,$3) as receipt',
+    'select public.save_experience_source($1,$2,$3) as receipt',
     [
       input.ownerId,
       input.operation,
       {
-        requestHash: input.requestHash,
-        reservedAt: input.reservedAt,
-        kind: input.kind,
+        objectKey: input.objectKey,
+        sourceId: input.target?.id,
+        expectedVersionId: input.target?.current_version_id,
+        name: input.name,
+        conversationId: input.conversationId,
+        kind: 'file',
         sourceName: input.name,
         contentHash: input.hash,
         text: '',
@@ -101,24 +81,12 @@ async function finish(client: Client, input: Upload) {
         extractorVersion: 1,
         fileName: '作品集.bin',
         fileMime: 'application/octet-stream',
-        fileSize: 8,
+        fileSize: input.fileSize ?? 8,
       },
     ],
   )
 
   return rows[0].receipt
-}
-
-function fail(client: Client, input: Upload) {
-  return client.query(
-    'select public.fail_experience_source_upload($1,$2,$3,$4)',
-    [
-      input.ownerId,
-      input.operation,
-      input.requestHash,
-      input.reservedAt ?? null,
-    ],
-  )
 }
 
 async function afterCommit<T>(
@@ -148,219 +116,108 @@ async function afterCommit<T>(
   return outcome.value
 }
 
-async function assertStillUploading(client: Client, input: Upload) {
-  const { rows } = await client.query(
-    'select status, updated_at=$3::timestamptz as unchanged from public.experience_source_operations where owner_id=$1 and operation_id=$2',
-    [input.ownerId, input.operation, input.reservedAt],
-  )
-
-  assert.deepEqual(rows, [{ status: 'pending', unchanged: true }])
-}
-
-async function checkSameOperation(
-  first: Client,
-  second: Client,
-  secondPid: number,
-) {
-  const initial = upload()
-  const duplicate = { ...initial }
-
-  await first.query('BEGIN')
-
-  const original = await reserve(first, initial)
-
-  const repeated = await afterCommit(
-    first,
-    secondPid,
-    reserve(second, duplicate),
-  )
-
-  assert.ok(initial.reservedAt)
-  assert.deepEqual(repeated, { ready: false, inFlight: true })
-  assert.equal(duplicate.reservedAt, undefined)
-  await fail(second, duplicate)
-  await assert.rejects(finish(second, duplicate), /operation_pending/)
-  await assertStillUploading(first, initial)
-
-  const remove = () =>
-    first.query('select public.begin_delete_archived_source($1,$2,$3)', [
-      owner,
-      original.source.id,
-      original.source.updated_at,
-    ])
-
-  await assert.rejects(remove(), /upload_in_progress/)
-
-  // 不实际等待五分钟。只在临时库中将本轮的预约时间移到保护期之前。
-  await first.query(
-    "update public.experience_source_operations set updated_at=clock_timestamp()-interval '6 minutes' where owner_id=$1 and operation_id=$2",
-    [owner, initial.operation],
-  )
-
-  const reclaimed = await reserve(second, duplicate, true)
-
-  assert.equal(reclaimed.objectKey, original.objectKey)
-  assert.ok(duplicate.reservedAt)
-  assert.notEqual(duplicate.reservedAt, initial.reservedAt)
-  await fail(first, initial)
-  await assert.rejects(finish(first, initial), /operation_pending/)
-  await assertStillUploading(second, duplicate)
-  await assert.rejects(remove(), /upload_in_progress/)
-
-  const saved = await finish(second, duplicate)
-
-  assert.equal(saved.versionId, original.versionId)
-  assert.deepEqual(await finish(first, initial), saved)
-  await fail(first, initial)
-  assert.equal((await reserve(first, initial, true)).ready, true)
-}
-
 async function checkUploads(
   first: Client,
   second: Client,
   secondPid: number,
   conversationId: string,
 ) {
-  await checkSameOperation(first, second, secondPid)
-
   const file = upload()
-  const sibling = retry(file)
+  const duplicate = { ...file, objectKey: owner + '/' + randomUUID() }
 
   await first.query('BEGIN')
 
-  const original = await reserve(first, file)
+  const saved = await save(first, file)
+  const replay = await afterCommit(first, secondPid, save(second, duplicate))
 
-  const concurrent = await afterCommit(
-    first,
-    secondPid,
-    reserve(second, sibling),
-  )
-
-  assert.equal(original.ready, false)
-  assert.ok(original.objectKey)
-  assert.deepEqual(concurrent, original)
-
-  for (const fields of [
-    { name: '作品集副本' },
-    { hash: randomUUID() },
-    { ownerId: other },
-    { conversationId },
-    { kind: 'image' as const },
-  ]) {
-    const separate = await reserve(first, { ...retry(file), ...fields })
-
-    assert.notEqual(separate.source.id, original.source.id)
-    assert.notEqual(separate.objectKey, original.objectKey)
-  }
+  assert.equal(replay.versionId, saved.versionId)
+  assert.equal(replay.source.id, saved.source.id)
+  assert.equal(replay.unusedObjectKey, duplicate.objectKey)
+  assert.equal((await save(first, file)).unusedObjectKey, null)
 
   await assert.rejects(
-    reserve(first, { ...file, requestHash: sibling.requestHash }, true),
+    save(first, { ...duplicate, hash: randomUUID() }),
     /operation_conflict/,
   )
 
+  const separate = await save(first, upload({ hash: file.hash }))
+
+  assert.notEqual(separate.source.id, saved.source.id)
+
+  const sameVersion = upload({ target: separate.source, hash: file.hash })
+  const reused = await save(first, sameVersion)
+
+  assert.equal(reused.versionId, separate.versionId)
+  assert.equal(reused.reused, true)
+  assert.equal(reused.unusedObjectKey, sameVersion.objectKey)
+
+  const invalid = upload({ objectKey: owner + '/invalid' })
+
   await assert.rejects(
-    finish(first, { ...file, hash: randomUUID() }),
+    save(first, { ...invalid, objectKey: '' }),
     /operation_conflict/,
   )
 
-  const stillUploading = retry(file)
-  const lateFailure = retry(file)
-  const reconnect = retry(file)
-
-  for (const pending of [stillUploading, lateFailure, reconnect])
-    assert.deepEqual(await reserve(first, pending), original)
-
-  await fail(first, file)
-
-  await assertStillUploading(second, sibling)
-
-  const sourceStatus = await first.query(
-    'select status from public.experience_sources where id=$1',
-    [original.source.id],
-  )
-
-  assert.equal(sourceStatus.rows[0].status, 'uploading')
-
-  assert.deepEqual(await reserve(second, sibling, true), {
-    ready: false,
-    inFlight: true,
+  await assert.rejects(save(first, { ...invalid, fileSize: -1 }), {
+    code: '23514',
   })
 
-  const saved = await finish(second, sibling)
+  await save(first, invalid)
 
-  assert.equal(saved.versionId, original.versionId)
-  assert.equal(saved.reused, false)
-  assert.equal(saved.unusedObjectKey, undefined)
-  await fail(first, file)
-  await fail(first, lateFailure)
-  assert.equal((await reserve(first, lateFailure, true)).ready, true)
-
-  const repeated = { ...reconnect, reservedAt: undefined }
-  const recoveredReceipt = await reserve(first, repeated, true)
-
-  assert.equal(recoveredReceipt.ready, true)
-  assert.equal(recoveredReceipt.versionId, saved.versionId)
-  assert.equal(repeated.reservedAt, undefined)
-  await assertStillUploading(first, reconnect)
-
-  // 另一请求已经完成，不表示所有客户端都已把原件传完。最后一个上传者退出前禁止清理。
   await assert.rejects(
-    first.query('select public.begin_delete_archived_source($1,$2,$3)', [
-      owner,
-      saved.source.id,
-      saved.source.updated_at,
-    ]),
-    /upload_in_progress/,
+    save(first, upload({ target: saved.source, ownerId: other })),
+    /source_not_found/,
   )
 
-  const late = await finish(first, stillUploading)
-
-  assert.equal(late.reused, true)
-  assert.equal(late.unusedObjectKey, undefined)
-  assert.equal(late.versionId, saved.versionId)
-  assert.equal(late.source.updated_at, saved.source.updated_at)
-
-  // 只剩被同号重放的上传者。它的领取凭据必须仍能阻止删除，直到它自己完成。
   await assert.rejects(
-    first.query('select public.begin_delete_archived_source($1,$2,$3)', [
-      owner,
-      saved.source.id,
-      saved.source.updated_at,
-    ]),
-    /upload_in_progress/,
+    save(first, upload({ target: saved.source, conversationId })),
+    /source_scope_mismatch/,
   )
 
-  assert.equal((await finish(first, reconnect)).reused, true)
-  assert.equal((await reserve(first, file, true)).ready, true)
-  assert.equal((await reserve(first, retry(file))).versionId, saved.versionId)
-
-  const versions = await first.query(
-    'select id, object_key from public.experience_source_versions where source_id=$1',
-    [saved.source.id],
+  await assert.rejects(
+    save(first, upload({ ownerId: other, conversationId })),
+    /target_not_found/,
   )
 
-  assert.deepEqual(versions.rows, [
-    { id: saved.versionId, object_key: original.objectKey },
-  ])
+  // 文字换版与改名一起提交，不上传原件。正文块写入失败时版本和名称一起回滚。
+  const paste = async (end: number) => {
+    const { rows } = await first.query(
+      'select public.save_experience_source($1,$2,$3) as receipt',
+      [
+        owner,
+        randomUUID(),
+        {
+          sourceId: reused.source.id,
+          expectedVersionId: reused.versionId,
+          rename: true,
+          name: '项目经历',
+          sourceName: '项目经历',
+          kind: 'paste',
+          contentHash: randomUUID(),
+          extractorVersion: 1,
+          text: '经历',
+          textLength: 2,
+          blocks: [{ id: 'first', start: 0, end, text: '经历' }],
+        },
+      ],
+    )
 
-  const interrupted = upload()
-  const firstClaim = await reserve(first, interrupted)
+    return rows[0].receipt
+  }
 
-  await fail(first, interrupted)
+  await assert.rejects(paste(0), { code: '23514' })
 
-  const fresh = retry(interrupted)
-  const recovered = await reserve(second, fresh)
+  const changed = await paste(2)
 
-  assert.equal(recovered.source.status, 'uploading')
-  assert.equal(recovered.objectKey, firstClaim.objectKey)
-  await finish(second, fresh)
-  assert.equal((await reserve(first, interrupted, true)).ready, true)
+  assert.equal(changed.source.name, '项目经历')
+  assert.equal(changed.source.preview_text, '经历')
+  assert.notEqual(changed.versionId, reused.versionId)
 
   return { saved, file }
 }
 
 interface SourceReceipt {
-  source: { id: string; updated_at: string }
+  source: { id: string; current_version_id: string }
   versionId: string
 }
 
@@ -378,7 +235,6 @@ async function checkRewrite(
   admin: Client,
   first: Client,
   second: Client,
-  secondPid: number,
   conversationId: string,
   anotherConversation: string,
   saved: SourceReceipt,
@@ -390,7 +246,7 @@ async function checkRewrite(
 
   const branch = [
     { id: question, revision: 0 },
-    { id: answer, revision: 0 },
+    { id: answer, revision: 1 },
   ]
 
   await second.query('SET ROLE authenticated')
@@ -399,31 +255,84 @@ async function checkRewrite(
     owner,
   ])
 
-  async function write(id: string, parts: unknown[], checkOnly = false) {
+  async function write(id: string, parts: unknown[], last = answer) {
     const { rows } = await second.query(
-      'select to_jsonb(m) as message from public.write_ai_message($1,$2,$3,$4,$5,$6,$7,$8) m',
+      'select public.write_ai_message($1,$2,$3,$4,$5,$6,$7,$8) as result',
       [
         conversationId,
-        owner,
         id,
         id === answer ? 'assistant' : 'user',
         JSON.stringify(parts),
         id === answer ? question : null,
-        id === submission ? JSON.stringify(branch) : null,
-        checkOnly,
+        id === submission ? question : null,
+        id === submission ? last : null,
+        null,
       ],
     )
 
-    return rows[0].message
+    return rows[0].result.message
   }
+
+  const start = randomUUID()
+
+  const send = (parts: string) =>
+    second.query(
+      "select public.write_ai_message(null,$1,'user',$2,null,null,null,'首条消息') as result",
+      [start, parts],
+    )
+
+  await assert.rejects(send('[]'))
+
+  assert.equal(
+    (
+      await admin.query('select from public.ai_conversations where id=$1', [
+        start,
+      ])
+    ).rowCount,
+    0,
+  )
+
+  const initial = (await send('[{"type":"text","text":"你好"}]')).rows[0].result
+
+  assert.equal(initial.conversation.title, '首条消息')
+  assert.equal(initial.message.conversation_id, initial.conversation.id)
+
+  assert.deepEqual(
+    (await send('[{"type":"text","text":"你好"}]')).rows[0].result,
+    initial,
+  )
 
   await write(question, [{ type: 'text', text: '原提问' }])
   await write(answer, [{ type: 'text', text: '原回答' }])
 
+  await assert.rejects(
+    write(submission, [{ type: 'text', text: '过期提问' }], question),
+    { code: 'PS409' },
+  )
+
+  assert.equal(
+    (
+      await admin.query(
+        "select to_regclass('public.ai_context_checkpoints') as cache",
+      )
+    ).rows[0].cache,
+    null,
+  )
+
+  const edit = (id: string) =>
+    second.query(
+      `update public.ai_messages set parts='[{"type":"text","text":"已编辑"}]',revision=1 where id=$1 and revision=0`,
+      [id],
+    )
+
+  assert.equal((await edit(question)).rowCount, 0)
+  assert.equal((await edit(answer)).rowCount, 1)
+  assert.equal((await edit(answer)).rowCount, 0)
+
   // 用对话列表与消息页的真实投影读取，并验证另一个账号看不到会话。
   const readConversation = () =>
     second.query(
-      `select c.id, c.metadata_revision, m.role, m.revision, m.reply_to
+      `select c.id, m.role, m.revision, m.reply_to
        from public.ai_conversations c
        join public.ai_messages m on m.conversation_id=c.id
        where c.id=$1 order by m.role desc`,
@@ -433,16 +342,14 @@ async function checkRewrite(
   assert.deepEqual((await readConversation()).rows, [
     {
       id: conversationId,
-      metadata_revision: 0,
       role: 'user',
       revision: 0,
       reply_to: null,
     },
     {
       id: conversationId,
-      metadata_revision: 0,
       role: 'assistant',
-      revision: 0,
+      revision: 1,
       reply_to: question,
     },
   ])
@@ -453,15 +360,40 @@ async function checkRewrite(
 
   assert.deepEqual((await readConversation()).rows, [])
 
+  await assert.rejects(write(randomUUID(), [{ type: 'text', text: '越权' }]), {
+    code: '42501',
+  })
+
   await second.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
     owner,
   ])
 
   async function create(input: Upload) {
-    await reserve(first, input)
-
-    return finish(first, input)
+    return save(first, input)
   }
+
+  const change = (sourceId: string, versionId: string | null) =>
+    first.query(
+      "select public.change_experience_source_relations($1,'conversation',$2,$3) as links",
+      [owner, conversationId, JSON.stringify([{ sourceId, versionId }])],
+    )
+
+  assert.equal(
+    (await change(saved.source.id, saved.versionId)).rows[0].links.length,
+    1,
+  )
+
+  assert.equal(
+    (await change(saved.source.id, saved.versionId)).rows[0].links.length,
+    1,
+  )
+
+  assert.equal((await change(saved.source.id, null)).rows[0].links.length, 0)
+
+  await assert.rejects(
+    change(saved.source.id, randomUUID()),
+    /source_not_found/,
+  )
 
   const replacement = upload({ target: saved.source })
   const latest = await create(replacement)
@@ -469,7 +401,7 @@ async function checkRewrite(
   assert.notEqual(saved.versionId, latest.versionId)
 
   await assert.rejects(
-    reserve(first, retry(replacement)),
+    create(upload({ target: saved.source })),
     /source_version_conflict/,
   )
 
@@ -492,22 +424,6 @@ async function checkRewrite(
     await assert.rejects(write(submission, [ref, cite(saved)]), invalid)
   }
 
-  // 预检之后、提交之前另一窗口已经开始删除。替换必须等待并重新核实。
-  const disappearing = await create(upload())
-
-  await first.query('BEGIN')
-
-  await first.query('select public.begin_delete_archived_source($1,$2,$3)', [
-    owner,
-    disappearing.source.id,
-    disappearing.source.updated_at,
-  ])
-
-  await assert.rejects(
-    afterCommit(first, secondPid, write(submission, [cite(disappearing)])),
-    invalid,
-  )
-
   const previous = await admin.query(
     'select id, revision from public.ai_messages where conversation_id=$1 order by created_at,id',
     [conversationId],
@@ -521,12 +437,20 @@ async function checkRewrite(
 
   assert.equal(replaced.id, submission)
   assert.deepEqual(replaced.parts, parts)
-  assert.equal(replaced.replaces_id, question)
 
   // 原操作的回执不受资料后来删除的影响，但上传重试不能复活资料。
+  await assert.rejects(
+    first.query('select public.begin_delete_experience_source($1,$2,null,$3)', [
+      owner,
+      saved.source.id,
+      saved.versionId,
+    ]),
+    /source_changed/,
+  )
+
   const paths = await first.query(
-    'select public.begin_delete_archived_source($1,$2,$3) as keys',
-    [owner, saved.source.id, latest.source.updated_at],
+    'select public.begin_delete_experience_source($1,$2,null,$3) as keys',
+    [owner, saved.source.id, latest.versionId],
   )
 
   assert.equal(paths.rows[0].keys.length, 2)
@@ -536,14 +460,17 @@ async function checkRewrite(
     [owner, saved.source.id],
   )
 
-  assert.deepEqual(await write(submission, parts, true), replaced)
   assert.deepEqual(await write(submission, parts), replaced)
 
-  await assert.rejects(write(submission, [cite(local)], true), {
-    code: 'PS409',
-  })
-
-  await assert.rejects(reserve(first, file, true), /operation_missing/)
+  assert.equal(
+    (
+      await admin.query(
+        'select 1 from public.experience_sources where creation_operation_id=$1',
+        [file.operation],
+      )
+    ).rowCount,
+    0,
+  )
 }
 
 export async function checkAssistantSources(
@@ -564,7 +491,30 @@ export async function checkAssistantSources(
     CREATE TABLE IF NOT EXISTS storage.objects(bucket_id text, name text);
   `)
 
+  const completed = upload()
+  let beforeUpgrade: SourceReceipt | undefined
+  const abandoned = randomUUID()
+  const oldPath = owner + '/' + randomUUID()
+
   for (const name of migrations) {
+    if (name === '20261231040000_experience') {
+      beforeUpgrade = await save(admin, completed)
+    }
+
+    if (name === '20261230030000_experience_upload') {
+      await admin.query(
+        `insert into public.experience_sources(id,owner_id,name,kind,status)
+         values ($1,$2,'未完成的旧上传','file','uploading')`,
+        [abandoned, owner],
+      )
+
+      await admin.query(
+        `insert into public.experience_source_operations(owner_id,operation_id,source_id,version_id,request_hash,object_key)
+         values($1,$2,$3,$4,'old-upload',$5)`,
+        [owner, randomUUID(), abandoned, randomUUID(), oldPath],
+      )
+    }
+
     const path = new URL(
       `../../supabase/migrations/${name}.sql`,
       import.meta.url,
@@ -575,7 +525,7 @@ export async function checkAssistantSources(
     // 仅给这两张新表补齐 Supabase 初始读权限，后续迁移仍能收回授权。
     if (name === '20260804000002_add_ai_messages') {
       await admin.query(
-        'GRANT SELECT ON public.ai_conversations, public.ai_messages TO authenticated',
+        'GRANT SELECT ON public.ai_conversations, public.ai_messages TO authenticated; GRANT SELECT ON public.ai_conversations TO service_role',
       )
     }
   }
@@ -600,6 +550,38 @@ export async function checkAssistantSources(
     const secondPid = (await second.query('select pg_backend_pid() as pid'))
       .rows[0].pid
 
+    // 升级前已写入但回包丢失，重试仍指向原资料和原件。
+    const replay = await save(first, completed)
+
+    assert.equal(replay.source.id, beforeUpgrade?.source.id)
+    assert.equal(replay.versionId, beforeUpgrade?.versionId)
+    assert.equal(replay.unusedObjectKey, null)
+    assert.equal(replay.source.legacy_object_keys, null)
+
+    // 旧预约保留原件清理路径，不能再阻止用户删除未完成的资料。
+    const legacy = await first.query(
+      `select status,public.begin_delete_experience_source(owner_id,id,null,current_version_id) as paths
+       from public.experience_sources where id=$1`,
+      [abandoned],
+    )
+
+    assert.deepEqual(legacy.rows, [
+      { status: 'upload-failed', paths: [oldPath] },
+    ])
+
+    // 不同文件的首次上传不能因为同一账户排队。
+    await first.query('begin')
+
+    try {
+      await save(first, upload())
+      await second.query("set lock_timeout='500ms'")
+
+      await save(second, upload())
+    } finally {
+      await first.query('rollback')
+      await second.query('reset lock_timeout')
+    }
+
     const { saved, file } = await checkUploads(
       first,
       second,
@@ -607,16 +589,57 @@ export async function checkAssistantSources(
       conversationId,
     )
 
+    // 列表与搜索共用 RLS，搜索词按字面量匹配，切到空页也保留总数。
+    const name = '经历%_Project'
+    const match = await save(first, upload({ name }))
+
+    await save(first, upload({ name, ownerId: other }))
+    await save(first, upload({ name, conversationId }))
+    await save(first, upload({ name: '经历ABProject' }))
+    await admin.query('SET ROLE authenticated')
+
+    try {
+      await admin.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [
+        owner,
+      ])
+
+      const search = async (offset: number, kind: string | null) =>
+        (
+          await admin.query(
+            'select * from public.list_experience_sources($1,$2,$3)',
+            ['%_project', kind, offset],
+          )
+        ).rows[0]
+
+      const { items, total } = await search(0, null)
+
+      assert.equal(Number(total), 1)
+      assert.equal(items[0].id, match.source.id)
+      assert.equal(items[0].currentVersionId, match.versionId)
+      assert.equal('objectKey' in items[0], false)
+      assert.deepEqual(await search(10, 'files'), { items: [], total: '1' })
+      assert.deepEqual(await search(0, 'paste'), { items: [], total: '0' })
+
+      await assert.rejects(
+        admin.query('select legacy_object_keys from public.experience_sources'),
+        { code: '42501' },
+      )
+    } finally {
+      await admin.query('RESET ROLE')
+      await admin.query('RESET "request.jwt.claim.sub"')
+    }
+
     await checkRewrite(
       admin,
       first,
       second,
-      secondPid,
       conversationId,
       anotherConversation,
       saved,
       file,
     )
+
+    await checkAssistantDelete(admin)
   } finally {
     await Promise.allSettled([first.end(), second.end()])
   }

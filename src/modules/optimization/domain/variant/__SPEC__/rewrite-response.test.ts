@@ -3,12 +3,8 @@ import { expect, it } from 'vitest'
 import { normalizeResumeFormData } from '@/modules/resume/contracts/schema/normalize'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
-import { applyVariantChange } from '@/modules/resume/domain/variant/apply-changes'
-import {
-  buildEditableView,
-  formatJdSnippet,
-  computeMatchRate,
-} from '../editable-view'
+import { applyVariantChange } from '../apply-changes'
+import { buildEditableView, computeMatchRate } from '../editable-view'
 import { parseVariantResponse } from '../parse-response'
 
 const snapshot = normalizeResumeFormData({
@@ -53,9 +49,6 @@ it('模型视图排除姓名、公司等事实字段；岗位短文合并空白�
   expect(
     computeMatchRate(['TYPESCRIPT', 'vue', 'Java', 'React', ''], snapshot),
   ).toBe(3 / 5)
-
-  expect(formatJdSnippet(' \n 前端  开发 ', 3)).toBe('前端 …')
-  expect(formatJdSnippet(' \n 前端  开发 ')).toBe('前端 开发')
 })
 
 it('流式解析跳过不完整和越界内容，严格模式先验证目标和原文再过滤', () => {

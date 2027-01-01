@@ -1,12 +1,11 @@
 import { vi } from 'vitest'
-import { share } from '@/flows/share/__SPEC__/fixtures'
+import { share } from '@/modules/share/flows/__SPEC__/fixtures'
 import type {
   ResolvedResumeShareRelease,
   ResumeShareRecord,
   ResumeShareSnapshotSource,
 } from '../../contracts/share.types'
 import type { bindReleaseCreation, CreationContext } from '../create-release'
-import { createCreationJournal } from '../creation-recovery'
 
 export const source: ResumeShareSnapshotSource = {
   snapshot: {} as ResumeShareSnapshotSource['snapshot'],
@@ -60,9 +59,6 @@ export const created: ResumeShareRecord = {
 export function context(): CreationContext {
   return {
     ownerId: 'owner',
-    generation: 0,
-    assertCurrent: vi.fn(),
-    journal: createCreationJournal(),
     invalidateVersions: vi.fn(),
   }
 }
@@ -71,43 +67,22 @@ type Ports = Parameters<typeof bindReleaseCreation>[0]
 
 export function creationPorts() {
   return {
-    currentUser: vi.fn(async () => ({ id: 'owner' })),
     readJob: vi.fn(async () => ({
       id: 'job',
       company: '公司',
       resumeId: 'resume',
     })),
-    prepareFreeze: vi.fn(
-      async (
-        resumeId: string,
-        versionName: string,
-        companyId: string | null,
-      ) => ({
-        command: {
-          operationId: crypto.randomUUID(),
-          resumeId,
-          versionName,
-          companyId,
-          snapshot: source.snapshot,
-          projectionReferenceDate: frozen.projectionReferenceDate,
-        },
-        displayName: source.displayName,
-      }),
-    ),
-    freezeSaved: vi.fn<
-      Parameters<typeof bindReleaseCreation>[0]['freezeSaved']
-    >(async () => frozen),
+    freeze: vi.fn<Ports['freeze']>(async (_, versionName) => ({
+      ...frozen,
+      freeze: { snapshot: source.snapshot, versionName },
+    })),
     issueToken: vi.fn(() => 'fixture'),
-    issueOperationId: vi.fn(() => crypto.randomUUID()),
-    inspect: vi.fn<Ports['inspect']>(async () => null),
-    acknowledge: vi.fn<Ports['acknowledge']>(async () => {}),
-    recoverFrozen: vi.fn<Ports['recoverFrozen']>(async () => frozen),
     resolveSource: vi.fn<Ports['resolveSource']>(async () => frozen),
-    insert: vi.fn<Parameters<typeof bindReleaseCreation>[0]['insert']>(
-      async () => 'share',
-    ),
-    activate: vi.fn<Ports['activate']>(async () => created.settings_revision),
-    read: vi.fn(async (): Promise<ResumeShareRecord> => created),
-    cancelPending: vi.fn<Ports['cancelPending']>(async () => {}),
+    insert: vi.fn<Ports['insert']>(async (_, __, policy) => ({
+      ...created,
+      token: policy.token,
+      has_password: Boolean(policy.password),
+      label: policy.label,
+    })),
   } satisfies Parameters<typeof bindReleaseCreation>[0]
 }

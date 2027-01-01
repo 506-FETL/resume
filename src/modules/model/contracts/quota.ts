@@ -1,14 +1,3 @@
-export interface AiQuota {
-  plan: string
-  dailyLimit: number
-  usedToday: number
-  remaining: number
-  lastResetDate: string
-  quotaDate: string
-  resetAt: string
-  unlimited: boolean
-}
-
 export interface AiQuotaReservation {
   remaining: number
   dailyLimit: number
@@ -16,14 +5,11 @@ export interface AiQuotaReservation {
   unlimited: boolean
 }
 
-export interface AiQuotaRequestIdentity {
-  userId: string
-  generation: number
-  revision: number
+export interface AiQuota extends AiQuotaReservation {
+  plan: string
+  usedToday: number
 }
 
-// 额度超限错误：供上层（P3 UI）识别并展示「明日 0 点恢复」等提示。
-// 通过 code 字段稳定识别，避免依赖易变的 message 文案。
 export class QuotaExceededError extends Error {
   readonly code = 'quota_exceeded' as const
   readonly remaining?: number
@@ -33,7 +19,7 @@ export class QuotaExceededError extends Error {
   constructor(
     info: { remaining?: number; dailyLimit?: number; resetAt?: string } = {},
   ) {
-    super('AI 每日额度已用尽，明日 0 点恢复')
+    super('剩余额度不够完成这次操作')
     this.name = 'QuotaExceededError'
     this.remaining = info.remaining
     this.dailyLimit = info.dailyLimit

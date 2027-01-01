@@ -1,17 +1,18 @@
 import { useEffect } from 'react'
+import { resumeChanges } from '@/modules/resume/application/changes'
 import { bindEditorDocumentSync } from '@/modules/review/application/working-document'
 import { usePrepareWorkingCommentWrite } from './prepare-write'
-import { registerWorkingDocumentSync } from '@/flows/review/sync/subscriptions.ts'
+import { registerWorkingDocumentSync } from '@/modules/review/flows/sync/subscriptions'
 import {
   useResumeCommentContext,
   useResumeCommentStore,
-} from '@/flows/review/threads/context'
+} from '@/modules/review/flows/threads/context'
 
 export function useWorkingDocumentCommentSync(
   resumeId: string,
   enabled = true,
 ) {
-  const { client, store } = useResumeCommentContext()
+  const { client, store, refreshThreads } = useResumeCommentContext()
   const scopeId = useResumeCommentStore((state) => state.scope?.id)
   const prepareWrite = usePrepareWorkingCommentWrite(resumeId)
 
@@ -27,16 +28,33 @@ export function useWorkingDocumentCommentSync(
       now: () => new Date(),
       currentScope: () => store.getState().scope,
       replaceScope: (scope) => store.getState().replaceScope(scope),
-      applyDocumentSync: (result) => store.getState().applyDocumentSync(result),
+      applyDocumentSync: (result) => {
+        const { scope, lastEventSeq } = store.getState()
+
+        store.getState().applyDocumentSync(result)
+
+        if (
+          scope &&
+          result.documentRevision >= scope.documentRevision &&
+          result.eventSeq > lastEventSeq + 1
+        )
+          refreshThreads().catch(() => {})
+      },
     })
 
     const unregister = registerWorkingDocumentSync(resumeId, sync)
 
+    const unsubscribe = resumeChanges.subscribe((owner, change) => {
+      if (change === 'version' && owner === client.getAuthenticatedUserId())
+        return refreshThreads()
+    })
+
     return () => {
       cancelled = true
       unregister()
+      unsubscribe()
     }
-  }, [client, enabled, resumeId, store])
+  }, [client, enabled, resumeId, store, refreshThreads])
 
   useEffect(() => {
     if (!enabled || !scopeId) return

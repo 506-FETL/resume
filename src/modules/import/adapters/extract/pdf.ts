@@ -1,5 +1,6 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { openPdfDocument } from '@/lib/media/pdf-document'
-import { splitSourceText } from '@/lib/media/text/blocks'
+import { splitSourceText } from '../../../../../supabase/functions/shared/text-blocks'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '@/modules/experience/contracts/limits'
 import {
   MAX_RESUME_PDF_PAGES,
@@ -27,7 +28,7 @@ export async function extractPdf(
   const task = openPdfDocument(pdfjs, data, worker)
 
   const abort = () => {
-    task.destroy().catch(() => {})
+    task.destroy().catch(backgroundFailure.cleanup)
     port.terminate()
   }
 
@@ -35,13 +36,6 @@ export async function extractPdf(
 
   try {
     const document = await task.promise
-    const permissions = await document.getPermissions()
-
-    if (permissions !== null)
-      throw new ResumeImportError(
-        'encrypted',
-        '暂不支持加密 PDF，请解除密码和权限保护后再导入。',
-      )
 
     checkAbort(signal)
 
@@ -51,9 +45,8 @@ export async function extractPdf(
         'PDF 超过 30 页，请只保留简历页面后再导入。',
       )
 
-    const pages: string[] = []
+    const pages: { text: string; page: number }[] = []
     let length = 0
-    let emptyPages = 0
 
     for (let number = 1; number <= document.numPages; number++) {
       checkAbort(signal)
@@ -89,36 +82,32 @@ export async function extractPdf(
           }
         }
       } finally {
-        await reader.cancel().catch(() => {})
+        await reader.cancel().catch(backgroundFailure.cleanup)
         page.cleanup()
       }
 
       const text = chunks.join('').trim()
 
-      if (!text) emptyPages++
-
-      pages.push(text)
+      if (text) pages.push({ text, page: number })
     }
 
-    if (emptyPages)
+    if (!pages.length)
       throw new ResumeImportError(
         'scanned',
-        emptyPages === document.numPages
-          ? '这份 PDF 没有可提取的文字，可能是扫描件。请先识别文字，再粘贴导入。'
-          : 'PDF 中有页面未提取到文字，可能包含扫描页。请检查原文件并改用粘贴，避免遗漏内容。',
+        '这份 PDF 没有可提取的文字，可能是扫描件。请先识别文字，再粘贴导入。',
       )
 
-    const text = validateText(pages.join('\n\n'))
+    const text = validateText(pages.map((page) => page.text).join('\n\n'))
     let offset = 0
 
-    const ranges = pages.flatMap((page, index) => {
-      const result = Array.from(page.matchAll(/[^\n]+/g), (match) => ({
+    const ranges = pages.flatMap(({ text, page }) => {
+      const result = Array.from(text.matchAll(/[^\n]+/g), (match) => ({
         start: offset + match.index,
         end: offset + match.index + match[0].length,
-        page: index + 1,
+        page,
       }))
 
-      offset += page.length + 2
+      offset += text.length + 2
 
       return result
     })
@@ -143,7 +132,7 @@ export async function extractPdf(
     )
   } finally {
     signal?.removeEventListener('abort', abort)
-    await task.destroy().catch(() => {})
+    await task.destroy().catch(backgroundFailure.cleanup)
     worker.destroy()
     port.terminate()
   }

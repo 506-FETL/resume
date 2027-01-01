@@ -2,7 +2,7 @@
 
 ## 在本机从空库开始
 
-按 [README](../README.md#本地运行与自托管) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 Supabase CLI 2.120。CLI 须在 PATH 内。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
+按 [README](../README.md#快速开始) 安装。验证用的是 Node.js 24、pnpm 10.33.3、Docker 和 项目依赖中固定的 Supabase CLI 3.4.0。通过 `pnpm exec supabase` 使用同一版本。先确认 5173、54321 和 54322 端口可用，清除终端中覆盖本地文件的 `VITE_SUPABASE_*` 变量。Supabase 本地开发栈只用于受信任的本机环境，勿将其端口暴露到公网。
 
 `pnpm self-host` 使用 `.cache/self-host` 下的独立 CLI 项目，运行迁移，向 Storage 发布预览图，再在同一数据库事务中发布定义与目录。两套模板绑定随迁移安装的示例，保留旧版本。脚本会按哈希核对图片，并使用公开密钥回读上架记录、示例和定义。只有回读通过才写入 `.env.local`。请勿提前复制示例文件，已有 `.env.local` 与目标配置不同时脚本会停止。网络中断后可直接重试，不需要清库。已上传的同内容图片会复用，已修改的目录或同版本的不同定义不会被覆盖。
 
@@ -36,7 +36,7 @@ pnpm self-host:verify
 | `SELF_HOST_SITE_URL`    | 前端站点根地址                                   |
 | `SELF_HOST_DB_URL`      | 可发布模板的 PostgreSQL 连接串，远端启用证书校验 |
 | `SELF_HOST_PUBLIC_KEY`  | publishable 或 anon key                          |
-| `SELF_HOST_SERVICE_KEY` | 仅上传 Storage 预览图的服务端 service role key   |
+| `SELF_HOST_SERVICE_KEY` | 仅上传模板预览和装饰图的服务端 service role key  |
 
 配置生成后再运行 `pnpm build`。默认关闭索引和工作台服务端加速。上线前按需更改 SEO 和认证回调。要发布自己的版式，按[模板维护手册](resume-template-maintenance.md)新建版本。
 
@@ -108,8 +108,6 @@ pnpm preview
 
 准备 Supabase CLI 和目标项目。仓库已包含 [`supabase/config.toml`](../supabase/config.toml) 与[迁移](../supabase/migrations/)，无需重新初始化。CLI 用法参见官方[环境管理](https://supabase.com/docs/guides/deployment/managing-environments)和[函数部署](https://supabase.com/docs/guides/functions/deploy)文档。
 
-工作台在 Vercel 构建时默认只合并过期会话的续期和首次读取。其他环境部署了工作台服务端入口后，可显式配置 `WORKSPACE_START=refresh`。原来的 `WORKSPACE_START=1` 已退出，有效会话直接读取数据。
-
 ### 1. 链接项目并应用迁移
 
 ```bash
@@ -122,9 +120,11 @@ supabase migration list
 
 先确认项目和 dry-run 列表，再执行正式迁移。已有数据库还需核对远端迁移记录。
 
-升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。涉及上传预约和投递来源时，数据库与函数应在同一发布窗口切换，等待旧请求结束再恢复相关写入。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
+升级已有实例时，先应用数据库迁移并核对账本，再部署本次改动涉及的 Edge 函数，最后发布前端。资料同步触发器随数据库迁移安装，客户端改名或上传头像时无需额外查询部署状态。若版本未对齐，先完成升级，不要让客户端自动改用旧写入方式。
 
-本轮[精简迁移](archive/superpowers/2026-Q4/plans/2026-12-23-simplification.md)还会收回未带回执的历史写入权限，移除工作台七参数统计和评论旧签名。已有站点先确认旧调用方退出，或在维护窗口停止相关流量并等待已发出的请求结束。先备好新配置和发布包，再按顺序更新数据库、函数和前端，核对后恢复流量。新协作会话只用 v2，存量会话保留原期限。不要根据停用状态猜测旧分享是否要设密。
+已有站点先按[维护窗口](production-deployment.md#维护窗口)核对备份、迁移清单和未完成的操作。让房主保存富文本并结束旧会话，用旧版完成分享设密或归档、在途上传、助手会话删除和投递原件清理。先暂停客户端写入，再依次更新数据库、模板图片、全部七个 Edge 函数和前端。重开所有页面，重新发起协作。旧 ATS 补记入口保留到历史待办核实完毕。
+
+已有模板目录的站点使用[上表](#在自管的空项目发布基础模板)的五项连接参数，确认 API 和数据库属于同一项目，运行 `pnpm self-host --assets-only`。它只补齐已发布的协议 3 模板缺失的装饰图，并逐张回读核对。下架版本也会处理。它不会改动模板目录和 `.env.local`，失败可直接重试。首次从空库初始化已包含这一步。
 
 ### 2. 设置服务端密钥
 
@@ -134,9 +134,7 @@ supabase migration list
 # 启用模型服务时填写，默认使用 DeepSeek
 OPENAI_API_KEY=your-server-api-key
 RESUME_COMMENT_TOKEN_SECRET=replace-with-a-long-random-secret
-RESUME_COMMENT_COLLABORATOR_SECRET=replace-with-a-different-random-secret
 RESUME_COMMENT_ANONYMOUS_PEPPER=replace-with-a-different-random-secret
-RESUME_COMMENT_REALTIME_SECRET=replace-with-a-different-random-secret
 ```
 
 ```bash
@@ -172,51 +170,22 @@ supabase functions deploy experience-sources
 
 部署后用普通用户验证登录、密码恢复、简历保存、分享访问、评论与 AI 请求。再用测试材料分别完成勾选在线辅助识别后导入简历、解析职位描述、保存并重新打开投递材料、在职业档案中上传和读取资料，并检查跨用户数据隔离。仅函数返回 200 或未登录请求被拒绝，不足以确认完整业务可用。
 
+### 投递附件的清理
+
+删除岗位时，数据库返回该用户当前和历次投递的附件路径。`job-submissions` 随即从私有桶 `job-submission-materials` 删除这些对象。存储删除失败时，岗位删除已经提交。检查函数日志中的 `submission_file_delete_failed`，核实未被投递或修订记录引用的遗留对象后再处理。没有后台自动重试。
+
 ## 可选运维任务
 
-GitHub stars 缓存和后端监控不影响核心编辑流程，需要时再部署：
+自托管模式不请求 GitHub 星数。正式站由浏览器读取公开仓库信息，请求不带凭证和来源页，失败时隐藏星数。AI 额度每五分钟结算过期请求。
 
-```bash
-supabase functions deploy github-stars-refresh
-supabase functions deploy backend-ops-monitor
-```
-
-| Secret                      | 用途                         |
-| --------------------------- | ---------------------------- |
-| `BACKEND_MAINTENANCE_TOKEN` | 后端维护调用鉴权，至少 32 位 |
-| `GITHUB_TOKEN`              | GitHub stars 缓存刷新        |
-| `OPS_ALERT_WEBHOOK_URL`     | 后端运维告警                 |
-
-部署函数不会自动启用定时调用。开启前，将同一个维护令牌配置为 Edge secret 和 Vault secret，再设置项目 URL 与开关：
-
-```bash
-supabase secrets set BACKEND_MAINTENANCE_TOKEN=replace-with-the-same-long-random-token
-```
+新项目的临时数据清理默认关闭。升级会沿用原开关。清理任务关闭时，过期的免费导入和 JD 识别结果会失效，缓存和计数记录仍留在库中。启用免费解析后，可开启下方清理任务。若需保持总开关关闭，请用数据库管理账号定期单独执行 `select private.cleanup_expired_imports();`。每次回收过期的识别结果和早于 UTC 前两天的用量计数。
 
 ```sql
-select vault.create_secret(
-  'https://your-project-ref.supabase.co',
-  'resume_backend_project_url'
-);
-select vault.create_secret(
-  'replace-with-the-same-long-random-token',
-  'resume_backend_maintenance_token'
-);
-select private.set_backend_maintenance_flags_v1(true, true);
+-- 每小时回收过期的免费导入与 JD 记录、限流记录、协作会话和已结算超过 180 天的 AI 请求
+select cron.alter_job(jobid, active := true)
+from cron.job where jobname = 'resume-backend-transient-cleanup';
+
 ```
-
-`cleanup_enabled` 与 `edge_jobs_enabled` 默认均为 `false`。不启用运维时保持默认；轮换凭据或重复配置时更新已有同名 Vault secret，不要重复创建。
-
-仅需要显示并定时更新 GitHub Stars 时，在部署 `github-stars-refresh` 并配置上述维护令牌和 Vault 后，单独启用刷新即可，无需开启监控或清理任务：
-
-```sql
-update private.backend_maintenance_config
-set github_stars_refresh_enabled = true, updated_at = now()
-where singleton;
-select private.invoke_backend_edge_job_v1('github-stars-refresh');
-```
-
-`github_stars_refresh_enabled` 默认也是 `false`。启用后沿用每 6 小时一次的刷新计划；首次刷新成功前，前端不会显示 Star 数量。原有 `edge_jobs_enabled` 开关仍可同时启用全部 Edge 运维任务。
 
 ## 开发验证
 

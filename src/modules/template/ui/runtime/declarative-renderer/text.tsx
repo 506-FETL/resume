@@ -19,7 +19,7 @@ export function renderTextNode(
   context: TemplateRenderContext,
   presentation: NodePresentation,
 ): ReactNode {
-  const { definition, environment, chargeNodes, claimProjection } = context
+  const { definition, environment, claimProjection } = context
   const { style, common, paint } = presentation
 
   switch (node.type) {
@@ -65,8 +65,6 @@ export function renderTextNode(
         Boolean(label) &&
         !hasLabelPrefix
 
-      chargeNodes(1 + (showLabel ? 1 : 0))
-
       return (
         <span
           key={node.id}
@@ -100,7 +98,6 @@ export function renderTextNode(
 
       claimProjection(richText.field.nodeKey, node.projection)
       // 富文本沿用净化与投影链路；预算按原始标签计数可安全高估，不静默截断正文。
-      chargeNodes(1 + (richText.html.match(/<[a-z][^>]*>/gi)?.length ?? 0))
 
       return (
         <div

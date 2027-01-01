@@ -1,41 +1,26 @@
+import { useTemplateName } from '@/modules/template/store/use-template-name'
 import type { ResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { RotateCw } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useEffect, useRef } from 'react'
-import { inView, useIsPresent } from 'motion/react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '@/store/resume-library'
 
 export default function TemplateBadge({
   binding,
 }: {
   binding?: ResumeTemplateBinding | null
 }) {
-  const badgeRef = useRef<HTMLDivElement>(null)
-  const present = useIsPresent()
   const reduceMotion = useReducedMotion()
   const templateId = binding?.templateId
 
-  const resource = useResumeListStore((state) =>
-    templateId ? state.templateNames[templateId] : undefined,
-  )
-
-  const loadName = useResumeListStore((state) => state.loadTemplateName)
-
-  useEffect(() => {
-    if (!present || !templateId || !badgeRef.current) return
-
-    return inView(badgeRef.current, () => {
-      loadName(templateId)
-    })
-  }, [templateId, loadName, present])
-
-  const name = resource?.status === 'ready' ? resource.name : null
-
-  const loading =
-    Boolean(templateId) && (!resource || resource.status === 'loading')
+  const {
+    ref: badgeRef,
+    name,
+    loading,
+    error,
+    refetch,
+  } = useTemplateName(templateId)
 
   const label = !templateId ? '未设置模板' : (name ?? templateId)
 
@@ -63,7 +48,7 @@ export default function TemplateBadge({
               {label}
             </span>
           )}
-          {templateId && resource?.status === 'error' && (
+          {templateId && error && (
             <button
               type='button'
               className='inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring'
@@ -71,7 +56,7 @@ export default function TemplateBadge({
                 transitionDuration: reduceMotion ? '0s' : `${DURATION.fast}s`,
               }}
               aria-label='重试加载模板名称'
-              onClick={() => loadName(templateId, true)}
+              onClick={() => refetch()}
             >
               <RotateCw className='size-3' aria-hidden />
             </button>

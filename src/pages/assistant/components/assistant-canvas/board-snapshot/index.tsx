@@ -1,5 +1,7 @@
 import type { CanvasModel } from '../../../types'
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import useUserStore from '@/modules/identity/store'
 import { Button } from '@/components/ui/button'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Badge } from '@/components/ui/badge'
@@ -15,9 +17,9 @@ import {
 } from '@/components/ui/table'
 import {
   loadCanvasBoard,
-  useCanvasResources,
+  jobsKey,
 } from '../../../hooks/canvas/canvas-resources'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const STATUS_LABELS: Record<string, string> = {
   saved: '已保存',
@@ -35,68 +37,37 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
 
   const [page, setPage] = useState(0)
 
-  const [result, setResult] = useState<{
-    page: number
-    data: Awaited<ReturnType<typeof loadCanvasBoard>>
-  } | null>(null)
-
-  const [error, setError] = useState(false)
-  const [retry, setRetry] = useState(0)
-  const { generation, boardRevision } = useCanvasResources()
+  const owner = useUserStore((state) => state.currentUser?.id)
   const activeTab = useAssistantStore((state) => state.canvasActiveTab)
-  const [loadedGeneration, setLoadedGeneration] = useState(generation)
+
+  const {
+    data: result,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: [...jobsKey, owner, 'board', page],
+    queryFn: () => loadCanvasBoard(page),
+    enabled: !!owner && canvasVisible && activeTab === 'board',
+    placeholderData: (previous, query) =>
+      query?.queryKey[2] === owner ? previous : undefined,
+  })
 
   useEffect(() => {
-    if (!canvasVisible || activeTab !== 'board') return
-
-    let cancelled = false
-
-    setError(false)
-
-    loadCanvasBoard(page)
-      .then((data) => {
-        if (
-          !cancelled &&
-          generation === useCanvasResources.getState().generation
-        ) {
-          if (!data.rows.length && page > 0) {
-            setPage(page - 1)
-
-            return
-          }
-
-          setResult({ page, data })
-          setLoadedGeneration(generation)
-        }
-      })
-      .catch(() => {
-        if (
-          !cancelled &&
-          generation === useCanvasResources.getState().generation
-        )
-          setError(true)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [canvasVisible, activeTab, generation, boardRevision, retry, page])
+    if (result?.page === page && !result.rows.length && page > 0)
+      setPage(page - 1)
+  }, [result, page])
 
   const deleted = model.writes.filter(
     (w) => w.action === 'delete' && w.targetTab === 'board',
   )
 
-  const jobs = result?.data.rows
+  const jobs = result?.rows
 
   if (error) {
     return (
       <AnimatedContent animationKey='error' className='space-y-3 p-3'>
         <p className='text-sm text-muted-foreground'>看板加载失败，请重试。</p>
-        <Button
-          variant='outline'
-          size='sm'
-          onClick={() => setRetry((value) => value + 1)}
-        >
+        <Button variant='outline' size='sm' onClick={() => refetch()}>
           重新加载
         </Button>
         {page > 0 && (
@@ -108,7 +79,7 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
     )
   }
 
-  if (!jobs || loadedGeneration !== generation) {
+  if (!jobs) {
     return <BoardSnapshotSkeleton />
   }
 
@@ -144,7 +115,7 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
               ))}
             </TableBody>
           </Table>
-          {result && (result.page > 0 || result.data.hasMore) && (
+          {result && (result.page > 0 || result.hasMore) && (
             <nav
               aria-label='看板分页'
               aria-busy={page !== result.page}
@@ -164,7 +135,7 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
               <Button
                 variant='ghost'
                 size='sm'
-                disabled={page !== result.page || !result.data.hasMore}
+                disabled={page !== result.page || !result.hasMore}
                 onClick={() => setPage(result.page + 1)}
               >
                 下一页

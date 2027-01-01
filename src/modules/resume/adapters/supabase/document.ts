@@ -1,8 +1,16 @@
+import { z } from 'zod'
 import { measureSave } from '@/lib/diagnostics'
-import { confirmResumeSave } from '../../application/save-receipt'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import type { ResumeDocumentWrite } from '../../contracts/save'
+import { normalizeResumeType } from '../../contracts/schema/resume-type'
 import supabase from '@/lib/transport/supabase/client'
+
+const savedResume = z.object({
+  resume_id: z.string(),
+  updated_at: z.iso.datetime({ offset: true }).nullable(),
+  display_name: z.string().nullable(),
+  description: z.string().nullable(),
+  type: z.string().transform(normalizeResumeType).nullable(),
+})
 
 interface DocumentPayload {
   document_data: string
@@ -18,9 +26,15 @@ export type CommitDocument = (input: {
   p_config: Record<string, unknown>
   p_expected_heads: string[] | null
   p_expected_updated_at?: string | null
-}) => PromiseLike<{ data: unknown; error: { code: string } | null }>
+}) => PromiseLike<{
+  data: unknown
+  error: { code: string } | null
+  progress?: Record<string, unknown>
+}>
 
-export interface CloudDocumentWrite extends ResumeDocumentWrite {
+export interface CloudDocumentWrite {
+  config: Record<string, unknown>
+  expectedUpdatedAt?: string | null
   commit?: CommitDocument
 }
 
@@ -35,7 +49,7 @@ export async function saveResumeDocument(
   { config, expectedUpdatedAt, commit = save }: CloudDocumentWrite,
 ) {
   return measureSave(async () => {
-    const { data, error } = await commit({
+    const { data, error, progress } = await commit({
       p_resume_id: resumeId,
       p_user_id: owner,
       p_document: document,
@@ -56,7 +70,10 @@ export async function saveResumeDocument(
     }
 
     const changed = Object.keys(config).length > 0
-    const record = confirmResumeSave(data, resumeId, changed)
+    const { data: record } = savedResume.safeParse(data)
+
+    if (record?.resume_id !== resumeId || (changed && !record.updated_at))
+      throw new Error('未收到这份简历的保存结果，请重试')
 
     if (changed) {
       const { display_name, updated_at } = record
@@ -69,6 +86,6 @@ export async function saveResumeDocument(
       )
     }
 
-    return record
+    return { ...record, progress }
   })
 }

@@ -5,8 +5,8 @@ import type {
   Suggestion,
 } from '../../../contracts/ats'
 import { matchesEntryTarget } from '@/modules/resume/contracts/schema/entry-id'
-import get from 'lodash/get'
-import toPath from 'lodash/toPath'
+import get from 'es-toolkit/compat/get'
+import toPath from 'es-toolkit/compat/toPath'
 import { isSuggestionReadyToApply } from './suggestion-readiness'
 import { deepEqual, SEVERITIES } from './values'
 
@@ -63,6 +63,7 @@ function assessSuggestions(
         const wrongEntry =
           original.locate.entryId !== locate.entryId ||
           original.locate.path !== locate.path ||
+          !deepEqual(original.before, before) ||
           original.locate.fieldLabel !== locate.fieldLabel ||
           !matchesEntryTarget(
             resume,

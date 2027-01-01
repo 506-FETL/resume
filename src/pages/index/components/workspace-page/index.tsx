@@ -1,23 +1,25 @@
-import { latestResumes } from '../../opening-cards'
+import { scheduleMobileNavigation } from '@/routes/workspace/mobile-navigation'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
 import type { Resume } from '../../types'
-import { useEffect, useMemo } from 'react'
-import { DashboardLayout } from '@/flows/workspace/dashboard/layout'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { DashboardLayout } from '@/modules/workspace/dashboard/layout'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AnimatedContent from '@/components/motion/animated-content'
 import { PageLayout } from '@/components/layout/page-layout'
 import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useDelayedBusy } from '@/hooks/timing/use-delayed-busy'
-import { RecentResumesSkeleton } from '@/flows/workspace/dashboard/skeleton'
+import { RecentResumesSkeleton } from '@/modules/workspace/dashboard/skeleton'
 import { DashboardPageSkeleton } from '@/app/page-skeletons/dashboard'
-import useUserStore from '@/store/user'
-import DeferredCreation from '@/flows/resume/creation/components/deferred-creation'
-import { StorageNote } from '@/flows/resume/creation/components/storage-note'
-import { useCreationDialog } from '@/flows/resume/creation/hooks/use-creation-dialog'
+import useUserStore from '@/modules/identity/store'
+import DeferredCreation from '@/modules/resume/creation/components/deferred-creation'
+import { StorageNote } from '@/modules/resume/creation/components/storage-note'
+import { useCreationDialog } from '@/modules/resume/creation/hooks/use-creation-dialog'
 import RecentResumeCard from '../recent-resume-card'
 import Entry from '../entry'
 import Header from '../header'
-import GettingStarted from '@/flows/workspace/dashboard/getting-started'
+import GettingStarted from '@/modules/workspace/dashboard/getting-started'
 import ImportDraftNotice from '../import-draft'
 import { useDashboardMode } from '../../hooks/use-dashboard-mode'
 import {
@@ -31,12 +33,11 @@ import { TodoCard } from '../todo'
 import {
   useDashboardExtras,
   useDashboardInsights,
-  useDashboardResources,
+  guestResources,
+  type DashboardResources,
   useDashboardTimeline,
 } from '../../insights'
-import useIndexStore from '../../store'
-import { selectWorkspaceData, isWorkspaceHome } from '@/routes/workspace/home'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { useDashboardResumes } from '../../store'
 
 const EMPTY_RESUMES: Resume[] = []
 
@@ -69,24 +70,56 @@ function LoginStatus() {
   )
 }
 
+// 游客只读取本地简历，登录后才加载统计查询。
+const AccountDashboard = lazy(async () => {
+  const { useDashboardResources } =
+    await import('../../hooks/dashboard-insights/resources')
+
+  return {
+    default: function AccountDashboard() {
+      const resources = useDashboardResources()
+
+      return <DashboardContent resources={resources} />
+    },
+  }
+})
+
 export default function DashboardPage() {
+  const signedIn = useUserStore((state) => !!state.currentUser)
+
+  if (!signedIn) return <DashboardContent resources={guestResources} />
+
+  return (
+    <Suspense fallback={<DashboardPageSkeleton />}>
+      <AccountDashboard />
+    </Suspense>
+  )
+}
+
+function DashboardContent({ resources }: { resources: DashboardResources }) {
   const mobile = useIsMobile()
   const user = useUserStore((state) => state.currentUser)
   const authStatus = useUserStore((state) => state.authStatus)
   const { openCreate, dialogProps } = useCreationDialog()
 
-  const retrySource = useIndexStore((s) => s.retrySource)
-  const accountId = useIndexStore((s) => s.accountId)
-  const cloudState = useIndexStore((s) => s.cloud)
-  const localState = useIndexStore((s) => s.local)
+  const accountId = user?.id ?? null
+  const accountMatches = authStatus !== 'unknown'
 
-  const accountMatches =
-    authStatus !== 'unknown' && accountId === (user?.id ?? null)
+  const { cloudState, localState, retrySource } = useDashboardResumes(
+    accountId,
+    accountMatches,
+  )
 
-  const recentResumes = useMemo(() => {
+  const recentResumes = useMemo<Resume[]>(() => {
     if (!accountMatches) return EMPTY_RESUMES
 
-    return latestResumes(cloudState.items, localState.items)
+    return [...cloudState.items, ...localState.items]
+      .sort(
+        (a, b) =>
+          Date.parse(b.updated_at || b.created_at) -
+          Date.parse(a.updated_at || a.created_at),
+      )
+      .slice(0, 2)
   }, [accountMatches, cloudState.items, localState.items])
 
   const isOnline = Boolean(user)
@@ -101,8 +134,6 @@ export default function DashboardPage() {
     !accountMatches ||
     (cloudState.loading && !cloudState.hasLoaded) ||
     (localState.loading && !localState.hasLoaded)
-
-  const resources = useDashboardResources()
 
   const insights = useDashboardInsights(
     cloudHasLoaded ? cloudState.total : undefined,
@@ -129,10 +160,9 @@ export default function DashboardPage() {
   const firstResume = resumesReady && resumeCount === 0
 
   useEffect(() => {
-    // 恢复链接等待会话门禁通过后，才从实际首页启动读取。
-    if (hasAuthCallback && isWorkspaceHome(window.location.pathname))
-      selectWorkspaceData(true)
-  }, [])
+    if (mobile && !resumesLoading && (isOnline || resumeCount > 0))
+      return scheduleMobileNavigation()
+  }, [mobile, resumesLoading, isOnline, resumeCount])
 
   const withJobs = mode === 'workspace'
 
@@ -160,7 +190,7 @@ export default function DashboardPage() {
 
   function prepareDistribution() {
     if (extras.funnel.some((item) => item.count > 0))
-      import('../insight-cards/funnel-chart').catch(() => {})
+      import('../insight-cards/funnel-chart').catch(backgroundFailure.script)
   }
 
   return (
@@ -348,9 +378,7 @@ export default function DashboardPage() {
       </AnimatedContent>
       <DeferredCreation
         {...dialogProps}
-        hasResumes={recentResumes.some(
-          (item) => item.derived_status !== 'generating',
-        )}
+        hasResumes={recentResumes.some(isVariantSource)}
         online={isOnline}
       />
     </PageLayout>

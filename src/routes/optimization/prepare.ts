@@ -1,98 +1,26 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { normalizePath, paths } from '../policy'
-import { hasAuthCallback } from '@/composition/identity/callback'
+import { hasAuthCallback } from '@/modules/identity/adapters/callback'
 
 export function isOptimizePage(pathname: string) {
   return normalizePath(pathname) === paths.optimize
 }
 
-type Visit = {
-  jobId: string | null
-  resumeId?: string
-  owner?: string
-  unsubscribe?: () => void
-}
+export function prepareOptimizeReport(owner: string, resumeId?: string) {
+  if (!isOptimizePage(window.location.pathname) || hasAuthCallback) return
 
-let visit: Visit | undefined
+  Promise.all([
+    import('@/lib/data/query-client'),
+    import('@/pages/optimize/store'),
+  ])
+    .then(([{ workspaceQueryClient: client }, { default: store }]) => {
+      const state = store.getState()
 
-export function selectOptimizePage(
-  active: boolean,
-  jobId: string | null,
-  preload?: () => Promise<unknown>,
-) {
-  if (active && visit?.jobId === jobId) return
+      const query = resumeId
+        ? state.reportQuery(resumeId, 'online')
+        : state.reportQuery()
 
-  visit?.unsubscribe?.()
-  visit = undefined
-
-  if (!active || !isOptimizePage(window.location.pathname)) return
-
-  const current: Visit = { jobId }
-
-  visit = current
-
-  import('@/store/user')
-    .then(({ default: users }) => {
-      if (visit !== current) return
-
-      function prepare() {
-        const owner = users.getState().currentUser?.id
-
-        if (!owner) {
-          current.owner = undefined
-
-          return
-        }
-
-        preload?.().catch(() => {})
-
-        if (jobId === null && !hasAuthCallback)
-          prepareOptimizeReport(owner, null)
-      }
-
-      current.unsubscribe = users.subscribe((state, previous) => {
-        if (state.currentUser?.id !== previous.currentUser?.id) prepare()
-      })
-
-      prepare()
+      if (query.queryKey[1] === owner) return client.prefetchQuery(query)
     })
-    .catch(() => {})
-}
-
-export function prepareOptimizeReport(
-  owner: string,
-  jobId: string | null,
-  resumeId?: string,
-) {
-  if (
-    !isOptimizePage(window.location.pathname) ||
-    (new URLSearchParams(window.location.search).get('jobId') || null) !==
-      jobId ||
-    (jobId !== null && !resumeId)
-  )
-    return
-
-  selectOptimizePage(true, jobId)
-
-  const current = visit
-
-  if (!current || (current.owner === owner && current.resumeId === resumeId))
-    return
-
-  current.owner = owner
-  current.resumeId = resumeId
-
-  Promise.all([import('@/pages/optimize/store'), import('@/store/user')])
-    .then(([{ default: store }, { default: users }]) => {
-      if (
-        visit === current &&
-        current.owner === owner &&
-        current.resumeId === resumeId &&
-        users.getState().currentUser?.id === owner
-      )
-        return store.getState().init(false, resumeId)
-    })
-    .catch(() => {
-      if (current.owner === owner && current.resumeId === resumeId)
-        current.owner = undefined
-    })
+    .catch(backgroundFailure.request)
 }

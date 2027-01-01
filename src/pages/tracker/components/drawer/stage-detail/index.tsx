@@ -32,7 +32,11 @@ export default function DrawerStageDetail({
 
   const saveFeedback = (
     <WorkflowSaveFeedback
-      status={saveState?.status ?? 'idle'}
+      status={
+        saveState?.status === 'transitioning'
+          ? 'saving'
+          : (saveState?.status ?? 'idle')
+      }
       error={saveState?.error}
       onRetry={retry}
     />

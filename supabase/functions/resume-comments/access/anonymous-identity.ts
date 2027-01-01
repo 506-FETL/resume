@@ -2,10 +2,9 @@ import type { AdminClient, ResolvedAccess } from '../types.ts'
 import {
   CommentApiError,
   readRequiredString,
-  readRequestId,
 } from '../../shared/review/resume-comment-schema.ts'
 import { hashAnonymousSecret } from '../../shared/review/resume-comment-auth.ts'
-import { readReplay, enforceRateLimit } from './write-access.ts'
+import { enforceRateLimit } from './write-access.ts'
 
 export async function createAnonymousCommentIdentity({
   req,
@@ -29,31 +28,15 @@ export async function createAnonymousCommentIdentity({
     throw new CommentApiError('comments_disabled', '当前分享已关闭评论', 403)
   }
 
-  const requestId = readRequestId(body)
   const secret = readRequiredString(body, 'anonymousSecret', 128)
   const secretHash = await hashAnonymousSecret(secret, anonymousPepper)
   const actorKey = `anonymous-new:${secretHash}`
-  const replay = await readReplay(admin, actorKey, requestId)
-
-  if (replay) {
-    return success(
-      replay,
-      Number(replay.eventSeq ?? access.scope.next_event_seq),
-    )
-  }
-
-  const networkAccess: ResolvedAccess = {
-    ...access,
-    actorKind: 'anonymous',
-    actorId: crypto.randomUUID(),
-    actorKey,
-  }
 
   await enforceRateLimit({
     req,
     admin,
-    access: networkAccess,
-    threadId: null,
+    actorKey,
+    shareId: access.share!.id,
     pepper: anonymousPepper,
   })
 
@@ -64,8 +47,6 @@ export async function createAnonymousCommentIdentity({
       p_version_id: access.versionId,
       p_scope_id: access.scope.id,
       p_secret_hash: secretHash,
-      p_actor_key: actorKey,
-      p_request_id: requestId,
     },
   )
 

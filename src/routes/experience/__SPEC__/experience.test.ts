@@ -1,27 +1,33 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
-import { selectExperienceArchive } from '../prepare'
-import useUserStore from '@/store/user'
+import { describeRoute } from '../../policy'
+import { selectWorkspaceVisit } from '../../visit'
 
-test('慢分包返回前离开又后退，只订阅一次并在离开时释放', async () => {
+const read = vi.hoisted(() => vi.fn())
+
+vi.mock('@/pages/experience/startup', () => ({ preloadExperience: read }))
+
+test('确认登录后按链接预取指定资料，不读取访客或恢复会话的数据', async () => {
   const url = window.location.href
 
-  window.history.replaceState(null, '', '/experience')
-
-  const stop = vi.fn()
-  const subscribe = vi.spyOn(useUserStore, 'subscribe').mockReturnValue(stop)
-
   try {
-    selectExperienceArchive('initial')
-    selectExperienceArchive()
-    selectExperienceArchive('initial')
+    const params = '?sourceId=file&versionId=v1'
+
+    window.history.replaceState(null, '', '/experience' + params)
+
+    const route = describeRoute('/experience', params, false)
+
+    selectWorkspaceVisit(route)
+    selectWorkspaceVisit(route, null)
+    selectWorkspaceVisit({ ...route, authCallback: true }, 'owner')
+    selectWorkspaceVisit(route, 'owner')
     await vi.dynamicImportSettled()
-    await vi.waitFor(() => expect(subscribe).toHaveBeenCalled())
+
+    expect(read).toHaveBeenCalledExactlyOnceWith(
+      'owner',
+      expect.objectContaining({ sourceId: 'file', versionId: 'v1' }),
+    )
   } finally {
-    selectExperienceArchive()
     window.history.replaceState(null, '', url)
   }
-
-  expect(subscribe).toHaveBeenCalledTimes(1)
-  expect(stop).toHaveBeenCalledTimes(1)
 })

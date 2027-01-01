@@ -1,8 +1,6 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { parseLlmJsonObject } from '@/modules/model/contracts/parse-json'
-import {
-  DraftConflict,
-  type DraftRemoval,
-} from '@/modules/resume/contracts/variant-draft'
+import { applyDraftChanges } from '../../domain/variant/apply-changes'
 import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
 import type {
   GenerateVariantArgs,
@@ -15,15 +13,11 @@ import {
 } from '../../domain/variant/editable-view'
 import { normalizedKeywords, MIN_JD_CHARS } from '../../domain/variant/limits'
 import { parseVariantResponse } from '../../domain/variant/parse-response'
-import type {
-  SourceResume,
-  VariantGenerationPorts,
-  PreparationPort,
-} from './ports'
+import type { VariantGenerationPorts } from './ports'
 
 async function extractKeywords(
   args: GenerateVariantArgs,
-  { report, assertCurrent }: GenerationScope,
+  { report }: GenerationScope,
   model: VariantGenerationPorts['model'],
 ) {
   if (args.reuseKeywords?.length)
@@ -32,8 +26,6 @@ async function extractKeywords(
   const raw = await model.parse(args.jdText, (update) =>
     report({ stage: 'parse', ...update }),
   )
-
-  assertCurrent()
 
   const parsed = parseLlmJsonObject<{ keywords?: unknown; summary?: unknown }>(
     raw,
@@ -45,136 +37,36 @@ async function extractKeywords(
   }
 }
 
-async function prepareDraft(
-  args: GenerateVariantArgs,
-  { ownerId, assertCurrent }: GenerationScope,
-  source: SourceResume,
-  preparation: PreparationPort,
-) {
-  const { parentResumeId, jdText, reuseKeywords } = args
-
-  await preparation.flush(parentResumeId, ownerId)
-  assertCurrent()
-
-  const original = await preparation.load(parentResumeId, ownerId)
-
-  assertCurrent()
-
-  // 用用户的原始输入固定重试身份，模型重新解析出的关键词可能不同。
-  const key = JSON.stringify([
-    ownerId,
-    parentResumeId,
-    jdText,
-    reuseKeywords ?? null,
-  ])
-
-  const draftId = await preparation.reserve(key, source.mode === 'offline')
-
-  assertCurrent()
-
-  await preparation.update(draftId, ownerId, (existing) => ({
-    ...original,
-    ...existing,
-    evidence: [
-      ...new Map(
-        [
-          ...original.evidence,
-          ...preparation.derive(source.metadata, source.snapshot),
-          ...existing.evidence,
-        ].map((item) => [item.id, item]),
-      ).values(),
-    ],
-    resolutions: { ...original.resolutions, ...existing.resolutions },
-  }))
-
-  return {
-    draftId,
-    release: () => preparation.release(key, draftId).catch(() => undefined),
-  }
-}
-
 export async function generateVariant(
   args: GenerateVariantArgs,
   scope: GenerationScope,
   { drafts, model, preparation, now }: VariantGenerationPorts,
 ): Promise<GeneratedVariant> {
   const { parentResumeId, jdText } = args
-  const { assertCurrent, report, ownerId } = scope
+  const { signal, report, ownerId } = scope
 
-  assertCurrent()
+  signal.throwIfAborted()
 
   if (jdText.trim().length < MIN_JD_CHARS)
     throw new Error(`岗位描述至少需要 ${MIN_JD_CHARS} 字`)
 
-  // 只查真实父链，展示用的截断树和无权限时的占位节点都不能证明可派生。
+  // 付费生成前核实完整父链，展示树只读指定深度。
   await drafts.assertCanDerive(parentResumeId)
-  assertCurrent()
 
   const source = await drafts.readParent(parentResumeId)
 
-  assertCurrent()
+  signal.throwIfAborted()
 
   if (!source) throw new Error('源简历不存在')
   if (source.mode === 'cloud' && !ownerId) throw new Error('请先登录')
 
   const { keywords, summary } = await extractKeywords(args, scope, model)
 
-  assertCurrent()
+  signal.throwIfAborted()
   report({ stage: 'keywords', keywords })
 
-  const { draftId, release } = await prepareDraft(
-    args,
-    scope,
-    source,
-    preparation,
-  )
-
-  assertCurrent()
-
-  async function rejectConflict(error: unknown): Promise<never> {
-    if (error instanceof DraftConflict) {
-      await release()
-      assertCurrent()
-      report({ stage: 'conflict' })
-    }
-
-    throw error
-  }
-
-  const draft = await drafts
-    .clone({
-      source,
-      parentResumeId,
-      draftId,
-      ownerId,
-      jdText,
-      keywords,
-      summary,
-      assertCurrent,
-    })
-    .catch(rejectConflict)
-
-  assertCurrent()
-
-  const target: DraftRemoval = {
-    draftId,
-    parentResumeId,
-    revision: draft.revision,
-    ownerId: draft.ownerId,
-    status: 'generating',
-  }
-
-  if (draft.completed) {
-    await release()
-    assertCurrent()
-
-    return { draft: { ...target, status: 'ready' }, metadata: draft.completed }
-  }
-
-  report({ stage: 'draft', draft: target })
-
   const raw = await model.rewrite(
-    { resumeJson: buildEditableView(draft.snapshot), jdText, keywords },
+    { resumeJson: buildEditableView(source.snapshot), jdText, keywords },
     ({ content, reasoning }) => {
       let changes: VariantChange[] | undefined
 
@@ -188,32 +80,55 @@ export async function generateVariant(
     },
   )
 
-  assertCurrent()
+  signal.throwIfAborted()
 
   const { changes } = parseVariantResponse(raw, {
     strict: true,
-    snapshot: draft.snapshot,
+    snapshot: source.snapshot,
   })
 
-  const receipt = await drafts
-    .apply(
-      draft,
-      {
-        changes,
-        keywords,
-        generatedAt: now(),
-        matchRate: computeMatchRate,
-      },
-      assertCurrent,
+  const { snapshot, metadata } = applyDraftChanges(source.snapshot, {
+    changes,
+    keywords,
+    generatedAt: now(),
+    matchRate: computeMatchRate,
+  })
+
+  const title = summary?.slice(0, 16) || keywords[0] || 'JD 变体'
+
+  const draft = await drafts.save(
+    {
+      parent_resume_id: parentResumeId,
+      display_name: (source.displayName || '简历') + ' - ' + title,
+      description:
+        'JD 变体 · ' + new Date(metadata.generatedAt).toLocaleDateString(),
+      linked_jd_text: jdText,
+      derived_status: 'ready',
+      derived_metadata: metadata,
+      snapshot,
+    },
+    ownerId,
+    () => signal.throwIfAborted(),
+  )
+
+  // 副本已经保存，附属检查记录失败不应让用户重新生成。
+  try {
+    const original = await preparation.load(parentResumeId, ownerId)
+
+    const evidence = new Map(
+      [
+        ...original.evidence,
+        ...preparation.derive(source.metadata, source.snapshot),
+      ].map((item) => [item.id, item]),
     )
-    .catch(rejectConflict)
 
-  assertCurrent()
-  await release()
-  assertCurrent()
-
-  return {
-    draft: { ...target, status: 'ready', revision: receipt.revision },
-    metadata: receipt.metadata,
+    await preparation.update(draft.draftId, ownerId, () => ({
+      ...original,
+      evidence: [...evidence.values()],
+    }))
+  } catch (error) {
+    backgroundFailure.save(error)
   }
+
+  return { draft, metadata }
 }

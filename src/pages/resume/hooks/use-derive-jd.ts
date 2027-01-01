@@ -1,83 +1,38 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import useUserStore from '@/modules/identity/store'
+import { workspaceQueryClient } from '@/lib/data/query-client'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
-import { readOfflineResumeJobDescription } from '@/modules/resume/public/offline-reads'
-import {
-  getTrackerAccountScope,
-  subscribeTrackerAccountScope,
-} from '@/store/tracker/account-scope'
-
-type JdState = {
-  key: string
-  text: string
-  loading: boolean
-  error: string | null
-}
+import { readOfflineResumeJobDescription } from '@/modules/resume/adapters/indexeddb/queries'
 
 export function useDeriveJd(resumeId: string | null) {
-  const scope = useSyncExternalStore(
-    subscribeTrackerAccountScope,
-    getTrackerAccountScope,
-    getTrackerAccountScope,
+  const id = resumeId ?? ''
+
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
+
+  const { data, error, isLoading, refetch } = useQuery(
+    {
+      queryKey: ['derive-jd', owner, resumeId],
+      enabled: !!resumeId,
+      networkMode: 'always',
+      gcTime: 0,
+      queryFn: async () => {
+        if (isOfflineResumeId(id)) return readOfflineResumeJobDescription(id)
+
+        const { readCloudResumeJobDescription } =
+          await import('@/modules/resume/adapters/supabase/cloud-reads')
+
+        return readCloudResumeJobDescription(id)
+      },
+    },
+    workspaceQueryClient,
   )
 
-  const [attempt, setAttempt] = useState(0)
-  const key = JSON.stringify([scope.generation, resumeId, attempt])
-  const [state, setState] = useState<JdState | null>(null)
-
-  useEffect(() => {
-    if (!resumeId) {
-      setState(null)
-
-      return
-    }
-
-    let active = true
-
-    setState({ key, text: '', loading: true, error: null })
-
-    const request = isOfflineResumeId(resumeId)
-      ? readOfflineResumeJobDescription(resumeId)
-      : import('@/composition/resume/content/cloud-reads').then(
-          ({ readCloudResumeJobDescription }) =>
-            readCloudResumeJobDescription(resumeId),
-        )
-
-    request
-      .then((record) => {
-        if (!active || scope !== getTrackerAccountScope()) return
-
-        if (!record) throw new Error('未找到这份简历，请刷新后重试')
-
-        setState({
-          key,
-          text: record.linked_jd_text ?? '',
-          loading: false,
-          error: null,
-        })
-      })
-      .catch((error: unknown) => {
-        if (!active || scope !== getTrackerAccountScope()) return
-
-        setState({
-          key,
-          text: '',
-          loading: false,
-          error:
-            error instanceof Error ? error.message : '职位描述加载失败，请重试',
-        })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [resumeId, scope, key])
-
-  const current = resumeId && state?.key === key ? state : null
-
   return {
-    text: current?.text ?? '',
-    loading: Boolean(resumeId) && (current?.loading ?? true),
-    error: current?.error ?? null,
-    retry: () => setAttempt((value) => value + 1),
+    text: data?.linked_jd_text ?? '',
+    loading: isLoading,
+    error: error?.message ?? null,
+    retry() {
+      refetch()
+    },
   }
 }

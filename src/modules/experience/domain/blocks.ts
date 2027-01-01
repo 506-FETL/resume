@@ -1,4 +1,4 @@
-import { splitSourceText } from '@/lib/media/text/blocks'
+import { splitSourceText } from '../../../../supabase/functions/shared/text-blocks'
 import type { ExperienceSourceBlock } from '../contracts/types'
 import { EXPERIENCE_MAX_BLOCK_TEXT } from '../contracts/limits'
 

@@ -4,15 +4,6 @@ import { FIELD_LABEL_MAP } from '../const'
 
 export { calculateRating } from '@/modules/optimization/domain/ats/rating'
 
-export function calculateReadabilityRating(score: number) {
-  if (score >= 9) return 'text-green-600'
-  if (score >= 7) return 'text-emerald-600'
-  if (score >= 5) return 'text-yellow-600'
-  if (score >= 3) return 'text-orange-600'
-
-  return 'text-red-600'
-}
-
 export function getFieldLabel(key: string): string {
   return FIELD_LABEL_MAP[key] || key
 }
@@ -20,7 +11,6 @@ export function getFieldLabel(key: string): string {
 export function isEmptyValue(value: unknown): boolean {
   if (value === null || value === undefined) return true
   if (typeof value === 'string' && value.trim() === '') return true
-  if (Array.isArray(value) && value.length === 0) return true
   if (Array.isArray(value) && value.every((v) => v === '' || v === null))
     return true
 
@@ -117,8 +107,3 @@ export function renderPreview(value: unknown, valueType: ValueType): string {
       return String(value)
   }
 }
-
-export const callAll =
-  <T>(fns: Array<(...args: T[]) => void | undefined>) =>
-  (...args: T[]) =>
-    fns.forEach((fn) => fn?.(...args))

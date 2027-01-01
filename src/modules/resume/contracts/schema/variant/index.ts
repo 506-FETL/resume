@@ -23,13 +23,3 @@ export const variantChangeSchema = z
     },
     { message: 'JD 改写路径不在白名单内，或整段字段的 itemId 不是 whole' },
   )
-
-// 此处只校验模型输出结构，改写前后的内容差异由优化流程检查。
-export const variantMetadataSchema = z.object({
-  keywords: z.array(z.string()).max(30),
-  changes: z.array(variantChangeSchema).min(3).max(15),
-  generatedAt: z.string().datetime(),
-  matchRate: z.number().min(0).max(1),
-})
-
-export const derivedStatusSchema = z.enum(['generating', 'ready', 'failed'])

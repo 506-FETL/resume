@@ -1,7 +1,7 @@
 import type { ResumeParseResult } from '../domain/types'
 import {
   normalizeImportLines,
-  validateImportMapping,
+  IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,
   MAX_IMPORT_AI_LINES,
 } from '../../../../supabase/functions/shared/resume-import-contract'
@@ -88,8 +88,10 @@ export function createResumeOrganizer(
 
       if (
         response.ok &&
-        payload.version === 1 &&
-        validateImportMapping(payload.mapping, lines)
+        payload.version === IMPORT_MAPPING_VERSION &&
+        payload.mapping &&
+        Array.isArray(payload.mapping.entries) &&
+        Array.isArray(payload.mapping.sections)
       ) {
         return mergeImportMapping(normalized, local, payload.mapping)
       }
@@ -97,9 +99,7 @@ export function createResumeOrganizer(
       const warning =
         payload.error === 'rate_limited'
           ? '免费智能识别暂时达到使用上限，已保留本机填充结果。'
-          : payload.error === 'processing'
-            ? '这份内容仍在识别中，已先使用本机结果；稍后可重新导入。'
-            : '智能识别暂时不可用，已保留本机填充结果。'
+          : '智能识别暂时不可用，已保留本机填充结果。'
 
       return { ...local, warnings: [warning] }
     } catch {

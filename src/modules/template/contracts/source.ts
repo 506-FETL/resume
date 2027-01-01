@@ -82,33 +82,12 @@ export interface CatalogFacets {
   layouts: string[]
 }
 
-export interface ResourceOptions {
-  force?: boolean
-}
-
 export interface TemplateSource {
   getTemplateCatalogEntry: (
     templateId: string,
-    options?: ResourceOptions,
   ) => Promise<{ item: TemplateCatalogItem; listed: boolean } | null>
-  getTemplateName: (
-    templateId: string,
-    options?: ResourceOptions,
-  ) => Promise<string | null>
-  listTemplates: () => Promise<TemplateCatalogItem[]>
-  listTemplatePage: (
-    query?: CatalogQuery,
-    options?: ResourceOptions,
-  ) => Promise<CatalogPage>
-  getCatalogFacets: (options?: ResourceOptions) => Promise<CatalogFacets>
-  getTemplateVersion: (
-    ref: TemplateRef,
-    options?: ResourceOptions,
-  ) => Promise<TemplateDefinition>
-  getAsset: (ref: TemplateAssetRef, options?: ResourceOptions) => Promise<Blob>
-  retainResource: (key: string) => () => void
-  getExample: (
-    ref: ExampleRef,
-    options?: ResourceOptions,
-  ) => Promise<ResumeExample>
+  getTemplateName: (templateId: string) => Promise<string | null>
+  listTemplatePage: (query?: CatalogQuery) => Promise<CatalogPage>
+  getTemplateVersion: (ref: TemplateRef) => Promise<TemplateDefinition>
+  getExample: (ref: ExampleRef) => Promise<ResumeExample>
 }

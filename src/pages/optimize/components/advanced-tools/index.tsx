@@ -1,18 +1,22 @@
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { jobDescriptionQuery } from './job-description/query'
+import { backgroundFailure } from '@/lib/diagnostics'
 import { toast } from 'sonner'
 import { pendingCount } from './analysis-rules/suggestions'
 import type { AdvancedToolKey } from '@/modules/optimization/ui/tools/types'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useReviewSource } from '../../hooks/use-review-source'
 import { Button } from '@/components/ui/button'
 import { TabsContent } from '@/components/ui/tabs'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { cn } from '@/lib/utils'
-import useAtsStore from '../../store'
+import useAtsStore, { useAtsReport } from '../../store'
 import {
   formatToolError,
   TOOL_DEFINITIONS,
 } from '@/modules/optimization/ui/tools/config'
 import { AdvancedToolsModal } from './presentation/modal'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import {
   AtsPreviewTool,
   FormatterTool,
@@ -28,44 +32,43 @@ const toolContents = {
 }
 
 export default function AdvancedTools() {
-  const currentAtsConfig = useAtsStore((s) => s.currentAtsConfig)
+  const {
+    report: currentAtsConfig,
+    option,
+    loading: loadingReport,
+    error: reportError,
+    retry: reloadReport,
+  } = useAtsReport()
+
   const id = useAtsStore((s) => s.selectedResumeId)
   const source = useAtsStore((s) => s.selectedResumeType)
-  const option = useAtsStore((s) => s.selectedResumeOption)
-  const loadingReport = useAtsStore((s) => s.loading)
-  const reportError = useAtsStore((s) => s.loadError)
   const activeTool = useAtsStore((s) => s.advancedToolActiveTool)
   const open = useAtsStore((s) => s.advancedToolOpen)
-  const loading = useAtsStore((s) => s.advancedToolLoadingContext)
-  const cached = useAtsStore((s) => s.advancedToolResumeContext)
   const setActiveTool = useAtsStore((s) => s.setAdvancedToolActiveTool)
   const setOpen = useAtsStore((s) => s.setAdvancedToolOpen)
-  const setLoading = useAtsStore((s) => s.setAdvancedToolLoadingContext)
   const setContext = useAtsStore((s) => s.setAdvancedToolResumeContext)
-  const requestRef = useRef(0)
   const [opener, setOpener] = useState<HTMLElement | null>(null)
   const [visited, setVisited] = useState<AdvancedToolKey[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [initialJd, setInitialJd] = useState<Promise<string>>()
   const reduced = useReducedMotion()
 
-  useEffect(
-    () => () => {
-      setOpen(false)
-      setLoading(false)
-      requestRef.current++
-    },
-    [id, source, setOpen, setLoading],
+  const report = currentAtsConfig?.resume_id === id ? currentAtsConfig : null
+
+  const {
+    context,
+    error: failure,
+    loading,
+    retry,
+  } = useReviewSource(
+    open && (activeTool !== 'formatter' || !!report || loadingReport),
   )
+
+  const error = failure ? formatToolError(failure) : null
+
+  useEffect(() => () => setOpen(false), [id, source, setOpen])
 
   if (!id || !source) return null
 
   const resume = option?.resume_id === id ? option : null
-  const report = currentAtsConfig?.resume_id === id ? currentAtsConfig : null
-
-  const context =
-    cached?.resumeId === id && cached.resumeType === source ? cached : null
-
   const pending = report && pendingCount(report.findings)
 
   const detail =
@@ -79,24 +82,10 @@ export default function AdvancedTools() {
           ? '检测报告读取失败'
           : '检测简历后可用'
 
-  async function loadContext(force = false) {
-    const current = ++requestRef.current
+  async function refresh() {
+    const result = await retry()
 
-    setError(null)
-    setLoading(true)
-
-    try {
-      const loaded = await useAtsStore
-        .getState()
-        .loadAdvancedToolContext(resume?.updated_at ?? '', force)
-
-      if (force && loaded && current === requestRef.current)
-        toast.success('已刷新简历')
-    } catch (error) {
-      if (current === requestRef.current) setError(formatToolError(error))
-    } finally {
-      if (current === requestRef.current) setLoading(false)
-    }
+    if (result.isSuccess) toast.success('已刷新简历')
   }
 
   function select(tool: AdvancedToolKey, element?: HTMLButtonElement) {
@@ -109,7 +98,7 @@ export default function AdvancedTools() {
     } else if (first) setVisited([...visited, tool])
 
     setActiveTool(tool)
-    toolContents[tool].preload().catch(() => {})
+    toolContents[tool].preload().catch(backgroundFailure.script)
 
     if (tool === 'job-description' && first) {
       const job = useJobContextStore.getState().context
@@ -120,26 +109,8 @@ export default function AdvancedTools() {
         job.resumeId === id &&
         job.jdText === undefined
       ) {
-        const description = import('@/flows/tracker/job-context').then(
-          ({ readJobContextDescription }) => readJobContextDescription(job),
-        )
-
-        description.catch(() => {})
-        setInitialJd(description)
-      } else setInitialJd(undefined)
-    }
-
-    if (tool === 'formatter' && !report && !loadingReport) return
-    if (element || (!loading && !context)) loadContext()
-  }
-
-  function handleOpenChange(next: boolean) {
-    setOpen(next)
-
-    if (!next) {
-      requestRef.current++
-      setLoading(false)
-      setError(null)
+        client.prefetchQuery(jobDescriptionQuery(job))
+      }
     }
   }
 
@@ -151,7 +122,7 @@ export default function AdvancedTools() {
       target.scrollIntoView({ block: 'center' })
     }
 
-    handleOpenChange(false)
+    setOpen(false)
   }
 
   function renderTool(key: AdvancedToolKey) {
@@ -159,7 +130,6 @@ export default function AdvancedTools() {
       return (
         <JobDescriptionTool
           loadFailed={Boolean(error)}
-          initialJobDescription={initialJd}
           resumeId={id}
           resumeType={source}
           resume={context?.resume}
@@ -177,8 +147,7 @@ export default function AdvancedTools() {
           {reportError ? (
             <Button
               onClick={() => {
-                useAtsStore.getState().reloadCurrentReport()
-                loadContext()
+                reloadReport()
               }}
             >
               重新加载
@@ -230,10 +199,10 @@ export default function AdvancedTools() {
           open={open}
           opener={opener}
           onSelect={select}
-          onOpenChange={handleOpenChange}
+          onOpenChange={setOpen}
           name={resume?.display_name || undefined}
           refreshing={loading}
-          onRefresh={() => loadContext(true)}
+          onRefresh={refresh}
         >
           {error && (
             <div
@@ -246,11 +215,7 @@ export default function AdvancedTools() {
                   : '无法读取简历。'}
                 {error}
               </span>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => loadContext(true)}
-              >
+              <Button variant='outline' size='sm' onClick={refresh}>
                 重试
               </Button>
             </div>

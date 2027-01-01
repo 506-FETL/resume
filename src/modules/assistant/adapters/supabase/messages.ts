@@ -1,19 +1,19 @@
 import type {
   ListMessagesResult,
   MessagePageOptions,
-  MessageBranch,
 } from '../../contracts/history'
 import type {
   AiMessage,
   AiMessagePart,
-  PendingMessageUpdate,
 } from '@/modules/assistant/contracts/types'
 import { MessageBranchConflict } from '../../contracts/history'
 import { normalizeUserParts } from '@/modules/assistant/application/references'
 import { mapConversation, SUMMARY_FIELDS } from './conversation-row'
-import { invalidateConversationMessages } from '../../application/conversation-history'
+import {
+  invalidateConversationMessages,
+  invalidateConversationSummary,
+} from '../../application/conversation-history'
 import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
 
 interface MessageRow {
   id: string
@@ -94,17 +94,12 @@ export async function listMessages(
   conversationId: string,
   options: MessagePageOptions = {},
 ): Promise<ListMessagesResult> {
-  const user = await readSessionOwner()
-
-  if (!user) throw new Error('用户未登录')
-
   const limit = options.limit ?? LATEST_MESSAGE_LIMIT
 
   let query = supabase
     .from('ai_messages')
     .select(MESSAGE_FIELDS)
     .eq('conversation_id', conversationId)
-    .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false }) // 同一 created_at 时以 id 做二级排序保证稳定性
     .limit(limit + 1) // 多取一条判断是否还有更早的
@@ -117,13 +112,6 @@ export async function listMessages(
     )
   }
 
-  if (options.after) {
-    const { createdAt, id } = options.after
-
-    query = query.or(
-      `created_at.gt.${createdAt},and(created_at.eq.${createdAt},id.gt.${id})`,
-    )
-  }
   if (options.signal) query = query.abortSignal(options.signal)
 
   const { data, error } = await query
@@ -142,139 +130,65 @@ function mapMessagePage(rows: MessageRow[], limit: number) {
   return { messages, hasMore }
 }
 
-class UnavailableRewriteSource extends Error {
-  constructor() {
-    super('原提问引用的资料版本已不可用，请重新选择。原对话已保留。')
-  }
-}
-
 type NewMessage = {
   id: string
   parts: AiMessagePart[]
 } & (
-  | { role: 'user'; branch?: MessageBranch; checkOnly?: boolean }
-  | { role: 'assistant'; replyTo?: string }
+  | {
+      role: 'user'
+      title?: string
+      replaceFrom?: string
+      expectedLast?: string
+    }
+  | { role: 'assistant'; replyTo: string }
 )
 
 export async function insertMessage(
-  conversationId: string,
+  conversationId: string | null,
   msg: NewMessage,
-  acceptsOwner: (owner: string) => boolean,
-): Promise<AiMessage> {
-  const user = await readSessionOwner()
+) {
+  const { data, error } = await supabase.rpc('write_ai_message', {
+    p_conversation_id: conversationId,
+    p_message_id: msg.id,
+    p_role: msg.role,
+    p_parts: msg.parts,
+    p_reply_to: msg.role === 'assistant' ? msg.replyTo : null,
+    p_replace_from: msg.role === 'user' ? (msg.replaceFrom ?? null) : null,
+    p_expected_last: msg.role === 'user' ? (msg.expectedLast ?? null) : null,
+    p_title: msg.role === 'user' ? (msg.title ?? null) : null,
+  })
 
-  if (!user || !acceptsOwner(user.id))
-    throw new Error('登录状态已变更，请重新操作')
-
-  const checkOnly = msg.role === 'user' ? msg.checkOnly === true : !msg.replyTo
-
-  async function write(owner: string, verify: boolean) {
-    const { data, error } = await supabase
-      .rpc('write_ai_message', {
-        p_conversation_id: conversationId,
-        p_user_id: owner,
-        p_message_id: msg.id,
-        p_role: msg.role,
-        p_parts: msg.parts,
-        p_reply_to: msg.role === 'assistant' ? (msg.replyTo ?? null) : null,
-        p_branch: msg.role === 'user' ? (msg.branch ?? null) : null,
-        p_check_only: verify,
-      })
-      .single<MessageRow>()
-
-    if (error?.code === 'PS422') throw new UnavailableRewriteSource()
-    if (error?.code === 'PS409') throw new MessageBranchConflict()
-    if (error) throw error
-
-    if (!data) throw new Error('未能确认消息保存结果，请刷新核对。')
-
-    const saved = mapMessage(data)
-
-    if (
-      saved.id !== msg.id ||
-      saved.role !== msg.role ||
-      saved.userId !== owner ||
-      saved.conversationId !== conversationId ||
-      (msg.role === 'assistant' && saved.replyTo !== msg.replyTo)
-    )
-      throw new Error('未能确认消息保存结果，请刷新核对。')
-
-    return saved
-  }
-
-  try {
-    return await write(user.id, checkOnly)
-  } catch (error) {
-    if (
-      checkOnly ||
-      error instanceof MessageBranchConflict ||
-      error instanceof UnavailableRewriteSource ||
-      !acceptsOwner(user.id)
-    )
-      throw error
-
-    // 断线可能发生在提交之后。只核对原操作号，绝不再发一次替换或插入。
-    try {
-      return await write(user.id, true)
-    } catch {
-      throw error
-    }
-  } finally {
-    invalidateConversationMessages(conversationId)
-  }
-}
-
-// null 表示所见消息已变或已不存在。只用实际回执更新页面。
-export async function updateMessage(
-  pending: PendingMessageUpdate,
-): Promise<AiMessage | null> {
-  const user = await readSessionOwner()
-
-  if (!user || user.id !== pending.userId)
-    throw new Error('登录状态已变更，请回原账号核对')
-
-  const { basis } = pending
-  let next: AiMessagePart | AiMessagePart[] = pending.parts
-
-  if (basis && !Array.isArray(basis)) {
-    const targets = pending.parts.filter(
-      (part) =>
-        part.type === 'tool-call' && part.toolCallId === basis.toolCallId,
-    )
-
-    if (targets.length !== 1) return null
-
-    next = targets[0]
-  }
-
-  const { data, error } = await supabase
-    .rpc('edit_assistant_message', {
-      p_conversation_id: pending.conversationId,
-      p_message_id: pending.id,
-      p_expected: basis ?? null,
-      p_next: next,
-    })
-    .single<MessageRow>()
-
-  if (error?.code === 'PS409') {
-    invalidateConversationMessages(pending.conversationId)
-
-    return null
-  }
-
+  if (error?.code === 'PS409') throw new MessageBranchConflict()
+  if (error?.code === 'PS422')
+    throw new Error('原提问引用的资料已不可用，请重新选择。原对话已保留。')
   if (error) throw error
 
-  const saved = mapMessage(data)
+  const message = mapMessage(data.message)
 
-  if (
-    saved.id !== pending.id ||
-    saved.userId !== user.id ||
-    saved.conversationId !== pending.conversationId ||
-    saved.role !== 'assistant'
-  )
-    throw new Error('未能确认消息保存结果，请重试')
+  if (msg.role === 'user')
+    invalidateConversationSummary(message.userId, message.conversationId)
+  else invalidateConversationMessages(message.conversationId)
 
-  invalidateConversationMessages(saved.conversationId)
+  return { message, conversation: mapConversation(data.conversation) }
+}
 
-  return saved
+export async function updateMessage(message: AiMessage) {
+  if (message.revision === undefined) throw new Error('消息未保存')
+
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .update({ parts: message.parts, revision: message.revision + 1 })
+    .eq('conversation_id', message.conversationId)
+    .eq('id', message.id)
+    .eq('user_id', message.userId)
+    .eq('revision', message.revision)
+    .select(MESSAGE_FIELDS)
+    .maybeSingle<MessageRow>()
+
+  invalidateConversationMessages(message.conversationId)
+
+  if (error) throw error
+  if (!data) throw new MessageBranchConflict()
+
+  return mapMessage(data)
 }

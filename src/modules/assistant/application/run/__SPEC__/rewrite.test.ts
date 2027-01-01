@@ -23,7 +23,7 @@ function setup() {
   }
 
   const input = {
-    rewrite: { boundary: answer, expected: [{ id: answer.id, revision: 3 }] },
+    rewrite: { boundary: answer, expectedLast: answer.id },
     turn: prepareQuestion('', [], [], null),
     messages: [answer],
     hasMore: true,
@@ -41,7 +41,7 @@ function setup() {
     read: vi
       .fn<Ports['read']>()
       .mockResolvedValue({ messages: [user], hasMore: false }),
-    checkSources: vi.fn<Ports['checkSources']>().mockResolvedValue(undefined),
+    checkSources: vi.fn(),
     replace: vi
       .fn<Ports['replace']>()
       .mockResolvedValue({ ...user, id: input.submissionId, revision: 0 }),
@@ -54,45 +54,48 @@ it('分页边界补读原问题，以原先选用的资料版本核对并提交�
   const { input, ports, user, answer } = setup()
   const result = await rewriteHistory(input, ports)
 
-  expect(ports.checkSources).toHaveBeenCalledExactlyOnceWith(
-    [ref],
-    'thread',
-    input.signal,
-  )
+  expect(ports.checkSources).not.toHaveBeenCalled()
 
-  expect(ports.replace).toHaveBeenCalledExactlyOnceWith(
-    'thread',
-    {
-      id: input.submissionId,
-      role: 'user',
-      parts: user.parts,
-      branch: [
-        { id: user.id, revision: 1 },
-        { id: answer.id, revision: 3 },
-      ],
-    },
-    expect.any(Function),
-  )
+  expect(ports.replace).toHaveBeenCalledExactlyOnceWith('thread', {
+    id: input.submissionId,
+    role: 'user',
+    parts: user.parts,
+    replaceFrom: user.id,
+    expectedLast: answer.id,
+  })
 
   expect(result?.messages.map((m) => m.id)).toEqual([input.submissionId])
   expect(result?.hasMore).toBe(false)
 })
 
-it('预检失败或等待预检时切换账号不会发出替换请求', async () => {
+it('回复保存失败后重新生成，以已保存的提问为最后一条消息', async () => {
+  const { input, ports, user, answer } = setup()
+
+  await rewriteHistory(
+    {
+      ...input,
+      rewrite: { boundary: user, expectedLast: answer.id },
+      turn: prepareQuestion('原问题', [ref], [], null),
+      messages: [user, { ...answer, revision: undefined }],
+    },
+    ports,
+  )
+
+  expect(ports.replace.mock.calls[0][1]).toMatchObject({
+    replaceFrom: user.id,
+    expectedLast: user.id,
+  })
+})
+
+it('补读原问题时切换对话不会发出替换请求', async () => {
   const { input, ports } = setup()
 
-  ports.checkSources.mockRejectedValueOnce(new Error('资料已不可用'))
-  await expect(rewriteHistory(input, ports)).rejects.toThrow('资料已不可用')
-
-  ports.checkSources.mockImplementationOnce(async () => {
-    input.current.mockReturnValue(false)
-  })
-
+  input.current.mockReturnValue(false)
   await expect(rewriteHistory(input, ports)).resolves.toBeNull()
   expect(ports.replace).not.toHaveBeenCalled()
 })
 
-it('预检通过后事务仍可拒绝过期资料，保留已显示的回答和原分支依据', async () => {
+it('替换事务拒绝过期资料，保留已显示的回答和原分支依据', async () => {
   const { input, ports } = setup()
 
   const before = structuredClone({

@@ -1,3 +1,4 @@
+import { useManagement } from '../../hooks/use-management'
 import type { ShareManagementStatus as ShareStatusFilter } from '@/modules/share/contracts/management'
 import { ChevronDown, FileUser, ListFilter, Search, X } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
@@ -22,22 +23,23 @@ import { DURATION, EASE } from '@/lib/motion'
 import {
   SHARE_SEARCH_INPUT_ID,
   SHARE_STATUS_FILTERS,
-} from '@/flows/share/const'
+} from '@/modules/share/flows/const'
 import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/store'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 
 export default function Toolbar({ fullWidth }: { fullWidth: boolean }) {
-  const statusCounts = useShareStore((state) => state.statusCounts)
-  const statsError = useShareStore((state) => state.statsError)
-  const statsLoading = useShareStore((state) => state.statsLoading)
+  const { pageStats, statsError, statsLoading, reloadManagementStats } =
+    useManagement()
+
+  const statusCounts = pageStats?.counts
+
   const resumeFilterNames = useShareStore((state) => state.resumeFilterNames)
   const searchKeyword = useShareStore((state) => state.searchKeyword)
   const resumeFilters = useShareStore((state) => state.resumeFilters)
   const statusFilter = useShareStore((state) => state.statusFilter)
 
   const {
-    reloadManagementStats,
     setPageKeyword,
     setSearchKeyword,
     setResumeFilters,

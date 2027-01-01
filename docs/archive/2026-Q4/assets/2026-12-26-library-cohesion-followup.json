@@ -1,0 +1,1535 @@
+{
+  "sourceSHA256": "70d503c563a1d5ae5a3361354f3149b855e414c4b27db5b8fa8d59d8110201d3",
+  "sourceCount": 2292,
+  "buildManifest": {
+    "phase1": "2b5945563d9ff71d640446f25cb356b1ee46ba34e8af9bc7156f369495147eda",
+    "before": "14e04826f4b0c55d3d2eb8ab75523368642451cbe33478e41bd3e1671c276ba9",
+    "after": "6faae643d0174f6e9497e622a624fb057b0139185f8626b6c4c18aaf71ace3b8"
+  },
+  "casesComparedWithFirstPhaseTwoInventory": {
+    "unit.json": {
+      "before": 2179,
+      "after": 2297,
+      "previous": [
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "分页列表忽略本次删除的回声，外部更新按实际版本失效，离开后解除迟到订阅"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "未分页删除无 ID、不在列表或本地回声时均跳过重读"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "上传期间收到新增回声，分页分别刷新一次，后续同版本更新去重"
+        }
+      ],
+      "new": [
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "分页忽略本次删除回声且不提前释放写锁，外部更新按实际版本失效，离开后解除迟到订阅"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "未分页删除无 ID、不在列表或本地回声时均跳过重读，不提前释放写锁"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "外部删除重读期间收到 INSERT，合并后重读一次并保留新变更"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "外部删除重读期间收到 UPDATE，合并后重读一次并保留新变更"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "本地初载尚未返回时同步成功，旧快照不会复活来源，缺失行也从候选和未分页列表移除"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "分页就绪、断线重连与恢复可见分别补读，隐藏或取消时不发请求"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声早到，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声迟到，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声缺失，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声未知，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声相邻更新，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同步回声无版本，仅合并同一代次、同一目标和版本的读取"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "同侧持续变化时补读有界，保留已到的增量且允许用户再次触发"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "回执前收到不同稿件或相邻版本时不合并，换号后不追补旧目标"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "未分页首次加载的行尚不可见时收到 UPDATE，旧快照不能把旧标题或已删除行放回来"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/sync.test.ts",
+          "case": "未分页首次加载的行尚不可见时收到 DELETE，旧快照不能把旧标题或已删除行放回来"
+        },
+        {
+          "file": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+          "case": "菜单退出期间离页，取消待打开的分享"
+        },
+        {
+          "file": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+          "case": "菜单退出期间离页，取消待打开的创建岗位版本"
+        },
+        {
+          "file": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+          "case": "菜单退出期间离页，取消待打开的下载备份"
+        },
+        {
+          "file": "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx",
+          "case": "菜单退出期间同一份稿的来源已变，不能再按旧来源下载"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "上传期间收到新增回声，分页只刷新一次，后续同版本更新去重"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "上传回执等待中关窗，只拒绝删除进行中的云端目标，其他删除照常提交"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "清理失败后新增来源检查记录，不能覆盖目标的撤销或继续清掉来源"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "同步成功只把仍指向来源的当前简历改为已核实的云端目标"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "等待云端回执时重新编辑原稿，保留本地和当前选择"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "等待目标读回时 null 的检查记录变更，不能清掉原稿或重写目标"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "等待目标读回时 u 的检查记录变更，不能清掉原稿或重写目标"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "上传回读时改选另一份简历，不改变新的当前选择"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "另一窗口已改选时，完成同步不会改写共享的当前简历"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "丢弃本地失败草稿已经发出时，不再启动同步"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "旧窗口写入检查记录但没有版本号，重试不能静默清理来源"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "首次发出后回执未知的预留只允许核对原 ID，明确拒绝后才可再次插入"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "兼容旧预留 string，原目标缺失时不能自动重建"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "兼容旧预留 id，原目标缺失时不能自动重建"
+        },
+        {
+          "file": "tests/integration/library/sync.test.ts",
+          "case": "兼容旧预留 copied，原目标缺失时不能自动重建"
+        },
+        {
+          "file": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+          "case": "默认全选 后更新候选，重试不会替用户同意新出现的同名稿"
+        },
+        {
+          "file": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+          "case": "手动全选 后更新候选，重试不会替用户同意新出现的同名稿"
+        },
+        {
+          "file": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+          "case": "同名稿逐行显示本次提交结果，关闭后不沿用旧提示"
+        },
+        {
+          "file": "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx",
+          "case": "关闭退出中重开，前一批迟到的行提示不能覆盖本次选择"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "换岗后不把同一原稿的旧任务当成本次定制"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "同岗位改过描述后不把同一原稿的旧任务当成本次定制"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "其他岗位的任务仍在生成时不取消也不重发，完成后可以开始新任务"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "已关窗的绑定迟到时不清掉重开的窗口，也不再导航"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "普通创建不接管岗位后台任务，明确查看原进度只允许普通打开"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "同一原稿仍在生成时，重试失败草稿保留后台任务"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "恢复失败任务后仅在点击重试时使用实际提交的描述，绑定岗位 true"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "恢复失败任务后仅在点击重试时使用实际提交的描述，绑定岗位 false"
+        },
+        {
+          "file": "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx",
+          "case": "跳过输入的入口遇到其他后台任务时，完成后保留输入，等用户主动提交"
+        },
+        {
+          "file": "src/store/jd-variant/__SPEC__/generation.test.ts",
+          "case": "任务记录发起时的岗位和原始 JD，用户编辑的内容才用于生成"
+        },
+        {
+          "file": "src/store/jd-variant/__SPEC__/generation.test.ts",
+          "case": "同一原稿生成中又提交其他岗位，不中止或重复请求模型"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "删空最后一份时搜索入口消失，将焦点留在引导区"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "删空最后一份时全部入口消失，将焦点留在引导区"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "删空最后一份时多选入口消失，将焦点留在引导区"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "多选跨页保留，同步回执只清理已消失的来源，不能自动勾选云端副本"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "重试按钮重放失败页，当前可见页保持上次成功结果"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "输入尚未提交时旧页不能开启多选，清空后保留上次条目"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "同步正在选中的本地稿时暂停删除，成功清理后同名云端稿不入选"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-page.test.tsx",
+          "case": "混合多选时仍可删除空闲稿件，确认只包含未同步的稿件"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "同步先占用 local-a 时，进度窗口和失败草稿都不能删除来源或目标"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "同步先占用 cloud 时，进度窗口和失败草稿都不能删除来源或目标"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "丢弃 local-a 先发出时，阻止重复丢弃、普通删除和同步，失败后可重试"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "丢弃 cloud 先发出时，阻止重复丢弃、普通删除和同步，失败后可重试"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "普通删除 local-a 发出后换号再切回，不丢在途占用，也不放掉新代次的其他锁"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/deletion-locks.test.ts",
+          "case": "普通删除 cloud 发出后换号再切回，不丢在途占用，也不放掉新代次的其他锁"
+        },
+        {
+          "file": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+          "case": "删除后回读到 null，下一笔使用真实原值，外部改绑不补开弹窗"
+        },
+        {
+          "file": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+          "case": "删除后回读到 elsewhere，下一笔使用真实原值，外部改绑不补开弹窗"
+        },
+        {
+          "file": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+          "case": "账户切回时不自动重放原来的深链，允许主动选稿（原页面加载中 true）"
+        },
+        {
+          "file": "src/pages/resume/hooks/__SPEC__/preparation.test.ts",
+          "case": "账户切回时不自动重放原来的深链，允许主动选稿（原页面加载中 false）"
+        },
+        {
+          "file": "src/flows/tracker/components/job-context/__SPEC__/job-context.test.tsx",
+          "case": "简历库退场晚于编辑器读取时，旧页不重读岗位，卸载后仍保留新页的绑定"
+        },
+        {
+          "file": "src/flows/tracker/components/job-context/__SPEC__/job-context.test.tsx",
+          "case": "同一路径改选岗位后取消旧读取，上一份结果不会替换当前简历"
+        },
+        {
+          "file": "src/flows/tracker/components/job-context/__SPEC__/job-context.test.tsx",
+          "case": "保留岗位参数返回跟进页时不重读，快速回到编辑页重新核验"
+        },
+        {
+          "file": "src/flows/tracker/components/job-context/__SPEC__/job-context.test.tsx",
+          "case": "同一路径切换账户后，旧回执不能替换新账户的岗位和简历"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "按压跨过接管边界，pointer 抬起后的原生点击只交接一次"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "按压跨过接管边界，space 抬起后的原生点击只交接一次"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管等待中的 pointercancel 会立即放弃按压"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管等待中的 blur 会立即放弃按压"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管等待中的 visibilitychange 会立即放弃按压"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管等待中的 Escape 会立即放弃按压"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管前 focus 取消按压，后续抬起不补点"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管前 scroll 取消按压，后续抬起不补点"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管前 pointerleave 取消按压，后续抬起不补点"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管前 popstate 取消按压，后续抬起不补点"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "接管前 Escape 取消按压，后续抬起不补点"
+        },
+        {
+          "file": "src/flows/resume/first-open/__SPEC__/handoff.test.tsx",
+          "case": "WebKit 鼠标按下让焦点暂时回到外层滚动区时仍等原生点击"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/library.test.ts",
+          "case": "第 2 页失败保留第 1 页与失败页号，重试只读第 2 页，末页删除后退回"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/library.test.ts",
+          "case": "搜索明细和匹配统计分别重试，失败时旧查询的条目和翻页权限不再可用"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/library.test.ts",
+          "case": "过期搜索响应不得覆盖较新的搜索，切分类丢弃旧错误，切号重置全部条件"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/library.test.ts",
+          "case": "同一查询刷新失败仍可查看上次结果，重试读取原页"
+        },
+        {
+          "file": "src/store/resume-library/__SPEC__/library.test.ts",
+          "case": "翻页中订阅就绪并重新核对时，保留用户请求的第二页，较早的响应失效"
+        },
+        {
+          "file": "src/flows/resume/__SPEC__/delete-library-resumes.test.ts",
+          "case": "确认删除原关联后只读取一次岗位，保留真实的后续关联 null"
+        },
+        {
+          "file": "src/flows/resume/__SPEC__/delete-library-resumes.test.ts",
+          "case": "确认删除原关联后只读取一次岗位，保留真实的后续关联 'external'"
+        },
+        {
+          "file": "src/flows/resume/__SPEC__/delete-library-resumes.test.ts",
+          "case": "删除结果未知或等待回执期间切换岗位时不读回原岗位"
+        },
+        {
+          "file": "src/flows/resume/__SPEC__/delete-library-resumes.test.ts",
+          "case": "删除已提交，岗位回读失败或迟到不把原绑定猜成空值，也不覆盖新选择"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "分享和定制分包等待期间换岗，旧操作不在下一次访问补开"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "分享和定制分包等待期间退场，旧操作不在下一次访问补开"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "分享和定制分包等待期间离页，旧操作不在下一次访问补开"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "创建入口带来的定制意图可在首次挂载时接续，旧页不能关闭其他页面新开的分享"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "在其他岗位查看后台进度不会绑定，再换岗位定制时按该岗位的 JD 打开"
+        },
+        {
+          "file": "src/pages/resume/components/__SPEC__/library-actions.test.tsx",
+          "case": "从当前岗位重试旧草稿，按失败稿读取完整描述，不绑定当前岗位"
+        },
+        {
+          "file": "src/pages/resume/editor/components/editor-workspace/__SPEC__/workspace.test.tsx",
+          "case": "外部改名后从分页卡片打开，文档和新分享均不沿用旧缓存名"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "旧稿直接同步保留正文、条目身份、空值、顺序、可见性、模板和样式，事务仍比对原记录"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "两套键的内容冲突时原稿不改动，也不提交上传 0"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "两套键的内容冲突时原稿不改动，也不提交上传 1"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "两套键的内容冲突时原稿不改动，也不提交上传 2"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "旧模板键保留精确版本，相同的两套正文只上传一次，未选旧稿不补写"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "未识别的正文、无效的顺序或可见性不能当作空数据上传"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "子稿先选也依赖父稿的回执，同一父稿只上传一次，失败和生成状态分别处理"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "只传父稿保留未选子稿，换号后不能沿用父稿，原账号能继续上传子稿"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "父稿上传结果未知时不把子稿当成独立简历上传，循环关系也不提交"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "复制检查记录后重新读回冲突或中断不清理原稿，重试只认同一个已确认目标"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "云端回读期间出现新的检查记录，最终复核失败时保留本地稿"
+        },
+        {
+          "file": "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts",
+          "case": "本地清理事务最后一次关联读取时账号代次已改变，不能发出删除"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "未设顺序的旧稿只接受数据库的完整默认顺序，显式空值和自定义顺序不等价"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "查重期间切换账号再切回，旧任务不能发出插入"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "原目标已删除时只读核对，不重建已上传的简历"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "查重未返回合法结果时不把未知状态当成目标不存在"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "首次插入子稿仅使用已确认的云端父稿，保留岗位文本、改写与失败状态"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "清理前重新核对原目标，缺失、归属变化、正文或样式差异及断网均不通过"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "请求返回 400，只有明确拒绝才解除插入限制"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "请求返回 0，只有明确拒绝才解除插入限制"
+        },
+        {
+          "file": "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts",
+          "case": "请求返回 504，只有明确拒绝才解除插入限制"
+        }
+      ]
+    },
+    "smoke": {
+      "before": 136,
+      "after": 141,
+      "previous": [],
+      "new": [
+        {
+          "file": "library/first-resume.spec.ts",
+          "case": "创建简历在渲染器就绪时仍按住鼠标"
+        },
+        {
+          "file": "library/first-resume.spec.ts",
+          "case": "创建简历在渲染器就绪时仍按住空格"
+        },
+        {
+          "file": "library/first-resume.spec.ts",
+          "case": "创建简历在渲染器就绪时仍按住拖出按钮"
+        },
+        {
+          "file": "library/offline-transfer.spec.ts",
+          "case": "同步最后一份时先关窗，回执到达后焦点从消失的按钮移到列表"
+        },
+        {
+          "file": "library/offline-transfer.spec.ts",
+          "case": "同步最后一份时先关窗，回执到达后保留用户新焦点"
+        }
+      ]
+    },
+    "e2e": {
+      "before": 241,
+      "after": 242,
+      "previous": [],
+      "new": [
+        {
+          "file": "library/library-flow.spec.ts",
+          "case": "翻到第二页失败后保留首页，重试仍请求第二页并将焦点交给列表"
+        }
+      ]
+    }
+  },
+  "changesSinceFollowupStarted": {
+    "src/composition/optimization/lineage.ts": {
+      "before": "332948699677309a16ef359a34fea6c45702c5eb976a04d9b9d7943ef84900c6",
+      "after": "70d4d5d42f509f3ad174e254fb0276877270db50a284d487380494afc5b9508b"
+    },
+    "src/composition/optimization/transfer.ts": {
+      "before": "f936c36967b34b3c03302694a90cec11fb562ee8061f435c63d6c7843ab915eb",
+      "after": "e0b6c5c8057ae8fbec8f97cbd54578e12e76d80c50d060c95cb668a6b5480e38"
+    },
+    "src/flows/optimization/components/jd-variant/__SPEC__/derived-tasks.test.tsx": {
+      "before": "8dafbf55a6e3b193680f0856d602460eaedb5a35b7af2c80ee76b07c136a2d3f",
+      "after": "e1f7c626ee3bc61515242b51e47e0de8213fad5fbe0a042fd17a4121da30202c"
+    },
+    "src/flows/optimization/components/jd-variant/components/generator-dialog/index.tsx": {
+      "before": "664c0d4cadaa8055726abe7d606bea9b723c0658ce205a58feb00ff9abd6bdce",
+      "after": "e31ff698ee4514e9319e3cdde08adbe44a3d5d47d5b68155c0de3ffe818644b8"
+    },
+    "src/flows/optimization/components/jd-variant/components/tasks-dialog/index.tsx": {
+      "before": "f07abfe1d7d4de434c2997bb73a4233c217a6e6c25c6f22608a57505134fc39f",
+      "after": "06bd43d3b52dee06daf1cc58e6a13ece4d10c4de67add7ebf59125365a732155"
+    },
+    "src/flows/optimization/components/jd-variant/components/tasks-dialog/use-derived-tasks.ts": {
+      "before": "8b4db4da93257390ce80e6aeec9d2799eee35565d07b57eb7501967eb769c6da",
+      "after": "6186d0000f8dc391bfd96fc776d1ccafd615803b65bc6b090b603f348c256aa1"
+    },
+    "src/flows/optimization/components/jd-variant/hooks/use-generator.ts": {
+      "before": "a62c01254538ba29a80a65911b2ec69032e880c4daca02c7db6843903367f25b",
+      "after": "181b2365720b28b767d2572e17eb72198d9e01e55d90799571e3dad774447437"
+    },
+    "src/flows/optimization/variants.ts": {
+      "before": "77567ef9e63ceb38cb1bc4de7bb777ee2a99a90dcce75371fd33da2cae0f3b1a",
+      "after": "0a0b57b1af76b2509dd73824170879b8a0b08d2c2d61bfddea8fde0188e8c9e9"
+    },
+    "src/flows/resume/__SPEC__/delete-library-resumes.test.ts": {
+      "before": "f26f672007599dda0d1dd312ba0757b579c11949569e34b8eb7f51e4468ade9e",
+      "after": "bce8c84efa1e434b24c2f9e7857d47b025785cb9404140a61ccf69fa1218352a"
+    },
+    "src/flows/resume/delete-library-resumes.ts": {
+      "before": "dde8b73cb676b31d2c40a8a976d4029fde6e94290cbe84694948661e146fee60",
+      "after": "4dccaddd83acfff8057166e99df2995fb170c94f4e12dc902e3c9a5261a5e05a"
+    },
+    "src/flows/resume/first-open/__SPEC__/handoff.test.tsx": {
+      "before": "f72c6b217853ecaaadfe8c991c68e6adf6bae687c088159a03e9d4b28442090a",
+      "after": "568aa79572719a23eec6a17c950b635693e19305cad69d2519201447f7b38536"
+    },
+    "src/flows/resume/first-open/handoff.ts": {
+      "before": "f8edc66be99207987f02f93592a71b422221c1b325a66e2e7b1d343c7e77b553",
+      "after": "c277bc852e85702f735a69835e288c2fadd5eace96c0d4ffd23e4338f71d509a"
+    },
+    "src/flows/resume/offline-transfer/__SPEC__/dialog.test.tsx": {
+      "before": "1d8745f8efa816d5c4872280afeef5faf916f1a2dfe6baeba1ac59138aab5cb7",
+      "after": "94a6a3f5e1ea6965797b45a85e9a67069540e635c90723330ff787d91b5e715b"
+    },
+    "src/flows/resume/offline-transfer/__SPEC__/sync.test.ts": {
+      "before": "767030cf109ec9a8b94feb0d94529b25e15aeae9cd42a34efa4d31ed5d942543",
+      "after": "f33a9fe65ba905e5627363d162d7695bef5a12f0f313dd06cee52bf4e9104291"
+    },
+    "src/flows/resume/offline-transfer/index.tsx": {
+      "before": "932ddf652057d75e0e56880160a5076ef179104c2c0f847f611e7bae2b3b4051",
+      "after": "d7eb7962714e721225f181151b09090e35b3e5b8b42a95a1c61650e4828f020f"
+    },
+    "src/flows/resume/offline-transfer/sync.ts": {
+      "before": "c94870a99f171c3c94f1c752696ebfd49cb31bc66d726840d07dabecf93e6a73",
+      "after": "7e88aa86996726f86548d93a35ed64fb20a5630e975b1299dc346a17550de307"
+    },
+    "src/main.tsx": {
+      "before": "077c620412f4af08d0e6556e18596bff9762ad765fc6448c4b52c4da6411a1aa",
+      "after": "066025db21f4f1b2a1e721ca4cfbacb9366fde100ce527aad15473a53fcc22be"
+    },
+    "src/modules/optimization/adapters/preparation/offline-transfer.ts": {
+      "before": null,
+      "after": "f7cf42f9b3168a2bbb97f6ab2ca09f2c67afef4db40aede7f506b4e2282cc416"
+    },
+    "src/modules/optimization/adapters/preparation/storage.ts": {
+      "before": "d4b064288371a2adc25d2e3a1f42440cba13b587eba61c5d65380187d4cbed0f",
+      "after": "f7cafcdfa8955f00584873d91839a32c6c5e83c9598eb717084bee8c75ebe846"
+    },
+    "src/modules/optimization/application/transfer.ts": {
+      "before": "67822f1a05e71d465eef21be7c4bc49baaa6110c7939f9de0cb4aa0d1a87fb03",
+      "after": "79a6f38bd0f1d86d08afe8ba5369a23ca1b7c8ef4640ec6986a70dba1eebd956"
+    },
+    "src/modules/resume/adapters/indexeddb/__SPEC__/memory-database.ts": {
+      "before": "255e8c999fa8bd79f6c3062b74b7b3d43b510c61aad83e8dcc412e1a1fd4954d",
+      "after": "dee5dc4bf53f113b927ed14a513a739ea2d124e1a3de9131cfc46c55ff7c585d"
+    },
+    "src/modules/resume/adapters/indexeddb/__SPEC__/transfer.test.ts": {
+      "before": "15e2977cded33f314265e48d1850bb48c078310b1706f10a450af8d1d55f7eeb",
+      "after": "ed6258c0d4bda14179fe418d42887082535fa0832a4586e820367278a1d9a5d0"
+    },
+    "src/modules/resume/adapters/indexeddb/mutations.ts": {
+      "before": "35b57868115c70baa5bb50745025c125c87088df21c38d030960054b1e930607",
+      "after": "66f8d67f5c806f48f533e391181e55aaceae8d952975326442b3b6c92f955c3d"
+    },
+    "src/modules/resume/adapters/indexeddb/storage/hydrate.ts": {
+      "before": "74af3387071c2cfce36d85286cd51b7bf23cd5b0af78cfdaf481d6994f83067a",
+      "after": "4987aedf127678e7694da8e767c057f6ce692fa31a52a0a042f990616c9aec3b"
+    },
+    "src/modules/resume/adapters/indexeddb/storage/transfer.ts": {
+      "before": "3659f757df39174e52f37c889aaa21d2cc663ac120a47621808b5cdf163beabc",
+      "after": "7196d0dd2213e42ef872c6de52d2b20f7a40be0752cadf58a73017ed29054a1c"
+    },
+    "src/modules/resume/adapters/supabase/__SPEC__/transfer.test.ts": {
+      "before": null,
+      "after": "367dcc253fb7b502a8656daec6dd571e13265715b5af3c13fb39d62472a3a23e"
+    },
+    "src/modules/resume/adapters/supabase/form.ts": {
+      "before": "5c1cf18621f296610a830ad760926daf699611bf8c4141662a494839d0fe8a9b",
+      "after": "2d1ba75c4aa6df97f1ddce9f2c6a91711259aa5e0b17ff588610b43647c81d85"
+    },
+    "src/modules/resume/application/open-document.ts": {
+      "before": "c29e9b6d42bd32b24fcd327ddeb2b281727e8106ed12c607f86e9b0f995724dd",
+      "after": "bbe7cb72b92f9a06305ae531104a83d772c6f268e48bea9181c30c4b7f62d12b"
+    },
+    "src/modules/resume/domain/transfer.ts": {
+      "before": "02a8b4a6ba6a6cd16276fc78024e7112de87352b4a22723dd94eb537cd2ffb67",
+      "after": "250dca5182465b3e752ce692010ef78701e5cffa97fc521cc12a94fb34533bf0"
+    },
+    "src/modules/resume/public/library-events.ts": {
+      "before": "df13f88d0f0d2cb420838d8231080cc1e3965d55ae06470832b8f2b6dc3a1f92",
+      "after": "51b1f01058e8bb779194cd6b06f50f979b3bf69d06077978be76d659a34b7f06"
+    },
+    "src/modules/resume/public/migration.ts": {
+      "before": "62f5be935cd60334b03868980ae21394044090219e2f9d3411dcd6e0dc7eac0c",
+      "after": "7b89d4127d496d0d03b6665681c9bdb45251ba35fbb321cd5b9afc27c1a373f8"
+    },
+    "src/pages/resume/components/__SPEC__/library-actions.test.tsx": {
+      "before": null,
+      "after": "88c93e125bc1a2366ee555290ee9293da9f9c1edcdb4dcaa7a0da18709617db8"
+    },
+    "src/pages/resume/components/__SPEC__/library-page.test.tsx": {
+      "before": "9af50c5ef34ef8ecf90081ed662b55ce077185d054f98fb03d51e339e1618a5b",
+      "after": "6bb3ad3f5ab9b14aaed824d46e3d1576a606ebf693ab23822775c6535804cf85"
+    },
+    "src/pages/resume/components/__SPEC__/selection-and-search.test.tsx": {
+      "before": "7fe51df24dc1fd486d465786d23ba1921b58c1a9055de9b210bd210101d7f130",
+      "after": "f2dfccd0aeb2c56628e89334f224b2785d870defbc722ddc56927ad1db1fa4c6"
+    },
+    "src/pages/resume/components/library-dialogs/actions.tsx": {
+      "before": "13c10975d8a5dd12e15194c6f0b13c2a72e32e4e8224cee957dbb7a19d01fbe9",
+      "after": "4c1127ba51e9c70ae99d491ad9066ec3bac0c968ee69ef86dba2ac1b68d6bbc2"
+    },
+    "src/pages/resume/components/library-page/index.tsx": {
+      "before": "905fba5aac39fa9f1c732ed747a24dadecf1836ea3aa30c86f9fea2ff3c55d8f",
+      "after": "b4c1096650e220a1b4045f4a382312e535b16efb2f5770d87c86f00fa35da74c"
+    },
+    "src/pages/resume/components/library-pagination/index.tsx": {
+      "before": "15192835098270aae4ba77ea3f6f2b2188da09bdd1bc9e9fe13819aec8a1e4b1",
+      "after": "790d38827c9d0f185926909a6da14998c16b67231f6a394c8fa52cda2f25dce5"
+    },
+    "src/pages/resume/components/library-results/index.tsx": {
+      "before": "29e038562159fb471d11441ca5617757120e6f84c654481a8677909097cb8e47",
+      "after": "c3f32bc798f179370baddf00db7db17a595a664e4c2e8232f01d68d3c88497c4"
+    },
+    "src/pages/resume/components/library-selection/index.tsx": {
+      "before": "a83764560b2a4ed7eba499bc74eb16525435ede75f7f84ed69f69cdb52f77fd2",
+      "after": "abc5000dce9e7b822250dc1d6829d229f723fc7b98ee7543254b05d83d11d315"
+    },
+    "src/pages/resume/components/resume-card/__SPEC__/card.test.tsx": {
+      "before": "be7cb64d2022d4c66320a064ba6ceebcbff33e167f90d80c1e9b1f905fca8ccc",
+      "after": "b850be9922269e356bd819bfb3979844e53d69675cba74ab55dcbe8788652d3b"
+    },
+    "src/pages/resume/components/resume-card/card-actions/card-menu.tsx": {
+      "before": "744475fdd2b46aef63339d8076507e939eec8153b48c3924af0c313a0e4f4957",
+      "after": "5b60b65a22cd60fe08c85cb03447a6ff9c181d3bf70c42546c3c4862473921e8"
+    },
+    "src/pages/resume/components/resume-card/dialogs.tsx": {
+      "before": "906f6098df350713d5c527b913fa50419dae99f58649e7b12ab8ed1322171bc7",
+      "after": "5fe4c75453324f343d18da8b5aa1832c3d5be51b3edaf7d0ec1d9465fd7be1ad"
+    },
+    "src/pages/resume/components/resume-card/index.tsx": {
+      "before": "3612cd780a0cf3ccb971aee8bf95e1209e7075c4c52c03a2df8ed6d42996042b",
+      "after": "39dd2700cc929bbb36de221e22b2237017bd52f50ed18dc46fbafc6e194fb652"
+    },
+    "src/pages/resume/components/resume-card/preview-dialog/index.tsx": {
+      "before": "eb2afc848338d62b89387938fc3f1de2ea3a37eee83a9fc32c3ea3b8c6896b52",
+      "after": "bd772b95414d010f76219cb65819f354b121c4367326ee8ddd4e50c60dd0f421"
+    },
+    "src/pages/resume/editor/components/editor-workspace/__SPEC__/workspace.test.tsx": {
+      "before": "5db17aa7aed30b7034be03f50f30fb860e276f8113bfd72540f83757c65fcfdf",
+      "after": "3acf00e5464581186c218981eeff87234370101d5cfcfff8fdeb284194af819a"
+    },
+    "src/pages/resume/editor/hooks/document/use-resume-display-name.ts": {
+      "before": "c04f9bd667de1dccaca9066b30749c5deb7da9008f570185657c360e52ce3b59",
+      "after": "df573f18fc72be7a862f76baeeb401f11e232499982d2a81e7fe7316a0677863"
+    },
+    "src/pages/resume/hooks/__SPEC__/preparation.test.ts": {
+      "before": "7ff54ba10a611cf744c324e416c8083368f22266c0c7e2936c7f2d480346b123",
+      "after": "c7eaa340d6d28f2839adccfc884c77a57db9547e8fe9fb3d8000d0857b965b64"
+    },
+    "src/pages/resume/hooks/use-job-preparation.ts": {
+      "before": "731ab0ff02cb275701687b932250bc3d22731274d847ec73a72ede23d3bc7501",
+      "after": "712f1cca62030b56c99066ee968afe865d01f629be54f7d72e5cbc7fc846a171"
+    },
+    "src/pages/resume/hooks/use-library-selection.ts": {
+      "before": "ea7813e4d49d8f6c3392178c9d2f4253396c53309c43ff00f70e7af322054384",
+      "after": "7571dd5584fe838041933d18dd74449c428dc403e59ab10243af7708c0770cd6"
+    },
+    "src/routes/workspace/first-resume.ts": {
+      "before": "92299fee17d721465ee6e5c8cbab6b3f898a05d5b7dab64528ceccdddda8a94c",
+      "after": "b7ce06ae8ac3d34133e341a0b90947dea456098c7ad0ac9dbc37649fc5e90781"
+    },
+    "src/store/jd-variant/__SPEC__/fixture.ts": {
+      "before": "a7f1a4d8182a05ccade5afb0bf49325be722a5176e777abac2c3271a0776c06a",
+      "after": "aa64892c53ba96025ea91c64bfe7e60538626639b26af5cda6c0f86d717fab70"
+    },
+    "src/store/jd-variant/__SPEC__/generation.test.ts": {
+      "before": "72134cf3d170ea13a79248aabbf020cfa777d0ff1dbf97e3c5859e0fa84d212c",
+      "after": "0f8b9d170e2bbf440a35c38c15744aa65020bf1d92d6f97f20985c5833b74d2e"
+    },
+    "src/store/jd-variant/generate/start-generation.ts": {
+      "before": "47bc9352de1256f0dcb0bd2cdff9977b092fb3ec93d2033dee291883f03c6593",
+      "after": "43efd79fa2eb7813765227e9693052c74e5c7b986c81b5eaaa5ffe03d8052629"
+    },
+    "src/store/jd-variant/types.ts": {
+      "before": "05225a195a6e77a58e383f23c4f31381b0c680b648387ffdd0caa9619e5eef19",
+      "after": "d8b025049591720ea7411863d84c6e05975aae29210e2e36611bd0724c42aaf8"
+    },
+    "src/store/resume/__SPEC__/documents.test.ts": {
+      "before": "55ed8ab5be69f66d3432a5d11050637107b3c73db7d8b8b9531fe6d86b4ab03d",
+      "after": "08d8301a286d0030b0fce88bb7a4303774843654500dcd605a55fbfb8a0182b7"
+    },
+    "src/store/resume/current.ts": {
+      "before": "b0003818b4b03fecc8b6a61c426231e381aec8d3fd4fe0bf18dab74af7d63c3c",
+      "after": "80717857093eaa8cd16fbfc795ab70e013f50965a66c3ac1a2d454f8dc338330"
+    },
+    "src/store/resume/offline-activity.ts": {
+      "before": null,
+      "after": "7c1f51f979bf2f77583228c3f683368b7459b6952bc5e9469695bc5f67158261"
+    },
+    "src/store/resume/slices/document/create-slice.ts": {
+      "before": "00ce76550915c653d6ce0f876e9a592777179c2e7766a7ecf1f5bfdd4562ab45",
+      "after": "932ee67b2228ca116f557e384a1d841634886a0596398f1e002376cc55faefbd"
+    },
+    "src/store/resume/slices/document/defaults.ts": {
+      "before": "09a823225e9ec277ac4d4ed9287cd0a151516960592198c7346922536953370f",
+      "after": "9bbd9c4b5d56c927cc72683e2420298f96e699847426c63309a2d4235a736ba0"
+    },
+    "src/store/resume/slices/document/offline.ts": {
+      "before": "d40200663a3d97eb1e3a8cdd5b1a5e41ee8d5027a4de398a53edc5d73ed31891",
+      "after": "a684c5664f20fb62a595b887181a04ad0ed4e4f320e791eafd159cc4eaf4c37c"
+    },
+    "src/store/resume/slices/document/types.ts": {
+      "before": "53848a593117334c2c36c2d541c00ed835c15b773701b67c6e69a809d8ef5b08",
+      "after": "734f1e808ebfeaa036e35f6c4c9c1a0d97f9376564ec10738c1b3acb08dacbce"
+    },
+    "src/store/resume/slices/sync.ts": {
+      "before": "0e50efd897ef671e8e5287b9471ab85fa939f4caf21c4f6b0d7727a841253d45",
+      "after": "5e0cb829e1ebced452c52f387f8b81b160fe6cfdb1c31930537f08af1ffae7a2"
+    },
+    "src/store/resume-library/__SPEC__/deletion-locks.test.ts": {
+      "before": null,
+      "after": "47dbed604a532e19b89fd3551bd4574f9bec33be94ece8901b3f832a526098ec"
+    },
+    "src/store/resume-library/__SPEC__/library.test.ts": {
+      "before": "6bb1c1a11824da703091e4dca173397e6cd1f6715c5a05748dab726bf04243fa",
+      "after": "a40a0ecafd5be3d9836684a6ec83383f660e4d962f1bedb6566b29470a1da7a7"
+    },
+    "src/store/resume-library/__SPEC__/sync.test.ts": {
+      "before": "2940409c9cef726316552387ebf42d6e6cd9caa7bbdfd4f99feb753726e4e303",
+      "after": "9bb8d3cd44092a068bb6cad9529bd92a409489a5ed7cc0eb10f3440aa1dce7e1"
+    },
+    "src/store/resume-library/actions/delete-resumes.ts": {
+      "before": "271026be7d3141dcb890bc3e75c2513675fceee4b71f400c49e5d77a63015a7b",
+      "after": "748893bf8eefc66b6448df12db7c98bfc2eceb4446e788343ce9c3a7c72be53c"
+    },
+    "src/store/resume-library/actions/resume-sync.ts": {
+      "before": "6c598692aea868568d00e9fa0a4526aecbad88cacd355962645d059d041d1df9",
+      "after": "fe668625dba5daeb4f9f57c70d1ed1c11da8fd320af43a7f598e85fea45998ee"
+    },
+    "src/store/resume-library/library/create-slice.ts": {
+      "before": "9719922c87210b51be4a956c348e1693ac2210500dbb5814de91564fa056d891",
+      "after": "47ceeae34e7606f5a4b713963585577aaea0f869fdd3a172689bffd31941c26a"
+    },
+    "src/store/resume-library/library/types.ts": {
+      "before": "936fe778f95fa00577a5d935d21c96013f5bc4480ebd86b48b5f30da081e5136",
+      "after": "c5d68ee5e1550eff850909c1fbda0d18dfc2979bf817675b5a7d4371abc16898"
+    },
+    "src/store/resume-library/listing/queries.ts": {
+      "before": "6577b351f819999852c5131c4b1d2c65f4e0f30c08ec103b87381371ec85a090",
+      "after": "ce25c681a52862c39e337d2f37ede3b4b1f99d3a9c04918ede7324572ff75cd9"
+    },
+    "src/store/resume-library/listing/resume-list.ts": {
+      "before": "702d8f604cc82f52e62cb74b09f3825beb766cbdd39b7866e61b491f77fea520",
+      "after": "40c8862c0b5c970ecd9b21e315f69068977cfad62569ece5cd2a5f4b72924e65"
+    },
+    "src/store/resume-library/state.ts": {
+      "before": "96abe2b485a9b44797251b3b2a6e2de285ab2f42f78f9726baf8519391494346",
+      "after": "f38d0cc3cafc21705c8c5b1030fb9f4de14be3ed3a9cd2940987233386b09c1b"
+    },
+    "tests/integration/library/sync.test.ts": {
+      "before": "b0ef34cce570fbe2bafa58e4cddeef69f70f6832b7133be056e05b76f0fca002",
+      "after": "1badb34a610db02958568304b5e989de570a7c30327ce8620363c65cc5c4193b"
+    },
+    "tests/browser/library/library-flow.spec.ts": {
+      "before": "52bf3a4c0112784d478f3b675fa99377ba61d99bbf1e474e9069e33be248170f",
+      "after": "143f7dd624cf88e44749899666abe9aeccbd3b28deda3c38a7ea01ae7c867a91"
+    },
+    "tests/smoke/library/first-resume.spec.ts": {
+      "before": "cf17e5dd1fe9732de6099aafccc2da35d460d723829b84ca4d61bc6aa321ae10",
+      "after": "6eccab27f33481f0e8b835dd292f2b99e0f780886185d2aa392930823604bef0"
+    }
+  },
+  "frontendLines": "95.36% ( 37537/39363 )",
+  "productionProbes": [
+    {
+      "before": true,
+      "mode": "paging",
+      "secondReads": 1,
+      "stillFirst": true,
+      "numberOfRows": 10
+    },
+    {
+      "before": false,
+      "mode": "paging",
+      "secondReads": 2,
+      "stillFirst": false,
+      "numberOfRows": 11
+    },
+    {
+      "before": true,
+      "mode": "stale",
+      "rows": 10,
+      "count": true,
+      "canDelete": true
+    },
+    {
+      "before": false,
+      "mode": "stale",
+      "rows": 10,
+      "count": false,
+      "canDelete": false
+    },
+    {
+      "before": true,
+      "mode": "selection",
+      "cloud": 2,
+      "local": 0,
+      "stillSelected": true,
+      "canDelete": true
+    },
+    {
+      "before": false,
+      "mode": "selection",
+      "cloud": 2,
+      "local": 0,
+      "stillSelected": false,
+      "canDelete": false
+    },
+    {
+      "before": true,
+      "legacy": false,
+      "checked": ["true", "true", "true"],
+      "marked": 0,
+      "uploads": 2,
+      "firstReused": true,
+      "extra": true,
+      "stillLocal": false
+    },
+    {
+      "before": false,
+      "legacy": false,
+      "checked": ["false", "false", "true"],
+      "marked": 1,
+      "uploads": 1,
+      "firstReused": true,
+      "extra": false,
+      "stillLocal": true
+    },
+    {
+      "before": true,
+      "legacy": true,
+      "hasOriginal": true,
+      "payload": false,
+      "remaining": 0,
+      "uploaded": 1
+    },
+    {
+      "before": false,
+      "legacy": true,
+      "hasOriginal": true,
+      "payload": true,
+      "remaining": 0,
+      "uploaded": 1
+    },
+    {
+      "before": true,
+      "mode": "opening",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": true,
+      "mode": "straddle",
+      "opened": false,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "pointerup@choose:formal"
+      ]
+    },
+    {
+      "before": true,
+      "mode": "formal",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:formal",
+        "mousedown@choose:formal",
+        "focusin@choose:formal",
+        "pointerup@choose:formal",
+        "click@choose:formal",
+        "focusout@choose:formal",
+        "focusin@BUTTON:static"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "opening",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "straddle",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:static",
+        "mousedown@choose:static",
+        "focusin@choose:static",
+        "pointerup@choose:static",
+        "click@choose:static",
+        "focusout@choose:static",
+        "focusin@choose:formal",
+        "click@choose:formal"
+      ]
+    },
+    {
+      "before": false,
+      "mode": "formal",
+      "opened": true,
+      "samePosition": true,
+      "events": [
+        "pointerdown@choose:formal",
+        "mousedown@choose:formal",
+        "focusin@choose:formal",
+        "pointerup@choose:formal",
+        "click@choose:formal",
+        "focusout@choose:formal",
+        "focusin@BUTTON:static"
+      ]
+    }
+  ],
+  "touch": [
+    {
+      "width": 390,
+      "action": "create",
+      "ok": true,
+      "title": 105.90000009536743,
+      "ready": 105.90000009536743,
+      "up": 764.5999999046326,
+      "dialog": 807.4000000953674
+    },
+    {
+      "width": 390,
+      "action": "import",
+      "ok": true,
+      "title": 125.80000019073486,
+      "ready": 125.80000019073486,
+      "up": 791.9000000953674,
+      "dialog": 840.5
+    },
+    {
+      "width": 390,
+      "action": "cancel",
+      "ok": true,
+      "title": 126.69999980926514,
+      "ready": 126.69999980926514
+    },
+    {
+      "width": 767,
+      "action": "create",
+      "ok": true,
+      "title": 97.09999990463257,
+      "ready": 97.09999990463257,
+      "up": 747.3999996185303,
+      "dialog": 787.5
+    },
+    {
+      "width": 767,
+      "action": "import",
+      "ok": true,
+      "title": 84,
+      "ready": 84,
+      "up": 726.9000000953674,
+      "dialog": 774.7999997138977
+    },
+    {
+      "width": 767,
+      "action": "cancel",
+      "ok": true,
+      "title": 75.7999997138977,
+      "ready": 75.7999997138977
+    },
+    {
+      "width": 768,
+      "action": "create",
+      "ok": true,
+      "title": 86.59999990463257,
+      "ready": 86.59999990463257,
+      "up": 736,
+      "dialog": 787.6999998092651
+    },
+    {
+      "width": 768,
+      "action": "import",
+      "ok": true,
+      "title": 94.69999980926514,
+      "ready": 94.69999980926514,
+      "up": 745.4000000953674,
+      "dialog": 814.4000000953674
+    },
+    {
+      "width": 768,
+      "action": "cancel",
+      "ok": true,
+      "title": 78,
+      "ready": 78
+    },
+    {
+      "width": 1440,
+      "action": "create",
+      "ok": true,
+      "title": 68.19999980926514,
+      "ready": 68.19999980926514,
+      "up": 723.4000000953674,
+      "dialog": 783.8000001907349
+    },
+    {
+      "width": 1440,
+      "action": "import",
+      "ok": true,
+      "title": 60.40000009536743,
+      "ready": 60.40000009536743,
+      "up": 702.7000002861023,
+      "dialog": 769
+    },
+    {
+      "width": 1440,
+      "action": "cancel",
+      "ok": true,
+      "title": 60.19999980926514,
+      "ready": 60.19999980926514
+    }
+  ],
+  "large": [
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 113.80000019073486,
+      "warmMs": 63.799999713897705
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 114.80000019073486,
+      "warmMs": 64.90000009536743
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 105.7999997138977,
+      "warmMs": 64.2999997138977
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 93,
+      "warmMs": 65.2999997138977
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 99.09999990463257,
+      "warmMs": 64
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 111.40000009536743,
+      "warmMs": 78.2999997138977
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 107.40000009536743,
+      "warmMs": 64.69999980926514
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 107.5,
+      "warmMs": 68.40000009536743
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 100.69999980926514,
+      "warmMs": 64.19999980926514
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 113.2000002861023,
+      "warmMs": 66.09999990463257
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 107.59999990463257,
+      "warmMs": 65.2000002861023
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 114.89999961853027,
+      "warmMs": 64.69999980926514
+    },
+    {
+      "large": true,
+      "before": true,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 101.30000019073486,
+      "warmMs": 65.40000009536743
+    },
+    {
+      "large": true,
+      "before": false,
+      "rows": 64,
+      "cold": 64,
+      "warm": 0,
+      "ms": 114.2000002861023,
+      "warmMs": 70.40000009536743
+    }
+  ],
+  "database": {
+    "unmodified": {
+      "migrations": 135,
+      "published": false,
+      "users": 0
+    },
+    "fixturePublicationAdded": true,
+    "version": {
+      "baseline": false
+    },
+    "sign-in": {
+      "chromium": "147.0.7727.15"
+    },
+    "permissions": {
+      "otherJob": "42501",
+      "otherResume": "42501",
+      "bindingUnchanged": true,
+      "foreignRows": 0
+    },
+    "list": {
+      "accountRows": 14,
+      "pages": 2,
+      "visible": 10,
+      "foreignRows": 0,
+      "oldTemplate": 1,
+      "duplicates": 4
+    },
+    "off-page-search": {
+      "hits": 1
+    },
+    "bind": {
+      "writes": 1,
+      "expectedNull": true,
+      "dbAndUITarget": true,
+      "stayed": true
+    },
+    "stale": {
+      "http": 400,
+      "writes": 1,
+      "externalBindingUnchanged": true,
+      "stayed": true,
+      "warning": true
+    },
+    "reopened-job": {
+      "current": 1,
+      "rowIndices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      "jobButtons": 10
+    },
+    "edit": {
+      "writes": 1,
+      "dbAndUITarget": true,
+      "expectedMatched": true,
+      "navigation": true
+    },
+    "realtime": {
+      "update": true,
+      "uiChanged": true
+    },
+    "cleanup-pending": {
+      "posts": 1,
+      "rows": 1,
+      "firstReservedTargetMatched": true,
+      "localUnchanged": true,
+      "ownerMatched": true,
+      "fieldsMatched": 22,
+      "guestAndOwnerMerged": true,
+      "otherAccountExcluded": true,
+      "realInsertEcho": true
+    },
+    "retry": {
+      "additionalPosts": 0,
+      "rows": 1,
+      "localGone": true,
+      "sameReservation": true,
+      "fieldsMatched": 22,
+      "preparationUnchanged": true,
+      "cloudShownAfterReload": true,
+      "localShownAfterReload": false
+    },
+    "visible-recheck": {
+      "staleBefore": true,
+      "deletedAfter": true
+    },
+    "delete-echo": {
+      "removed": true,
+      "ownerReadAfterDelete": 0,
+      "subscribedUserFilter": true,
+      "sameSocketBeforeAfter": true,
+      "frameSequence": ["UPDATE", "UPDATE"],
+      "deleteFrames": 0,
+      "oldKeys": [],
+      "includesResumeId": false,
+      "waitBeforeNextControlMs": 6000,
+      "visibleBeforeNextControl": true,
+      "visibleAfterNextUpdate": false,
+      "visibleAfterReload": false
+    },
+    "copy-retry": {
+      "copyTransactionAborted": true,
+      "firstCopyClaims": false,
+      "localKeptThenRemoved": true,
+      "sameTarget": true,
+      "posts": 1,
+      "guestAndOwnerMerged": true
+    },
+    "account-switch": {
+      "sequence": "A-B-A",
+      "closedReopenedLocked": true,
+      "previousReceiptIgnored": true,
+      "postsByB": 0,
+      "otherAccountReservation": false,
+      "accountGenerationChangedTwice": true,
+      "localKept": true,
+      "retrySameTarget": true,
+      "totalPosts": 1
+    },
+    "unknown-retry": {
+      "serverCommitted": true,
+      "clientReceiptLost": true,
+      "confirmationReadsInterrupted": 13,
+      "localKept": true,
+      "posts": 1,
+      "sameReservation": true,
+      "localClearedOnRetry": true
+    },
+    "conflict": {
+      "localUpdated": true,
+      "cloudOriginal": true,
+      "sameReservation": true,
+      "posts": 1,
+      "conflictAfterRetry": true,
+      "bothVisibleAfterReload": true
+    },
+    "complete": {
+      "pageErrors": [],
+      "httpErrors": [[400, "write_tracker_fields"]],
+      "reauth": true
+    }
+  },
+  "transfer": {
+    "unmodified": {
+      "migrations": 135,
+      "published": false,
+      "users": 0
+    },
+    "fixturePublicationAdded": true,
+    "sign-in": {
+      "chromium": "147.0.7727.15"
+    },
+    "legacy-and-family": {
+      "unchosenWrites": 0,
+      "legacyReopened": true,
+      "customOrder": true,
+      "reverseChildFirst": true,
+      "failedStatus": true,
+      "posts": 3,
+      "defaultOrder": 12
+    },
+    "separate": {
+      "parentFirst": true,
+      "childLinked": true
+    },
+    "external-delete": {
+      "sourceRetained": true,
+      "retryPost": 0
+    },
+    "lost-then-deleted": {
+      "sourceRetained": true,
+      "retryPost": 0
+    },
+    "complete": {
+      "pageErrors": 0
+    }
+  },
+  "readers": [
+    {
+      "A": [
+        "flows/resume/first-open/library.tsx",
+        "flows/resume/first-open/opening.tsx",
+        "store/resume-library/selection/empty.ts",
+        "routes/workspace/first-resume.ts",
+        "pages/resume/components/library-page/index.tsx"
+      ],
+      "B": [
+        "pages/resume/components/resume-card/index.tsx",
+        "pages/resume/hooks/use-job-preparation.ts"
+      ],
+      "C": [
+        "store/resume-library/listing/resume-list.ts",
+        "store/resume-library/actions/resume-sync.ts",
+        "flows/resume/offline-transfer/sync.ts"
+      ],
+      "D": [
+        "flows/resume/offline-transfer/sync.ts",
+        "modules/resume/public/migration.ts",
+        "modules/resume/adapters/indexeddb/storage/transfer.ts"
+      ]
+    },
+    {
+      "A": [
+        "flows/resume/first-open/library.tsx",
+        "flows/resume/first-open/opening.tsx",
+        "store/resume-library/selection/empty.ts",
+        "routes/workspace/first-resume.ts",
+        "pages/resume/components/library-page/index.tsx"
+      ],
+      "B": [
+        "pages/resume/components/resume-card/index.tsx",
+        "pages/resume/hooks/use-job-preparation.ts"
+      ],
+      "C": [
+        "store/resume-library/listing/resume-list.ts",
+        "store/resume-library/actions/resume-sync.ts",
+        "flows/resume/offline-transfer/sync.ts",
+        "store/resume-library/actions/delete-resumes.ts"
+      ],
+      "D": [
+        "flows/resume/offline-transfer/sync.ts",
+        "modules/resume/public/migration.ts",
+        "modules/resume/adapters/indexeddb/storage/transfer.ts"
+      ]
+    }
+  ],
+  "verification": {
+    "architecture": 52,
+    "unit": 2297,
+    "chromium": 242,
+    "webkit": 26,
+    "smoke": 141,
+    "webkitSmoke": 14,
+    "deployment": 35,
+    "database": 29,
+    "functions": 12
+  },
+  "exitReopenWidths": [390, 767, 768, 1440],
+  "architecture": {
+    "entries": 255,
+    "hosts": 85,
+    "imports": 1837
+  },
+  "emptyLibrary": {
+    "390": {
+      "before": {
+        "scripts": 36,
+        "decodedBytes": 1008267
+      },
+      "after": {
+        "scripts": 36,
+        "decodedBytes": 1016864
+      }
+    },
+    "1440": {
+      "before": {
+        "scripts": 40,
+        "decodedBytes": 1091883
+      },
+      "after": {
+        "scripts": 40,
+        "decodedBytes": 1100480
+      }
+    }
+  },
+  "dailyDia": {
+    "versionHTTP": 404,
+    "protocolHTTP": 404,
+    "connected": false
+  },
+  "seoPublicPages": 50,
+  "migrationsReplayed": 135,
+  "assuranceNotes": [
+    "简历库试点原工作树。两人定位走查后只复查原四题的规则位置，未重新训练阅读者。",
+    "生产包故障对照以收尾前为基线。普通列表、岗位和备份耗时以第一阶段为基线。",
+    "真实联调使用临时本机 Supabase 和合成账号。外部删除仅在临时服务增加表发布后测试。",
+    "WebKit 为选定的跨浏览器回归。原 Dia 没有连接成功。"
+  ]
+}

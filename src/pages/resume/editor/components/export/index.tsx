@@ -16,8 +16,7 @@ import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { DURATION, EASE } from '@/lib/motion'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+import useResumeStore from '@/modules/resume/store/form'
 import {
   ExportFooter,
   ExportNotes,
@@ -70,15 +69,13 @@ function ExportPlaceholder({
 
 export default function ExportDialog({ trigger }: ExportDialogProps) {
   const initialized = useResumeStore((state) => state.isInitialized)
-  const resumeId = useResumeStore((state) => state.currentResumeId)
+  const sessionId = useResumeStore((state) => state.documentSessionId)
   const name = useResumeStore((state) => state.basics.name)
-  const ownerId = useUserStore((state) => state.currentUser?.id ?? null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<ExportFormat>('pdf')
   const [contentMounted, setContentMounted] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [clickFailure, setClickFailure] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
 
   const pendingCheckRef = useRef<{
@@ -87,7 +84,6 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
   } | null>(null)
 
   const reducedMotion = useReducedMotion()
-  const identity = `${ownerId ?? 'guest'}:${resumeId}`
 
   useEffect(() => {
     if (searchParams.get('check') !== '1' || !initialized) return
@@ -105,7 +101,6 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
     if (next) {
       setFormat('pdf')
       pendingCheckRef.current = null
-      setClickFailure(null)
     }
 
     setOpen(next)
@@ -139,14 +134,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
           }
 
           requestAnimationFrame(() => {
-            const current = useResumeStore.getState()
-
-            const currentOwner = useUserStore.getState().currentUser?.id ?? null
-
-            if (
-              `${currentOwner ?? 'guest'}:${current.currentResumeId}` !==
-              identity
-            )
+            if (useResumeStore.getState().documentSessionId !== sessionId)
               return
 
             useResumeCheckStore
@@ -174,8 +162,6 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
           enabled={open || contentMounted}
           busy={busy}
           setBusy={setBusy}
-          clickFailure={clickFailure}
-          setClickFailure={setClickFailure}
           setOpen={setOpen}
           viewChecks={(filter, issueId) => {
             pendingCheckRef.current = { filter, issueId }

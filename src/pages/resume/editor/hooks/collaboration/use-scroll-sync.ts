@@ -13,265 +13,142 @@ interface UseScrollSyncOptions {
   broadcastUIAction: (action: UIAction) => void
 }
 
-interface UseScrollSyncResult {
-  isAnimatingRemoteScrollRef: RefObject<boolean>
-  suppressScrollSync: (durationMs?: number) => void
-  animateRemoteScrollTo: (target: ScrollTarget, position: number) => void
-  cancelRemoteScrollAnimation: () => void
-  getScrollPosition: () => number
-}
-
 export function useScrollSync({
   scrollContainerRef,
   isApplyingRemote,
   followMode,
   broadcastUIAction,
-}: UseScrollSyncOptions): UseScrollSyncResult {
+}: UseScrollSyncOptions) {
   const reduced = useReducedMotion()
-  const isAnimatingRemoteScrollRef = useRef(false)
-  const suppressScrollSyncUntilRef = useRef(0)
-  const remoteScrollAnimationFrameRef = useRef<number | null>(null)
 
-  const remoteScrollTargetRef = useRef<{
-    target: ScrollTarget
-    position: number
+  const remoteRef = useRef<{
+    element: Window | HTMLElement
+    top: number
   } | null>(null)
 
-  const suppressScrollSync = useCallback((durationMs = 180) => {
-    suppressScrollSyncUntilRef.current = Date.now() + durationMs
+  const idleTimerRef = useRef<number | undefined>(undefined)
+
+  const clearRemote = useCallback(() => {
+    window.clearTimeout(idleTimerRef.current)
+    remoteRef.current = null
   }, [])
 
-  const shouldIgnoreScrollSync = useCallback(() => {
-    return Date.now() < suppressScrollSyncUntilRef.current
-  }, [])
+  const interrupt = useCallback(() => {
+    const element = remoteRef.current?.element
 
-  const getScrollPosition = useCallback(() => {
-    const previewScrollTop = scrollContainerRef.current?.scrollTop ?? 0
+    if (!element) return
 
-    const windowScrollTop =
-      window.scrollY ||
-      document.documentElement.scrollTop ||
-      document.body.scrollTop ||
-      0
+    clearRemote()
 
-    return previewScrollTop > 0 ? previewScrollTop : windowScrollTop
-  }, [scrollContainerRef])
+    const top =
+      element instanceof HTMLElement ? element.scrollTop : element.scrollY
 
-  const getScrollTarget = useCallback((): ScrollTarget => {
-    const previewElement = scrollContainerRef.current
-
-    if (
-      previewElement &&
-      previewElement.scrollHeight > previewElement.clientHeight
-    )
-      return 'preview'
-
-    return 'window'
-  }, [scrollContainerRef])
-
-  const getScrollPositionByTarget = useCallback(
-    (target: ScrollTarget) => {
-      if (target === 'preview')
-        return scrollContainerRef.current?.scrollTop ?? 0
-
-      return (
-        window.scrollY ||
-        document.documentElement.scrollTop ||
-        document.body.scrollTop ||
-        0
-      )
-    },
-    [scrollContainerRef],
-  )
-
-  const setScrollPositionByTarget = useCallback(
-    (target: ScrollTarget, position: number) => {
-      if (target === 'preview') {
-        const previewElement = scrollContainerRef.current
-
-        if (previewElement) previewElement.scrollTop = position
-
-        return
-      }
-
-      window.scrollTo({ top: position, left: window.scrollX, behavior: 'auto' })
-    },
-    [scrollContainerRef],
-  )
-
-  const clampScrollPosition = useCallback(
-    (target: ScrollTarget, position: number) => {
-      const element =
-        target === 'preview'
-          ? scrollContainerRef.current
-          : document.scrollingElement
-
-      const maximum = element
-        ? Math.max(0, element.scrollHeight - element.clientHeight)
-        : 0
-
-      return Math.min(maximum, Math.max(0, position))
-    },
-    [scrollContainerRef],
-  )
-
-  const cancelRemoteScrollAnimation = useCallback(() => {
-    if (remoteScrollAnimationFrameRef.current !== null) {
-      cancelAnimationFrame(remoteScrollAnimationFrameRef.current)
-      remoteScrollAnimationFrameRef.current = null
-    }
-
-    remoteScrollTargetRef.current = null
-    isAnimatingRemoteScrollRef.current = false
-  }, [])
-
-  const stepRemoteScroll = useCallback(() => {
-    const nextTarget = remoteScrollTargetRef.current
-
-    if (!nextTarget) {
-      cancelRemoteScrollAnimation()
-
-      return
-    }
-
-    const currentPosition = getScrollPositionByTarget(nextTarget.target)
-    const position = clampScrollPosition(nextTarget.target, nextTarget.position)
-    const delta = position - currentPosition
-
-    if (Math.abs(delta) <= 1) {
-      setScrollPositionByTarget(nextTarget.target, position)
-      cancelRemoteScrollAnimation()
-
-      return
-    }
-
-    const step =
-      Math.sign(delta) * Math.min(Math.max(Math.abs(delta) * 0.24, 6), 120)
-
-    const nextPosition =
-      Math.abs(step) >= Math.abs(delta) ? position : currentPosition + step
-
-    setScrollPositionByTarget(nextTarget.target, nextPosition)
-
-    if (
-      Math.abs(getScrollPositionByTarget(nextTarget.target) - currentPosition) <
-      0.5
-    ) {
-      cancelRemoteScrollAnimation()
-
-      return
-    }
-
-    remoteScrollAnimationFrameRef.current =
-      requestAnimationFrame(stepRemoteScroll)
-  }, [
-    cancelRemoteScrollAnimation,
-    clampScrollPosition,
-    getScrollPositionByTarget,
-    setScrollPositionByTarget,
-  ])
-
-  const animateRemoteScrollTo = useCallback(
-    (target: ScrollTarget, position: number) => {
-      if (reduced) {
-        cancelRemoteScrollAnimation()
-        suppressScrollSync()
-        setScrollPositionByTarget(target, clampScrollPosition(target, position))
-
-        return
-      }
-
-      remoteScrollTargetRef.current = { target, position }
-      isAnimatingRemoteScrollRef.current = true
-
-      if (remoteScrollAnimationFrameRef.current !== null) return
-
-      remoteScrollAnimationFrameRef.current =
-        requestAnimationFrame(stepRemoteScroll)
-    },
-    [
-      reduced,
-      cancelRemoteScrollAnimation,
-      suppressScrollSync,
-      setScrollPositionByTarget,
-      clampScrollPosition,
-      stepRemoteScroll,
-    ],
-  )
-
-  useEffect(() => {
-    const target = remoteScrollTargetRef.current
-
-    if (!reduced || !target) return
-
-    animateRemoteScrollTo(target.target, target.position)
-  }, [reduced, animateRemoteScrollTo])
+    element.scrollTo({ top, behavior: 'instant' })
+  }, [clearRemote])
 
   const broadcastScroll = useThrottledCallback(
-    (target: ScrollTarget) => {
-      if (
-        isApplyingRemote.current ||
-        isAnimatingRemoteScrollRef.current ||
-        shouldIgnoreScrollSync()
-      )
-        return
-
-      broadcastUIAction({
-        kind: 'scroll',
-        position: getScrollPositionByTarget(target),
-        target,
-      })
+    (target: ScrollTarget, position: number) => {
+      broadcastUIAction({ kind: 'scroll', position, target })
     },
     80,
-    [
-      broadcastUIAction,
-      getScrollPositionByTarget,
-      shouldIgnoreScrollSync,
-      isApplyingRemote,
-    ],
   )
 
   useEffect(() => {
-    const previewElement = scrollContainerRef.current
+    if (!followMode) return
 
-    const handleWindowScroll = () => {
-      if (getScrollTarget() === 'window') broadcastScroll('window')
+    const preview = scrollContainerRef.current
+
+    const onScroll = (event: Event) => {
+      const element = event.currentTarget
+
+      if (remoteRef.current?.element === element) {
+        // 旧浏览器没有 scrollend，等最后一次滚动停下再恢复广播。
+        if (window.onscrollend === undefined) {
+          window.clearTimeout(idleTimerRef.current)
+          idleTimerRef.current = window.setTimeout(clearRemote, 100)
+        }
+
+        return
+      }
+      if (isApplyingRemote.current) return
+
+      if (preview && element === preview) {
+        broadcastScroll('preview', preview.scrollTop)
+      } else if (!preview || preview.scrollHeight <= preview.clientHeight) {
+        broadcastScroll('window', window.scrollY)
+      }
     }
 
-    const handlePreviewScroll = () => {
-      broadcastScroll('preview')
+    const onEnd = (event: Event) => {
+      if (remoteRef.current?.element === event.currentTarget) clearRemote()
     }
 
-    window.addEventListener('scroll', handleWindowScroll, { passive: true })
+    const inputs = ['wheel', 'pointerdown', 'keydown']
 
-    previewElement?.addEventListener('scroll', handlePreviewScroll, {
-      passive: true,
-    })
+    for (const input of inputs)
+      window.addEventListener(input, interrupt, { passive: true })
+    window.addEventListener('scroll', onScroll)
+    window.addEventListener('scrollend', onEnd)
+    preview?.addEventListener('scroll', onScroll)
+    preview?.addEventListener('scrollend', onEnd)
 
     return () => {
-      window.removeEventListener('scroll', handleWindowScroll)
-      previewElement?.removeEventListener('scroll', handlePreviewScroll)
+      for (const input of inputs) window.removeEventListener(input, interrupt)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scrollend', onEnd)
+      preview?.removeEventListener('scroll', onScroll)
+      preview?.removeEventListener('scrollend', onEnd)
       broadcastScroll.cancel()
+      interrupt()
     }
-  }, [scrollContainerRef, getScrollTarget, broadcastScroll])
+  }, [
+    broadcastScroll,
+    clearRemote,
+    followMode,
+    interrupt,
+    isApplyingRemote,
+    scrollContainerRef,
+  ])
 
   useEffect(() => {
-    if (followMode) return
+    const pending = remoteRef.current
 
-    cancelRemoteScrollAnimation()
-  }, [followMode, cancelRemoteScrollAnimation])
+    if (!reduced || !pending) return
 
-  useEffect(() => {
-    return () => {
-      cancelRemoteScrollAnimation()
-    }
-  }, [cancelRemoteScrollAnimation])
+    pending.element.scrollTo({ top: pending.top, behavior: 'instant' })
+  }, [reduced])
 
-  return {
-    isAnimatingRemoteScrollRef,
-    suppressScrollSync,
-    animateRemoteScrollTo,
-    cancelRemoteScrollAnimation,
-    getScrollPosition,
-  }
+  return useCallback(
+    (target: ScrollTarget, position: number) => {
+      const element = target === 'preview' ? scrollContainerRef.current : window
+
+      if (!element) return
+
+      const container =
+        element instanceof HTMLElement
+          ? element
+          : (document.scrollingElement ?? document.documentElement)
+
+      const top = Math.max(
+        0,
+        Math.min(position, container.scrollHeight - container.clientHeight),
+      )
+
+      const currentTop =
+        element instanceof HTMLElement ? element.scrollTop : element.scrollY
+
+      broadcastScroll.cancel()
+
+      if (Math.abs(currentTop - top) < 1) {
+        if (remoteRef.current?.element === element) interrupt()
+
+        return
+      }
+
+      window.clearTimeout(idleTimerRef.current)
+      remoteRef.current = { element, top }
+      element.scrollTo({ top, behavior: reduced ? 'instant' : 'smooth' })
+    },
+    [broadcastScroll, interrupt, reduced, scrollContainerRef],
+  )
 }

@@ -1,5 +1,7 @@
+import { getSchema } from '@tiptap/core'
 import { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
+import { buildEditorExtensions } from '../binding/collab-extensions'
 
 /**
  * 会话级 Yjs 文档与 awareness 容器。
@@ -18,6 +20,7 @@ export interface RichTextCollabUser {
 export class RichTextCollabSession {
   readonly doc: Y.Doc
   readonly awareness: Awareness
+  readonly schema = getSchema(buildEditorExtensions())
 
   constructor() {
     this.doc = new Y.Doc()

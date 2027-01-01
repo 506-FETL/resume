@@ -1,11 +1,9 @@
-import isEqual from 'lodash/isEqual'
-import type { AiMessage, AiMessagePart } from '../../contracts/types'
+import isEqual from 'es-toolkit/compat/isEqual'
+import type { AiMessage } from '../../contracts/types'
 import {
   FORM_DATA_KEYS,
   type ORDERType,
 } from '@/modules/resume/contracts/fields'
-
-type Call = Extract<AiMessagePart, { type: 'tool-call' }>
 
 export interface RecordedEdit {
   id: string
@@ -21,14 +19,14 @@ interface HistoryActions {
     id: string,
     key: ORDERType,
     change: { expected: unknown; next: unknown },
-  ): Promise<void>
+  ): Promise<unknown>
   recordEvidence(
     id: string,
     key: ORDERType,
     after: unknown,
     before: unknown,
   ): Promise<void>
-  save(message: AiMessage, basis: Call): Promise<boolean>
+  save(message: AiMessage): Promise<boolean>
 }
 
 function matchRecordedEdit(
@@ -97,15 +95,12 @@ export async function replayRecordedEdits(
       if (!undo)
         await actions.recordEvidence(edit.resumeId, key, next, expected)
 
-      const saved = await actions.save(
-        {
-          ...message,
-          parts: message.parts.map((item) =>
-            item === part ? { ...item, undone: undo } : item,
-          ),
-        },
-        part,
-      )
+      const saved = await actions.save({
+        ...message,
+        parts: message.parts.map((item) =>
+          item === part ? { ...item, undone: undo } : item,
+        ),
+      })
 
       if (!saved) return { completed, stopped: edit.id, applied }
 

@@ -1,11 +1,11 @@
 import { FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatRelativeTime } from '@/utils/date'
-import useUserStore from '@/store/user'
-import useCurrentResumeStore from '@/store/resume/current'
+import useUserStore from '@/modules/identity/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 import TemplateLabel from '../shared/template-label'
 import { useResumeOptions } from '../../store/options'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryOptionPicker from '../shared/option-picker'
 
 export default function HistoryResumeSelector({
@@ -16,14 +16,9 @@ export default function HistoryResumeSelector({
   const data = useResumeOptions()
   const owner = useUserStore((s) => s.currentUser?.id)
 
-  const current = useHistoryStore((s) =>
-    s.currentResume?.resumeId === value ? s.currentResume : null,
-  )
-
-  const unavailable = useHistoryStore(
-    (s) => s.resumeId === value && Boolean(s.currentResumeError),
-  )
-
+  const { currentResume, resumeId, currentResumeError } = useHistory()
+  const current = currentResume?.resumeId === value ? currentResume : null
+  const unavailable = resumeId === value && !!currentResumeError
   const selected = current ?? data.items.find((item) => item.resumeId === value)
 
   return (
@@ -56,17 +51,12 @@ export default function HistoryResumeSelector({
       itemId={(row) => row.resumeId}
       itemLabel={(row) => row.displayName}
       onOpen={() => {
-        if (owner) data.load(owner, 'open')
+        if (owner) data.open()
       }}
       onMore={() => {
-        if (owner) data.load(owner, 'more')
+        if (owner) data.more()
       }}
-      onChange={(id) => {
-        const item = data.items.find((row) => row.resumeId === id)
-
-        if (item)
-          useCurrentResumeStore.getState().setCurrentResume(id, item.type)
-      }}
+      onChange={useCurrentResumeStore.getState().setCurrentResume}
       renderItem={(row) => (
         <div className='w-full min-w-0 space-y-1 py-1'>
           <div className='flex min-w-0 items-center gap-2'>

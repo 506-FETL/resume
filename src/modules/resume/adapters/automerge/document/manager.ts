@@ -1,4 +1,5 @@
 import type { DocHandle, Repo } from '@automerge/automerge-repo'
+import { backgroundFailure } from '@/lib/diagnostics'
 import type {
   CollaborationCallbacks,
   DocumentInitializationSource,
@@ -8,10 +9,8 @@ import type { AutomergeResumeDocument, ChangeFn } from './schema'
 import type { AutomergeSnapshotRow } from './persistence'
 import type { CloudDocumentWrite } from '../../supabase/document'
 import type { WriteOp } from '@/modules/resume/application/document/write-plan'
-import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
   type ResumeTemplateBinding,
-  type ResolveTemplateBinding,
   readResumeListTemplateBinding,
 } from '@/modules/resume/contracts/schema/template-binding'
 import { next as Automerge } from '@automerge/automerge'
@@ -20,11 +19,6 @@ import type { DocumentSession, SessionFactory } from './session'
 import { getAutomergeRepo } from '../repo/repo-instance'
 import { createResumeDocument, touchDocumentMetadata } from './factory'
 import { AutomergeDocumentPersistence } from './persistence'
-
-interface DocumentManagerOptions {
-  resolveBinding: ResolveTemplateBinding
-  source?: DocumentInitializationSource
-}
 
 export class DocumentManager {
   private readonly resumeId: string
@@ -40,22 +34,17 @@ export class DocumentManager {
   constructor(
     resumeId: string,
     userId: string,
-    options: DocumentManagerOptions,
+    source: DocumentInitializationSource = { kind: 'owner' },
   ) {
     this.resumeId = resumeId
     this.userId = userId
-    this.source = options.source ?? { kind: 'owner' }
+    this.source = source
 
     this.persistence = new AutomergeDocumentPersistence(
       resumeId,
       userId,
       this.source,
-      options.resolveBinding,
     )
-  }
-
-  readPersistedSnapshot() {
-    return this.persistence.fetchSnapshotRow()
   }
 
   cloneDocument(doc: AutomergeResumeDocument) {
@@ -69,7 +58,6 @@ export class DocumentManager {
   async initialize(
     prefetchedSnapshot?: AutomergeSnapshotRow | null,
     onTemplateBindingReady?: (binding: ResumeTemplateBinding) => void,
-    createdSnapshot?: Partial<PersistedResumeSnapshot>,
   ) {
     if (this.handle) {
       return this.handle
@@ -103,43 +91,32 @@ export class DocumentManager {
     if (existingHandle) {
       const doc = existingHandle.doc()
       let binding = readResumeListTemplateBinding(doc?.templateBinding)
-      const needsBinding = !binding
 
       if (!binding) {
         const storedBinding = readResumeListTemplateBinding(
           (doc as unknown as Record<string, unknown>)?.template_binding,
         )
 
-        const recoveredBinding =
+        const recovered =
           storedBinding ??
           (await this.persistence.loadResumeConfig({ templateOnly: true }))
             .templateBinding
 
-        if (!recoveredBinding) throw new Error('简历模板尚未完成初始化，请重试')
+        if (!recovered) throw new Error('简历模板尚未完成初始化，请重试')
 
-        binding = recoveredBinding
+        binding = recovered
 
         existingHandle.change((current) => {
-          if (!readResumeListTemplateBinding(current.templateBinding))
-            current.templateBinding = {
-              ...(readResumeListTemplateBinding(
-                (current as unknown as Record<string, unknown>)
-                  .template_binding,
-              ) ?? recoveredBinding),
-            }
+          current.templateBinding = { ...recovered }
         })
       }
 
       onTemplateBindingReady?.(binding)
 
-      if (needsBinding)
-        await this.saveToSupabase(existingHandle, { config: {} })
-
       return this.attachHandle(existingHandle)
     }
 
-    const seedData =
-      createdSnapshot ?? (await this.persistence.loadResumeConfig())
+    const seedData = await this.persistence.loadResumeConfig()
 
     const handle = await createResumeDocument({
       repo,
@@ -201,8 +178,8 @@ export class DocumentManager {
     return this.collaboration.enable(sessionId, callbacks)
   }
 
-  disableCollaboration(expectedActivationId?: number) {
-    return this.collaboration?.disable(expectedActivationId) ?? true
+  disableCollaboration(expected?: CollaborationCallbacks) {
+    return this.collaboration?.disable(expected) ?? true
   }
 
   getCollaborationChannelName(): string | null {
@@ -211,17 +188,6 @@ export class DocumentManager {
 
   getCollaborationSessionId(): string | null {
     return this.collaboration?.getSessionId() ?? null
-  }
-
-  async broadcastCollaborationEvent(
-    type: string,
-    data: Record<string, unknown> = {},
-  ) {
-    if (!this.collaboration) {
-      throw new Error('协作连接尚未建立')
-    }
-
-    return this.collaboration.broadcastControlMessage(type, data)
   }
 
   onSaveResult(listener: (result: DocumentSaveResult) => void): () => void {
@@ -292,7 +258,7 @@ export class DocumentManager {
       try {
         listener(result)
       } catch (error) {
-        console.warn('[DocumentManager] save listener threw:', error)
+        backgroundFailure.projection(error)
       }
     })
   }
@@ -302,7 +268,7 @@ export class DocumentManager {
       try {
         listener()
       } catch (error) {
-        console.warn('[DocumentManager] save start listener threw:', error)
+        backgroundFailure.projection(error)
       }
     })
   }

@@ -20,9 +20,9 @@ import {
 } from '@/components/ui/drawer'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { cn } from '@/lib/utils'
-import useShareStore from '@/flows/share/store'
-import { useCurrentResumeStore } from '@/store/resume'
-import useResumeStore from '@/store/resume/form'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import { useCurrentResumeStore } from '@/modules/resume/store'
+import useResumeStore from '@/modules/resume/store/form'
 import { formatTime } from '@/utils/date'
 import { useResumeDisplayName } from '../../../hooks/document/use-resume-display-name'
 import { useCollaborationPanel } from '../context'
@@ -56,7 +56,7 @@ export function CollaborationControls({
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
   const resumeName = useResumeDisplayName()
   const syncError = useResumeStore((state) => state.syncError)
-  const openQuickDialog = useShareStore((state) => state.openDialog)
+  const openQuickDialog = useQuickShare((state) => state.openDialog)
   const isOffline = Boolean(resumeId) && isOfflineResumeId(resumeId!)
   const canShare = Boolean(resumeId) && !isOffline
 

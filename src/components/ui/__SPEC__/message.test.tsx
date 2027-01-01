@@ -38,7 +38,7 @@ import {
   MessageScrollerItem,
   MessageScrollerButton,
 } from '../message-scroller'
-import { AccordionLoader } from '../../loading-ui/accordion-loader'
+import { Spinner } from '../spinner'
 
 it('保留消息对齐和操作入口，折叠错误详情时仍可读取状态', () => {
   const { container } = render(
@@ -88,7 +88,7 @@ it('保留消息对齐和操作入口，折叠错误详情时仍可读取状态'
   expect(screen.getByText('缺少内容')).toBeInTheDocument()
 })
 
-it('独立触发附件查看及取消，加载轨道至少两列且装饰字符不参与读屏', () => {
+it('上传状态可读，附件预览和取消可独立操作', () => {
   const preview = vi.fn()
   const cancel = vi.fn()
 
@@ -96,7 +96,7 @@ it('独立触发附件查看及取消，加载轨道至少两列且装饰字符�
     <AttachmentGroup>
       <Attachment state='uploading'>
         <AttachmentMedia>
-          <AccordionLoader aria-label='上传中' trackLength={1} blocks={['+']} />
+          <Spinner aria-label='上传中' />
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>资料</AttachmentTitle>
@@ -110,7 +110,7 @@ it('独立触发附件查看及取消，加载轨道至少两列且装饰字符�
     </AttachmentGroup>,
   )
 
-  expect(screen.getByRole('status', { name: '上传中' })).toHaveTextContent('░░')
+  expect(screen.getByRole('status', { name: '上传中' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '预览' }))
   fireEvent.click(screen.getByRole('button', { name: '取消' }))
   expect(preview).toHaveBeenCalledOnce()

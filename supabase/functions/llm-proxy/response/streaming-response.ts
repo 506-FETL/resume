@@ -1,32 +1,26 @@
-import type {
-  DeliveryContext,
-  StreamUsage,
-  LedgerResult,
-} from '../protocol/types.ts'
+import type { DeliveryContext, StreamUsage } from '../protocol/types.ts'
 import { streamFailureDeliveryState } from '../core.ts'
 import { OPERATION } from '../protocol/constants.ts'
-import { nextEventBoundary, inspectSseEvent } from './events.ts'
-import { readSqlState } from '../protocol/values.ts'
+import { deliveryState, nextEventBoundary, inspectSseEvent } from './events.ts'
+import { scheduleBackground } from '../../shared/http/background.ts'
 
 export function createStreamingResponse({
   body,
-  upstreamController,
-  admin,
-  userId,
+  signal,
   context,
   reservationHeaders,
   ledger,
-  cleanupUpstream,
 }: DeliveryContext & {
   body: ReadableStream<Uint8Array>
-  upstreamController: AbortController
+  signal: AbortSignal
 }): Response {
-  const { release, settle, record, recordFinalizationFailure } = ledger
+  const { release, settle } = ledger
   const reader = body.getReader()
-  const decoder = new TextDecoder()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
   const encoder = new TextEncoder()
   let buffer = ''
   let deliveryStarted = false
+  let hasAnswer = false
   let ledgerFinalized = false
   let upstreamRequestId: string | null = null
   let finishReason: string | null = null
@@ -35,52 +29,50 @@ export function createStreamingResponse({
 
   // 运行时的 fetch abort 不保证已返回的 body 停止，必须直接取消正在读取的流。
   const cancelReader = () => {
-    reader.cancel(upstreamController.signal.reason).catch(() => undefined)
+    reader.cancel(signal.reason).catch(() => undefined)
   }
 
-  upstreamController.signal.addEventListener('abort', cancelReader, {
+  signal.addEventListener('abort', cancelReader, {
     once: true,
   })
 
-  if (upstreamController.signal.aborted) cancelReader()
+  if (signal.aborted) cancelReader()
 
-  const failureCode = () => {
-    const reason = upstreamController.signal.reason
-
-    return reason === 'upstream_timeout' || reason === 'client_cancelled'
-      ? reason
-      : 'upstream_stream_failed'
-  }
+  const failureCode = () =>
+    signal.reason?.name === 'TimeoutError'
+      ? 'upstream_timeout'
+      : signal.aborted
+        ? 'client_cancelled'
+        : 'upstream_stream_failed'
 
   const finishLedger = async (
     deliveryState: 'completed' | 'partial' | 'none',
     failureCode?: string,
   ) => {
-    if (ledgerFinalized) return true
+    if (ledgerFinalized) return
 
     ledgerFinalized = true
-    upstreamController.signal.removeEventListener('abort', cancelReader)
-    cleanupUpstream()
+    signal.removeEventListener('abort', cancelReader)
 
-    const ok =
-      deliveryState === 'none'
-        ? await release(failureCode ?? 'upstream_stream_failed')
-        : await settle({
-            deliveryState,
-            usage,
-            finishReason,
-            upstreamRequestId,
-            failureCode,
-          })
+    if (deliveryState === 'none') {
+      await release(failureCode ?? 'upstream_stream_failed')
 
-    return ok
+      return
+    }
+
+    await settle({
+      deliveryState,
+      usage,
+      finishReason,
+      upstreamRequestId,
+      failureCode,
+    })
   }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const failStream = async (code: string) => {
-        upstreamController.abort(code)
-        cancelReader()
+        if (!signal.aborted) cancelReader()
 
         const finalState = streamFailureDeliveryState(deliveryStarted)
 
@@ -93,8 +85,6 @@ export function createStreamingResponse({
           status: 502,
           errorCode: code,
         })
-
-        record('server_error', 502, code)
 
         if (!clientCancelled) {
           const message =
@@ -142,62 +132,39 @@ export function createStreamingResponse({
             finishReason = inspected.finishReason ?? finishReason
             usage = inspected.usage ?? usage
 
-            if (inspected.meaningful && !deliveryStarted) {
-              const markResult = await admin.rpc(
-                'mark_ai_request_delivery_started',
-                {
-                  p_request_id: context.requestId,
-                  p_user_id: userId,
-                  p_upstream_request_id: upstreamRequestId,
-                },
-              )
-
-              if (
-                markResult.error ||
-                !(markResult.data as LedgerResult | null)?.ok
-              ) {
-                recordFinalizationFailure(readSqlState(markResult.error))
-                await failStream('quota_finalization_failed')
-
-                return
-              }
-
-              deliveryStarted = true
-            }
-
-            if (upstreamController.signal.aborted) {
+            if (signal.aborted) {
               if (!clientCancelled) await failStream(failureCode())
 
               return
             }
 
             if (inspected.done) {
-              if (deliveryStarted && !finishReason) {
-                await failStream('upstream_stream_failed')
+              if (!hasAnswer || !finishReason) {
+                await failStream(
+                  deliveryStarted
+                    ? 'upstream_stream_failed'
+                    : 'upstream_empty_response',
+                )
 
                 return
               }
 
-              const finalized = await finishLedger(
-                deliveryStarted ? 'completed' : 'none',
-                deliveryStarted ? undefined : 'upstream_empty_response',
-              )
-
-              if (!finalized) {
-                await failStream('quota_finalization_failed')
-
-                return
-              }
-
-              record('success', 200)
               controller.enqueue(encoder.encode(rawEvent))
               controller.close()
+
+              scheduleBackground(
+                finishLedger(deliveryState(finishReason)),
+                'quota_finalization_failed',
+              )
+
               await reader.cancel()
 
               return
             }
 
             controller.enqueue(encoder.encode(rawEvent))
+            hasAnswer ||= inspected.hasAnswer
+            deliveryStarted ||= hasAnswer || inspected.hasReasoning
             boundary = nextEventBoundary(buffer)
           }
         }
@@ -208,14 +175,12 @@ export function createStreamingResponse({
     },
     async cancel() {
       clientCancelled = true
-      upstreamController.abort('client_cancelled')
       await reader.cancel().catch(() => undefined)
 
       if (!ledgerFinalized) {
         const finalState = streamFailureDeliveryState(deliveryStarted)
 
         await finishLedger(finalState, 'client_cancelled')
-        record('client_error', 499, 'client_cancelled')
       }
     },
   })

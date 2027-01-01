@@ -1,31 +1,30 @@
 import { jobChanges } from '../../application/changes'
 import supabase from '@/lib/transport/supabase/client'
-import { getDatabaseFunctionRegion } from '@/lib/supabase/edge-functions'
-import {
-  SubmissionSaveError,
-  WorkflowRevisionConflict,
-} from '../../contracts/errors'
-import type { TrackerRequestGuard } from '../../contracts/account'
+import { getDatabaseFunctionRegion } from '@/lib/transport/supabase/edge-functions'
 import { trackerProcessError } from '../process-error'
-import { submissionOwner } from './owner'
+import { trackerOwner } from '../owner'
 
 export async function invokeSubmission(
   input: Record<string, unknown>,
   file?: File,
-  assertUser?: TrackerRequestGuard,
 ) {
-  const owner = await submissionOwner(assertUser)
+  const owner = trackerOwner()
   const reading = input.action === 'material' || input.action === 'download'
 
-  const fallback = reading
-    ? '无法读取投递原件，请重试'
-    : '保存未能确认，请保留本次操作编号后重试'
+  const fallback =
+    input.action === 'delete-jobs'
+      ? '无法确认删除结果，请刷新后核对。'
+      : reading
+        ? '无法读取投递原件，请重试'
+        : '未能确认保存结果'
 
-  const body = new FormData()
+  let body: Record<string, unknown> | FormData = input
 
-  body.set('input', JSON.stringify(input))
-
-  if (file) body.set('file', file)
+  if (file) {
+    body = new FormData()
+    body.set('input', JSON.stringify(input))
+    body.set('file', file)
+  }
 
   const { data, error } = await supabase.functions
     .invoke('job-submissions', {
@@ -33,66 +32,45 @@ export async function invokeSubmission(
       body,
     })
     .catch((cause: unknown) => {
-      assertUser?.(owner)
-
-      const failure = trackerProcessError(cause, undefined, fallback)
-
-      if (reading || failure instanceof SubmissionSaveError) throw failure
-
-      throw new SubmissionSaveError(
-        fallback,
-        'unknown',
-        failure.conflictJobId,
-        {
-          reason: failure.reason,
-          cause,
-        },
-      )
+      throw trackerProcessError(cause, undefined, fallback)
     })
 
-  assertUser?.(owner)
-
   if (error) {
-    if (error instanceof SubmissionSaveError) throw error
+    const status =
+      error.context?.status ??
+      error.status ??
+      (error.name === 'FunctionsFetchError' ? 0 : undefined)
 
-    const status = error.context?.status ?? error.status
     const detail = await error.context?.json?.().catch(() => null)
-
-    assertUser?.(owner)
-
     const message = typeof detail?.error === 'string' ? detail.error : fallback
 
-    if (
-      input.action === 'record' &&
-      status === 409 &&
-      (detail?.code === 'workflow_revision_conflict' ||
-        detail?.code === 'PS409' ||
-        message === 'workflow_revision_conflict')
-    )
-      throw new WorkflowRevisionConflict(error)
-
-    const failure = trackerProcessError(error, status, message, detail?.code)
-
-    if (reading) throw failure
-
-    // 只有已收到明确拒绝的写请求可以释放原编号。传输中断和超时仍需核实。
-    const rejected =
-      status >= 400 && status < 500 && ![408, 499].includes(status)
-
-    throw new SubmissionSaveError(
+    throw trackerProcessError(
+      {
+        message: detail?.code ?? error.message,
+        details: detail?.conflictJobId,
+        name: error.name,
+      },
+      status,
       message,
-      rejected ? 'rejected' : 'unknown',
-      detail?.conflictJobId ?? null,
-      { reason: failure.reason, cause: error },
+      detail?.code,
     )
   }
 
-  if (
-    input.action === 'record' ||
-    input.action === 'resolve' ||
-    input.action === 'correct-details'
-  )
-    jobChanges.publish(owner)
+  if (reading) return data
+
+  if (input.action === 'delete-jobs') {
+    if (!Array.isArray(input.ids) || data?.deleted !== input.ids.length)
+      throw trackerProcessError(fallback)
+  } else if (
+    !data?.job_id ||
+    data.user_id !== owner ||
+    data.id !== input.id ||
+    (input.jobId && data.job_id !== input.jobId)
+  ) {
+    throw trackerProcessError('未收到投递记录，请刷新后核对。')
+  }
+
+  jobChanges.publish(owner)
 
   return data
 }

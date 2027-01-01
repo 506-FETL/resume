@@ -8,7 +8,7 @@ import {
   listJobOptionPage,
   listJobOptions,
   readReferralPosition,
-} from '@/modules/tracker/public/job-options'
+} from '@/modules/tracker/adapters/job-options'
 
 it('岗位选项沿用当前账号并按更新时间和编号倒序读取指定区间', async () => {
   const row = { id: 'j', company: '公司', position: '工程师' }
@@ -48,7 +48,9 @@ it('转岗只读取同一账号原岗位名称，缺行仍允许使用页面默�
   result(null)
   expect(await readReferralPosition('owner', 'missing')).toBeNull()
   reject('未授权')
-  await expect(readReferralPosition('owner', 'other')).resolves.toBeNull()
+  await expect(readReferralPosition('owner', 'other')).rejects.toThrow('未授权')
+  result(null)
+  await expect(listJobOptions('unknown')).rejects.toThrow('暂时无法读取')
 })
 
 it('历史记录只补读关联岗位，缺少岗位不扩大到全部候选', async () => {

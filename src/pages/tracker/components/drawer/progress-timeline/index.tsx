@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
 import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import { linkHorizontal } from 'd3-shape'
 import { Check, CircleCheck, CircleMinus, Minus } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -14,7 +13,6 @@ import {
   APPLICATION_STATUS_CONFIG,
 } from '../../../const'
 import useTrackerStore from '../../../store'
-import { selectTrackerDrawerJob } from '../../../store/selectors'
 import {
   getApplicationStageProgress,
   getEndedApplicationStage,
@@ -35,16 +33,23 @@ interface ProgressTimelineProps {
 
 const terminalWidth = 140
 
-const curve = linkHorizontal<
-  { source: [number, number]; target: [number, number] },
-  [number, number]
->()
+function curve({
+  source: [sx, sy],
+  target: [tx, ty],
+}: {
+  source: [number, number]
+  target: [number, number]
+}): string {
+  const midX = (sx + tx) / 2
+
+  return `M${sx},${sy}C${midX},${sy} ${midX},${ty} ${tx},${ty}`
+}
 
 export default function ProgressTimeline({
   viewingStage,
   onStageClick,
 }: ProgressTimelineProps) {
-  const job = useTrackerStore(selectTrackerDrawerJob)
+  const job = useTrackerStore((state) => state.selectedJob)
   const reduce = useReducedMotion()
   const [measureRef, bounds] = useMeasure()
   const scrollRef = useRef<HTMLDivElement>(null)

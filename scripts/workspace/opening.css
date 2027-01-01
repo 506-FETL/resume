@@ -44,8 +44,8 @@
   border-radius: 14px;
   overflow: hidden;
 }
-#workspace-opening article:empty::before,
-#workspace-opening article:empty::after {
+#workspace-opening article::before,
+#workspace-opening article::after {
   content: '';
   display: block;
   height: var(--row);
@@ -56,8 +56,7 @@
     linear-gradient(var(--placeholder) 0 0) right 14px center / 22% 34px
       no-repeat;
 }
-#workspace-opening article:empty::after,
-#workspace-opening article button + button {
+#workspace-opening article::after {
   border-top: 1px solid var(--edge);
 }
 @media (min-width: 640px) {
@@ -96,46 +95,6 @@
     --row: 102px;
   }
 }
-#workspace-opening article button {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: var(--row);
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 10px;
-  padding: 12px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font:
-    600 15px/24px system-ui,
-    sans-serif;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-#workspace-opening article button::before {
-  content: '';
-  flex: none;
-  width: 36px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--placeholder);
-}
-#workspace-opening article button::after {
-  content: '继续编辑';
-  flex: none;
-  font-size: 12px;
-  padding: 5px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  margin-left: auto;
-}
-#workspace-opening article button:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-}
-
 /* 主样式到达前也按桌面预览留位，不读取简历正文。 */
 @media (min-width: 768px) {
   #workspace-opening h1 {
@@ -159,43 +118,13 @@
       --sheet: clamp(12rem, var(--spread) * 0.36, 16rem);
     }
   }
-  #workspace-opening article:empty::before,
-  #workspace-opening article:empty::after,
-  #workspace-opening article button::before {
+  #workspace-opening article::before,
+  #workspace-opening article::after {
     width: min(77%, calc(var(--sheet) * 1.01));
     height: calc(var(--sheet) - var(--paper-top));
     margin: var(--paper-top) auto 0;
     background: white;
     border-radius: 3px 3px 0 0;
     border: none;
-  }
-  #workspace-opening article button,
-  #workspace-opening article button + button {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 0;
-    border: none;
-    font-size: 20px;
-  }
-  #workspace-opening article button::after {
-    margin: 0;
-  }
-  #workspace-opening article:has(button:only-child) {
-    grid-template-columns: 1fr;
-    background-size: 42% var(--sheet);
-    background-position: top left;
-  }
-  #workspace-opening article button:only-child {
-    display: grid;
-    grid-template-columns: 42% 1fr;
-    gap: 0.75rem clamp(0.75rem, var(--spread) * 0.04, 2rem);
-    align-items: end;
-  }
-  #workspace-opening article button:only-child::before {
-    grid-row: span 2;
-  }
-  #workspace-opening article button:only-child::after {
-    align-self: start;
-    justify-self: start;
   }
 }

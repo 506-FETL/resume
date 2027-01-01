@@ -32,6 +32,22 @@ export const DEFAULT_RESUME_APPEARANCE: ResumeAppearanceConfig = {
   theme: DEFAULT_THEME_CONFIG,
 }
 
+export function hasPersistedAppearance(
+  data: unknown,
+): data is Partial<ResumeAppearanceConfig> {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return false
+  }
+
+  const record = data as Record<string, unknown>
+
+  return (
+    record.spacing !== undefined ||
+    record.font !== undefined ||
+    record.theme !== undefined
+  )
+}
+
 export function normalizeResumeAppearance(
   value: ResumeAppearancePatch | null | undefined,
 ): ResumeAppearanceConfig {

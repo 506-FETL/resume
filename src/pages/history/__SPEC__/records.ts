@@ -7,11 +7,8 @@ const db = vi.hoisted(() => ({
   snapshot: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
-  prepareDelete: vi.fn(),
   remove: vi.fn(),
   restore: vi.fn(),
-  pending: vi.fn(),
-  acknowledge: vi.fn(),
   jobs: vi.fn(),
   from: vi.fn(),
   toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() },
@@ -19,7 +16,7 @@ const db = vi.hoisted(() => ({
   listeners: new Set<(now: object, previous: object) => void>(),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign((read: (s: object) => unknown) => read(db.user), {
     getState: () => db.user,
     subscribe: (listener: (now: object, previous: object) => void) => {
@@ -38,29 +35,29 @@ vi.mock('@/modules/resume/contracts/history-list', () => ({
   HISTORY_PAGE_SIZE: 2,
 }))
 
-vi.mock('@/composition/template/resume-history', () => ({
+vi.mock('@/modules/template/application/resume-history', () => ({
   restoreResumeHistoryVersion: db.restore,
   getResumeHistoryResume: db.resume,
   getResumeHistoryVersionSnapshot: db.snapshot,
 }))
 
-vi.mock(import('@/modules/resume/public/history'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  listHistoryVersionPage: db.timeline,
-}))
+vi.mock(
+  import('@/modules/resume/adapters/history/queries/timeline'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    listHistoryVersionPage: db.timeline,
+  }),
+)
 
-vi.mock('@/composition/resume/history/commands', () => ({
+vi.mock('@/modules/resume/adapters/history/commands', () => ({
   createResumeHistoryVersion: db.create,
   updateResumeHistoryVersion: db.update,
-  prepareHistoryVersionDeletion: db.prepareDelete,
   deleteResumeHistoryVersion: db.remove,
-  pendingResumeRestores: db.pending,
-  acknowledgeResumeRestores: db.acknowledge,
 }))
 
-vi.mock('@/modules/tracker/public/job-options', async (importOriginal) => ({
+vi.mock('@/modules/tracker/adapters/job-options', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('@/modules/tracker/public/job-options')
+    typeof import('@/modules/tracker/adapters/job-options')
   >()),
   listJobOptions: db.jobs,
 }))
@@ -123,8 +120,6 @@ export const oldSnapshot = buildResumeSnapshot({
 export function setupDB() {
   vi.clearAllMocks()
   db.resume.mockResolvedValue(record)
-  db.pending.mockResolvedValue([])
-  db.acknowledge.mockResolvedValue(undefined)
 
   db.timeline.mockImplementation(async (_id, _filter, page) =>
     page === 1 ? last : first,

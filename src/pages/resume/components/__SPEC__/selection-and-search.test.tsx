@@ -17,38 +17,36 @@ const remove = vi.fn()
 const query = vi.fn()
 
 const store = create<{
-  libraryGeneration: number
   librarySearchInput: string
   libraryQuery: string
   filterMode: string
-  syncingIds: string[]
+  syncingIds: Set<string>
   deleteResumes: typeof remove
   setLibraryQuery: typeof query
   setLibrarySearchInput: (value: string) => void
 }>((set) => ({
-  libraryGeneration: 1,
   librarySearchInput: '',
   libraryQuery: '',
   filterMode: 'all',
-  syncingIds: [],
+  syncingIds: new Set(),
   deleteResumes: remove,
   setLibraryQuery: query,
   setLibrarySearchInput: (librarySearchInput) => set({ librarySearchInput }),
 }))
 
-vi.mock('@/store/resume-library', () => ({
+vi.mock('@/modules/resume/library/store', () => ({
   get default() {
     return store
   },
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: { getState: () => ({ resumeId: null }) },
 }))
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
-const targets = ['a', 'b'].map((id) => ({ id, revision: '2026-12-01' }))
+const targets = ['a', 'b']
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -86,7 +84,7 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   const { result, results } = selected()
 
   expect(result.current.rows.map((row) => row.resume_id)).toEqual(['a', 'b'])
-  remove.mockResolvedValueOnce({ removed: ['a'], unknown: ['b'], busy: [] })
+  remove.mockResolvedValueOnce(['a'])
   await act(() => result.current.confirm(targets))
   expect(remove).toHaveBeenCalledWith(targets)
   expect(Array.from(result.current.selection!.keys())).toEqual(['b'])
@@ -97,7 +95,7 @@ test('跨页删除只保留未成功的条目，确认后焦点回到结果列�
   expect(result.current.selection).toBeNull()
 })
 
-test('删除结果未知时保留选择与确认框，切换账户后清理', async () => {
+test('删除结果未知时保留选择与确认框，切换分类后清理', async () => {
   const { result } = selected()
 
   remove.mockRejectedValueOnce(Error('offline'))
@@ -106,7 +104,7 @@ test('删除结果未知时保留选择与确认框，切换账户后清理', as
   expect(result.current.selection?.size).toBe(2)
   expect(result.current.open).toBe(true)
   expect(result.current.busy).toBe(false)
-  act(() => store.setState({ libraryGeneration: 2 }))
+  act(() => store.setState({ filterMode: 'roots' }))
   expect(result.current.open).toBe(false)
   expect(result.current.rows).toHaveLength(0)
 })

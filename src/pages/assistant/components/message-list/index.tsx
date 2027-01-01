@@ -1,47 +1,55 @@
+import { useConversationMessages } from '../../hooks/conversation/conversation-reads'
+import { loadAssistantHistory } from '../../hooks/use-assistant-bootstrap'
 import { useShallow } from 'zustand/react/shallow'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import { AssistantMessagesSkeleton } from '@/app/page-skeletons/assistant'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { LoadedMessages } from './transcript'
 
 export default function MessageList() {
-  const snapshot = useAssistantStore(
+  const view = useAssistantStore(
     useShallow((state) => ({
-      initializing: state.initializing,
       bootstrapError: state.bootstrapError,
-      loadingMessages: state.loadingMessages,
       pendingConversationId: state.pendingConversationId,
-      messages: state.messages,
       streaming: state.streaming,
       activeConversationId: state.activeConversationId,
       streamingParts: state.streamingParts,
       pendingConfirm: state.pendingConfirm,
-      conversationViewVersion: state.conversationViewVersion,
       targetMessageId: state.targetMessageId,
       setTargetMessageId: state.setTargetMessageId,
-      hasMoreMessages: state.hasMoreMessages,
-      loadingOlder: state.loadingOlder,
-      olderMessagesError: state.olderMessagesError,
       historicalMatch: state.historicalMatch,
     })),
   )
 
   const {
-    initializing,
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useConversationMessages()
+
+  const snapshot = {
+    ...view,
+    messages: data?.messages ?? [],
+    hasMoreMessages: hasNextPage,
+    loadingOlder: isFetchingNextPage,
+    olderMessagesError: isFetchNextPageError,
+    loadOlderMessages: fetchNextPage,
+  }
+
+  const {
     bootstrapError,
-    loadingMessages,
     pendingConversationId,
     activeConversationId,
     messages,
     streaming,
-    conversationViewVersion,
   } = snapshot
 
   const viewState =
-    initializing ||
-    (loadingMessages &&
-      (!activeConversationId || pendingConversationId !== activeConversationId))
+    pendingConversationId !== null &&
+    pendingConversationId !== activeConversationId
       ? 'loading'
       : bootstrapError && !bootstrapError.preserveView
         ? 'error'
@@ -60,15 +68,7 @@ export default function MessageList() {
             className='flex items-center justify-between gap-3 border-b px-4 py-2 text-sm text-muted-foreground'
           >
             <span>对话更新失败，当前内容已保留。</span>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() =>
-                useAssistantStore.setState((state) => ({
-                  bootstrapAttempt: state.bootstrapAttempt + 1,
-                }))
-              }
-            >
+            <Button variant='ghost' size='sm' onClick={loadAssistantHistory}>
               重试
             </Button>
           </div>
@@ -82,19 +82,12 @@ export default function MessageList() {
             <p role='alert' className='text-sm text-muted-foreground'>
               对话暂时未能加载，请重试。
             </p>
-            <Button
-              variant='outline'
-              onClick={() =>
-                useAssistantStore.setState((state) => ({
-                  bootstrapAttempt: state.bootstrapAttempt + 1,
-                }))
-              }
-            >
+            <Button variant='outline' onClick={loadAssistantHistory}>
               重新加载
             </Button>
           </div>
         ) : viewState === 'empty' ? null : (
-          <LoadedMessages key={conversationViewVersion} snapshot={snapshot} />
+          <LoadedMessages key={activeConversationId} snapshot={snapshot} />
         )}
       </AnimatedContent>
     </div>

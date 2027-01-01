@@ -5,7 +5,6 @@ import {
 } from '../contracts/management'
 import { SharePasswordRequired } from '../contracts/publication'
 import type { ResumeShareRecord } from '../contracts/share.types'
-import { matchesSettings } from './receipt'
 
 export type LinkCommand =
   | { kind: 'set-active'; active: boolean }
@@ -52,12 +51,7 @@ export function decideLinkChange(
 
   validateLinkSettings(command.settings)
 
-  const { password } = command.settings
-
-  // 未完成首次设密的链接不能借一次普通编辑撤销保护。
-  if (password === null && !link.has_password) throw new SharePasswordRequired()
-
-  const { label, expiresAt, allowComments, showPhone, showEmail } =
+  const { label, expiresAt, allowComments, showPhone, showEmail, password } =
     command.settings
 
   const changes: Partial<SettingsPayload> = {}
@@ -73,30 +67,4 @@ export function decideLinkChange(
   if (password !== undefined) changes.password = password
 
   return { ...command, changes }
-}
-
-export function confirmsLinkChange(
-  before: ResumeShareRecord,
-  saved: ResumeShareRecord,
-  command: Exclude<LinkCommand, { kind: 'remove' }>,
-) {
-  if (
-    saved.id !== before.id ||
-    saved.user_id !== before.user_id ||
-    saved.resume_id !== before.resume_id ||
-    saved.token !== before.token
-  )
-    return false
-  if (command.kind === 'archive')
-    return Boolean(saved.archivedAt) && !saved.is_active
-  if (saved.archivedAt) return false
-  if (command.kind === 'set-active') return saved.is_active === command.active
-
-  const { settings } = command
-
-  return (
-    (settings.password === undefined ||
-      saved.has_password === (settings.password !== null)) &&
-    matchesSettings(saved, settings)
-  )
 }

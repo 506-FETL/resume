@@ -39,47 +39,26 @@ export function requireWrite(access: ResolvedAccess) {
   }
 }
 
-export async function readReplay(
-  admin: AdminClient,
-  actorKey: string,
-  requestId: string,
-) {
-  const { data, error } = await admin
-    .from('resume_comment_requests')
-    .select('response')
-    .eq('actor_key', actorKey)
-    .eq('request_id', requestId)
-    .maybeSingle()
-
-  if (error) {
-    throw error
-  }
-
-  return data?.response ?? null
-}
-
 export async function enforceRateLimit({
   req,
   admin,
-  access,
-  threadId,
+  actorKey,
+  shareId,
   pepper,
 }: {
   req: Request
   admin: AdminClient
-  access: ResolvedAccess
-  threadId: string | null
+  actorKey: string
+  shareId: string
   pepper: string
 }) {
-  requireActor(access)
-
   const networkKey = await hashNetworkKey(getClientAddress(req), pepper)
 
   const { data, error } = await admin.rpc('check_resume_comment_rate_limit', {
-    p_actor_key: access.actorKey,
+    p_actor_key: actorKey,
     p_network_key: networkKey,
-    p_share_id: access.share?.id ?? null,
-    p_thread_id: threadId,
+    p_share_id: shareId,
+    p_thread_id: null,
   })
 
   if (error) {

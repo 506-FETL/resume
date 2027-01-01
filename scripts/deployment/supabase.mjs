@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { posix } from 'node:path'
+import { syncTemplateAssets } from '../templates/sync-template-assets.mjs'
+import { changes, promote } from '../templates/promotion.mjs'
+import {
+  preview,
+  readCatalog,
+  readImage,
+} from '../templates/public-catalog.mjs'
 import { checkPending } from './migration-policy.mjs'
 import { migrationFiles } from './migrations.mjs'
 import { checkMain, git } from './git.mjs'
@@ -62,7 +77,7 @@ function cli(...args) {
       stdio: 'pipe',
     })
 
-    return JSON.parse(raw)
+    if (args[0] !== 'storage') return JSON.parse(raw)
   } catch {
     throw new Error(
       'Supabase ' + args.slice(0, 2).join(' ') + ' 失败，请核对生产状态',
@@ -170,7 +185,7 @@ export function database(call = remote, guard = checkMain) {
 
   verifyDryRun(call('db', 'push', '--dry-run', '--skip-vault'), pending)
 
-  checkPending(pending)
+  checkPending(pending, env.GITHUB_SHA, env.SUPABASE_MAINTENANCE_APPROVAL)
 
   process.stdout.write('待执行迁移 ' + pending.length + '\n')
 
@@ -179,6 +194,85 @@ export function database(call = remote, guard = checkMain) {
   guard()
   call('db', 'push', '--skip-vault', '--yes')
   assert(!pendingFiles(files, applied()).length, '迁移未完成，停止更新函数')
+}
+
+function withFile(data, send) {
+  const dir = mkdtempSync(posix.join(tmpdir(), 'template-release-'))
+  const file = posix.join(dir, 'resource')
+
+  try {
+    writeFileSync(file, data)
+    send(file)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function upload(path, mime, bytes) {
+  checkMain()
+
+  withFile(bytes, (file) =>
+    cli(
+      'storage',
+      'cp',
+      '--remote=' + ref,
+      '--yes',
+      '--content-type',
+      mime,
+      '--cache-control',
+      'max-age=31536000',
+      file,
+      'ss:///' + path,
+    ),
+  )
+}
+
+async function templates() {
+  const file = 'scripts/templates/catalog.json'
+  const sha = env.BASE_SHA
+
+  assert(
+    /^[a-f0-9]{40}$/.test(sha) && ref === 'bitxrpdtlohlnywgusfw',
+    '模板发布目标或基线错误',
+  )
+
+  const previous = git('ls-tree', '--name-only', sha, '--', file)
+    ? JSON.parse(git('show', sha + ':' + file))
+    : {}
+
+  const pins = JSON.parse(readFileSync(file, 'utf8'))
+  const ids = changes(previous, pins)
+
+  process.stdout.write('模板清单变更 ' + ids.length + ' 套\n')
+
+  if (!ids.length) return
+
+  const api = 'https://' + ref + '.supabase.co'
+  const selected = Object.fromEntries(ids.map((id) => [id, pins[id]]))
+
+  await promote({
+    base: previous,
+    pins: selected,
+    source: await readCatalog(
+      preview,
+      env.SUPABASE_PREVIEW_PUBLISHABLE_KEY,
+      ids,
+    ),
+    current: () => readCatalog(api, env.SUPABASE_PUBLISHABLE_KEY, ids),
+    read: (side, hash, mime, uploaded) =>
+      readImage(side === 'source' ? preview : api, hash, mime, uploaded),
+    upload,
+    commit(pack) {
+      checkMain()
+
+      const sql = readFileSync('scripts/templates/publish-catalog.sql', 'utf8')
+      const data = Buffer.from(JSON.stringify(pack)).toString('base64')
+
+      withFile(sql.replace('__BUNDLE__', data), (path) =>
+        cli('db', 'query', '--remote=' + ref, '--yes', '--file', path),
+      )
+    },
+  })
 }
 
 if (import.meta.main) {
@@ -199,6 +293,14 @@ if (import.meta.main) {
 
     inspect()
     database()
+
+    await syncTemplateAssets({
+      api: 'https://' + ref + '.supabase.co',
+      query: (sql) => remote('db', 'query', '--read-only', sql),
+      upload,
+    })
+  } else if (step === 'templates') {
+    await templates()
   } else {
     assert(
       step === 'edge' && /^[a-f0-9]{40}$/.test(env.BASE_SHA),

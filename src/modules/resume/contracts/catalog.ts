@@ -4,7 +4,7 @@ import type { DerivedStatus, VariantMetadata } from './schema/variant/types'
 
 export const RESUME_LIBRARY_PAGE_SIZE = 10
 
-export type ResumeLibraryFilter = 'all' | 'roots' | 'variants' | 'pending'
+export type ResumeLibraryFilter = 'all' | 'roots' | 'variants'
 
 export interface ResumeLibraryCloudCounts {
   all: number

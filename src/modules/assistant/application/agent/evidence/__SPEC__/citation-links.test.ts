@@ -10,7 +10,7 @@ const target = { page: 2, sheet: '表 & 图' }
 const evidence = { ...source, ...target, file: true as const }
 
 test('无浏览器时也能生成指向特定版本和页码的链接，只保留授权目录中的同源出处', async () => {
-  const files = new ExperienceFileTurn('thread', 'question', {
+  const files = new ExperienceFileTurn('thread', {
     citationUrl: links.href,
     readVersion: async () => ({ fileName: 'work.xlsx' }),
     render: vi.fn().mockResolvedValue({ dataUrl: 'data:', label: '第二页' }),

@@ -1,3 +1,4 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
 import { decideJobTransition } from '@/modules/tracker/domain/process/workflow'
 import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { useTrackerOverview } from '../../hooks/use-tracker-overview'
@@ -19,7 +20,6 @@ import { CrossListDragProvider } from '@/components/ui/cross-list-drag'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { BOARD_COLUMNS } from '../../const'
-import { isTrackerAccountScopeError } from '@/store/tracker/account-scope'
 import useTrackerStore, { getTrackerConflictAction } from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { resolveTrackerMetricStatus } from '../../utils'
@@ -37,7 +37,6 @@ function BoardView({
   const {
     filterStatus,
     boardTarget,
-    queryPeriod,
     changeJobStatus,
     rejectedCollapsed,
     toggleRejectedCollapsed,
@@ -45,7 +44,6 @@ function BoardView({
     useShallow((state) => ({
       filterStatus: state.filterStatus,
       boardTarget: state.boardTarget,
-      queryPeriod: state.queryPeriod,
       changeJobStatus: state.changeJobStatus,
       rejectedCollapsed: state.rejectedCollapsed,
       toggleRejectedCollapsed: state.toggleRejectedCollapsed,
@@ -59,7 +57,7 @@ function BoardView({
     error: countsError,
   } = useTrackerOverview()
 
-  const complete = useTrackerStore((state) => state.scopeComplete)
+  const { complete, period: queryPeriod } = useTrackerPages()
   const reduceMotion = useReducedMotion()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
@@ -103,7 +101,6 @@ function BoardView({
 
   const [pendingMove, setPendingMove] = useState<{
     jobId: string
-    expectedRevision?: number
     newStatus: ApplicationStatus
   } | null>(null)
 
@@ -192,23 +189,16 @@ function BoardView({
     return () => cancelAnimationFrame(frame)
   }, [target, highlightedStatus, boardTarget, groupedJobs, scrollToColumn])
 
-  const commitMove = (
-    jobId: string,
-    newStatus: ApplicationStatus,
-    expectedRevision?: number,
-  ) => {
-    const save = changeJobStatus(jobId, newStatus, {}, expectedRevision).catch(
-      (error) => {
-        if (!isTrackerAccountScopeError(error))
-          toast.error('更新状态失败', {
-            description: getTrackerErrorMessage(error),
-            action: getTrackerConflictAction(error),
-          })
-      },
-    )
+  const commitMove = (jobId: string, newStatus: ApplicationStatus) => {
+    const save = changeJobStatus(jobId, newStatus).catch((error) => {
+      toast.error('更新状态失败', {
+        description: getTrackerErrorMessage(error),
+        action: getTrackerConflictAction(error),
+      })
+    })
 
     // 记录投递或恢复可能还在等待草稿保存。不能让拖动预览停留到确认弹窗关闭。
-    const job = useTrackerStore.getState().jobs.find((row) => row.id === jobId)
+    const job = useTrackerStore.getState().findJob(jobId)
 
     if (job && decideJobTransition(job, newStatus).kind !== 'change') return
 
@@ -218,9 +208,7 @@ function BoardView({
   const handleDrop = ({ itemId, destinationId }: CrossListDropResult) => {
     const newStatus = destinationId as ApplicationStatus
 
-    const currentJob = useTrackerStore
-      .getState()
-      .jobs.find((job) => job.id === itemId)
+    const currentJob = useTrackerStore.getState().findJob(itemId)
 
     if (!currentJob || currentJob.status === newStatus) return
 
@@ -230,13 +218,12 @@ function BoardView({
       setPendingMove({
         jobId: itemId,
         newStatus,
-        expectedRevision: currentJob.workflow_revision,
       })
 
       return
     }
 
-    return commitMove(itemId, newStatus, currentJob.workflow_revision)
+    return commitMove(itemId, newStatus)
   }
 
   const scrollAreas = [
@@ -263,9 +250,7 @@ function BoardView({
         onDrop={handleDrop}
         scrollAreas={scrollAreas}
         renderOverlay={(jobId, settling) => {
-          const job = useTrackerStore
-            .getState()
-            .jobs.find((item) => item.id === jobId)
+          const job = useTrackerStore.getState().findJob(jobId)
 
           return job ? <JobOverlay job={job} settling={settling} /> : null
         }}

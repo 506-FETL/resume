@@ -12,7 +12,7 @@ import type { ReadExperienceContent } from '@/modules/experience/contracts/conte
 import type { ExperienceSearchMatch } from '@/modules/experience/contracts/types'
 
 export interface EvidenceQueries {
-  captureAccount: () => { ownerId?: string; current: () => boolean }
+  ownerId: () => string | null
   verifyAccess: (id: string) => Promise<unknown>
   findPreparation: (
     id: string,
@@ -93,11 +93,6 @@ export function createEvidenceTools(
         if (!target?.resumeId)
           return { status: 'missing-target', message: '请先选择本轮目标简历。' }
 
-        const account = queries.captureAccount()
-
-        if (account.ownerId !== target.ownerId)
-          throw new Error('账户已切换，请重新读取本机来源。')
-
         await queries.verifyAccess(target.resumeId)
 
         context?.signal?.throwIfAborted()
@@ -107,7 +102,7 @@ export function createEvidenceTools(
           target.ownerId,
         )
 
-        if (!account.current())
+        if (queries.ownerId() !== target.ownerId)
           throw new Error('账户已切换，请重新读取本机来源。')
 
         context?.signal?.throwIfAborted()

@@ -21,10 +21,11 @@ it('等待口令与内容未更新时跳过模板校验，收到新内容才按�
 
   await expect(open({ not_modified: true })).resolves.toMatchObject({
     notModified: true,
+    commentAccessToken: undefined,
   })
 
   expect(decode).not.toHaveBeenCalled()
-  expect(prepare).toHaveBeenCalledOnce()
+  expect(prepare).not.toHaveBeenCalled()
 
   const manifest = { templateVersion: 3 }
 
@@ -32,6 +33,6 @@ it('等待口令与内容未更新时跳过模板校验，收到新内容才按�
     open({ snapshot: {}, template_manifest: manifest }),
   ).rejects.toThrow('模板版本不一致')
 
-  expect(prepare).toHaveBeenCalledTimes(2)
+  expect(prepare).toHaveBeenCalledOnce()
   expect(decode).toHaveBeenCalledExactlyOnceWith(manifest)
 })

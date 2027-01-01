@@ -1,101 +1,93 @@
-// 仅合并各工作台入口实测共用的图标，首页和编辑器专用图标仍随各自入口加载。
-export const workspaceIcons = new Set([
-  'house',
-  'folder-kanban',
-  'notebook-pen',
-  'grid-2x2',
-  'laptop',
-  'circle-question-mark',
-  'arrow-up-down',
-  'kanban',
-  'ban',
-  'panel-left',
-  'panel-right',
-  'clipboard-paste',
-  'circle-check',
-  'files',
-  'x',
-  'arrow-right',
-  'file-user',
-  'share-2',
-  'pencil-ruler',
-  'layout-template',
-  'history',
-  'check',
-  'ellipsis-vertical',
-  'chevron-right',
-  'star',
-  'plus',
-  'file-text',
-  'search',
-  'users',
-  'flag',
-  'send',
-  'circle-check-big',
-  'trending-up',
-  'arrow-left',
-  'list',
-  'upload',
-  'save',
-  'chevron-down',
-  'refresh-ccw',
-  'settings-2',
-  'briefcase-business',
-  'archive',
-  'message-square-text',
-  'circle-x',
-  'palette',
-  'check-check',
-  'list-filter',
-  'list-checks',
-  'triangle-alert',
-  'info',
-  'messages-square',
-  'file-down',
-  'zoom-in',
-  'moon',
-  'sun',
-])
+import path from 'node:path'
+import type { Rollup } from 'vite'
+import { workspaceSourceChunk } from './chunk-sources'
 
-export const resumeIcons = new Set([
-  'bell',
-  'hard-drive',
-  'cloud',
-  'sparkles',
-  'pencil',
-  'minus',
-  'rotate-cw',
-  'trash-2',
-  'cloud-upload',
-  'git-branch',
-  'chevron-left',
-  'pencil-line',
-  'maximize-2',
-  'ellipsis',
-  'download',
-  'file-pen-line',
-])
+// 图标共享时随最早可见的入口下载，未归组的图标仍由 Rollup 处理。
+function groupOf(id: string) {
+  const src = id.split('/src/').at(-1)!
 
-export const authIcons = new Set(['lock-keyhole', 'eye', 'eye-off', 'mail'])
+  if (src.startsWith('home/')) return 'ui-core'
 
-// 首次编辑的同一屏需要这些图标。避免窄带网络逐个排队。
-export const editorIcons = new Set([
-  'user-round',
-  'briefcase',
-  'building-2',
-  'lightbulb',
-  'message-square',
-  'text',
-  'circle-alert',
-  'link-2',
-  'message-square-plus',
-  'calendar',
-  'chevrons-up-down',
-  'clock-3',
-  'mouse-pointer-2',
-  'refresh-cw',
-  'undo-2',
-  'scan',
-  'list-tree',
-  'square-pen',
-])
+  const group = workspaceSourceChunk(src)
+
+  // 侧栏的用户头像和菜单选中标记同时用于登录和简历列表。
+  // 由共同的工作台入口提供，展开菜单时无需再加载这两个页面的图标。
+  if (
+    /^app\/(?!layout\/workspace\/account\/account-menu\b)/.test(src) ||
+    src === 'components/ui/sonner.tsx' ||
+    group === 'workspace-ui' ||
+    group === 'dropdown-menu'
+  )
+    return 'workspace-ui'
+
+  if (/^(pages\/index\/|modules\/workspace\/dashboard\/)/.test(src))
+    return 'dashboard-icons'
+  if (src.startsWith('pages/resume/components/')) return 'resume-icons'
+  if (/^(modules\/identity\/|pages\/(login|sign-up)\/)/.test(src))
+    return 'auth-icons'
+  if (src.startsWith('pages/resume/editor/')) return 'editor-icons'
+}
+
+const order = [
+  'ui-core',
+  'workspace-ui',
+  'dashboard-icons',
+  'resume-icons',
+  'auth-icons',
+  'editor-icons',
+]
+
+const cache = new WeakMap<Rollup.ModuleInfo, Map<string, string>>()
+
+export function iconChunk(file: string, info: Rollup.GetModuleInfo) {
+  const barrel = info(path.resolve(path.dirname(file), '../lucide-react.js'))
+
+  if (!barrel) return
+
+  let groups = cache.get(barrel)
+
+  if (!groups) {
+    groups = new Map()
+
+    const modules = new Map<string, string>()
+
+    // 读取 Lucide 自身的别名映射，兼容 Foo、FooIcon 及改名后的导出。
+    for (const [source, names] of Object.entries(barrel.exportedBindings ?? {}))
+      for (const name of names) modules.set(name, path.basename(source))
+
+    for (const importer of barrel.importers) {
+      const group = groupOf(importer)
+
+      if (!group) continue
+
+      for (const node of info(importer)?.ast?.body ?? []) {
+        if (
+          node.type !== 'ImportDeclaration' ||
+          node.source.value !== 'lucide-react'
+        )
+          continue
+
+        for (const binding of node.specifiers) {
+          if (
+            binding.type !== 'ImportSpecifier' ||
+            binding.imported.type !== 'Identifier'
+          )
+            continue
+
+          const icon = modules.get(binding.imported.name)
+
+          if (!icon) continue
+
+          const current = groups.get(icon)
+
+          if (!current || order.indexOf(group) < order.indexOf(current))
+            groups.set(icon, group)
+        }
+      }
+    }
+
+    cache.set(barrel, groups)
+  }
+
+  return groups.get(path.basename(file))
+}

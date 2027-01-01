@@ -3,9 +3,10 @@ import { deferred } from '../../../../../../tests/support/vitest/deferred'
 import { job } from '../../../domain/process/__SPEC__/job'
 import { normalizeJobWorkflow } from '../../../domain/process/workflow'
 import {
-  WorkflowRevisionConflict,
-  JobFieldsConflict,
-} from '../../../contracts/errors'
+  isWorkflowWrite,
+  type JobFieldsPatch,
+} from '../../../contracts/commands'
+import { WorkflowRevisionConflict } from '../../../contracts/errors'
 import type { JobApplication } from '../../../contracts/jobs'
 import { createWorkflowRuntime } from '../../workflow/runtime'
 import type { PersistenceState } from '../../workflow/types'
@@ -18,7 +19,6 @@ import { createWorkflowActions } from '../workflow-actions'
 
 const id = 'job'
 const now = new Date('2026-02-10T00:15:00')
-const scope = { userId: 'me', generation: 1 }
 
 function setup(initial: Partial<JobApplication> = {}) {
   const current = normalizeJobWorkflow(
@@ -26,24 +26,20 @@ function setup(initial: Partial<JobApplication> = {}) {
   )
 
   const state: Partial<PersistenceState> = {
-    jobs: [current],
     selectedJob: current,
     saveStates: {},
-    rememberJob: vi.fn(),
+    refreshJobPages: vi.fn(),
+    findCard: vi.fn(),
     refreshJobCounts: vi.fn(),
     resetCompanyOptions: vi.fn(),
     removeJobs: vi.fn(),
   }
 
-  const save: WorkflowPorts['updateCompany'] = async (
-    _,
-    patch,
-    _guard,
-    original,
-  ) => ({
-    ...original,
+  const save: WorkflowPorts['updateCompany'] = async (_, patch, original) => ({
     ...patch,
-    workflow_revision: original.workflow_revision! + 1,
+    ...(isWorkflowWrite(patch) && {
+      workflow_revision: original.workflow_revision! + 1,
+    }),
     updated_at: now.toISOString(),
   })
 
@@ -62,19 +58,13 @@ function setup(initial: Partial<JobApplication> = {}) {
     saveDelay: 500,
     schedule: () => vi.fn(),
     createId: () => 'event-id',
-    getTrackerAccountScope: () => scope,
-    assertTrackerAccountScope: vi.fn(),
-    createTrackerAccountGuard: () => vi.fn(),
+    owner: () => current.user_id,
     companyJobsChanged: vi.fn(),
     readJobWorkflow: vi.fn(),
-    getCompanyDetailField: vi.fn(),
     getTrackerJobCounts: vi.fn(),
     getTrackerJobPage: vi.fn(),
-    cleanupDeletedSubmissionFiles: vi.fn(),
     reopenTrackerProcess: vi.fn(),
     recordJobSubmission: vi.fn(),
-    isTrackerAccountScopeCurrent: vi.fn(),
-    rejectedSubmission: vi.fn(),
   } satisfies WorkflowPorts
 
   const get = () => state as PersistenceState
@@ -90,8 +80,10 @@ function setup(initial: Partial<JobApplication> = {}) {
     ports,
   )
 
+  core.remember(current)
+
   const drafts = createWorkflowDrafts(core)
-  const writes = createFieldWrites(core, drafts)
+  const writes = createFieldWrites(core)
 
   function holdNextSave() {
     const started = deferred<void>()
@@ -109,13 +101,12 @@ function setup(initial: Partial<JobApplication> = {}) {
 
   return {
     ...createWorkflowActions(core, drafts, writes),
-    ...createJobLifecycle(core, drafts),
+    ...createJobLifecycle(core),
     ...createSubmissionActions(core, drafts, writes),
     ...ports,
     holdNextSave,
     get,
     current: () => core.find(id)!,
-    refresh: (patch: Partial<JobApplication>) => core.merge(id, patch, true),
   }
 }
 
@@ -141,8 +132,8 @@ test('草稿保存与推进共用一次写入，下一步使用回执修订、�
   expect(actions.updateCompany).toHaveBeenCalledOnce()
   expect(actions.hasPendingWorkflow()).toBe(false)
 
-  await actions.changeJobStatus(id, 'interview', {}, snapshot.revision)
-  expect(actions.updateCompany.mock.calls[1][3].workflow_revision).toBe(5)
+  await actions.changeJobStatus(id, 'interview')
+  expect(actions.updateCompany.mock.calls[1][2].workflow_revision).toBe(5)
 
   expect(actions.current().stage_details).toEqual(
     expect.arrayContaining([
@@ -193,38 +184,8 @@ test('等待回执期间的输入不会被旧保存覆盖，先阻止推进再�
   )
 })
 
-test.each([
-  { archived: true },
-  { status: 'rejected' as const },
-  { has_submission: true },
-])('保存中刷新出不同流程 %o 时不能沿用旧操作', async (patch) => {
+test('草稿冲突保留输入并停止自动重试', async () => {
   const actions = setup()
-  const receipt = actions.holdNextSave()
-
-  actions.editStageContent(id, 'applied', { notes: '待保存' })
-
-  const preparation = actions.prepareWorkflowCommand(id)
-
-  await receipt.started
-  actions.refresh(patch)
-  receipt.resolve()
-
-  await expect(preparation).rejects.toBeInstanceOf(WorkflowRevisionConflict)
-  expect(actions.updateCompany).toHaveBeenCalledOnce()
-  expect(actions.current()).toMatchObject(patch)
-})
-
-test('草稿撤回不写入，冲突保留输入并停止自动重试', async () => {
-  const actions = setup()
-
-  actions.editStageContent(id, 'applied', { notes: '撤回' })
-  actions.editStageContent(id, 'applied', { notes: '' })
-
-  await expect(actions.prepareWorkflowCommand(id)).resolves.toMatchObject({
-    revision: 4,
-  })
-
-  expect(actions.updateCompany).not.toHaveBeenCalled()
 
   actions.updateCompany.mockRejectedValueOnce(new WorkflowRevisionConflict())
   actions.editStageContent(id, 'applied', { notes: '保留输入' })
@@ -243,27 +204,8 @@ test('草稿撤回不写入，冲突保留输入并停止自动重试', async ()
   expect(actions.updateCompany).toHaveBeenCalledOnce()
 })
 
-test('受保护的流程字段、过期的表单和缺少投递留档的状态跳转均不能绕过专用命令', async () => {
+test('未记录投递不能跳过留档流程', async () => {
   const actions = setup({ status: 'saved', has_submission: false })
-
-  // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-  await expect(actions.saveJobFields(id, { activities: [] })).rejects.toThrow(
-    '必须使用流程保存动作',
-  )
-
-  await expect(
-    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-    actions.saveJobFields(id, { workflow_revision: 5 }),
-  ).rejects.toThrow('不能修改职位标识')
-
-  await expect(
-    actions.saveJobFields(id, { position: '新岗位' }, { position: '过期岗位' }),
-  ).rejects.toBeInstanceOf(JobFieldsConflict)
-
-  await expect(
-    // @ts-expect-error 模拟未经过类型检查的非法命令，运行时也要拒绝。
-    actions.changeJobStatus(id, 'applied', { stage_details: [] }),
-  ).rejects.toThrow('附加字段不能覆盖')
 
   await expect(actions.changeJobStatus(id, 'applied')).rejects.toThrow(
     '重新选择下一步',
@@ -272,7 +214,137 @@ test('受保护的流程字段、过期的表单和缺少投递留档的状态�
   expect(actions.updateCompany).not.toHaveBeenCalled()
 })
 
-test('排队中的笔记修改需重新核对原文，禁止覆盖先完成的修改', async () => {
+test('关注和联系人按点击时的原值提交，关注回包不回退联系人和岗位版本', async () => {
+  const actions = setup()
+  const original = actions.current()
+  const focus = deferred<JobFieldsPatch>()
+  const focused_at = now.toISOString()
+  const contacts = [{ id: '1', name: '张三', role: '', channel: '', note: '' }]
+
+  actions.updateCompany.mockReturnValueOnce(focus.promise)
+
+  const focusing = actions.saveJobFields(id, { focused_at })
+  const saving = actions.saveJobFields(id, { contacts })
+
+  expect(actions.updateCompany).toHaveBeenNthCalledWith(
+    2,
+    id,
+    { contacts },
+    original,
+  )
+
+  await saving
+  focus.resolve({ focused_at })
+  await focusing
+
+  expect(actions.current()).toMatchObject({
+    focused_at,
+    contacts,
+    updated_at: now.toISOString(),
+    workflow_revision: original.workflow_revision,
+  })
+})
+
+test('并发普通字段与流程草稿乱序回包时，updated_at 保持最新且不丢失任一修改', async () => {
+  const actions = setup()
+  const archived = deferred<JobFieldsPatch>()
+  const older = '2026-02-10T00:15:01.000Z'
+  const newer = '2026-02-10T00:15:02.000Z'
+
+  actions.updateCompany
+    .mockReturnValueOnce(archived.promise)
+    .mockImplementationOnce(async (_, patch, original) => ({
+      ...patch,
+      workflow_revision: original.workflow_revision! + 1,
+      updated_at: newer,
+    }))
+
+  const archiving = actions.saveJobFields(id, { archived: true })
+
+  actions.editStageContent(id, 'applied', { notes: '并发备注' })
+  await actions.flushWorkflow(id)
+
+  archived.resolve({ archived: true, updated_at: older })
+  await archiving
+
+  expect(actions.current()).toMatchObject({
+    archived: true,
+    updated_at: newer,
+    workflow_revision: 5,
+  })
+
+  expect(actions.current().stage_details).toContainEqual(
+    expect.objectContaining({ stage: 'applied', notes: '并发备注' }),
+  )
+})
+
+test('普通字段写入期间切换账户或岗位失效时，迟到回包不污染缓存与统计', async () => {
+  const current = normalizeJobWorkflow(job(id, { workflow_revision: 4 }))
+  let activeOwner = current.user_id
+
+  const state: Partial<PersistenceState> = {
+    selectedJob: current,
+    saveStates: {},
+    refreshJobPages: vi.fn(),
+    findCard: vi.fn(),
+    refreshJobCounts: vi.fn(),
+    resetCompanyOptions: vi.fn(),
+    removeJobs: vi.fn(),
+  }
+
+  const pending = deferred<JobFieldsPatch>()
+  const companyJobsChanged = vi.fn()
+
+  const ports = {
+    updateCompany: vi.fn().mockReturnValue(pending.promise),
+    getCompanyProgressById: vi.fn(),
+    deleteCompany: vi.fn(),
+    now: () => now.getTime(),
+    saveDelay: 500,
+    schedule: () => vi.fn(),
+    createId: () => 'event-id',
+    owner: () => activeOwner,
+    companyJobsChanged,
+    readJobWorkflow: vi.fn(),
+    getTrackerJobCounts: vi.fn(),
+    getTrackerJobPage: vi.fn(),
+    reopenTrackerProcess: vi.fn(),
+    recordJobSubmission: vi.fn(),
+  } satisfies WorkflowPorts
+
+  const get = () => state as PersistenceState
+
+  const core = createWorkflowRuntime(
+    get,
+    (change) => {
+      Object.assign(
+        state,
+        typeof change === 'function' ? change(get()) : change,
+      )
+    },
+    ports,
+  )
+
+  core.remember(current)
+
+  const actions = createWorkflowActions(
+    core,
+    createWorkflowDrafts(core),
+    createFieldWrites(core),
+  )
+
+  const saving = actions.saveJobFields(id, { archived: true })
+
+  activeOwner = 'other'
+  pending.resolve({ archived: true, updated_at: now.toISOString() })
+  await saving
+
+  expect(state.refreshJobPages).not.toHaveBeenCalled()
+  expect(state.refreshJobCounts).not.toHaveBeenCalled()
+  expect(companyJobsChanged).not.toHaveBeenCalled()
+})
+
+test('同一笔记按用户输入顺序保存', async () => {
   const actions = setup()
 
   await actions.changeNotes(id, { kind: 'add', text: '初稿' })
@@ -281,7 +353,6 @@ test('排队中的笔记修改需重新核对原文，禁止覆盖先完成的�
     actions.changeNotes(id, {
       kind: 'edit',
       id: 'event-id',
-      original: '初稿',
       text,
     })
 
@@ -289,15 +360,15 @@ test('排队中的笔记修改需重新核对原文，禁止覆盖先完成的�
   const later = edit('未核对')
 
   await first
-  await expect(later).rejects.toThrow('笔记已变化')
-  expect(actions.updateCompany).toHaveBeenCalledTimes(2)
+  await later
+  expect(actions.updateCompany).toHaveBeenCalledTimes(3)
 
   expect(actions.current().activities).toEqual([
-    { id: 'event-id', type: 'note', label: '已核对', at: now.toISOString() },
+    { id: 'event-id', type: 'note', label: '未核对', at: now.toISOString() },
   ])
 })
 
-test('结束失败时保留操作期间的备注和轮次输入，撤销错误的来源和活动', async () => {
+test('状态提交期间只读，失败后恢复编辑并保留原阶段和轮次', async () => {
   const actions = setup({
     status: 'interview',
     interview_sub_stages: [
@@ -316,6 +387,8 @@ test('结束失败时保留操作期间的备注和轮次输入，撤销错误�
   const ending = actions.changeJobStatus(id, 'rejected')
 
   await receipt.started
+  expect(actions.get().saveStates[id]?.status).toBe('transitioning')
+  expect(actions.current().status).toBe('interview')
   actions.editStageContent(id, 'rejected', { notes: '等待反馈' })
 
   actions.editInterviewRound(id, 'round', {
@@ -331,125 +404,66 @@ test('结束失败时保留操作期间的备注和轮次输入，撤销错误�
     status: 'interview',
     activities: [],
     workflow_revision: 4,
-    interview_sub_stages: [
-      { label: '技术面', notes: '沟通顺利', status: '进行中' },
-    ],
+    interview_sub_stages: [{ label: '一面', notes: '', status: '进行中' }],
   })
 
-  expect(actions.current().stage_details).toContainEqual({
-    stage: 'rejected',
-    status: '待处理',
-    start_date: null,
-    notes: '等待反馈',
-  })
+  expect(actions.get().saveStates[id]?.status).toBe('idle')
 
+  expect(
+    actions.current().stage_details.some((d) => d.notes === '等待反馈'),
+  ).toBe(false)
+
+  actions.editStageContent(id, 'interview', { notes: '等待反馈' })
   await actions.flushWorkflow(id)
 
-  expect(Object.keys(actions.updateCompany.mock.calls[1][1]).sort()).toEqual([
-    'interview_sub_stages',
+  expect(Object.keys(actions.updateCompany.mock.calls[1][1])).toEqual([
     'stage_details',
   ])
 })
 
-test('摘要刷新时丢弃旧详情并重读，完整流程和修订必须一起更新', async () => {
-  const actions = setup({ workflowLoaded: false })
-  const old = deferred<JobApplication>()
+test('刷新投递后保留面试笔记草稿', async () => {
+  const actions = setup()
 
-  const latest = job(id, {
-    workflow_revision: 5,
-    status: 'interview',
-    activities: [
-      { type: 'note', id: 'new', at: now.toISOString(), label: '已预约' },
-    ],
-  })
+  actions.editStageContent(id, 'applied', { notes: '未提交的笔记' })
 
-  actions.getCompanyProgressById
-    .mockReturnValueOnce(old.promise)
-    .mockResolvedValueOnce(latest)
-
-  const first = actions.ensureJobLoaded(id)
-  const second = actions.ensureJobLoaded(id)
-
-  expect(actions.getCompanyProgressById).toHaveBeenCalledOnce()
-  actions.refresh({ workflow_revision: 5 })
-  old.resolve(job(id, { workflow_revision: 4, status: 'saved' }))
-  await Promise.all([first, second])
-
-  expect(actions.getCompanyProgressById).toHaveBeenCalledTimes(2)
-
-  expect(actions.current()).toMatchObject({
-    workflowLoaded: true,
-    workflow_revision: 5,
-    status: 'interview',
-    activities: latest.activities,
-  })
-})
-
-test('详情和投递刷新都拒绝过期修订，投递刷新也不能覆盖新草稿', async () => {
-  const actions = setup({ workflowLoaded: false })
-
-  actions.getCompanyProgressById.mockResolvedValue(
-    job(id, { workflow_revision: 3 }),
-  )
-
-  await expect(actions.ensureJobLoaded(id)).rejects.toBeInstanceOf(
-    WorkflowRevisionConflict,
-  )
-
-  await expect(actions.refreshSubmissionJob(id)).rejects.toBeInstanceOf(
-    WorkflowRevisionConflict,
-  )
-
-  expect(actions.current()).toMatchObject({
-    workflowLoaded: false,
-    workflow_revision: 4,
-  })
-
-  actions.getCompanyProgressById.mockResolvedValue(
+  actions.getCompanyProgressById.mockResolvedValueOnce(
     job(id, { workflow_revision: 5 }),
   )
 
-  await actions.ensureJobLoaded(id)
-  actions.editStageContent(id, 'applied', { notes: '保留' })
-
-  actions.getCompanyProgressById.mockResolvedValue(
-    job(id, { workflow_revision: 6, status: 'interview' }),
-  )
-
-  await expect(actions.refreshSubmissionJob(id)).rejects.toBeInstanceOf(
-    WorkflowRevisionConflict,
-  )
-
-  expect(actions.current()).toMatchObject({
-    status: 'applied',
-    workflow_revision: 5,
-  })
+  await actions.refreshSubmissionJob(id)
 
   expect(actions.current().stage_details).toContainEqual(
-    expect.objectContaining({ stage: 'applied', notes: '保留' }),
+    expect.objectContaining({ notes: '未提交的笔记' }),
   )
+
+  expect(actions.current().workflow_revision).toBe(4)
 })
 
 test('删除前要求先保存，正在删除时拒绝重复删除和新的流程操作', async () => {
   const actions = setup()
-  const target = { ...actions.current(), scope }
+  const target = actions.current()
 
   actions.editStageContent(id, 'applied', { notes: '未保存' })
-  await expect(actions.deleteJob(target)).rejects.toThrow('未保存')
+  await expect(actions.deleteJobs([target])).rejects.toThrow('未保存')
   expect(actions.deleteCompany).not.toHaveBeenCalled()
 
-  actions.editStageContent(id, 'applied', { notes: '' })
+  await actions.flushWorkflow(id)
 
-  const pending = deferred<{ cleanupPending: boolean }>()
+  const pending = deferred<void>()
 
   actions.deleteCompany.mockReturnValueOnce(pending.promise)
 
-  const removing = actions.deleteJob(target)
+  const removing = actions.deleteJobs([target])
 
-  await expect(actions.deleteJob(target)).rejects.toThrow('正在删除')
+  await expect(actions.deleteJobs([target])).rejects.toThrow('正在删除')
+
+  await expect(actions.saveJobFields(id, { archived: true })).rejects.toThrow(
+    '正在删除',
+  )
+
   await expect(actions.prepareWorkflowCommand(id)).rejects.toThrow('正在删除')
   expect(actions.deleteCompany).toHaveBeenCalledOnce()
-  pending.resolve({ cleanupPending: false })
+  pending.resolve(undefined)
   await removing
   expect(actions.get().removeJobs).toHaveBeenCalledWith([id])
 })
@@ -469,7 +483,6 @@ test('岗位失效时迟到回执不应用到新记录，原操作中止', async
     job(id, { workflow_revision: 10, status: 'offer' }),
   )
 
-  actions.refresh(incoming)
   receipt.resolve()
 
   await expect(preparation).rejects.toThrow('该职位已删除或不可用')

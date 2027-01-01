@@ -8,7 +8,7 @@ import {
   reject,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import { DocumentManager } from '../manager'
-import { loadDocumentManager } from '../../../../public/document-loader'
+import { loadDocumentManager } from '../../document-loader'
 import { AutomergeDocumentPersistence } from '../persistence'
 import { decodeDocumentData, encodeBytesToBase64 } from '../../shared/utils'
 import { setLeaf } from '@/modules/resume/application/document/set-leaf'
@@ -26,7 +26,6 @@ vi.mock(
       getChannelName = () => 'channel'
       setCallbacks = vi.fn()
       setLocalDocumentId = vi.fn()
-      broadcastControlMessage = vi.fn()
     },
   }),
 )
@@ -36,8 +35,6 @@ const binding = {
   templateId: 'classic',
   templateVersion: 2,
 }
-
-const resolveBinding = async () => binding
 
 const record = {
   resume_id: 'cv',
@@ -53,7 +50,7 @@ let manager: DocumentManager
 beforeEach(() => {
   repository = new Repo({ network: [] })
   repo.mockReturnValue(repository)
-  manager = new DocumentManager('cv', 'owner', { resolveBinding })
+  manager = new DocumentManager('cv', 'owner')
 })
 
 afterEach(async () => {
@@ -91,6 +88,8 @@ it('首次打开获取模板和正文，保存基准只在确认后前移，监�
   expect(manager.getDocumentId()).toBe(handle.documentId)
   expect(manager.getDocumentUrl()).toBe(handle.url)
   expect(end).toHaveBeenCalledWith({ success: true })
+
+  expect(console.warn).not.toHaveBeenCalled()
 
   const initial = db.rpc.mock.calls[1][1]
 
@@ -140,12 +139,11 @@ it('首次打开获取模板和正文，保存基准只在确认后前移，监�
   expect(end).toHaveBeenCalledTimes(3)
 })
 
-it('已保存文档缺少模板时只查模板引用并持久化，绑定在下次打开时复用', async () => {
+it('旧文档缺少模板时只读一次简历引用，不因为预览单独写库', async () => {
   const first = Automerge.from({ basics: { name: '已有' } })
   const snapshot = { document_data: Automerge.save(first) }
 
   result({ template_binding: binding })
-  result(record)
 
   const ready = vi.fn()
   const handle = await manager.initialize(snapshot, ready)
@@ -154,19 +152,18 @@ it('已保存文档缺少模板时只查模板引用并持久化，绑定在下�
   expect(handle.doc().templateBinding).toEqual(binding)
   expect(ready).toHaveBeenCalledWith(binding)
 
-  const second = new DocumentManager('cv', 'owner', { resolveBinding })
+  const second = new DocumentManager('cv', 'owner')
 
   await second.initialize({ document_data: Automerge.save(handle.doc()) })
-  expect(db.rpc).toHaveBeenCalledOnce()
+  expect(db.rpc).not.toHaveBeenCalled()
   second.destroy()
 })
 
 it('访客通过授权快照加载同一文档，拒绝保存、错误身份及空内容', async () => {
+  result({ template_binding: binding })
   result(record)
 
-  const own = await manager.initialize(null, undefined, {
-    templateBinding: binding,
-  })
+  const own = await manager.initialize(null)
 
   const source = {
     kind: 'collaboration' as const,
@@ -175,7 +172,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     sessionId: 's',
   }
 
-  const guest = new DocumentManager('cv', 'guest', { source, resolveBinding })
+  const guest = new DocumentManager('cv', 'guest', source)
   const ready = vi.fn()
   const handle = await guest.initialize(undefined, ready)
 
@@ -193,8 +190,8 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
     ['cv', ''],
   ]) {
     const wrong = new DocumentManager(id, 'guest', {
-      resolveBinding,
-      source: { ...source, documentData: data },
+      ...source,
+      documentData: data,
     })
 
     await expect(wrong.initialize()).rejects.toMatchObject({
@@ -207,7 +204,7 @@ it('访客通过授权快照加载同一文档，拒绝保存、错误身份及�
   expect(db.rpc).toHaveBeenCalledOnce()
 })
 
-it('同会话重新激活后旧连接的清理不能断开新连接，销毁后不可广播', async () => {
+it('同会话重新激活后旧连接的清理不能断开新连接', async () => {
   const add = vi
     .spyOn(repository.networkSubsystem, 'addNetworkAdapter')
     .mockImplementation(() => {})
@@ -220,26 +217,22 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
     manager.enableCollaboration('s', {}, CollaborationSessionManager),
   ).rejects.toThrow('未初始化')
 
-  await expect(manager.broadcastCollaborationEvent('ping')).rejects.toThrow(
-    '尚未建立',
-  )
-
+  result({ template_binding: binding })
   result(record)
-  await manager.initialize(null, undefined, { templateBinding: binding })
+  await manager.initialize(null)
 
-  await expect(manager.broadcastCollaborationEvent('ping')).rejects.toThrow(
-    '尚未建立',
-  )
+  const previous = {}
+  const current = {}
 
   const old = await manager.enableCollaboration(
     's',
-    {},
+    previous,
     CollaborationSessionManager,
   )
 
   const active = await manager.enableCollaboration(
     's',
-    {},
+    current,
     CollaborationSessionManager,
   )
 
@@ -247,34 +240,22 @@ it('同会话重新激活后旧连接的清理不能断开新连接，销毁后�
   expect(active.adapter).toBe(old.adapter)
   expect(manager.getCollaborationSessionId()).toBe('s')
   expect(manager.getCollaborationChannelName()).toBe('channel')
-  expect(manager.disableCollaboration(old.activationId)).toBe(false)
-  await manager.broadcastCollaborationEvent('ping')
-
-  expect(active.adapter.broadcastControlMessage).toHaveBeenCalledWith(
-    'ping',
-    {},
-  )
-
-  expect(manager.disableCollaboration(active.activationId)).toBe(true)
+  expect(manager.disableCollaboration(previous)).toBe(false)
+  expect(manager.disableCollaboration(current)).toBe(true)
   expect(remove).toHaveBeenCalledOnce()
   manager.destroy()
   expect(manager.getDoc()).toBeNull()
 })
 
 it('无记录、出错、空字节和损坏文档分别处理，不覆盖已有内容', async () => {
-  const persistence = new AutomergeDocumentPersistence(
-    'cv',
-    'owner',
-    {
-      kind: 'owner',
-    },
-    resolveBinding,
-  )
+  const persistence = new AutomergeDocumentPersistence('cv', 'owner', {
+    kind: 'owner',
+  })
 
   result(undefined)
-  await expect(manager.readPersistedSnapshot()).rejects.toThrow('明确结果')
+  await expect(persistence.fetchSnapshotRow()).rejects.toThrow('明确结果')
   reject('offline')
-  await expect(manager.readPersistedSnapshot()).rejects.toThrow('文档失败')
+  await expect(persistence.fetchSnapshotRow()).rejects.toThrow('文档失败')
 
   expect(
     await persistence.loadPersistedHandle(repository, { document_data: null }),
@@ -328,20 +309,9 @@ it('同时加载共享同一模块，按真实文档标记区分旧版字节、�
   expect(target).toEqual({ entries: [{ name: '文段' }] })
 })
 
-it('生成中不落盘空白编辑文档，完成后以最新正文和真实修订建档', async () => {
-  const row = {
-    template_binding: binding,
-    derived_status: 'generating',
-    updated_at: 'r1',
-    self_evaluation: { content: '旧' },
-  }
-
-  result(row)
-  await expect(manager.initialize(null)).rejects.toThrow('正在生成')
-  expect(db.rpc).not.toHaveBeenCalled()
-
+it('岗位副本以最新正文和真实修订建档', async () => {
   result({
-    ...row,
+    template_binding: binding,
     derived_status: 'ready',
     updated_at: 'r2',
     self_evaluation: { content: '新' },

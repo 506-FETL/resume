@@ -16,8 +16,6 @@ export async function analyzeDescription(
     return
   }
 
-  const isCurrent = useAtsStore.getState().isReportAccountCurrent()
-
   const initial = {
     ...initialSession.analysisState,
     status: 'sending' as const,
@@ -37,16 +35,11 @@ export async function analyzeDescription(
   try {
     const { compareJobDescription } = await import('../comparison/compare')
 
-    if (!isCurrent()) return
-
     const completed = await compareJobDescription(
       sessionKey,
       resume,
       normalizedJobDescription,
-      isCurrent,
     )
-
-    if (!completed || !isCurrent()) return
 
     update(sessionKey, {
       analyzing: false,
@@ -64,8 +57,6 @@ export async function analyzeDescription(
       },
     })
   } catch (error) {
-    if (!isCurrent()) return
-
     const message =
       error instanceof Error ? error.message : '职位描述分析失败，请稍后重试'
 

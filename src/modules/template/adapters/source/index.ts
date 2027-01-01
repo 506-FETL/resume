@@ -1,8 +1,8 @@
-import { publicTemplateResources } from './resources/public-resources'
+import { publicTemplateTransport } from './transport/transport'
 import { createRemoteTemplateSource } from './transport/remote'
 
 export const resumeTemplateSource = createRemoteTemplateSource(
-  publicTemplateResources,
+  publicTemplateTransport,
 )
 
 export type {

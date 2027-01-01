@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { buildAtsAssessmentInput } from '../assessment-input'
-import { getResumeEvidenceStats } from '../evidence'
 import { buildFieldCatalog } from '../result/field-catalog'
 import { normalizeFindings } from '../result/normalize-findings'
 import { normalizeScores } from '../result/evaluation'
@@ -30,6 +29,15 @@ const scores = {
   ats_parsing: { score: 12, max: 15 },
   format_readability: { score: 9, max: 15, rationale: '排版清楚' },
 }
+
+test('报考信息仅用于展示，不进入岗位评估或缺项统计', () => {
+  const resume = createBlankResume()
+  const input = buildAtsAssessmentInput(resume)
+
+  resume.application_info.applicationSchool = '青山大学'
+  expect(buildAtsAssessmentInput(resume)).toEqual(input)
+  expect(input.scope.ignoredEmptySections).not.toContain('报考信息')
+})
 
 test('评分遵循量表上限、下限和四舍五入，按实际栏目报告依据', () => {
   const input = assessment()
@@ -154,45 +162,6 @@ test('已有一种联系方式时不要求补第二种，空经历过滤后仍�
   )
 })
 
-test('空简历不产生证据，描述占比只统计有正文的经历，方向按岗位匹配', () => {
-  expect(getResumeEvidenceStats(createBlankResume())).toEqual({
-    evidenceCount: 0,
-    substantiveRatio: 0,
-    impactEvidenceRatio: 0,
-    positioningConsistency: 0,
-  })
-
-  const { content } = parseResumeText(
-    [
-      '求职意向：前端开发',
-      '教育背景',
-      '青山大学 | 数学 | 本科',
-      '工作经历',
-      '海风公司 | 前端开发',
-      '负责设计并开发版本对比工具，交付给团队后将复核时间降低了 30%',
-      '项目经历',
-      '项目名称：个人站 | 编辑',
-      '撰写随笔',
-      '校园经历',
-      '社团名称：读书会 | 编辑',
-      '实习经历',
-      '青山公司 | 编辑',
-    ].join('\n'),
-  )
-
-  expect(getResumeEvidenceStats(content)).toEqual({
-    evidenceCount: 5,
-    substantiveRatio: 0.5,
-    impactEvidenceRatio: 0.5,
-    positioningConsistency: 1,
-  })
-
-  content.job_intent.jobIntent = 'Java'
-  expect(getResumeEvidenceStats(content).positioningConsistency).toBe(0)
-  content.job_intent.jobIntent = ''
-  expect(getResumeEvidenceStats(content).positioningConsistency).toBe(0.75)
-})
-
 const locate = {
   path: 'self_evaluation.content',
   fieldLabel: '模型传来的字段名',
@@ -283,7 +252,7 @@ test('丢弃无依据、过期或错位的诊断，使用实际字段名和风�
   expect(result.todo_items).toEqual(result.summary.top_risks)
 })
 
-test('建议已过期、类型错误或仅含空标签时，保留诊断并要求用户填写，不能直接应用', () => {
+test('建议失效时只保存原文证据和诊断，读取后可从原文开始手填', () => {
   const catalog = buildFieldCatalog(assessment())
 
   for (const changes of [
@@ -299,11 +268,23 @@ test('建议已过期、类型错误或仅含空标签时，保留诊断并要�
     }
 
     const result = normalizeFindings({ high: [{ ...finding, fix }] }, catalog)
-    const [fallback] = result.high[0].fix.suggestions
 
-    expect(fallback.after).toContain('&lt;项目&gt; &amp; 职责')
-    expect(fallback.requiresUserInput).toBe(true)
-    expect(isSuggestionReadyToApply(fallback)).toBe(false)
+    expect(result.high[0].fix).toMatchObject({
+      steps: fix.steps,
+      suggestions: [],
+    })
+
+    const [edit] =
+      ensureAtsFindingsHaveSuggestions(result).high[0].fix.suggestions
+
+    expect(edit).toMatchObject({
+      before: original,
+      after: original,
+      requiresUserInput: true,
+    })
+
+    expect(isSuggestionReadyToApply(edit)).toBe(false)
+    expect(result.high[0].fix.suggestions).toEqual([])
   }
 })
 

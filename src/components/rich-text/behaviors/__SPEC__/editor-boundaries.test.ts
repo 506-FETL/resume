@@ -5,11 +5,11 @@ import { it, expect, afterEach, beforeEach, vi } from 'vitest'
 import * as selection from '../selection'
 import { sanitizeUrl } from '../url'
 import { parseShortcutKeys } from '../shortcuts'
-import { uploadWithProgress } from '@/modules/resume/public/rich-text-image'
+import { uploadWithProgress } from '@/modules/resume/adapters/supabase/rich-text-image'
 import {
   handleImageUpload,
   MAX_FILE_SIZE,
-} from '../../../../flows/editor/rich-text/image-upload'
+} from '@/modules/resume/rich-text/image-upload'
 
 const { getSession, getPublicUrl } = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -163,7 +163,8 @@ it('确认上传者后会话失效，不能发出图片请求或返回公开地�
 
 it('节点查找按对象和位置回退，末尾横线后新建可编辑段落', () => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
-  vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
 
   const editor = new Editor({
     extensions: [StarterKit.configure({ trailingNode: false })],
@@ -193,7 +194,9 @@ it('节点查找按对象和位置回退，末尾横线后新建可编辑段落'
     ).toBeNull()
 
     expect(selection.findNodePosition({ editor, nodePos: 1000 })).toBeNull()
+    expect(selection.findNodePosition({ editor, nodePos: 1.5 })).toBeNull()
     expect(selection.findNodePosition({ editor })).toBeNull()
+    expect(log).not.toHaveBeenCalled()
     expect(selection.focusNextNode(editor)).toBe(true)
     editor.commands.setNodeSelection(pos)
     expect(selection.isNodeTypeSelected(editor, ['horizontalRule'])).toBe(true)

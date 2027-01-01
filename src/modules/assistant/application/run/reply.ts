@@ -13,7 +13,6 @@ interface ReplyPorts {
   generate(report: (parts: AiMessagePart[]) => void): Promise<AiMessagePart[]>
   save(message: AiMessage): Promise<AiMessage>
   now(): string
-  currentOwner(): boolean
 }
 
 type ReplyOutcome =
@@ -56,25 +55,6 @@ function interruptedParts(
   return parts
 }
 
-// 首次保存与恢复均核对原消息，切换会话不会把回执归入另一个目标。
-export async function persistAssistantReply(
-  message: AiMessage,
-  save: ReplyPorts['save'],
-) {
-  const saved = await save(message)
-
-  if (
-    saved.id !== message.id ||
-    saved.conversationId !== message.conversationId ||
-    saved.userId !== message.userId ||
-    saved.replyTo !== message.replyTo ||
-    saved.role !== 'assistant'
-  )
-    throw new Error('回复保存回执与本次对话不匹配')
-
-  return saved
-}
-
 export async function completeAssistantReply(
   { ownerId, conversationId, messageId, replyTo, signal }: ReplyTarget,
   ports: ReplyPorts,
@@ -110,20 +90,11 @@ export async function completeAssistantReply(
     createdAt: ports.now(),
   }
 
-  // 切号后只保留原账户的恢复记录，不以新登录身份继续落库。
-  if (!ports.currentOwner())
-    return {
-      kind: 'paused',
-      pending,
-      error: new DOMException('账号已切换', 'AbortError'),
-    }
-
   try {
-    const saved = await persistAssistantReply(pending, ports.save)
+    const saved = await ports.save(pending)
 
     return stopped ? { ...stopped, saved } : { kind: 'complete', saved }
   } catch (error) {
-    // 丢回执时冻结已发送的最终载荷，不再写入第二份「中断」消息。
     return { kind: 'paused', pending, error }
   }
 }

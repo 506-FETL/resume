@@ -8,9 +8,8 @@ import { normalizeFontConfig } from '@/modules/resume/contracts/schema/config/fo
 import { normalizeSpacingConfig } from '@/modules/resume/contracts/schema/config/spacing'
 import { resolveResumeTemplateBinding } from '@/modules/resume/contracts/schema/template-binding'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { getDB } from './database'
+import { getDB, type OfflineResumeRecord } from './database'
 import { generateResumeId } from '../mutations'
-import type { ReadOfflineResume } from '../queries'
 
 const backupSchema = z.object({
   format: z.literal('gresume-v1'),
@@ -34,10 +33,10 @@ const backupSchema = z.object({
   }),
 })
 
-export function parseBackup(json: string) {
+export function parseBackup(input: unknown) {
   try {
     const { display_name, description, type, data } = backupSchema.parse(
-      JSON.parse(json),
+      typeof input === 'string' ? JSON.parse(input) : input,
     )
 
     const appearance = {
@@ -62,24 +61,25 @@ export function parseBackup(json: string) {
   }
 }
 
-export async function exportOfflineResume(read: ReadOfflineResume, id: string) {
-  const source = await read(id)
-
-  if (!source) throw new Error('找不到这份本地简历')
-
+export function serializeBackup(
+  source: Pick<
+    OfflineResumeRecord,
+    'display_name' | 'description' | 'type' | 'data'
+  >,
+) {
   const { display_name, description, type, data } = source
 
-  const json = JSON.stringify({
+  const backup = {
     format: 'gresume-v1',
     display_name,
     description,
     type,
     data,
-  })
+  }
 
-  parseBackup(json)
+  parseBackup(backup)
 
-  return json
+  return JSON.stringify(backup)
 }
 
 export async function importOfflineResume(json: string, signal?: AbortSignal) {
@@ -91,14 +91,16 @@ export async function importOfflineResume(json: string, signal?: AbortSignal) {
   const now = new Date().toISOString()
   const resume_id = generateResumeId()
 
-  await db.add('resumes', {
+  const item: OfflineResumeRecord = {
     ...backup,
     resume_id,
     created_at: now,
     updated_at: now,
-  })
+  }
+
+  await db.add('resumes', item)
 
   notifyResumeReadChanged(resume_id)
 
-  return resume_id
+  return item
 }

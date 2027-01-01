@@ -144,24 +144,3 @@ export async function ensureAnonymousCommentIdentity(
 
   return identity
 }
-
-export function deriveAnonymousAvatarVisual(anonymousId: string) {
-  let hash = 2166136261
-
-  for (const character of anonymousId) {
-    hash ^= character.charCodeAt(0)
-    hash = Math.imul(hash, 16777619)
-  }
-
-  const normalized = hash >>> 0
-
-  return {
-    hue: normalized % 360,
-    pattern: ['rings', 'dots', 'waves', 'grid'][normalized % 4] as
-      | 'rings'
-      | 'dots'
-      | 'waves'
-      | 'grid',
-    initials: '匿',
-  }
-}

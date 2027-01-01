@@ -59,15 +59,6 @@ export async function prepare(
         ],
       })
     }
-    if (name === 'get_app_github_stars')
-      return r.fulfill({
-        json: {
-          repo: '506-fetl/resume',
-          stars: 43,
-          fetched_at: '2026-12-21T00:00:00Z',
-          stale: false,
-        },
-      })
 
     return r.fulfill({ status: 503, json: { message: '测试统计失败' } })
   })

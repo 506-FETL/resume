@@ -1,0 +1,17 @@
+case,run,build,events,median_ms,p95_ms,save_observed_ms,body_saves,reload_verified
+offline,1,3b747fa5,50,0.7,1.4,3895.4,,yes
+offline,2,candidate,50,1.2,2.4,3893.5,,yes
+offline,3,candidate,50,1.2,2.2,3894.8,,yes
+offline,4,3b747fa5,50,1.15,1.7,3894.8,,yes
+offline,5,3b747fa5,50,1.2,2.3,3898.3,,yes
+offline,6,candidate,50,0.95,1.7,3895.8,,yes
+offline,7,candidate,50,1.1,1.5,3893.7,,yes
+offline,8,3b747fa5,50,1.2,2.3,3895.7,,yes
+automerge,1,3b747fa5,50,3.05,5.3,3877.6,1,yes
+automerge,2,candidate,50,3.4,5.5,3883,1,yes
+automerge,3,candidate,50,2.9,4.9,3879.7,1,yes
+automerge,4,3b747fa5,50,3.0,9.1,3879.2,1,yes
+automerge,5,3b747fa5,50,3.0,5.6,3876.3,1,yes
+automerge,6,candidate,50,2.7,5.2,3877.2,1,yes
+automerge,7,candidate,50,2.75,5.4,3880.6,1,yes
+automerge,8,3b747fa5,50,2.85,6,3879.4,1,yes

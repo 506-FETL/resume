@@ -1,0 +1,46 @@
+import { resolveTemplateBinding } from '@/modules/template/application/lazy-defaults'
+import { readOfflineDocument } from '@/modules/resume/adapters/open-document'
+import { updateOfflineResume } from '@/modules/resume/adapters/indexeddb/mutations'
+import dayjs from 'dayjs'
+import type { StoreApi } from 'zustand'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import type { ResumeState } from '@/modules/resume/store/form'
+import { mapSnapshotToState } from '@/modules/resume/domain/snapshot'
+import type { ResumeLoadOptions } from './types'
+
+export async function loadOfflineDocument(
+  set: StoreApi<ResumeState>['setState'],
+  resumeId: string,
+  assertCurrentRequest: () => void,
+  preloadTemplate?: ResumeLoadOptions['preloadTemplate'],
+) {
+  const offlineResume = await readOfflineDocument(
+    resolveTemplateBinding,
+    resumeId,
+  )
+
+  assertCurrentRequest()
+
+  const { displayName, parentResumeId, updatedAt, snapshot } = offlineResume
+  let expectedUpdatedAt = updatedAt
+
+  if (snapshot.templateBinding) preloadTemplate?.(snapshot.templateBinding)
+
+  useResumeConfigStore.getState().hydrateFromSnapshot(snapshot)
+
+  set({
+    ...mapSnapshotToState(snapshot),
+    async saveOffline(snapshot) {
+      expectedUpdatedAt = await updateOfflineResume(resumeId, {
+        expectedUpdatedAt,
+        snapshot,
+      })
+    },
+    isSyncing: false,
+    documentDisplayName: displayName,
+    documentUpdatedAt: updatedAt ?? null,
+    documentParentResumeId: parentResumeId,
+    isInitialized: true,
+    lastSyncTime: updatedAt ? dayjs(updatedAt).valueOf() : null,
+  })
+}

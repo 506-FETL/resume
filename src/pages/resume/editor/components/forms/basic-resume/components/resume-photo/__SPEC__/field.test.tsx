@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useForm } from 'react-hook-form'
+import { deferred } from '../../../../../../../../../../tests/support/vitest/deferred'
 import type { BasicFormInput } from '@/modules/resume/contracts/schema/form/identity/basic'
 import { ResumePhotoField } from '..'
 import { cropResumePhoto, readPhotoFile } from '../utils'
@@ -99,19 +100,43 @@ test('取消裁切不改表单，卸载后才完成读取也会释放临时地�
   expect(await screen.findByRole('button', { name: '添加照片' })).toBeEnabled()
   expect(cropResumePhoto).not.toHaveBeenCalled()
 
-  let resolve!: (value: string) => void
+  const later = deferred<string>()
 
-  const later = new Promise<string>((done) => {
-    resolve = done
-  })
-
-  vi.mocked(readPhotoFile).mockReturnValueOnce(later)
+  vi.mocked(readPhotoFile).mockReturnValueOnce(later.promise)
   choose()
   unmount()
 
   await act(async () => {
-    resolve('blob:late')
+    later.resolve('blob:late')
   })
 
   expect(revoke.mock.calls).toEqual([['blob:source'], ['blob:late']])
+})
+
+test('裁切过程中点取消，不把稍后生成的照片写回表单', async () => {
+  const crop = deferred<Awaited<ReturnType<typeof cropResumePhoto>>>()
+
+  vi.mocked(cropResumePhoto).mockReturnValueOnce(crop.promise)
+
+  const { unmount } = render(<Form />)
+
+  choose()
+
+  const image = await screen.findByAltText('待裁切照片')
+
+  fireEvent.load(image, { target: { width: 600, height: 800 } })
+  fireEvent.click(screen.getByRole('button', { name: '使用照片' }))
+  expect(cropResumePhoto).toHaveBeenCalledOnce()
+  fireEvent.click(screen.getByRole('button', { name: '取消' }))
+
+  await act(async () =>
+    crop.resolve({
+      dataUrl: 'data:image/png;base64,AAAA',
+      width: 300,
+      height: 400,
+    }),
+  )
+
+  expect(screen.queryByAltText('简历照片')).toBeNull()
+  unmount()
 })

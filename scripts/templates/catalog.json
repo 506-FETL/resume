@@ -1,0 +1,402 @@
+{
+  "apricot-outline": {
+    "version": 1,
+    "digest": "370b2b09f06b12b79c62dc94c474482ba45113f328cbe51042c45c42b829a103"
+  },
+  "asu": {
+    "version": 1,
+    "digest": "24f39174297eb050b423a5b28560f8686008a1e218614bb5219ffe49e53b1a4c"
+  },
+  "balanced-columns": {
+    "version": 1,
+    "digest": "d2799dd4e8e7a2314d4b73a7b19cd88302c763d47c3d263b122fcd638d1f2683"
+  },
+  "bilingual-margin": {
+    "version": 1,
+    "digest": "42215499b8089a1d8ede80dce12e0649f3163a4bd28f9936c1b2301f53376f24"
+  },
+  "black-rule-brief": {
+    "version": 1,
+    "digest": "17563462caae293a6c48a2bc98920995b6437c5f85199f3ee4a0c2fb0279006b"
+  },
+  "black-wedge": {
+    "version": 1,
+    "digest": "4afc003174241e8d89cd155a728e7c6e0bfe8e8202b0ffa70bbcc97d77d309ef"
+  },
+  "blue-angle": {
+    "version": 1,
+    "digest": "ae98fbae556dc1d0fedf136a170fb2a6cf2e34aea9f3ae4c5feeb3a3305c1fc9"
+  },
+  "blue-capsule": {
+    "version": 1,
+    "digest": "e373d2dffec33affc7c22659b7ff5a7a857827d8aa0784601b84c8b7c112524d"
+  },
+  "blue-pill-banner": {
+    "version": 1,
+    "digest": "ddbdb5b61cdb1b2ae20957f845849f318bd2c3d9b2a2d5a70972947e8c6d5261"
+  },
+  "blue-portrait": {
+    "version": 1,
+    "digest": "1ee3e3dde9e62d2405fb9e284f4753efe5207d72bea01168d8bd95e125752992"
+  },
+  "blue-register": {
+    "version": 1,
+    "digest": "fa5a4209c68f20d440a8ad5b32757632eb8ad6974015ff00dd59c4e286ebc2df"
+  },
+  "blue-section-bars": {
+    "version": 1,
+    "digest": "753fa4f72f4b4234a9c6faf77278240cdd3876cb03eb0561013d421c86b0e43c"
+  },
+  "blue-title-band": {
+    "version": 1,
+    "digest": "a97bccccc5ea28f12586e359bb69735f7ee96bfa08552e284c468d111df70312"
+  },
+  "bracketed-history": {
+    "version": 1,
+    "digest": "6086b75c03423d5c1ae06c63a0b0b667720d1235df557eda07daefc54ab3fb4e"
+  },
+  "center-dashed-timeline": {
+    "version": 1,
+    "digest": "a80ffff7da63f311b443b7d20ea4ea637bbb523c487f91ad78c72c45bf91dfd3"
+  },
+  "centered-blue-rules": {
+    "version": 1,
+    "digest": "0adc1c875c3ef1d1f44cf28424dcd054b2ee50a8a97ad89194d679f2fd52149f"
+  },
+  "centered-contact-card": {
+    "version": 1,
+    "digest": "72aa85e7013d81d25b20921bbaa7dc1592bf86346f9e22f88ef1b08ed70b103f"
+  },
+  "charcoal-rounded": {
+    "version": 1,
+    "digest": "73f73978329eacb4e678bb3a114756069c96bec5195351b676956b88f0f6ffff"
+  },
+  "circle-rule": {
+    "version": 1,
+    "digest": "8dde2d29bd6a6e83d63f8272c93825cf2d804fa969bd1df192bb4c89d192bf2e"
+  },
+  "classic-ribbon": {
+    "version": 3,
+    "digest": "501fb7d81df2181f3477aaf8e0d03422c514529e4a737740508f2deed38fc55f"
+  },
+  "color-block-timeline": {
+    "version": 1,
+    "digest": "7b40d9e3c56ebe9003c9b90cc11362fc335f769d1a4d5d56878fcf9aad85e097"
+  },
+  "constellation-header": {
+    "version": 1,
+    "digest": "e73389c363abe9f342aa14c315d3459f4af0e64dba3007273d7534b98db9303e"
+  },
+  "coral-banner-rail": {
+    "version": 1,
+    "digest": "c71058c73fc4994f030090db3508a7b04ad48572b7f842e1a09de4bb840527e1"
+  },
+  "coral-slant": {
+    "version": 1,
+    "digest": "946acdd40918c4b0a533c2f10993002872119118bddd0dbc4c0a619d194dd081"
+  },
+  "corner-bracket": {
+    "version": 1,
+    "digest": "d08551469b29f1775d387cc27678c4ce02a01008be9131227c875492d132322e"
+  },
+  "corner-tab-dossier": {
+    "version": 1,
+    "digest": "a4d1d077daf92bef1df18711d70df383f40304c471112a9baaa6e486aed13cea"
+  },
+  "cyan-right-ribbons": {
+    "version": 1,
+    "digest": "c7f68af83c44ad5087e12f4f630baa2c72b9219cf96ab22099935289ea2ff1be"
+  },
+  "date-shelf": {
+    "version": 1,
+    "digest": "a6d3c3c6c44b937b72637d3941638305b24310aa8fb9ace716f4bca620d64e40"
+  },
+  "date-ticket": {
+    "version": 1,
+    "digest": "65c02290b8d736a9f17d6c1c0a283982592dbf1e27e97568eeee90b207dce5a9"
+  },
+  "default": {
+    "version": 3,
+    "digest": "6d4e791822302b3dd9e2bd9258859de7cac4a920873743fab079fd1be450ed05"
+  },
+  "diagonal-corner": {
+    "version": 1,
+    "digest": "ebb928a9c11550f28324d2b679d03b089f582fc41c2aa143a8bb2c1b05bca0bd"
+  },
+  "divided-contact": {
+    "version": 1,
+    "digest": "4de2f3c352203977af65735f248d650cf66226fad5321ea3fb70499dbac591a1"
+  },
+  "dotted-index": {
+    "version": 1,
+    "digest": "9807b3efb360703e2f346d2b4e8da594b86ed434091128acdf9068e1a9156d9b"
+  },
+  "double-label-form": {
+    "version": 1,
+    "digest": "0844dd9c73b8db37ae5c80a1fedc9e3226a7279f19fc1596f8bc0d1e39377e12"
+  },
+  "double-ring-timeline": {
+    "version": 1,
+    "digest": "75c67b6b935146a267c3280b22bf8ab897741fef6a215789b06a7916cd28c48f"
+  },
+  "editorial-number": {
+    "version": 1,
+    "digest": "f8298d663bdea28b5fa2c122aee9a6870e192c5f1610b2434d65a65d542ae01b"
+  },
+  "form-grid": {
+    "version": 1,
+    "digest": "5070d3876e67335e416a70d0bd2e2176682a966b634443d6361b815675cceba5"
+  },
+  "framed-identity": {
+    "version": 1,
+    "digest": "4b1c71fd1e63966809b85feb650c46669b3f95f3ac91693a1bf3b376d73e16c5"
+  },
+  "geometric-letterhead": {
+    "version": 1,
+    "digest": "9ab1fc9e364071e946abe2d7523df0d012eab0dd69e1e82350e2691e2a7365b8"
+  },
+  "gold-speech": {
+    "version": 1,
+    "digest": "fbc261f4031bd1b1c45baf028a128507060ff7a4627e726ad92fc176d0a6bb4f"
+  },
+  "graphite-billboard": {
+    "version": 1,
+    "digest": "060725fcbd7e61667b5fa53ab1c12100b8817b545f0234390a4e8998dbf1757d"
+  },
+  "gray-bilingual-sidebar": {
+    "version": 1,
+    "digest": "c792fbcbbe93b82ca58d7e5b66570748f86ba95f8bcaa5b05ed63bbbde6895f5"
+  },
+  "hanging-name-banner": {
+    "version": 1,
+    "digest": "7891c4003dd2415269138922125e620fa6ec72d1703ad3473a3796b4507b4c06"
+  },
+  "hexagon-heading": {
+    "version": 1,
+    "digest": "6c207273b2dcadb2343cdf9dd1941579052390f08f6995604d729cc5f4fd4759"
+  },
+  "indigo-masthead": {
+    "version": 1,
+    "digest": "259f1b629dfc8eaf7d87dd5f75335a6614ee4ea8e841b577bf3f681bb17b5366"
+  },
+  "ink-panel": {
+    "version": 1,
+    "digest": "a5568a0275548be46e8954bc2a28402bb739b2e195c455ffd333aa8bab53aff5"
+  },
+  "inset-profile-panel": {
+    "version": 1,
+    "digest": "04e30faec4f7245ffd0bebb1fcee6e53965fef3cd7ed4219e9314e18c08428ef"
+  },
+  "lime-arrow-sidebar": {
+    "version": 1,
+    "digest": "a4f17d35e93be79084843bfbe0aae259c61d3dc1cdefb9c83f5e5d12e5b88b3d"
+  },
+  "margin-labels": {
+    "version": 1,
+    "digest": "cb9ae030f3d8aec9b3505eb5f581ad2c0d6a0552835ef0a7bd9858608067b790"
+  },
+  "midnight-two-column": {
+    "version": 1,
+    "digest": "d7e31637853bde1c2dd84c5facdb3eb4578d1598ff1a6dcda784e519289e9bf3"
+  },
+  "mint-confetti": {
+    "version": 1,
+    "digest": "1239a41e381f9428cb788d2cda182b90312b5e0dd9105a5d6382ca50cd5ef160"
+  },
+  "monochrome-pennants": {
+    "version": 1,
+    "digest": "9f7a850c0deb014f524a06a8c1661255f00c01bfd467fc0d4c58edb467bfb478"
+  },
+  "narrow-contact-rail": {
+    "version": 1,
+    "digest": "b07fce000baf94484643912809e3bd0ee365a647833e6439b248467a235f47ab"
+  },
+  "narrow-title-notes": {
+    "version": 1,
+    "digest": "c5d66be4cc623c60a775ff9a4d18cddc1a028e5b53d787ce0bb5be930728bcd9"
+  },
+  "nature-green": {
+    "version": 1,
+    "digest": "98266971c2f9cb305b86e192728600e184fc3aaf20d05ee5603f64013fb2e9f2"
+  },
+  "navy-folded-corner": {
+    "version": 1,
+    "digest": "852dc67a2170f7cda763c8f45564b36bf06d22d0897e302e5728458e5673b14f"
+  },
+  "navy-ledger": {
+    "version": 1,
+    "digest": "4f3c88cb86787d2bb284a83d1a858056fb524c30e47bd311c8e7e04c48c81e54"
+  },
+  "navy-nameplate": {
+    "version": 1,
+    "digest": "4d255926b10a086796799ceaca927e7c6d01864e9acaddb617f9d2616ea0b0f6"
+  },
+  "navy-sidebar": {
+    "version": 1,
+    "digest": "b54f6566244c66d44272bbb4bcdf3613dc48edd5e483803032cdce20f925b86b"
+  },
+  "no-photo-sidebar": {
+    "version": 1,
+    "digest": "b6561f7c147e5c369af48e0a9be7c69ec6fcfa15193fd2df08dfe9d683ae2e22"
+  },
+  "numbered-entry": {
+    "version": 1,
+    "digest": "c87a9084ad1e3c4dd915ee596d3e3c1135eab5850f16b5cf7ca8557954517b6c"
+  },
+  "offset-letterhead": {
+    "version": 1,
+    "digest": "1f2847c2547874e62b58f454cf4a09387071a384f08a9114d375b8ccb723b197"
+  },
+  "open-matrix": {
+    "version": 1,
+    "digest": "e2a569934bf76daa7f7fe8379cdb6a1060f1b44784ac52a292e2974d75584aae"
+  },
+  "orange-callout-rail": {
+    "version": 1,
+    "digest": "8e8d8454d9d3aee111a2c1e03592821a839a1c628bf5fa55dc2486e357cebfb5"
+  },
+  "orange-ledger-frame": {
+    "version": 1,
+    "digest": "d765a87eaea2e39a64dbeb73fc22eaca87f322240fd528c25373d47ec5cbcaea"
+  },
+  "outlined-portrait-sidebar": {
+    "version": 1,
+    "digest": "1439f0a79d9da4a8655e4c09cd806b9884ff923a01fb6e6e0687238e76fb5005"
+  },
+  "paint-splash": {
+    "version": 1,
+    "digest": "43ed808c95d2267a946cb1cac85a297b829085325b2417686f1e909f383666da"
+  },
+  "parchment-scroll": {
+    "version": 1,
+    "digest": "a3099144c74793658c4073998fa5009d7bf2e2818150fd23d03a368d05c7a967"
+  },
+  "pixel-mosaic": {
+    "version": 1,
+    "digest": "5e72ef55503775aa980f7b0ab70530af40fd49211b4a1822db3b20d76a4e7ac9"
+  },
+  "playful-stickers": {
+    "version": 1,
+    "digest": "d6ff96d43392939b0b1495171c3860608dbbbfa2572468ec26863bda7cb42135"
+  },
+  "portrait-right-panel": {
+    "version": 1,
+    "digest": "69ac1dd596c1681bc9d64ababb303afa1330fc14720242f5b079ed2ce397cf9a"
+  },
+  "resume-pennant": {
+    "version": 1,
+    "digest": "bdaaeb6f6469c65d0e5ea1e22e9da4c61ad3afba6921b2b35a8f698ade65ca0a"
+  },
+  "ribbon-sidebar": {
+    "version": 1,
+    "digest": "ccd62f10f1da1e02bf3729324a8393dcf7ca2de5ee9defdbb1756d22bf21afce"
+  },
+  "right-gray-profile": {
+    "version": 1,
+    "digest": "5c9658515b2b6c7513a5b8a6cf250f01a915bbbaf2ad43216a1aac94b2588284"
+  },
+  "right-ink-column": {
+    "version": 1,
+    "digest": "865851c5f9a8db892a1a534531ce8df783896537321f403f757363812ce745e9"
+  },
+  "right-outline-column": {
+    "version": 1,
+    "digest": "763af184a99a4a83b76fdbeee7cb30ce4355c9fba80eb5ccb2b27b7d0272b888"
+  },
+  "role-masthead": {
+    "version": 1,
+    "digest": "726330f50de8530806c9ddef7cd4ba8c596f6bf362630e91d3cc10f483436aa4"
+  },
+  "ruled-entry-cards": {
+    "version": 1,
+    "digest": "2882175117324a79020b3cd721ce2667aea07bfbb0a690f506b9bc9426b252c9"
+  },
+  "ruled-panel-grid": {
+    "version": 1,
+    "digest": "a46c1b6d301adece36fd030fb887f4f53e005e66f46656f4124739a750c16fa8"
+  },
+  "ruled-profile": {
+    "version": 1,
+    "digest": "6ff3cb0660ae41897d4542236c5c04753c51cc8c2541e9a578383e0b37c3b41b"
+  },
+  "ruler-record": {
+    "version": 1,
+    "digest": "5eb750b1c5108ab957d16de311b2f89aa6acced578e4b3509fc0e9be1d33f467"
+  },
+  "sage-photo-block": {
+    "version": 1,
+    "digest": "503709d78f00c25145194daf31b8be6a48c07640426bf64d94999cc215b28076"
+  },
+  "sage-wave-rail": {
+    "version": 1,
+    "digest": "1fdf05ff1ce9deda7eb2f2d86c0c9111cf8a8af1e71ed3c970680d5127431e57"
+  },
+  "sidebar-index": {
+    "version": 1,
+    "digest": "f6d3413964c5a033d12421ece30c42d1fed5e6dd1954a153cab1b15934d0cf0d"
+  },
+  "sky-cards": {
+    "version": 1,
+    "digest": "b5b9d316a44de3bcff9af6185f4fb9e62fdffe2dc79d29ffb1baabd8a02c47a0"
+  },
+  "sky-watermark-rail": {
+    "version": 1,
+    "digest": "04a857a693e8ff4284d6d1cca6dbf50bccceb016d368d21e87a2bc88bc6930a9"
+  },
+  "slate-frame-tabs": {
+    "version": 1,
+    "digest": "235e05423cd860cdd10b3be51eb1098d7264d7d222a80cf3fde7864b65cc65f6"
+  },
+  "slate-sidebar": {
+    "version": 1,
+    "digest": "977c309ac60c22a197e7aaa85a1f23dca2f8d3a67d5ee44fe27beeeac62950c5"
+  },
+  "slate-step-sidebar": {
+    "version": 1,
+    "digest": "8d1c0b32e542fd5573ba467fc6cd42d9e988a9cf15e03b8a7db01f2cbf2267a3"
+  },
+  "split-blue-masthead": {
+    "version": 1,
+    "digest": "996fad7929d55411262e832ccc6706a2f7a829a0cb298e5da6659b6b59535e43"
+  },
+  "split-meta-timeline": {
+    "version": 1,
+    "digest": "0cba606a43283412e18fc99c404137708a2cf5ebd0cc54f94ce3d6e627da127a"
+  },
+  "square-date-rail": {
+    "version": 1,
+    "digest": "d6003587797e3b056898cd2746422b714655e6523b938733fcc411e9837982dc"
+  },
+  "staggered-record": {
+    "version": 1,
+    "digest": "f086687b2809355ff61005d267c64fb947144b1b134b86e8bed448981a5fc3b3"
+  },
+  "sunset-quadrants": {
+    "version": 1,
+    "digest": "515ddc63e32007b7a178a79bcdd5d6bf03debeb2fc3d0ce2f7d61dd8103bd0a1"
+  },
+  "teal-line-icons": {
+    "version": 1,
+    "digest": "c55b8b40f5ba1a4cba881f57067757fec25cf822e3289b9bc1a19c778f51be9f"
+  },
+  "teal-timeline": {
+    "version": 1,
+    "digest": "6a051733814a1d0381c6fe80341cf4186fa69d15b265795674c8f3207794af6b"
+  },
+  "top-notch-columns": {
+    "version": 1,
+    "digest": "82f0372a5f22f2f8b29180ece8ea110cc40ca651e5490e97fe9f46578e98ccd7"
+  },
+  "turquoise-arc": {
+    "version": 1,
+    "digest": "293c5edab5ac9af256555a4332df18b366f4cd1702235a289845b9bc571d2b10"
+  },
+  "twin-rule-columns": {
+    "version": 1,
+    "digest": "942fc96125eed9547ee7caeb1bee16eefffe894130a422168553fbe68ddbe5b3"
+  },
+  "zebra-ledger": {
+    "version": 1,
+    "digest": "221712597daa72298a68cc6e51a66b465afa007bc8ea1bd44f2ebf100a1b9322"
+  }
+}

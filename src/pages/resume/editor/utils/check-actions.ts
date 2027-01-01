@@ -6,25 +6,24 @@ import { toast } from 'sonner'
 import {
   checkIssueSignature,
   createCheckPatch,
-} from '@/composition/optimization/content-check'
-import { updatePreparation } from '@/modules/optimization/public/preparation'
-import useResumeStore from '@/store/resume/form'
-import useUserStore from '@/store/user'
+} from '@/modules/optimization/application/content-check'
+import { updatePreparation } from '@/modules/optimization/adapters/preparation/storage'
+import useResumeStore from '@/modules/resume/store/form'
+import isEqual from 'es-toolkit/compat/isEqual'
 import { useResumeReviewStore } from '../review-store'
 import { usePreparationUiStore } from '../preparation-store'
 import { useResumeCheckStore } from '../store/checks'
 
 let request: AbortController | null = null
-let undo: { identity: string; patches: CheckPatch[] } | null = null
+let undo: { sessionId: number; patches: CheckPatch[] } | null = null
 
-function isCurrent(identity: string | null) {
+function isCurrent(sessionId: number | null) {
   const form = useResumeStore.getState()
-  const ownerId = useUserStore.getState().currentUser?.id ?? null
 
   return (
     form.isInitialized &&
     !useResumeReviewStore.getState().active &&
-    identity === `${ownerId ?? 'guest'}:${form.currentResumeId}`
+    sessionId === form.documentSessionId
   )
 }
 
@@ -39,7 +38,7 @@ export function cancelProofreading(status: 'idle' | 'stale' = 'idle') {
 export async function runProofreading() {
   const state = useResumeCheckStore.getState()
 
-  if (!isCurrent(state.identity) || state.proofreadStatus === 'running') return
+  if (!isCurrent(state.sessionId) || state.proofreadStatus === 'running') return
   if (!state.ownerId) {
     toast.info('登录后可使用 AI 文字校对，本地检查仍可使用')
 
@@ -47,30 +46,29 @@ export async function runProofreading() {
   }
 
   const controller = new AbortController()
-  const snapshot = useResumeStore.getState().getPersistedSnapshot()
-  const signature = JSON.stringify(snapshot)
+  const form = useResumeStore.getState()
+  const snapshot = form.getPersistedSnapshot()
+  const revision = form.documentChangeRevision
 
   request = controller
 
   useResumeCheckStore.setState({
     proofreadStatus: 'running',
     proofreadError: null,
-    proofreadSignature: signature,
+    proofreadRevision: revision,
     proofreadIssues: [],
   })
 
   try {
-    const { proofreadResume } = await import('@/flows/optimization/proofread')
+    const { proofreadResume } =
+      await import('@/modules/optimization/flows/proofread')
+
     const issues = await proofreadResume(snapshot, controller)
 
-    if (request !== controller || !isCurrent(state.identity)) return
-
-    const current = JSON.stringify(
-      useResumeStore.getState().getPersistedSnapshot(),
-    )
+    if (controller.signal.aborted || !isCurrent(state.sessionId)) return
 
     useResumeCheckStore.setState(
-      current === signature
+      useResumeStore.getState().documentChangeRevision === revision
         ? {
             proofreadIssues: issues,
             proofreadStatus: 'ready',
@@ -79,12 +77,7 @@ export async function runProofreading() {
         : { proofreadStatus: 'stale' },
     )
   } catch (error) {
-    if (
-      request !== controller ||
-      controller.signal.aborted ||
-      !isCurrent(state.identity)
-    )
-      return
+    if (controller.signal.aborted || !isCurrent(state.sessionId)) return
 
     useResumeCheckStore.setState({
       proofreadStatus: 'error',
@@ -99,17 +92,18 @@ export async function runProofreading() {
 export async function keepCheckIssue(issue: ResumeCheckIssue, keep: boolean) {
   const state = useResumeCheckStore.getState()
 
-  if (!state.resumeId || state.busy || !isCurrent(state.identity)) return
+  if (!state.resumeId || state.busy || !isCurrent(state.sessionId)) return
 
   const current = state.issues.find((item) => item.id === issue.id)
-  const snapshot = useResumeStore.getState().getPersistedSnapshot()
+  const form = useResumeStore.getState()
 
-  const signature =
+  const matches =
     issue.source === 'layout'
-      ? JSON.stringify(snapshot)
-      : checkIssueSignature(snapshot, issue.targets)
+      ? state.layoutRevision === form.documentChangeRevision
+      : checkIssueSignature(form.getPersistedSnapshot(), issue.targets) ===
+        issue.signature
 
-  if (current?.signature !== issue.signature || signature !== issue.signature) {
+  if (current?.signature !== issue.signature || !matches) {
     toast.info('这段内容已变化，请查看新的检查结果')
 
     return
@@ -131,20 +125,22 @@ export async function keepCheckIssue(issue: ResumeCheckIssue, keep: boolean) {
       return { ...record, resolutions }
     })
 
-    if (isCurrent(state.identity))
+    if (isCurrent(state.sessionId))
       toast.success(keep ? '已保留原文' : '已恢复提醒')
   } catch (error) {
-    if (isCurrent(state.identity))
+    if (isCurrent(state.sessionId))
       toast.error(error instanceof Error ? error.message : '保存失败，请重试')
   } finally {
-    if (isCurrent(state.identity)) useResumeCheckStore.setState({ busy: false })
+    if (isCurrent(state.sessionId))
+      useResumeCheckStore.setState({ busy: false })
   }
 }
 
 export function applyCheckSuggestion(issue: ResumeCheckIssue) {
   const state = useResumeCheckStore.getState()
 
-  if (!isCurrent(state.identity) || !state.identity || state.busy) return
+  if (!isCurrent(state.sessionId) || state.sessionId === null || state.busy)
+    return
 
   const form = useResumeStore.getState()
   const snapshot = form.getPersistedSnapshot()
@@ -165,7 +161,7 @@ export function applyCheckSuggestion(issue: ResumeCheckIssue) {
   }
 
   patches.forEach((patch) => form.updateForm(patch.section, patch.after))
-  undo = { identity: state.identity, patches }
+  undo = { sessionId: state.sessionId, patches }
   useResumeCheckStore.setState({ canUndo: true, selectedIssueId: null })
 
   toast.success('已采用建议', {
@@ -174,16 +170,13 @@ export function applyCheckSuggestion(issue: ResumeCheckIssue) {
 }
 
 export function undoCheckSuggestion() {
-  if (!undo || !isCurrent(undo.identity)) return
+  if (!undo || !isCurrent(undo.sessionId)) return
 
   const form = useResumeStore.getState()
   const snapshot = form.getPersistedSnapshot()
 
   if (
-    undo.patches.some(
-      (patch) =>
-        JSON.stringify(snapshot[patch.section]) !== JSON.stringify(patch.after),
-    )
+    undo.patches.some((patch) => !isEqual(snapshot[patch.section], patch.after))
   ) {
     toast.info('这段内容已有新的修改，未覆盖你的更改')
     undo = null
@@ -201,7 +194,7 @@ export function undoCheckSuggestion() {
 export function editCheckIssue(issue: ResumeCheckIssue, targetIndex = 0) {
   const state = useResumeCheckStore.getState()
 
-  if (!state.resumeId || !isCurrent(state.identity)) return
+  if (!state.resumeId || !isCurrent(state.sessionId)) return
 
   const target = issue.targets[targetIndex]
 

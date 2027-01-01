@@ -1,4 +1,3 @@
-import type { ResumeType } from '@/modules/resume/contracts/schema/resume-type'
 import type { JobContext } from '../contracts/job-reference'
 import type { JobContextRepository } from '../application/job-context'
 import supabase from '@/lib/transport/supabase/client'
@@ -15,7 +14,7 @@ interface JobContextRow {
   position: string
   jd_text?: string | null
   resume_id: string | null
-  resume: { type: ResumeType; display_name: string | null } | null
+  resume: { display_name: string | null } | null
 }
 
 const JOB_REFERENCE_FIELDS = `id,user_id,company,position,resume_id,${jobResumeReference}`
@@ -33,12 +32,11 @@ function toJobContext(job: JobContextRow): JobContext {
     position: job.position,
     jdText: job.jd_text === undefined ? undefined : (job.jd_text ?? ''),
     resumeId: job.resume_id,
-    resumeType: job.resume?.type ?? null,
     resumeName: job.resume?.display_name ?? null,
   }
 }
 
-export const jobContextQueries: Omit<JobContextRepository, 'ownsResume'> = {
+export const jobContextQueries: JobContextRepository = {
   async read(owner, jobId, includeDescription, signal) {
     const query = supabase
       .from('company')
@@ -57,18 +55,20 @@ export const jobContextQueries: Omit<JobContextRepository, 'ownsResume'> = {
     return data ? toJobContext(data) : null
   },
   async bind(owner, jobId, resumeId, expectedResumeId) {
-    const { data, error, status } = await supabase
-      .rpc('write_tracker_fields', {
-        p_job_id: jobId,
-        p_patch: { resume_id: resumeId },
-        p_expected: { resume_id: expectedResumeId },
-      })
+    const query = supabase
+      .from('company')
+      .update({ resume_id: resumeId })
+      .eq('id', jobId)
+      .eq('user_id', owner)
+
+    if (expectedResumeId === null) query.is('resume_id', null)
+    else query.eq('resume_id', expectedResumeId)
+
+    const { data, error, status } = await query
       .select(JOB_CONTEXT_FIELDS)
-      .eq(jobResumeOwner, owner)
       .single<JobContextRow>()
 
-    if (error?.code === 'PGRST116' || error?.message === 'job_fields_conflict')
-      return null
+    if (error?.code === 'PGRST116') return null
     if (error) throw trackerProcessError(error, status)
 
     return data && toJobContext(data)

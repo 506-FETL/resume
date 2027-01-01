@@ -6,9 +6,10 @@ import {
 import { splitCommentGraphemes } from '../../shared/resume-comment-core/projection/text.ts'
 import {
   createContactRedactor,
+  needsPrivateCommentView,
   type SharePrivacyPolicy,
 } from '../../shared/privacy/resume-share-privacy.ts'
-import { isUuidValue } from '../threads/validation.ts'
+import { commentProfileIds } from '../threads/profiles.ts'
 
 type Row = Record<string, unknown>
 
@@ -29,26 +30,6 @@ function pick(row: Row, fields: string[]) {
   )
 }
 
-function projectEvent(event: Row) {
-  const payload = isRecord(event.sanitized_payload)
-    ? event.sanitized_payload
-    : {}
-
-  const commentId = event.commentId ?? payload.commentId
-
-  return {
-    ...pick(event, [
-      'event_seq',
-      'thread_id',
-      'type',
-      'created_at',
-      'is_own',
-      'clientRequestId',
-    ]),
-    ...(isUuidValue(commentId) ? { commentId } : {}),
-  }
-}
-
 function maskLinks(text: string) {
   return text.replace(
     /(?:https?:\/\/|www\.|blob:|data:|\/storage\/v1\/object\/)[^\s<>"，。]+/gi,
@@ -56,10 +37,12 @@ function maskLinks(text: string) {
   )
 }
 
-export function createPrivateCommentView(
+export function createShareCommentView(
   policy: SharePrivacyPolicy,
   document: unknown,
 ) {
+  const restricted = needsPrivateCommentView(policy)
+
   if (!isRecord(document) || !Array.isArray(document.nodes))
     throw new CommentApiError('share_unavailable', '评论暂时不可用', 404)
 
@@ -76,13 +59,13 @@ export function createPrivateCommentView(
     'XXXXXXX',
   )
 
-  const clean = (text: string) => redact(maskLinks(text))
-  const visible = new Map<string, { text: string; hash: string }>()
+  const clean = (text: string) => (restricted ? redact(maskLinks(text)) : text)
+  const visible = new Map<string, { text?: string; hash: string }>()
 
   for (const { nodeKey, text, nodeTextHash } of nodes) {
     if (
       typeof nodeKey !== 'string' ||
-      typeof text !== 'string' ||
+      (restricted && typeof text !== 'string') ||
       typeof nodeTextHash !== 'string'
     )
       continue
@@ -91,18 +74,21 @@ export function createPrivateCommentView(
       (nodeKey === emailKey && !policy.show_email)
     )
       continue
-    if (clean(text) !== text || clean(nodeKey) !== nodeKey) continue
+    if (
+      (typeof text === 'string' && clean(text) !== text) ||
+      clean(nodeKey) !== nodeKey
+    )
+      continue
 
-    visible.set(nodeKey, { text, hash: nodeTextHash })
+    visible.set(nodeKey, {
+      text: typeof text === 'string' ? text : undefined,
+      hash: nodeTextHash,
+    })
   }
 
   // 片段本身可能只有号码后四位。按服务端版本的原节点、位置和内容核验，绝不单独匹配片段。
   function publicAnchor(value: unknown) {
     if (!isRecord(value) || typeof value.nodeKey !== 'string') return null
-
-    const node = visible.get(value.nodeKey)
-
-    if (!node || node.hash !== value.nodeTextHash) return null
 
     let anchor
 
@@ -113,6 +99,14 @@ export function createPrivateCommentView(
 
       throw error
     }
+
+    const node = visible.get(anchor.nodeKey)
+
+    if (!node || node.hash !== anchor.nodeTextHash) return null
+
+    if (!restricted && node.text === undefined)
+      return { ...anchor, prefix: '', suffix: '' }
+    if (node.text === undefined) return null
 
     const quote = splitCommentGraphemes(node.text)
       .slice(anchor.startGraphemeOffset, anchor.endGraphemeOffset)
@@ -145,9 +139,12 @@ export function createPrivateCommentView(
   }
 
   function thread(row: Row) {
+    // 正文隐藏或删除后，数据库保留原引用供作者重新定位。
+    if (row.anchor_status !== 'anchored') return null
+
     const anchor = publicAnchor(row.anchor)
 
-    if (!anchor || row.anchor_status !== 'anchored') return null
+    if (!anchor) return null
 
     return {
       ...pick(row, [
@@ -204,14 +201,8 @@ export function createPrivateCommentView(
 
     const result = pick(value, [
       'eventSeq',
-      'throughEventSeq',
-      'hasMore',
       'lastReadEventSeq',
       'scopeLastReadEventSeq',
-      'threadId',
-      'commentId',
-      'removedCommentId',
-      'revision',
       'anonymousId',
     ])
 
@@ -223,23 +214,21 @@ export function createPrivateCommentView(
     const shown = single ? [single] : threads
     const ids = new Set(shown.map((item) => item.id))
 
-    const authors = new Set(
-      shown.flatMap((item) => item.comments.map((c) => c.author_user_id)),
-    )
+    const profileIds = commentProfileIds(shown)
 
     if ('threads' in value) result.threads = threads
     if ('thread' in value) result.thread = single
-    if ('comment' in value)
-      result.comment =
-        single && isRecord(value.comment) ? comment(value.comment) : null
     if ('profiles' in value)
       result.profiles = rows(value.profiles)
-        .filter((row) => authors.has(row.id))
+        .filter((row) => typeof row.id === 'string' && profileIds.has(row.id))
         .map((row) => ({
           id: row.id,
           full_name:
             typeof row.full_name === 'string' ? clean(row.full_name) : null,
-          avatar_url: null,
+          avatar_url:
+            !restricted && typeof row.avatar_url === 'string'
+              ? row.avatar_url
+              : null,
         }))
     if ('threadReadStates' in value)
       result.threadReadStates = rows(value.threadReadStates)
@@ -252,52 +241,7 @@ export function createPrivateCommentView(
             'unread',
           ]),
         )
-    if (isRecord(value.scope)) {
-      result.scope = scope(value.scope)
-      result.accessibleScopes = rows(value.accessibleScopes).map(scope)
-
-      const resolved = threads.filter((item) => item.resolved_at).length
-
-      result.counts = {
-        resolved,
-        unresolved: threads.length - resolved,
-        detached: 0,
-      }
-    }
-    if (isRecord(value.version)) {
-      const version = value.version
-
-      result.version = {
-        ...pick(version, [
-          'id',
-          'version_no',
-          'status',
-          'content_hash',
-          'document_revision',
-          'projection_reference_date',
-          'shared_link_count',
-        ]),
-        version_name:
-          typeof version.version_name === 'string'
-            ? clean(version.version_name)
-            : null,
-        milestone_name:
-          typeof version.milestone_name === 'string'
-            ? clean(version.milestone_name)
-            : null,
-      }
-    }
-    if (isRecord(value.event)) result.event = projectEvent(value.event)
-    // 引用在本次更新后变成私密内容时，让增量客户端移除旧线程，同时保留事件游标。
-    if ('events' in value)
-      result.events = rows(value.events).map((event) =>
-        event.thread_id && !ids.has(event.thread_id)
-          ? {
-              ...pick(event, ['event_seq', 'thread_id', 'created_at']),
-              type: 'thread_deleted',
-            }
-          : projectEvent(event),
-      )
+    if (isRecord(value.scope)) result.scope = scope(value.scope)
 
     return result
   }

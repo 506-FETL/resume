@@ -26,3 +26,17 @@ export async function confirmChange(page: Page, id: string, content: string) {
 
   return page.evaluate(() => window.assistant.result())
 }
+
+export async function signOutFromAssistant(page: Page) {
+  await page.route('https://p0.invalid/auth/v1/logout*', (route) =>
+    route.fulfill({ status: 204 }),
+  )
+
+  // 登录种子会在每次导航前重建，只接收实际退出订阅发起的整页跳转。
+  await page.route('**/login', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>登录</title>' }),
+  )
+
+  await page.evaluate(() => window.assistant.signOut())
+  await page.waitForURL('**/login')
+}

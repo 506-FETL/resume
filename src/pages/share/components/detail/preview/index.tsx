@@ -5,11 +5,11 @@ import { motion } from 'motion/react'
 import { useErrorBoundary } from 'react-error-boundary'
 import { ShareDetailSkeleton } from '@/app/page-skeletons/share'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { CONTENT_SWITCH } from '@/lib/motion'
 import Zoom from '../zoom'
-import { fetchSharedResume } from '@/composition/share/view'
+import { fetchSharedResume } from '@/modules/share/adapters/view-service'
 
 export default function Preview({
   token,

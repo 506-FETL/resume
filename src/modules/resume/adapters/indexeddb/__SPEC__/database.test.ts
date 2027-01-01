@@ -6,7 +6,7 @@ import {
   dbInstance,
   getDB,
 } from '../storage/database'
-import { isOfflineResumeStoreEmpty } from '../read-model'
+import { countOfflineResumes } from '../read-model'
 
 const open = vi.hoisted(() => vi.fn())
 
@@ -24,15 +24,19 @@ function connection(version = DB_VERSION) {
 
   const store = {
     keyPath: 'resume_id',
+    put: vi.fn(),
     createIndex,
     indexNames: { contains: (key: string) => indexes.has(key) },
-    index: (key: string) => indexes.get(key),
+    index: (key: string) => ({
+      ...indexes.get(key),
+      getAll: vi.fn().mockResolvedValue([]),
+    }),
   }
 
   const tx = { objectStore: () => store, store, done: Promise.resolve() }
 
   const db = {
-    transaction: () => tx,
+    transaction: vi.fn(() => tx),
     createObjectStore: vi.fn(() => store),
     version,
     count: vi.fn(),
@@ -99,34 +103,60 @@ it('新库串行升级到当前版本，并发打开只创建一个连接', asyn
   expect(store.createIndex).toHaveBeenCalledTimes(7)
   expect(store.createIndex).toHaveBeenCalledWith('option_metadata', OPTION_KEY)
   db.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
-  expect(await isOfflineResumeStoreEmpty()).toBe(true)
-  expect(await isOfflineResumeStoreEmpty()).toBe(false)
+  expect(await countOfflineResumes()).toBe(0)
+  expect(await countOfflineResumes()).toBe(1)
 })
 
-const versionError = new DOMException('已有较高版本', 'VersionError')
+it('打开旧库只把中断的派生任务标为失败，保留副本正文', async () => {
+  const { db, store } = connection()
 
-it('历史高版本只增补缺失索引，收到其他窗口的升级通知后释放连接', async () => {
-  const { db, indexes, store, tx } = connection(9)
+  const row = {
+    resume_id: 'local-variant',
+    data: { basics: { name: '原稿' } },
+    derived_status: 'generating',
+  }
+
+  const getAll = vi.fn().mockResolvedValue([row])
+  const index = store.index
+
+  store.index = (key) =>
+    key === 'derived_status' ? { ...index(key), getAll } : index(key)
+
+  open.mockImplementationOnce(async (_, version, { upgrade }) => {
+    await upgrade(db, 4, version, { objectStore: () => store })
+
+    return db
+  })
+
+  await getDB()
+
+  expect(getAll).toHaveBeenCalledWith('generating')
+
+  expect(store.put).toHaveBeenCalledExactlyOnceWith({
+    ...row,
+    derived_status: 'failed',
+  })
+})
+
+it('按固定版本一次补齐旧库缺失的索引，并在其他窗口升级时释放连接', async () => {
+  const { db, indexes, store, tx } = connection()
 
   indexes.delete('description')
   indexes.delete('option_metadata')
 
-  const upgraded = connection(10).db
+  open.mockImplementationOnce(async (_, version, { upgrade }) => {
+    await upgrade(db, 9, version, tx)
 
-  open
-    .mockRejectedValueOnce(versionError)
-    .mockResolvedValueOnce(db)
-    .mockImplementationOnce(async (_, version, { upgrade }) => {
-      upgrade(db, 9, version, tx)
-
-      return upgraded
-    })
+    return db
+  })
 
   const handle = await getDB()
 
-  expect(open).toHaveBeenNthCalledWith(2, DB_NAME)
-  expect(open).toHaveBeenNthCalledWith(3, DB_NAME, 10, expect.anything())
-  expect(db.close).toHaveBeenCalledOnce()
+  expect(open).toHaveBeenCalledExactlyOnceWith(
+    DB_NAME,
+    DB_VERSION,
+    expect.anything(),
+  )
 
   expect(store.createIndex.mock.calls).toEqual([
     ['description', 'description'],
@@ -134,45 +164,29 @@ it('历史高版本只增补缺失索引，收到其他窗口的升级通知后�
   ])
 
   emit(handle, 'versionchange')
-  expect(upgraded.close).toHaveBeenCalledOnce()
+  expect(db.close).toHaveBeenCalledOnce()
   expect(dbInstance).toBeNull()
 })
 
-it('兼容的历史版本保持原连接，意外关闭后允许重新打开', async () => {
-  const { db } = connection(12)
-  const next = connection(12).db
+it('同版本打开不创建读写事务，意外关闭后允许重新打开', async () => {
+  const { db } = connection()
+  const next = connection().db
 
-  open
-    .mockRejectedValueOnce(versionError)
-    .mockResolvedValueOnce(db)
-    .mockResolvedValueOnce(next)
+  open.mockResolvedValueOnce(db).mockResolvedValueOnce(next)
 
   const handle = await getDB()
 
   expect(handle).toBe(db)
+  expect(db.transaction).not.toHaveBeenCalled()
   emit(handle, 'close')
   await expect(getDB()).resolves.toBe(next)
   emit(handle, 'close')
-  expect(dbInstance).toBe(next)
+  await expect(getDB()).resolves.toBe(next)
 })
-
-it.each(['updated_at', 'display_name'])(
-  '拒绝不兼容的 %s 索引并保留已有数据',
-  async (key) => {
-    const { db, indexes, store } = connection(7)
-
-    indexes.set(key, { keyPath: key, unique: true })
-    open.mockRejectedValueOnce(versionError).mockResolvedValueOnce(db)
-    await expect(getDB()).rejects.toThrow('不兼容，已有数据已保留')
-    expect(db.close).toHaveBeenCalledOnce()
-    expect(store.createIndex).not.toHaveBeenCalled()
-    expect(dbInstance).toBeNull()
-  },
-)
 
 it('非版本错误不触发降级，无法读库时也不推断空库', async () => {
   open.mockRejectedValueOnce(new Error('不可用'))
-  expect(await isOfflineResumeStoreEmpty()).toBe(false)
+  await expect(countOfflineResumes()).rejects.toThrow()
   expect(open).toHaveBeenCalledOnce()
 
   const { db } = connection()

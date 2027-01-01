@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
+import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { useHistoryDialogMotion } from '../../../hooks/use-history-dialog-motion'
 
 export default function PaperZoom({

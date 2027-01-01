@@ -1,5 +1,5 @@
 import type { DashboardModeInput } from '../types'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 import { getDashboardMode } from '../utils'
 
 export function useDashboardMode(

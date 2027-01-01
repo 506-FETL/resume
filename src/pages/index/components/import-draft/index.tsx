@@ -1,18 +1,14 @@
 import type { MouseEventHandler } from 'react'
-import type { ImportDraft } from '@/modules/creation/contracts/drafts'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { PresenceDiv } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
-import {
-  getDraftRevision,
-  loadImportDraft,
-  subscribeDraft,
-} from '@/modules/creation/public/drafts'
+import { importDraftQuery } from '@/modules/resume/creation/adapters/drafts'
 import { preparationScope } from '@/lib/data/preparation-database'
-import useUserStore from '@/store/user'
+import useUserStore from '@/modules/identity/store'
 
 export default function ImportDraftNotice({
   onResume,
@@ -22,33 +18,13 @@ export default function ImportDraftNotice({
   const reduceMotion = useReducedMotion()
   const userId = useUserStore((state) => state.currentUser?.id ?? null)
 
-  const revision = useSyncExternalStore(subscribeDraft, getDraftRevision)
-
-  const [saved, setSaved] = useState<{
-    scope: string
-    draft: ImportDraft | null
-  } | null>(null)
-
-  const scope = preparationScope(userId)
-
-  useEffect(() => {
-    let active = true
-
-    loadImportDraft(scope)
-      .then((draft) => {
-        if (active) setSaved({ scope, draft })
-      })
-      .catch(() => {
-        if (active) setSaved(null)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [scope, revision])
-
-  const draft = saved?.scope === scope ? saved.draft : null
-  const visible = Boolean(draft?.creation || draft?.sourceText)
+  const { data: visible } = useQuery(
+    {
+      ...importDraftQuery(preparationScope(userId)),
+      select: (draft) => Boolean(draft?.sourceText),
+    },
+    client,
+  )
 
   return (
     <AnimatePresence initial={false}>
@@ -67,17 +43,13 @@ export default function ImportDraftNotice({
           className='flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4'
         >
           <div className='min-w-0'>
-            <p className='text-sm font-medium'>
-              {draft?.creation ? '简历创建进度待确认' : '导入草稿'}
-            </p>
+            <p className='text-sm font-medium'>导入草稿</p>
             <p className='mt-1 text-xs text-muted-foreground'>
-              {draft?.creation
-                ? '草稿仅保存在此浏览器。'
-                : '仅保存在此浏览器。'}
+              仅保存在此浏览器。
             </p>
           </div>
           <Button variant='outline' size='sm' onClick={onResume}>
-            {draft?.creation ? '继续处理' : '继续导入'}
+            继续导入
           </Button>
         </PresenceDiv>
       )}

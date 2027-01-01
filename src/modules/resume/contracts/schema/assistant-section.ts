@@ -23,19 +23,40 @@ export function parseAssistantSection<K extends keyof FormDataMap>(
   if (Object.keys(input).some((name) => !Object.hasOwn(schema.shape, name)))
     return { error: '模块包含未知字段，请先核对字段结构' }
 
-  for (const [field, value] of Object.entries(input)) {
-    if (
-      isEntryCollection(key, field) &&
-      Array.isArray(value) &&
-      !validEntryIds(value, true)
-    )
+  const current = normalizeResumeSection(key, stored)
+  const patch = sanitizeDeep(input)
+
+  for (const [field, value] of Object.entries(patch)) {
+    if (!isEntryCollection(key, field) || !Array.isArray(value)) continue
+    if (!validEntryIds(value, true))
       return { error: '简历条目标识无效或重复，请核对栏目内容。' }
+
+    const rows = (current as Record<string, unknown>)[field]
+
+    if (!stored || !Array.isArray(rows)) continue
+
+    // 隐显跟着原条目走。不能按下标猜测被改写或重排的经历。
+    const prior = new Map(rows.map((row) => [row.entryId, row]))
+
+    for (const item of value) {
+      if (!item.entryId) continue
+
+      const previous = prior.get(item.entryId)
+
+      if (!previous) return { error: '原条目不存在，请重新读取简历后再修改。' }
+      if (previous.hidden === undefined) delete item.hidden
+      else item.hidden = previous.hidden
+
+      prior.delete(item.entryId)
+    }
+
+    if (prior.size && value.some((item) => !item.entryId))
+      return {
+        error: '无法区分改写和新增的条目，请先读取简历并保留原条目的 entryId。',
+      }
   }
 
-  const merged = {
-    ...normalizeResumeSection(key, stored),
-    ...sanitizeDeep(input),
-  }
+  const merged = { ...current, ...patch }
 
   const parsed = schema.safeParse(ensureResumeSectionEntryIds(key, merged))
 
@@ -50,5 +71,5 @@ export function parseAssistantSection<K extends keyof FormDataMap>(
     }
   }
 
-  return { data: parsed.data }
+  return { before: current, data: parsed.data }
 }

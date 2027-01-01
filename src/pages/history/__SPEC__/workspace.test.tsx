@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -20,28 +19,17 @@ import {
   range,
   oldSnapshot,
 } from './records'
-import useHistoryStore from '../store'
-import { resetHistoryOptions } from '../store/options'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { currentQuery, timelineQuery } from '../store/queries'
 import History from '../index'
-import useCurrentResumeStore from '@/store/resume/current'
+import useCurrentResumeStore from '@/modules/resume/store/current'
 
 const runtime = vi.hoisted(() => ({
   reduce: true,
-  preload: vi.fn(),
   loadName: vi.fn(),
 }))
 
-vi.mock('@/routes/resume/history', () => ({
-  prepareHistoryTarget: (
-    _owner: string,
-    _job: string | null,
-    target: string | null,
-  ) => {
-    if (target) return useHistoryStore.getState().init(target)
-  },
-}))
-
-vi.mock('@/store/resume/current', async () => {
+vi.mock('@/modules/resume/store/current', async () => {
   const { create } = await import('zustand')
 
   return {
@@ -59,29 +47,25 @@ vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => runtime.reduce,
 }))
 
-vi.mock('@/flows/tracker/components/job-context/bar', () => ({
+vi.mock('@/app/job-context/bar', () => ({
   JobContextBar: () => null,
 }))
 
-vi.mock('@/store/resume/slices/document/template', () => ({
-  preloadTemplate: runtime.preload,
+vi.mock('@/modules/template/adapters/source', () => ({
+  resumeTemplateSource: { getTemplateName: runtime.loadName },
 }))
 
-vi.mock('@/store/resume-library', () => ({
-  default: (read: (s: object) => unknown) =>
-    read({
-      templateNames: { default: { status: 'ready', name: '简约' } },
-      loadTemplateName: runtime.loadName,
-    }),
-}))
+vi.mock(
+  '@/modules/template/flows/components/resume/scaled-readonly-preview',
+  () => ({
+    default: ({ appearance }: { appearance: { basics: { name: string } } }) => (
+      <p>{appearance.basics.name}</p>
+    ),
+  }),
+)
 
-vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
-  default: ({ appearance }: { appearance: { basics: { name: string } } }) => (
-    <p>{appearance.basics.name}</p>
-  ),
-}))
-
-const state = useHistoryStore.getState
+const current = () => client.getQueryData(currentQuery('owner', id).queryKey)
+const timeline = () => client.getQueryData(timelineQuery('owner', id).queryKey)
 const scroll = vi.fn()
 
 beforeEach(async () => {
@@ -89,8 +73,8 @@ beforeEach(async () => {
   range.mockReset()
   setupDB()
   runtime.reduce = true
-  await state().init(null)
-  resetHistoryOptions()
+  client.clear()
+  runtime.loadName.mockResolvedValue('简约')
   useCurrentResumeStore.setState({ resumeId: id })
 
   Object.assign(Element.prototype, {
@@ -171,28 +155,27 @@ async function show() {
   await screen.findByText('当前姓名', {}, { timeout: 1500 })
 }
 
-test('目标缺失时按需读取简历选项，失败重试后只预取一条，展开继续加载，切换后加载版本', async () => {
+test('目标缺失时按需读取简历选项，失败重试后展开复用结果，切换后加载版本', async () => {
   useCurrentResumeStore.setState({ resumeId: null })
 
   range
     .mockResolvedValueOnce({ error: new Error('选项服务失败') })
     .mockResolvedValueOnce({ data: [record] })
-    .mockResolvedValueOnce({ data: [] })
 
   mount()
   await screen.findByText('选项服务失败')
   await click('重新加载')
   await screen.findByText('请选择一份简历')
-  expect(range).toHaveBeenLastCalledWith(0, 0)
+  expect(range).toHaveBeenLastCalledWith(0, 10)
   await menu('选择简历')
   await click(/开发简历/, 'menuitemradio')
-  await waitFor(() => expect(state().currentResume?.resumeId).toBe(id))
+  await waitFor(() => expect(current()?.resumeId).toBe(id))
   // 选中后才加载工作区和预览，先等动态导入完成，再检查实际显示的正文。
   await vi.dynamicImportSettled()
   await screen.findByText('当前姓名')
-  expect(range).toHaveBeenLastCalledWith(1, 10)
-  expect(state().resumeId).toBe(id)
-  expect(runtime.loadName).toHaveBeenCalledWith('default')
+  expect(range).toHaveBeenCalledTimes(2)
+  expect(useCurrentResumeStore.getState().resumeId).toBe(id)
+  await waitFor(() => expect(runtime.loadName).toHaveBeenCalledWith('default'))
   expect(db.timeline).toHaveBeenCalledOnce()
 })
 
@@ -209,7 +192,21 @@ test('保存前可增删标签，提交失败不清空输入，重试后按写�
   await fill('标签', '实习')
   await click('添加标签')
   await click('移除标签 前端')
-  db.create.mockRejectedValueOnce(new Error('写入失败'))
+
+  db.create
+    .mockRejectedValueOnce(new Error('写入失败'))
+    .mockImplementationOnce(async (body) => {
+      const row = { ...version(4), ...body }
+
+      db.timeline.mockResolvedValueOnce({
+        total: 4,
+        items: [row, version(3)],
+        latest: row,
+      })
+
+      return row
+    })
+
   await click('保存为新版本')
   await waitFor(() => expect(db.toast.error).toHaveBeenCalledWith('写入失败'))
   expect(screen.getByLabelText('版本名称')).toHaveValue('  春招  ')
@@ -227,8 +224,8 @@ test('保存前可增删标签，提交失败不清空输入，重试后按写�
     expect.any(Function),
   )
 
-  expect(state().versionTotal).toBe(4)
-  expect(state().saveDialogOpen).toBe(false)
+  expect(timeline()?.total).toBe(4)
+  expect(screen.queryByRole('dialog', { name: '保存当前版本' })).toBeNull()
 })
 
 test('时间线键盘移动、翻页、搜索无结果后重置，快照读取失败就地重试', async () => {
@@ -256,13 +253,21 @@ test('时间线键盘移动、翻页、搜索无结果后重置，快照读取�
   db.timeline.mockResolvedValueOnce({ ...first, total: 0, items: [] })
   await click('搜索版本')
   await fill('搜索版本名、说明或标签', '不存在')
-  await waitFor(() => expect(state().matchingVersions).toBe(0))
+  await screen.findByText('匹配 0 个')
   await click('清空搜索')
-  expect(state().matchingVersions).toBe(3)
+  await screen.findByRole('button', { name: /草稿3/ })
   fireEvent.keyDown(document, { key: 'Escape' })
   await menu('筛选与排序')
   await click('仅看重点版本', 'menuitemcheckbox')
-  expect(state().versionFilter.milestoneOnly).toBe(true)
+
+  await waitFor(() =>
+    expect(db.timeline).toHaveBeenLastCalledWith(
+      id,
+      expect.objectContaining({ milestoneOnly: true }),
+      0,
+    ),
+  )
+
   expect(scroll).toHaveBeenCalledWith({ left: 0 })
 })
 
@@ -286,6 +291,14 @@ test('编辑下的取消需先确认未保存修改，保留草稿后可选择�
   await click(/本地企业/, 'menuitemradio')
 
   const editDialog = screen.getByRole('dialog', { name: /编辑版本信息/ })
+
+  db.timeline.mockResolvedValueOnce({
+    ...first,
+    items: [
+      version(3),
+      { ...version(2), version_name: '实习版', company_id: 'company' },
+    ],
+  })
 
   await click('保存修改')
 
@@ -358,6 +371,14 @@ test.each(['with_backup', 'without_backup'])(
 
     const backup = strategy === 'with_backup'
 
+    const latest = version(backup ? 5 : 4)
+
+    db.timeline.mockResolvedValueOnce({
+      total: latest.id,
+      items: [latest, version(latest.id - 1)],
+      latest,
+    })
+
     db.restore.mockImplementationOnce(async (input) => ({
       status: 'committed',
       current: record,
@@ -391,37 +412,16 @@ test.each(['with_backup', 'without_backup'])(
       expect(db.toast.success).toHaveBeenCalledWith('已恢复至所选版本'),
     )
 
-    expect(state().currentResume?.snapshot.basics.name).toBe('历史姓名')
-    expect(state().versionTotal).toBe(backup ? 5 : 4)
-
-    expect(db.acknowledge).toHaveBeenCalledWith('owner', id, [
-      db.restore.mock.calls[0][0].operationId,
-    ])
+    expect(current()?.snapshot.basics.name).toBe('历史姓名')
+    expect(timeline()?.total).toBe(backup ? 5 : 4)
   },
 )
 
 test('从版本菜单删除需要确认，成功后选中当前内容，返回的时间线不再包含该版本', async () => {
-  const target = {
-    ownerId: 'owner',
-    resumeId: id,
-    resumeName: record.display_name,
-    versionId: 2,
-    versionNo: 2,
-    name: version(2).version_name,
-    revision: version(2).updated_at,
-    events: [],
-  }
-
-  db.prepareDelete.mockResolvedValueOnce(target)
   await show()
   await click(/草稿2/)
   await menu('更多版本操作')
   await click('删除版本', 'menuitem')
-
-  expect(db.prepareDelete).toHaveBeenCalledWith(
-    2,
-    expect.objectContaining({ id: 2, updated_at: target.revision }),
-  )
 
   expect(db.remove).not.toHaveBeenCalled()
 
@@ -432,16 +432,15 @@ test('从版本菜单删除需要确认，成功后选中当前内容，返回�
   })
 
   await click('确认删除')
-  await waitFor(() => expect(db.remove).toHaveBeenCalledWith(target))
-  await screen.findByText('当前姓名')
-  expect(state().timelineVersions.map((item) => item.id)).toEqual([3, 1])
-})
 
-test('页面显示服务故障后可重试读取时间线和当前正文', async () => {
-  await show()
-  act(() => useHistoryStore.setState({ error: '服务故障' }))
-  await screen.findByText('服务故障')
-  await click('重试')
+  await waitFor(() =>
+    expect(db.remove).toHaveBeenCalledWith({
+      ownerId: 'owner',
+      resumeId: id,
+      versionId: 2,
+    }),
+  )
+
   await screen.findByText('当前姓名')
-  expect(db.timeline).toHaveBeenCalledTimes(2)
+  expect(timeline()?.items.map((item) => item.id)).toEqual([3, 1])
 })

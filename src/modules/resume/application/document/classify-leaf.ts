@@ -15,17 +15,17 @@
 export type LeafClass = 'rich' | 'freeText' | 'atomic'
 
 /** 富文本（HTML）叶子：按 section -> 末段字段名集合。 */
-const RICH_TEXT: Record<string, ReadonlySet<string>> = {
-  self_evaluation: new Set(['content']),
-  hobbies: new Set(['description']),
-  honors_certificates: new Set(['description']),
-  skill_specialty: new Set(['description']),
-  work_experience: new Set(['workInfo']),
-  internship_experience: new Set(['internshipInfo']),
-  project_experience: new Set(['projectInfo']),
-  edu_background: new Set(['eduInfo']),
-  campus_experience: new Set(['campusInfo']),
-}
+export const RICH_TEXT_FIELDS = {
+  self_evaluation: 'content',
+  hobbies: 'description',
+  honors_certificates: 'description',
+  skill_specialty: 'description',
+  work_experience: 'workInfo',
+  internship_experience: 'internshipInfo',
+  project_experience: 'projectInfo',
+  edu_background: 'eduInfo',
+  campus_experience: 'campusInfo',
+} as const
 
 /** 自由文本 `<Input>` 叶子：按 section -> 末段字段名集合。 */
 const FREE_TEXT: Record<string, ReadonlySet<string>> = {
@@ -73,7 +73,7 @@ export function classifyLeaf(
 ): LeafClass {
   const field = leafFieldName(relativePath)
 
-  if (RICH_TEXT[sectionKey]?.has(field)) {
+  if (RICH_TEXT_FIELDS[sectionKey as keyof typeof RICH_TEXT_FIELDS] === field) {
     return 'rich'
   }
   if (FREE_TEXT[sectionKey]?.has(field)) {

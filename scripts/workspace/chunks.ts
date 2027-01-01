@@ -1,14 +1,6 @@
-import path from 'node:path'
-import { workspaceIcons, resumeIcons, authIcons, editorIcons } from './icons'
-import { workspaceSources } from './chunk-sources'
-
-export { workspaceSources }
-
-const sourceChunks = new Map(
-  Object.entries(workspaceSources).flatMap(([name, paths]) =>
-    paths.map((file) => [file, name] as const),
-  ),
-)
+import type { Rollup } from 'vite'
+import { iconChunk } from './icons'
+import { workspaceSourceChunk } from './chunk-sources'
 
 function dependencyChunk(id: string) {
   if (
@@ -17,19 +9,6 @@ function dependencyChunk(id: string) {
     )
   )
     return 'ui-core'
-
-  if (id.includes('/lucide-react/dist/esm/icons/')) {
-    const icon = path.basename(id, '.js')
-
-    if (icon === 'arrow-up' || icon === 'arrow-up-right') return 'ui-core'
-    if (icon === 'user') return 'dropdown-menu'
-    if (workspaceIcons.has(icon)) return 'workspace-ui'
-    if (resumeIcons.has(icon)) return 'resume-icons'
-    if (authIcons.has(icon)) return 'auth-icons'
-    if (editorIcons.has(icon)) return 'editor-icons'
-
-    return
-  }
 
   if (/\/(framer-motion|motion-dom|motion-utils)\//.test(id))
     return 'workspace-motion'
@@ -43,8 +22,8 @@ function dependencyChunk(id: string) {
     /\/(sonner|react-router|react-error-boundary|react-use-measure)\//.test(id)
   )
     return 'workspace-runtime'
+  if (/\/@tanstack\/(?:react-query|query-core)\//.test(id)) return 'query-cache'
   if (id.includes('/idb/')) return 'offline-resumes'
-  if (id.startsWith('/lodash/')) return 'document-utils'
   if (id.startsWith('/zod/')) return 'template-identity'
   if (/\/dayjs\/(dayjs\.min|plugin\/relativeTime|locale\/zh-cn)\.js/.test(id))
     return 'resume-cards'
@@ -80,7 +59,12 @@ function dependencyChunk(id: string) {
     return 'tab-primitives'
 }
 
-export function workspaceChunk(id: string) {
+export const workspaceChunk: Rollup.GetManualChunk = (
+  id,
+  { getModuleInfo },
+) => {
+  if (id.includes('/lucide-react/dist/esm/icons/'))
+    return iconChunk(id, getModuleInfo)
   if (id === '/favicon.svg?inline') return 'workspace-ui'
 
   const modules = id.lastIndexOf('/node_modules/')
@@ -93,25 +77,4 @@ export function workspaceChunk(id: string) {
   if (src < 0) return
 
   return workspaceSourceChunk(id.slice(src + 5))
-}
-
-export function workspaceSourceChunk(pathname: string) {
-  const file = pathname.replace(/(?:\/index)?\.tsx?$/, '')
-
-  if (file.startsWith('components/ui/file-upload/')) return 'file-upload'
-  if (file.startsWith('modules/template/domain/declarative/'))
-    return 'template-definition'
-  if (file.startsWith('modules/resume/contracts/schema/form'))
-    return 'resume-schema'
-
-  // 首页入口经路由准备代码引用这个加载器，抽屉和工作台样式仍需延迟下载。
-  if (file === 'components/ui/sidebar/mobile-sidebar/load') return
-  if (file.startsWith('app/page-skeletons/')) return 'workspace-ui'
-  if (
-    file.startsWith('components/ui/sidebar/') &&
-    file !== 'components/ui/sidebar/mobile-sidebar'
-  )
-    return 'workspace-ui'
-
-  return sourceChunks.get(file)
 }

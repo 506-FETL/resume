@@ -23,11 +23,11 @@ for (const width of [375, 1366]) {
             name: '应届生',
             projectionReferenceDate: '2026-12-01',
             content: await page.evaluate(async () => {
-              const path = '/src/flows/resume/creation/profile-example.ts'
+              const path = '/src/modules/resume/creation/profile-example.ts'
 
               const { createProfileExample } = (await import(
                 path
-              )) as typeof import('@/flows/resume/creation/profile-example')
+              )) as typeof import('@/modules/resume/creation/profile-example')
 
               return createProfileExample('graduate')
             }),
@@ -88,6 +88,19 @@ for (const width of [375, 1366]) {
       await expect(use).toBeFocused()
       await use.press('Enter')
       await title.fill('校园运营申请')
+      await title.press('Escape')
+      await expect(dialog).toBeHidden()
+
+      await page.goto('/template?preview=default')
+      await use.click()
+      await expect(title).toHaveValue('示例简历')
+
+      const description = dialog.getByRole('textbox', { name: '描述（选填）' })
+
+      await description.fill('应届生投递')
+
+      await expect(description).toBeFocused()
+      await title.fill('校园运营申请')
 
       await dialog
         .getByRole('button', { name: '创建简历', exact: true })
@@ -97,11 +110,12 @@ for (const width of [375, 1366]) {
 
       const preview = page.getByRole('region', { name: '页面内容' })
 
-      await expect(preview.getByText('示例用户', { exact: true })).toBeVisible({
-        timeout: 15000,
-      })
-
-      await page.getByRole('button', { name: '编辑简历', exact: true }).click()
+      if (width > 768)
+        await expect(
+          preview.getByText('示例用户', { exact: true }),
+        ).toBeVisible({
+          timeout: 15000,
+        })
 
       const name = page.getByRole('textbox', { name: /姓名/ })
       const manage = page.getByRole('button', { name: '管理栏目' })

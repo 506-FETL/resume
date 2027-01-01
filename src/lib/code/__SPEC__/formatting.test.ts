@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { it, expect } from 'vitest'
-import { highlightCode, loadHighlighter } from '../highlighter'
+import { loadHighlighter } from '../highlighter'
 
 it('按语言别名加载并保留跨行语法状态，未知语言回退为空', async () => {
-  expect(await highlightCode('x', 'unlisted')).toBeNull()
+  expect(await loadHighlighter('unlisted')).toBeNull()
 
   const loaded = await loadHighlighter('JS')
   const head = loaded!.highlight('/* 注释')
@@ -11,7 +11,10 @@ it('按语言别名加载并保留跨行语法状态，未知语言回退为空'
 
   expect(tail.lines).toHaveLength(2)
   expect(renderToStaticMarkup(tail.lines[0])).toContain('注释')
-  expect(await highlightCode('one\ntwo', 'ansi')).toHaveLength(2)
+
+  expect(
+    (await loadHighlighter('ansi'))!.highlight('one\ntwo').lines,
+  ).toHaveLength(2)
 
   for (const lang of [
     'json',
@@ -38,7 +41,7 @@ it('按语言别名加载并保留跨行语法状态，未知语言回退为空'
     'jsx',
     'tsx',
   ]) {
-    const lines = await highlightCode('x', lang)
+    const lines = (await loadHighlighter(lang))!.highlight('x').lines
 
     expect(renderToStaticMarkup(lines)).toContain('>x<')
   }

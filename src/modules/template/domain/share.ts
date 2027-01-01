@@ -1,10 +1,10 @@
 import type { TemplateDefinition } from './definition-schema'
 import { z } from 'zod'
+import isEqual from 'es-toolkit/compat/isEqual'
 import {
-  parseTemplateDefinition,
+  readPublishedDefinition,
   TemplateResolutionError,
 } from './definition-schema'
-
 import type { PublishedTemplateManifest } from '../contracts/manifest'
 
 export type { PublishedTemplateManifest } from '../contracts/manifest'
@@ -27,13 +27,12 @@ export function parseSharedTemplateDefinition(
   if (!parsed.success)
     throw new TemplateResolutionError('INVALID_DEFINITION', '分享模板快照无效')
 
-  const definition = parseTemplateDefinition(parsed.data.definition)
+  const definition = readPublishedDefinition(
+    parsed.data.definition,
+    parsed.data,
+  )
 
-  if (
-    parsed.data.templateId !== definition.templateId ||
-    parsed.data.templateVersion !== definition.version ||
-    JSON.stringify(parsed.data.assets) !== JSON.stringify(definition.assets)
-  ) {
+  if (!isEqual(parsed.data.assets, definition.assets)) {
     throw new TemplateResolutionError(
       'REFERENCE_MISMATCH',
       '分享模板快照版本或素材清单不一致',
@@ -44,15 +43,15 @@ export function parseSharedTemplateDefinition(
 }
 
 export function serializeTemplateForShare(
-  input: TemplateDefinition,
+  definition: TemplateDefinition,
 ): PublishedTemplateManifest {
-  const definition = parseTemplateDefinition(input)
+  const snapshot = structuredClone(definition)
 
-  return structuredClone({
+  return {
     schemaVersion: 3,
     templateId: definition.templateId,
     templateVersion: definition.version,
-    definition,
-    assets: structuredClone(definition.assets),
-  })
+    definition: snapshot,
+    assets: snapshot.assets,
+  }
 }

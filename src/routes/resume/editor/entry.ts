@@ -1,12 +1,12 @@
 import { createElement } from 'react'
 import { loadEditor } from './load'
-import { EditorOpening } from '@/flows/template/preview/components/editor-opening'
-import { useResumePreviewStore } from '@/flows/template/preview/preview-cache'
+import { EditorOpening } from '@/modules/template/flows/preview/components/editor-opening'
+import { useResumePreviewStore } from '@/modules/template/flows/preview/preview-cache'
 import {
   capturePreviewDate,
   resumePreviewKey,
   type ResumePreviewRequest,
-} from '@/flows/template/preview/preview-types'
+} from '@/modules/template/flows/preview/preview-types'
 import { setEditorOpening } from './opening'
 
 // 仅在确认导航后启动。文档和权限仍由编辑页读取，列表不预取其他简历。

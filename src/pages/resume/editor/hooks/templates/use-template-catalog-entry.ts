@@ -1,20 +1,17 @@
-import { useEffect } from 'react'
-import { useTemplateCatalogDetails } from '../../template-switch/const'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { catalogEntryQuery } from '@/modules/template/store'
 
-export function useTemplateCatalogEntry(templateId?: string) {
-  const detail = useTemplateCatalogDetails((state) =>
-    templateId ? state.entries[templateId] : undefined,
+export function useTemplateCatalogEntry(id?: string) {
+  const { data, error, refetch } = useQuery(
+    catalogEntryQuery(id),
+    workspaceQueryClient,
   )
 
-  const error = useTemplateCatalogDetails((state) =>
-    templateId ? state.errors[templateId] : undefined,
-  )
-
-  const load = useTemplateCatalogDetails((state) => state.load)
-
-  useEffect(() => {
-    if (templateId) load(templateId)
-  }, [templateId, load])
-
-  return { ...detail, error }
+  return {
+    item: data === null ? null : data?.item,
+    listed: data?.listed,
+    error,
+    refetch,
+  }
 }

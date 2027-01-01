@@ -1,15 +1,14 @@
 import { expect, test } from '../../support/playwright/test'
 import { openTools } from './optimize-fixture'
 import { decode } from '../fixtures/cloud'
+import { ownerId } from '../../support/playwright/auth'
 
-test('原文和问题双向定位，确认补记报告时不重复写入正文', async ({
+test('原文和问题双向定位，保存失败整笔回滚，重试后正文与报告一起提交', async ({
   page,
   baseURL,
 }) => {
-  const { cloud, report, failReport, reads, recoveries } = await openTools(
-    page,
-    baseURL,
-  )
+  const { cloud, report, failReport, expectRolledBack, reads } =
+    await openTools(page, baseURL)
 
   const source = page.getByRole('region', { name: '简历原文' })
   const panel = page.getByRole('region', { name: '修改建议' })
@@ -29,6 +28,15 @@ test('原文和问题双向定位，确认补记报告时不重复写入正文',
   await expect(city).toHaveAttribute('aria-pressed', 'true')
   await panel.getByRole('button', { name: /核对意向岗位/ }).click()
   await expect(job).toHaveAttribute('aria-pressed', 'true')
+
+  await panel
+    .locator('[data-slot="collapsible-content"][data-state="open"]')
+    .evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      )
+    })
+
   await panel.getByRole('button', { name: '编辑', exact: true }).click()
 
   const input = panel.getByRole('textbox', { name: '修改意向岗位' })
@@ -41,26 +49,18 @@ test('原文和问题双向定位，确认补记报告时不重复写入正文',
   await input.fill('前端工程师')
   failReport(true)
   await panel.getByRole('button', { name: '应用修改' }).click()
-  await expect(panel.getByRole('alert')).toContainText('报告未同步')
-  await expect(job).toHaveText('前端工程师')
+  await expect(panel.getByRole('alert')).toBeVisible()
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
-
-  const count = cloud.calls.length
-
-  expect(count).toBeGreaterThan(0)
-  failReport(false)
-
-  const confirm = page.getByRole('button', { name: '确认补记到报告' })
-
-  await expect(confirm).toBeVisible()
-  await expect(job).toHaveText('前端工程师')
-  await expect(progress).toHaveAttribute('aria-valuenow', '0')
-  expect(recoveries).toHaveLength(0)
+  expectRolledBack()
   expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
-  await confirm.click()
+
+  failReport(false)
+  await panel.getByRole('button', { name: '应用修改' }).click()
   await expect(progress).toHaveAttribute('aria-valuenow', '50')
-  await expect(confirm).toHaveCount(0)
-  expect(recoveries).toHaveLength(1)
+
+  expect(
+    cloud.calls.filter((call) => Object.keys(call.p_config).length),
+  ).toHaveLength(1)
 
   await expect(
     page.getByRole('heading', { name: '上次检测评分' }),
@@ -70,7 +70,6 @@ test('原文和问题双向定位，确认补记报告时不重复写入正文',
     page.getByRole('meter', { name: '上次检测 ATS 评分' }),
   ).toHaveAttribute('aria-valuenow', '78')
 
-  expect(cloud.calls).toHaveLength(count)
   expect(report.findings.high[0].fix.suggestions[0].after).toBe('前端工程师')
   await expect(city).toHaveAttribute('aria-pressed', 'true')
   await panel.getByRole('button', { name: '补充内容' }).click()
@@ -93,50 +92,6 @@ test('原文和问题双向定位，确认补记报告时不重复写入正文',
   await page.reload()
   await expect(source).toContainText('前端工程师')
   await expect(progress).toHaveAttribute('aria-valuenow', '100')
-})
-
-test('自定义建议保存后刷新，确认前保留待办，确认后只补记报告', async ({
-  page,
-  baseURL,
-}) => {
-  const { cloud, report, failReport, recoveries } = await openTools(
-    page,
-    baseURL,
-  )
-
-  const panel = page.getByRole('region', { name: '修改建议' })
-  const source = page.getByRole('region', { name: '简历原文' })
-  const confirm = page.getByRole('button', { name: '确认补记到报告' })
-  const progress = page.getByRole('progressbar', { name: '问题处理进度' })
-
-  await panel.getByRole('button', { name: '编辑', exact: true }).click()
-  await panel.getByRole('textbox', { name: '修改意向岗位' }).fill('全栈开发')
-  failReport(true)
-  await panel.getByRole('button', { name: '应用修改' }).click()
-  await expect(confirm).toBeVisible()
-
-  const count = cloud.calls.length
-
-  expect(count).toBeGreaterThan(0)
-  failReport(false)
-  await page.reload()
-  await expect(confirm).toBeVisible()
-  await expect(source).toContainText('全栈开发')
-  await expect(progress).toHaveAttribute('aria-valuenow', '0')
-  expect(recoveries).toHaveLength(0)
-  expect(report.findings.high[0].fix.suggestions[0].fixed).toBe(false)
-  await confirm.click()
-  await expect(progress).toHaveAttribute('aria-valuenow', '50')
-  await page.reload()
-  await expect(progress).toHaveAttribute('aria-valuenow', '50')
-  await expect(confirm).toHaveCount(0)
-  expect(recoveries).toHaveLength(1)
-  expect(cloud.calls).toHaveLength(count)
-
-  expect(report.findings.high[0].fix.suggestions[0]).toMatchObject({
-    fixed: true,
-    after: '全栈开发',
-  })
 })
 
 test('诊断概览的刻度环显示当前报告分数，减少动效时直接到位', async ({
@@ -399,4 +354,41 @@ test('手动勾选清单单独保存，失败时回滚，不改正文和问题�
   expect(report.fixChecklist[0].isDone).toBe(true)
   await expect(progress).toHaveAttribute('aria-valuenow', '0')
   expect(cloud.calls).toHaveLength(0)
+})
+
+test('从岗位进入优化只读关联简历，不额外查询账户最新报告', async ({
+  page,
+  baseURL,
+}) => {
+  const { report } = await openTools(page, baseURL)
+  const id = '00000000-0000-4000-8000-000000000014'
+  const reads: string[] = []
+
+  await page.route('**/rest/v1/company?*', (route) =>
+    route.fulfill({
+      json: {
+        id,
+        user_id: ownerId,
+        company: '青山科技',
+        position: '前端开发',
+        resume_id: report.resume_id,
+        resume: report.resume,
+      },
+    }),
+  )
+
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+
+    if (request.method() !== 'GET') return
+    if (
+      url.pathname === '/rest/v1/ats' ||
+      url.searchParams.has('reports.limit')
+    )
+      reads.push(url.searchParams.get('resume_id') ?? 'latest')
+  })
+
+  await page.goto('/optimize?jobId=' + id)
+  await expect(page.getByRole('button', { name: /修改建议/ })).toBeVisible()
+  expect(reads).toEqual(['eq.' + report.resume_id])
 })

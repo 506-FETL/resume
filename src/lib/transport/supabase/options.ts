@@ -2,9 +2,3 @@
 export const hasAuthorizationCode = new URL(
   window.location.href,
 ).searchParams.has('code')
-
-export let openingTransport: typeof fetch | undefined
-
-export function installOpeningTransport(fetcher: typeof fetch) {
-  openingTransport = fetcher
-}

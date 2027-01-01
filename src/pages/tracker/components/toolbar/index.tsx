@@ -1,3 +1,5 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
+import { useTrackerOverview } from '../../hooks/use-tracker-overview'
 import { Archive, CheckSquare, Flag } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { useShallow } from 'zustand/react/shallow'
@@ -23,44 +25,39 @@ export default function TrackerToolbar({
   board: HTMLDivElement | null
 }) {
   const {
-    counts,
-    error,
-    isInitialized,
     viewMode,
     showArchived,
     setShowArchived,
     isSelectMode,
     enterSelectMode,
     exitSelectMode,
-    filterCompanyId,
+    filterCompany,
     focusedOnly,
-    setFilterCompanyId,
+    setFilterCompany,
     groupByCompany,
     setGroupByCompany,
   } = useTrackerStore(
     useShallow((state) => ({
-      counts: state.historyCounts,
-      error: state.error,
-      isInitialized: state.isInitialized,
       viewMode: state.viewMode,
       showArchived: state.showArchived,
       setShowArchived: state.setShowArchived,
       isSelectMode: state.isSelectMode,
       enterSelectMode: state.enterSelectMode,
       exitSelectMode: state.exitSelectMode,
-      filterCompanyId: state.filterCompanyId,
+      filterCompany: state.filterCompany,
       focusedOnly: state.focusedOnly,
-      setFilterCompanyId: state.setFilterCompanyId,
+      setFilterCompany: state.setFilterCompany,
       groupByCompany: state.groupByCompany,
       setGroupByCompany: state.setGroupByCompany,
     })),
   )
 
+  const { error, isInitialized } = useTrackerPages()
   const reduce = useReducedMotion()
   const isMobile = useIsMobile()
   const effectiveViewMode = isMobile ? 'list' : viewMode
 
-  const archivedCount = counts?.archivedTotal ?? null
+  const { archivedCount } = useTrackerOverview()
 
   const busy = !isInitialized && !error
 
@@ -184,8 +181,9 @@ export default function TrackerToolbar({
             </label>
             <CompanyPicker
               id='tracker-company-filter'
-              value={filterCompanyId}
-              onChange={setFilterCompanyId}
+              value={filterCompany?.id ?? null}
+              name={filterCompany?.name}
+              onChange={setFilterCompany}
               allLabel='全部公司'
               feedbackPlacement='inline'
               inputClassName={

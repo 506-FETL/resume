@@ -7,29 +7,40 @@ const io = vi.hoisted(() => ({
   user: vi.fn(),
   row: vi.fn(),
   save: vi.fn(),
-  destroy: vi.fn(),
-  change: vi.fn(),
-  initialize: vi.fn(),
+  snapshot: vi.fn(),
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionOwner: io.user,
+vi.mock('@/modules/identity/store/account', () => ({
+  accountIdentity: { getState: io.user },
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/read-owned-row', () => ({
   readOwnedResumeRow: io.row,
 }))
 
-vi.mock('../read-snapshot', () => ({ readAutomergeSnapshot: vi.fn() }))
+vi.mock('../read-snapshot', () => ({ readAutomergeSnapshot: io.snapshot }))
 
-vi.mock('../manager', () => ({
-  DocumentManager: class {
-    initialize = io.initialize
-    saveToSupabase = io.save
-    change = io.change
-    destroy = io.destroy
-  },
+vi.mock('@/modules/resume/adapters/supabase/document', () => ({
+  saveResumeDocument: io.save,
 }))
+
+import { next as Automerge } from '@automerge/automerge'
+import { decodeBase64ToBytes } from '../../shared/utils'
+
+type Work = ReturnType<typeof work>
+
+const document = (section: Work = work()) => {
+  const doc = Automerge.from({ work_experience: section, templateBinding })
+
+  try {
+    return {
+      document_data: Automerge.save(doc),
+      heads: Automerge.getHeads(doc),
+    }
+  } finally {
+    Automerge.free(doc)
+  }
+}
 
 const templateBinding = {
   source: 'official' as const,
@@ -56,75 +67,110 @@ const row = {
   work_experience: work(),
 }
 
-const sync = () => syncAutomergeDocument(async () => templateBinding, 'r', plan)
-let document = { work_experience: work() }
+const sync = () => syncAutomergeDocument('r', plan)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  io.user.mockResolvedValue({ id: 'owner' })
+  io.user.mockReturnValue({ userId: 'owner' })
+  io.save.mockResolvedValue({})
   io.row.mockResolvedValue(row)
-  document = { work_experience: work() }
-  io.initialize.mockResolvedValue({ doc: () => document })
-  io.change.mockImplementation((fn) => fn(document))
+  io.snapshot.mockResolvedValue(document())
 })
 
-it('同一条目对应的文档和配置一起更新，写入时附带最近的时间戳', async () => {
-  io.row.mockResolvedValueOnce({
-    ...row,
-    template_binding: null,
-    updated_at: 'old',
-  })
+it('纯内存修改文档，按原版本同时保存正文、配置和报告进度', async () => {
+  const progress = { high: [], medium: [], low: [] }
+
+  io.save.mockResolvedValueOnce({ progress })
+
+  const previous = document()
+
+  io.snapshot.mockResolvedValueOnce(previous)
 
   const result = await sync()
 
-  expect(io.row).toHaveBeenCalledTimes(2)
+  expect(io.row).toHaveBeenCalledOnce()
+  expect(result.patch.work_experience).toMatchObject(work('前端开发'))
+  expect(result.progress).toEqual(progress)
 
-  expect(io.row).toHaveBeenCalledWith(
+  expect(io.save).toHaveBeenCalledExactlyOnceWith(
     'r',
     'owner',
-    'updated_at,template_binding,work_experience',
+    expect.anything(),
+    previous.heads,
+    { config: result.patch, expectedUpdatedAt: 'time' },
   )
 
-  expect(result.work_experience).toMatchObject(work('前端开发'))
-  expect(document.work_experience).toMatchObject(work('前端开发'))
+  const next = Automerge.load<{ work_experience: Work }>(
+    decodeBase64ToBytes(io.save.mock.calls[0][2].document_data),
+  )
 
-  expect(io.save).toHaveBeenCalledWith(expect.anything(), {
-    config: result,
-    expectedUpdatedAt: 'time',
-  })
+  try {
+    expect(next.work_experience).toMatchObject(work('前端开发'))
 
-  expect(io.destroy).toHaveBeenCalledOnce()
+    expect(Automerge.view(next, previous.heads).work_experience).toMatchObject(
+      work(),
+    )
+  } finally {
+    Automerge.free(next)
+  }
+})
+
+it('从未打开的简历只保存一次，保留其他栏目和模板', async () => {
+  io.snapshot.mockResolvedValueOnce(null)
+  io.row.mockResolvedValue({ ...row, basics: { name: '姓名' } })
+  await sync()
+
+  expect(io.save).toHaveBeenCalledExactlyOnceWith(
+    'r',
+    'owner',
+    expect.anything(),
+    null,
+    expect.anything(),
+  )
+
+  const next = Automerge.load(
+    decodeBase64ToBytes(io.save.mock.calls[0][2].document_data),
+  )
+
+  try {
+    expect(next).toMatchObject({
+      work_experience: work('前端开发'),
+      basics: { name: '姓名' },
+      templateBinding,
+    })
+  } finally {
+    Automerge.free(next)
+  }
 })
 
 it('已生效的修改不重复保存，空路径不会替换根节点', async () => {
-  document.work_experience = work('前端开发')
-  io.row.mockResolvedValueOnce({ ...row, ...document })
+  io.snapshot.mockResolvedValueOnce(document(work('前端开发')))
+  io.row.mockResolvedValueOnce({ ...row, work_experience: work('前端开发') })
   await sync()
   expect(io.save).not.toHaveBeenCalled()
-  setLeaf(document, [], null)
-  expect(document.work_experience).toEqual(work('前端开发'))
+
+  const target = { ...row }
+
+  setLeaf(target, [], null)
+  expect(target).toEqual(row)
 })
 
-it('时间戳、条目身份、显隐和原文有变均阻断写入，所有失败释放管理器', async () => {
+it('时间戳、条目身份、显隐和原文有变均阻断写入', async () => {
   io.row.mockResolvedValueOnce({ ...row, updated_at: 42 })
   await expect(sync()).rejects.toThrow('更新记录')
-  document.work_experience = work('开发', 'b')
+  io.snapshot.mockResolvedValueOnce(document(work('开发', 'b')))
   await expect(sync()).rejects.toThrow('经历已变化')
-  document.work_experience = work('开发', 'a', true)
+  io.snapshot.mockResolvedValueOnce(document(work('开发', 'a', true)))
   await expect(sync()).rejects.toThrow('经历已变化')
-  document.work_experience = work('自行修改')
+  io.snapshot.mockResolvedValueOnce(document(work('自行修改')))
   await expect(sync()).rejects.toThrow('字段已发生变化')
-  expect(io.change).not.toHaveBeenCalled()
   expect(io.save).not.toHaveBeenCalled()
-  expect(io.destroy).toHaveBeenCalledTimes(4)
 })
 
-it('未登录时拒绝写入建议，不能创建编辑会话', async () => {
-  io.user.mockResolvedValueOnce(null)
-
+it('未登录时拒绝读取和写入建议', async () => {
+  io.user.mockReturnValueOnce({ userId: null })
   await expect(sync()).rejects.toThrow('用户未登录')
-
-  expect(io.initialize).not.toHaveBeenCalled()
+  expect(io.snapshot).not.toHaveBeenCalled()
 })
 
 it('自定义信息只匹配原位置的唯一标签，等值换序或重名时不修改', () => {
@@ -154,14 +200,15 @@ it('报告待办和正文沿用同一个保存步骤，失败不得再走普通�
 
   io.save.mockRejectedValueOnce(Error('登记失败'))
 
-  await expect(
-    syncAutomergeDocument(async () => templateBinding, 'r', plan, commit),
-  ).rejects.toThrow('登记失败')
-
-  expect(io.save).toHaveBeenCalledExactlyOnceWith(
-    expect.anything(),
-    expect.objectContaining({ commit, expectedUpdatedAt: 'time' }),
+  await expect(syncAutomergeDocument('r', plan, commit)).rejects.toThrow(
+    '登记失败',
   )
 
-  expect(io.destroy).toHaveBeenCalledOnce()
+  expect(io.save).toHaveBeenCalledExactlyOnceWith(
+    'r',
+    'owner',
+    expect.anything(),
+    expect.any(Array),
+    expect.objectContaining({ commit, expectedUpdatedAt: 'time' }),
+  )
 })

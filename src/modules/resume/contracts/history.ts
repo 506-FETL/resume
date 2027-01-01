@@ -15,17 +15,6 @@ export type ResumeVersionSourceType =
   | 'ai_optimize'
   | 'import'
 
-export interface HistoryVersionDeletion {
-  ownerId: string
-  resumeId: string
-  resumeName: string | null
-  versionId: number
-  versionNo: number
-  name: string | null
-  revision: string
-  events: [string, number][]
-}
-
 export type RestoreStrategy = 'with_backup' | 'without_backup'
 
 export type ResumeVersionStatus = 'active' | 'frozen'
@@ -71,10 +60,7 @@ export type ResumeHistoryVersionListRow = Pick<
   | 'projection_reference_date'
 >
 
-export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow & {
-  // 展示层会去重、修剪标签。比较数据库原值时需要保留旧格式。
-  storedTags?: string[] | null
-}
+export type ResumeHistoryVersionListItem = ResumeHistoryVersionListRow
 
 export type LatestHistoryVersion = Pick<
   ResumeHistoryVersionMeta,
@@ -140,7 +126,7 @@ export interface ResumeHistoryResumeRecord {
 
 export type ResumeHistoryOptionRecord = Pick<
   ResumeHistoryResumeRecord,
-  'resume_id' | 'updated_at' | 'display_name' | 'description' | 'type'
+  'resume_id' | 'updated_at' | 'display_name' | 'description'
 >
 
 export interface ResumeHistoryVersionSummaryRecord {
@@ -152,25 +138,8 @@ export interface ResumeHistoryVersionSummaryRecord {
   milestone_name: string | null
 }
 
-export interface FreezeShareVersionCommand {
-  operationId: string
-  resumeId: string
-  versionName: string
-  companyId: string | null
-  snapshot: ResumeSnapshot
-  projectionReferenceDate: string
-}
-
-export class VersionFreezeRejected extends Error {
-  readonly reason: 'conflict' | 'removed' | 'invalid' | 'denied' | 'rolled-back'
-
-  constructor(reason: VersionFreezeRejected['reason'], message: string) {
-    super(message)
-    this.reason = reason
-  }
-}
-
 export interface CreateResumeHistoryVersionInput {
+  operation_id?: string
   resume_id: string
   version_name?: string | null
   description?: string | null
@@ -197,20 +166,15 @@ export type RestoreResumeHistoryVersionInput = {
   ownerId: string
   operationId: string
   resumeId: string
-  targetVersion: Pick<
-    ResumeHistoryVersionListItem,
-    'id' | 'version_no' | 'updated_at'
-  >
+  targetVersion: Pick<ResumeHistoryVersionListItem, 'id'>
   currentUpdatedAt: string | null
 } & (
   | {
       strategy: 'with_backup'
       currentSnapshot: ResumeSnapshot
-      currentContentHash?: string
     }
   | {
       strategy: 'without_backup'
       currentSnapshot?: never
-      currentContentHash?: never
     }
 )

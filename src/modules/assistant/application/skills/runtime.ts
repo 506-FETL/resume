@@ -3,8 +3,6 @@ import type { AiSkillActivity, AiSkillReference } from '../../contracts/types.ts
 import { BUILTIN_SKILLS, getSkillDefinition } from '../../skills/catalog.ts'
 import type { LoadedSkill,LoadedSkillResource } from '../../skills/types.ts'
 
-export const SKILL_TOOL_NAMES = ['activate_skill', 'read_skill_resource'] as const
-
 export function isSkillTool(name: string): boolean {
   return name === 'activate_skill' || name === 'read_skill_resource'
 }

@@ -1,5 +1,5 @@
 import { citationPath } from '@/modules/assistant/contracts/citation'
-import { OriginalPreviewPlaceholder } from '@/flows/experience/original-preview/placeholder'
+import { OriginalPreviewPlaceholder } from '@/modules/experience/flows/original-preview/placeholder'
 import { useCallback, useState } from 'react'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 import type { CSSProperties } from 'react'
@@ -22,16 +22,16 @@ import {
   DrawerTitle,
 } from '@/components/ui/drawer'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { useExperienceSourcesStore } from '@/flows/experience/sources'
+import { downloadExperienceOriginal } from '@/modules/experience/store'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const ExperienceSourceReader = createDeferredComponent(
   () =>
-    import('@/flows/experience/library/source-reader').then(
+    import('@/modules/experience/flows/library/source-reader').then(
       ({ ExperienceSourceReader }) => ({ default: ExperienceSourceReader }),
     ),
   '资料正文',
@@ -40,7 +40,7 @@ const ExperienceSourceReader = createDeferredComponent(
 )
 
 const FileCitationView = createDeferredComponent(
-  () => import('@/flows/experience/library/file-citation-view'),
+  () => import('@/modules/experience/flows/library/file-citation-view'),
   '文件原件',
   <OriginalPreviewPlaceholder kind='pdf' />,
   { wrapFallback: false },
@@ -90,16 +90,13 @@ export default function SourceViewer() {
   async function download() {
     if (!version) return
 
-    const generation = useExperienceSourcesStore.getState().generation
-
     setDownloading(true)
 
     try {
-      const blob = await useExperienceSourcesStore
-        .getState()
-        .original(source!.sourceId, version.id)
-
-      if (useExperienceSourcesStore.getState().generation !== generation) return
+      const blob = await downloadExperienceOriginal(
+        source!.sourceId,
+        version.id,
+      )
 
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
@@ -109,8 +106,7 @@ export default function SourceViewer() {
       anchor.click()
       URL.revokeObjectURL(url)
     } catch (error) {
-      if (useExperienceSourcesStore.getState().generation === generation)
-        toast.error(error instanceof Error ? error.message : '下载失败，请重试')
+      toast.error(error instanceof Error ? error.message : '下载失败，请重试')
     } finally {
       setDownloading(false)
     }

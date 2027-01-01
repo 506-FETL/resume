@@ -20,5 +20,8 @@ export async function listHistoryVersionPage(
 
   if (error) throw error
 
+  if (!Array.isArray(data?.items))
+    throw new Error('版本记录读取失败，请刷新重试')
+
   return data as HistoryVersionPage
 }

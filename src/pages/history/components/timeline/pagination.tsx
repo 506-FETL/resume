@@ -2,15 +2,15 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { HISTORY_PAGE_SIZE } from '@/modules/resume/contracts/history-list'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 
 export default function TimelinePagination({
   onNavigate,
 }: {
   onNavigate: () => void
 }) {
-  const page = useHistoryStore((state) => state.versionPage)
-  const total = useHistoryStore((state) => state.matchingVersions)
+  const { versionFilter, showVersionPage } = useHistory()
+  const { versionPage: page, matchingVersions: total } = useHistory()
   const statusRef = useRef<HTMLSpanElement>(null)
 
   const pages =
@@ -19,8 +19,6 @@ export default function TimelinePagination({
   if (page === 0 && (pages === null || pages <= 1)) return null
 
   function navigate(next: number) {
-    const { versionFilter, showVersionPage } = useHistoryStore.getState()
-
     statusRef.current?.focus({ preventScroll: true })
     onNavigate()
     showVersionPage(versionFilter, next)

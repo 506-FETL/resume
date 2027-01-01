@@ -19,7 +19,6 @@ export type ExperienceSourceKind =
   | 'spreadsheet'
 
 export type ExperienceSourceStatus =
-  | 'uploading'
   | 'upload-failed'
   | 'ready'
   | 'deleting'
@@ -46,7 +45,6 @@ export interface ExperienceSourceRelation extends ExperienceSourceReference {
 
 export interface ExperienceRelationChange {
   sourceId: string
-  expectedVersionId: string | null
   versionId: string | null
 }
 
@@ -70,9 +68,7 @@ export type ExperienceSourceMetadata = Pick<
 export interface ExtractedExperienceFile {
   text: string
   sourceName: string
-  kind: ExperienceSourceKind
-  blocks: ExperienceSourceBlock[]
-  extractorVersion: number
+  kind: 'paste' | 'file'
 }
 
 export interface ExperienceSourceVersion {
@@ -107,58 +103,8 @@ export interface ExperienceSearchMatch extends ExperienceSourceReference {
   context: ExperienceSourceBlock[]
 }
 
-export interface ExperienceOperation {
-  operationId: string
-  requestHash: string
-  inFlight: boolean
-  status: 'pending' | 'ready' | 'failed'
-  result: ExperienceSaveResult | null
-}
-
 export async function hashExperienceBytes(data: BufferSource): Promise<string> {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', data))
 
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-export function hashExperienceRequest(input: {
-  sourceId?: string
-  conversationId?: string
-  name: string
-  expectedName?: string
-  expectedRevision?: string
-  contentHash: string
-  extracted: ExtractedExperienceFile
-}): Promise<string> {
-  const { sourceId, conversationId, name, contentHash, extracted } = input
-
-  const canonical = {
-    sourceId: sourceId ?? null,
-    ...(conversationId ? { conversationId } : {}),
-    name: name.trim(),
-    ...(input.expectedRevision
-      ? { expectedRevision: input.expectedRevision }
-      : {}),
-    ...(input.expectedName === undefined
-      ? {}
-      : { expectedName: input.expectedName }),
-    contentHash,
-    extracted: {
-      text: extracted.text,
-      kind: extracted.kind,
-      sourceName: extracted.sourceName,
-      extractorVersion: extracted.extractorVersion,
-      blocks: extracted.blocks.map(({ id, text, start, end, page }) => ({
-        id,
-        text,
-        start,
-        end,
-        ...(page ? { page } : {}),
-      })),
-    },
-  }
-
-  return hashExperienceBytes(
-    new TextEncoder().encode(JSON.stringify(canonical)).buffer,
-  )
 }

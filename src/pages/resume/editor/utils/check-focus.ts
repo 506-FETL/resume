@@ -1,5 +1,5 @@
 import type { CheckTarget } from '@/modules/optimization/domain/checks/types'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 
 /** 把稳定条目路径解析为当前表单路径，重排后仍定位到同一条经历。 */
 export function checkFormPath(
@@ -29,32 +29,18 @@ export function checkFormPath(
 /** 等待抽屉/折叠内容挂载，禁止聚焦已隐藏的检查页。 */
 export function focusCheckField(target: CheckTarget, reduced: boolean) {
   let frame = 0
-  let cancelled = false
-  let settleUntil = performance.now() + 2500
+  let observer: MutationObserver | undefined
+  const settleUntil = performance.now() + 2500
   const identity = useResumeStore.getState().currentResumeId
 
-  const stop = () => {
-    cancelled = true
-    cancelAnimationFrame(frame)
-    observer.disconnect()
-  }
-
   const seek = () => {
-    frame = 0
+    observer?.disconnect()
 
-    if (cancelled || useResumeStore.getState().currentResumeId !== identity) {
-      stop()
-
-      return
-    }
+    if (useResumeStore.getState().currentResumeId !== identity) return
 
     const path = checkFormPath(target)
 
-    if (!path) {
-      stop()
-
-      return
-    }
+    if (!path) return
 
     if (
       target.section === 'basics' &&
@@ -103,16 +89,16 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
 
       // 富文本分包挂载前，工具栏可能先于正文出现。
       if (
-        !input ||
-        (field.querySelector('.simple-editor-wrapper') &&
-          !input.isContentEditable)
+        field.querySelector('.simple-editor-wrapper') &&
+        !input?.isContentEditable
       ) {
-        if (performance.now() < settleUntil) frame = requestAnimationFrame(seek)
+        observer ??= new MutationObserver(seek)
+        observer.observe(field, { childList: true, subtree: true })
 
         return
       }
 
-      stop()
+      if (!input) return waitForField()
 
       field.scrollIntoView({
         block: 'nearest',
@@ -128,7 +114,11 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
       ) {
         const start = input.value.indexOf(target.quote)
 
-        if (start >= 0 && /^(text|search|tel|url|password)$/.test(input.type)) {
+        if (
+          start >= 0 &&
+          (input instanceof HTMLTextAreaElement ||
+            /^(text|search|tel|url|password)$/.test(input.type))
+        ) {
           input.setSelectionRange(start, start + target.quote.length)
         }
       }
@@ -136,26 +126,17 @@ export function focusCheckField(target: CheckTarget, reduced: boolean) {
       return
     }
 
+    waitForField()
+  }
+
+  function waitForField() {
     if (performance.now() < settleUntil) frame = requestAnimationFrame(seek)
   }
 
-  // 代码分包可能晚于入场动画就绪；真实字段挂载后再接续定位。
-  const observer = new MutationObserver(() => {
-    if (cancelled) return
+  waitForField()
 
-    settleUntil = performance.now() + 2500
-
-    if (!frame) frame = requestAnimationFrame(seek)
-  })
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['inert', 'aria-hidden', 'hidden'],
-  })
-
-  frame = requestAnimationFrame(seek)
-
-  return stop
+  return () => {
+    cancelAnimationFrame(frame)
+    observer?.disconnect()
+  }
 }

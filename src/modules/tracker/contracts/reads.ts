@@ -19,20 +19,18 @@ export type JobCard = JobApplication & {
 export type TrackerLane = 'list' | ApplicationStatus
 
 export interface TrackerCounts {
-  cleanupPending?: boolean
   active: Partial<Record<ApplicationStatus, number>>
   archived: Partial<Record<ApplicationStatus, number>>
   archivedTotal: number
   pendingByStage: Partial<Record<ApplicationStatus, number>>
   pending: number
   historicalApplied: number
-  unresolvedSubmissions: number
   responded: number
 }
 
 export type TrackerHistoryCounts = Pick<
   TrackerCounts,
-  'historicalApplied' | 'responded' | 'unresolvedSubmissions' | 'archivedTotal'
+  'historicalApplied' | 'responded' | 'archivedTotal'
 >
 
 export interface TrackerFilters {
@@ -57,11 +55,6 @@ export interface TrackerCursor {
 
 export type JobDetailField = 'contacts' | 'jd_text'
 
-export type JobDetails = Pick<
-  JobApplication,
-  JobDetailField | 'jd_updated_at' | 'source'
->
-
 export type JobApplicationProgress = Pick<
   JobApplication,
   | 'status'
@@ -73,9 +66,6 @@ export type JobApplicationProgress = Pick<
   | 'activities'
   | 'updated_at'
   | 'has_submission'
-  | 'primary_submission_id'
-  | 'material_updated_at'
-  | 'unresolved_submissions'
 >
 
 export type CompanyMember = Pick<

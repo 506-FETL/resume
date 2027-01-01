@@ -1,0 +1,87 @@
+import type {
+  ApplicationStatus,
+  JobApplication,
+  TrackerMetricKey,
+  TrackerSortBy,
+  TrackerSortDir,
+  ViewMode,
+  ReopenProcessInput,
+} from '@/modules/tracker/contracts/jobs'
+import type { TrackerPersistence } from './workflow-save/types'
+import type { TrackerCompanyActions } from './companies'
+import type { notifySubmissionChanged } from './submissions'
+
+export interface TrackerStore
+  extends TrackerPersistence, TrackerCompanyActions {
+  notifySubmissionChanged: typeof notifySubmissionChanged
+  reopenRequest: {
+    jobId: string
+    expectedArchived: boolean
+    target: ReopenProcessInput['target']
+    resolve: () => void
+  } | null
+  requestReopen: (
+    jobId: string,
+    target?: ReopenProcessInput['target'],
+  ) => Promise<void>
+  finishReopen: () => void
+  submissionRequest: {
+    id: string
+    jobId: string
+    resolve: () => void
+  } | null
+  requestSubmission: (jobId: string) => Promise<void>
+  finishSubmission: () => void
+  // 数据
+  viewMode: ViewMode
+  // 看板 UI
+  rejectedCollapsed: boolean
+  boardTarget: { metric: TrackerMetricKey } | null
+  locateBoard: (key: TrackerMetricKey | null) => void
+
+  // 选择模式
+  selectedIds: Set<string>
+  isSelectMode: boolean
+
+  // 筛选
+  filterStatus: ApplicationStatus | null
+  metricFilter: TrackerMetricKey | null
+  searchKeyword: string
+  showArchived: boolean
+  filterCompany: { id: string; name: string } | null
+  focusedOnly: boolean
+  toggleJobFocus: (job: JobApplication) => Promise<void>
+  setFocusedOnly: (value: boolean) => void
+  groupByCompany: boolean
+
+  // 排序（仅列表视图消费）
+  sortBy: TrackerSortBy
+  sortDir: TrackerSortDir
+
+  // Drawer
+  selectedJob: JobApplication | null
+  drawerOpen: boolean
+  addDrawerOpen: boolean
+  referralSourceId: string | null
+
+  // 共享状态操作
+  setViewMode: (mode: ViewMode) => void
+  setFilterStatus: (status: ApplicationStatus | null) => void
+  setMetricFilter: (key: TrackerMetricKey | null) => void
+  clearFilters: () => void
+  setSearchKeyword: (keyword: string) => void
+  toggleRejectedCollapsed: () => void
+  setShowArchived: (value: boolean) => void
+  setFilterCompany: (id: string | null, name: string) => void
+  setGroupByCompany: (value: boolean) => void
+  setSort: (sortBy: TrackerSortBy) => void
+  enterSelectMode: () => void
+  exitSelectMode: () => void
+  toggleSelect: (id: string) => void
+  openJobDrawer: (job: JobApplication) => void
+  closeJobDrawer: () => void
+  openAddDrawer: (sourceJob?: JobApplication) => void
+  closeAddDrawer: () => void
+  removeJobs: (ids: Iterable<string>) => void
+  prependJob: (job: JobApplication) => void
+}

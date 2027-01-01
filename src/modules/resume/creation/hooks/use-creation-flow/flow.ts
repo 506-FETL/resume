@@ -1,0 +1,252 @@
+import { backgroundFailure } from '@/lib/diagnostics'
+import { loadBackupFiles } from '@/modules/resume/library/adapters/local-documents'
+import { loadComponent } from '@/lib/loading/load-component'
+import { storeImportResult } from './import-result'
+import { extractResumeFile } from '@/modules/import/adapters/extract/extract-file'
+import {
+  organizeResumeText,
+  type ImportStage,
+} from '@/modules/experience/flows/organize'
+import { preparationScope } from '@/lib/data/preparation-database'
+import useResumeListStore from '@/modules/resume/library/store'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
+import type { Dispatch, SetStateAction } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import type {
+  CreationEntry,
+  OnResumeCreated,
+} from '@/modules/resume/creation/types'
+import {
+  flushDraft,
+  useCreationDraftStore,
+} from '@/modules/resume/creation/draft-store'
+import { openCreationEntry, prepareProfileDraft } from './profile'
+
+const loadServices = loadComponent(
+  () => import('./creation-services'),
+  'creationServices',
+)
+
+export function useCreationFlow({
+  open,
+  entry,
+  online,
+  onCreated,
+  onClose,
+  creating,
+  setCreating,
+}: {
+  open: boolean
+  entry: CreationEntry
+  online: boolean
+  onCreated?: OnResumeCreated
+  onClose: () => void
+  creating: boolean
+  setCreating: Dispatch<SetStateAction<boolean>>
+}) {
+  const userId = useUserStore((state) => state.currentUser?.id ?? null)
+  const scope = preparationScope(userId)
+  const navigate = useNavigate()
+  const [routeParams] = useSearchParams()
+  const routeJobId = routeParams.get('jobId') || null
+  const [error, setError] = useState<string | null>(null)
+  const [importStage, setImportStage] = useState<ImportStage | null>(null)
+  const reading = importStage !== null
+  const abortRef = useRef<AbortController | null>(null)
+  const sessionRef = useRef(0)
+
+  const loadDraft = useCallback(async () => {
+    if (!open) return
+
+    const session = sessionRef.current
+    const state = useCreationDraftStore.getState()
+
+    state.setStep('choose')
+    await state.load(scope)
+
+    if (sessionRef.current === session) openCreationEntry(entry)
+  }, [open, entry, scope])
+
+  useLayoutEffect(() => {
+    setImportStage(null)
+    setCreating(false)
+    setError(null)
+
+    if (open) {
+      // 模板和写入逻辑可与草稿恢复并行，输入区不必等它们就绪。
+      loadServices().catch(backgroundFailure.script)
+      loadDraft()
+    }
+
+    return () => {
+      sessionRef.current += 1
+      abortRef.current?.abort()
+      flushDraft()
+    }
+  }, [open, loadDraft, setCreating, routeJobId])
+
+  async function importSource(allowOnline: boolean, file?: File) {
+    const state = useCreationDraftStore.getState()
+
+    if (!state.ready || state.scope !== scope) return
+
+    abortRef.current?.abort()
+
+    const controller = new AbortController()
+    const { signal } = controller
+
+    abortRef.current = controller
+    setImportStage(file ? 'reading' : 'organizing')
+    setError(null)
+
+    let restoreState: 'saved' | 'opened' | undefined
+
+    try {
+      if (file?.name.toLowerCase().endsWith('.json')) {
+        const { default: files } = await loadBackupFiles()
+
+        signal.throwIfAborted()
+
+        const item = await files.restoreBackup(file, signal)
+
+        restoreState = 'saved'
+
+        if (signal.aborted) return
+
+        useCurrentResumeStore.getState().setCurrentResume(item.resume_id)
+
+        onClose()
+        onCreated?.(item.resume_id, 'offline')
+        navigate('/resume/editor')
+        restoreState = 'opened'
+
+        return
+      }
+
+      const source = file
+        ? await extractResumeFile(file, signal)
+        : {
+            text: state.draft.sourceText,
+            sourceName: state.draft.sourceName || '粘贴内容',
+          }
+
+      if (signal.aborted) return
+
+      const result = await organizeResumeText(source.text, {
+        signal,
+        ownerId: userId,
+        allowOnline: online && allowOnline,
+        onStage: (stage) => {
+          if (!signal.aborted) setImportStage(stage)
+        },
+      })
+
+      if (signal.aborted) return
+
+      storeImportResult(result, source, file)
+      state.setStep('review')
+    } catch (reason) {
+      if (signal.aborted) return
+
+      if (restoreState) {
+        const { libraryQuery, librarySearchInput } =
+          useResumeListStore.getState()
+
+        setError(
+          libraryQuery || librarySearchInput.trim()
+            ? '副本已保存，暂时无法打开。请在简历库清空搜索，再查看“全部”。'
+            : '副本已保存，暂时无法打开。请到简历库的“全部”中查看。',
+        )
+
+        return
+      }
+
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : '导入未完成，可以换一个文件或粘贴文字。',
+      )
+    } finally {
+      // 关窗不能撤销已写入的副本。去编辑器时只清缓存，留在库中则立即刷新。
+      if (restoreState)
+        useResumeListStore
+          .getState()
+          .invalidateLibrary(
+            restoreState === 'opened' ? 'on-next-visit' : undefined,
+          )
+
+      if (!signal.aborted) setImportStage(null)
+    }
+  }
+
+  async function create() {
+    if (creating) return
+
+    const state = useCreationDraftStore.getState()
+    const session = sessionRef.current
+
+    if (!open || state.scope !== scope || !state.ready) return
+
+    const isCurrent = () => sessionRef.current === session
+
+    setCreating(true)
+    setError(null)
+
+    try {
+      const { default: services } = await loadServices()
+
+      if (!isCurrent()) return
+
+      const outcome = await services.submitDraft({
+        online,
+        ownerId: userId,
+        jobId: routeJobId,
+        isCurrent,
+      })
+
+      if (!isCurrent() || !outcome) return
+
+      const { result } = outcome
+
+      onClose()
+
+      onCreated?.(
+        result.resumeId,
+        result.mode === 'local' ? 'offline' : 'online',
+      )
+
+      navigate(
+        routeJobId && outcome.bound
+          ? services.jobContextUrl('/resume/editor', routeJobId, {
+              prepare: '1',
+            })
+          : '/resume/editor?prepare=1',
+      )
+    } catch (reason) {
+      if (isCurrent())
+        setError(reason instanceof Error ? reason.message : '创建失败，请重试')
+    } finally {
+      if (isCurrent()) setCreating(false)
+    }
+  }
+
+  return {
+    scope,
+    loadDraft,
+    error,
+    reading,
+    importStage,
+    creating,
+    importSource,
+    create,
+    prepareProfile: prepareProfileDraft,
+    clearError: () => setError(null),
+    cancelRead: () => {
+      setError(null)
+      abortRef.current?.abort()
+      setImportStage(null)
+    },
+  }
+}

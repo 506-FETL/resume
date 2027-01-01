@@ -4,17 +4,12 @@ import {
   readBoundedJson,
   type ImportErrorCode,
 } from '../shared/http/bounded-json.ts'
-import {
-  buildCorsHeaders,
-  corsPreflightResponse,
-  isOriginAllowed,
-} from '../shared/http/cors.ts'
+import { buildCorsHeaders, corsPreflightResponse } from '../shared/http/cors.ts'
 import {
   IMPORT_MAPPING_VERSION,
   MAX_IMPORT_AI_CHARACTERS,
   MAX_IMPORT_AI_LINES,
   normalizeImportLines,
-  validateImportMapping,
 } from '../shared/resume-import-contract.ts'
 import {
   hashImportLines,
@@ -26,8 +21,8 @@ import type { ModelProfile } from '../shared/model-profile.ts'
 
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
-  | { state: 'reserved'; leaseId: string }
-  | { state: 'rate_limited' | 'processing' | 'unavailable' }
+  | { state: 'reserved' }
+  | { state: 'rate_limited' }
 
 export interface ImportDependencies {
   apiKey: string
@@ -41,13 +36,12 @@ export interface ImportDependencies {
     contentHash: string
     signal: AbortSignal
   }) => Promise<ImportReservation>
-  finish: (params: {
+  cache: (params: {
     userId: string
     contentHash: string
-    leaseId: string
-    mapping: ImportMapping | null
+    mapping: ImportMapping
     signal: AbortSignal
-  }) => Promise<boolean>
+  }) => Promise<void>
   fetcher: typeof fetch
   timeoutMs?: number
   upstreamTimeoutMs?: number
@@ -57,7 +51,6 @@ const ERROR_STATUS: Record<ImportErrorCode, number> = {
   unauthorized: 401,
   too_large: 413,
   rate_limited: 429,
-  processing: 409,
   unavailable: 503,
   invalid_request: 400,
 }
@@ -66,10 +59,9 @@ export async function handleImportRequest(
   request: Request,
   dependencies: ImportDependencies,
 ): Promise<Response> {
-  if (request.method === 'OPTIONS')
-    return corsPreflightResponse(request, 'allowlist')
+  if (request.method === 'OPTIONS') return corsPreflightResponse()
 
-  const headers = buildCorsHeaders(request, 'allowlist')
+  const headers = buildCorsHeaders()
 
   headers.set('Content-Type', 'application/json; charset=utf-8')
   headers.set('Cache-Control', 'no-store')
@@ -80,23 +72,17 @@ export async function handleImportRequest(
   const fail = (code: ImportErrorCode) =>
     respond({ error: code }, ERROR_STATUS[code])
 
-  if (!isOriginAllowed(request, 'allowlist') || request.method !== 'POST')
-    return fail('invalid_request')
+  if (request.method !== 'POST') return fail('invalid_request')
 
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-
-  const timeout = setTimeout(
-    abort,
-    dependencies.timeoutMs ?? IMPORT_REQUEST_TIMEOUT_MS,
-  )
-
-  request.signal.addEventListener('abort', abort, { once: true })
+  const signal = AbortSignal.any([
+    request.signal,
+    AbortSignal.timeout(dependencies.timeoutMs ?? IMPORT_REQUEST_TIMEOUT_MS),
+  ])
 
   try {
-    if (request.signal.aborted) controller.abort()
+    signal.throwIfAborted()
 
-    const userId = await dependencies.authenticate(request, controller.signal)
+    const userId = await dependencies.authenticate(request, signal)
 
     if (!userId) return fail('unauthorized')
     if (!dependencies.apiKey) return fail('unavailable')
@@ -105,7 +91,7 @@ export async function handleImportRequest(
 
     if (declaredSize > 256_000) return fail('too_large')
 
-    const body = await readBoundedJson(request.body, 256_000, controller.signal)
+    const body = await readBoundedJson(request.body, 256_000, signal)
 
     if (
       !body ||
@@ -131,13 +117,10 @@ export async function handleImportRequest(
     const reservation = await dependencies.reserve({
       userId,
       contentHash,
-      signal: controller.signal,
+      signal,
     })
 
     if (reservation.state === 'cached') {
-      if (!validateImportMapping(reservation.mapping, lines))
-        return fail('unavailable')
-
       return respond(
         {
           version: IMPORT_MAPPING_VERSION,
@@ -149,42 +132,18 @@ export async function handleImportRequest(
     }
     if (reservation.state !== 'reserved') return fail(reservation.state)
 
-    let mapping: ImportMapping
-
-    try {
-      mapping = await requestImportMapping({
-        lines,
-        apiKey: dependencies.apiKey,
-        profile: dependencies.profile,
-        signal: controller.signal,
-        fetcher: dependencies.fetcher,
-        timeoutMs: dependencies.upstreamTimeoutMs,
-      })
-    } catch {
-      // If the process/connection is gone, the lease expires; the next attempt
-      // still counts the abandoned upstream call against both daily limits.
-      await dependencies
-        .finish({
-          userId,
-          contentHash,
-          leaseId: reservation.leaseId,
-          mapping: null,
-          signal: controller.signal,
-        })
-        .catch(() => undefined)
-
-      return fail('unavailable')
-    }
-
-    const saved = await dependencies.finish({
-      userId,
-      contentHash,
-      leaseId: reservation.leaseId,
-      mapping,
-      signal: controller.signal,
+    const mapping = await requestImportMapping({
+      lines,
+      apiKey: dependencies.apiKey,
+      profile: dependencies.profile,
+      signal,
+      fetcher: dependencies.fetcher,
+      timeoutMs: dependencies.upstreamTimeoutMs,
     })
 
-    if (!saved) return fail('unavailable')
+    await dependencies
+      .cache({ userId, contentHash, mapping, signal })
+      .catch(() => console.warn('简历识别结果未缓存'))
 
     return respond(
       { version: IMPORT_MAPPING_VERSION, mapping, cached: false },
@@ -192,8 +151,5 @@ export async function handleImportRequest(
     )
   } catch (error) {
     return fail(error instanceof ImportError ? error.code : 'unavailable')
-  } finally {
-    clearTimeout(timeout)
-    request.signal.removeEventListener('abort', abort)
   }
 }

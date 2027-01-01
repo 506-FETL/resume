@@ -1,6 +1,6 @@
 import type { HistorySelection } from '../../types'
 import { formatDate } from '@/utils/date'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import SelectionHighlight from './selection-highlight'
 
 interface CurrentVersionCardProps {
@@ -12,7 +12,7 @@ export default function CurrentVersionCard({
   selected,
   onSelectEntry,
 }: CurrentVersionCardProps) {
-  const updatedAt = useHistoryStore((state) => state.currentResume?.updatedAt)
+  const updatedAt = useHistory().currentResume?.updatedAt
 
   return (
     <button

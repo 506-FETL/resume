@@ -1,0 +1,23 @@
+import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
+import { refreshQueries } from '@/lib/data/query-client'
+
+export const resumeOptionPages = 'resumes'
+
+export const versionOptionPages = 'versions'
+
+export type OptionKind = typeof resumeOptionPages | typeof versionOptionPages
+
+export function invalidateVersionPages(resumeId?: string) {
+  refreshQueries({
+    queryKey: [
+      'resume-options',
+      versionOptionPages,
+      ...(resumeId ? [resumeId] : []),
+    ],
+  })
+}
+
+subscribeResumeReadChanges((id) => {
+  refreshQueries({ queryKey: ['resume-options', resumeOptionPages] })
+  invalidateVersionPages(id)
+})

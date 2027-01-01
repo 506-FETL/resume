@@ -2,7 +2,7 @@ import { expect, test } from '../../../support/playwright/test'
 import type { OfflineResumeRecord } from '@/modules/resume/adapters/indexeddb/storage/database'
 import { setupNetwork } from '../../../support/playwright/network'
 
-test('本地名称、版本与存在性走索引，仅缺少日期的旧记录读正文', async ({
+test('本地名称和版本走索引，旧稿按需读正文，改名在写事务里检查原稿', async ({
   page,
   baseURL,
 }) => {
@@ -10,7 +10,8 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
   await page.goto('/tests/browser/fixtures/options/options.html')
 
   const result = await page.evaluate(async () => {
-    const dir = '/src/modules/resume/adapters/indexeddb'
+    const src = '/src/modules/resume'
+    const dir = src + '/adapters/indexeddb'
 
     const { getDB } = (await import(
       dir + '/storage/database.ts'
@@ -54,9 +55,15 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
     const name = await read('local-21', ['display_name', 'resume_id'])
     const old = await read('local-0', ['updated_at'])
 
-    const missing = await read('local-missing', ['resume_id']).catch(
-      (e) => e.code,
-    )
+    const { updateAccessibleResumeMeta } = (await import(
+      src + '/flows/access.ts'
+    )) as typeof import('@/modules/resume/flows/access')
+
+    const missing = await updateAccessibleResumeMeta(
+      'local-missing',
+      { display_name: '改名' },
+      { display_name: '原名' },
+    ).catch((e) => e.code)
 
     const { getOfflineResumeOptions } = (await import(
       dir + '/options.ts'
@@ -107,7 +114,7 @@ test('本地名称、版本与存在性走索引，仅缺少日期的旧记录�
 
   expect(result.old && result.body).toBe(true)
   expect(result.missing).toBe('RESUME_NOT_FOUND')
-  expect(result.reads).toEqual(['local-0', 'local-0'])
+  expect(result.reads).toEqual(['local-0', 'local-missing', 'local-0'])
 })
 
 test('本地库同批搜索顺序扫描名称和描述各一次，写入失效后重新读取', async ({
@@ -124,14 +131,15 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       src + 'modules/resume/adapters/indexeddb/storage/database.ts'
     )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
 
-    const { createLibraryRuntime, getQueryCache, readLocalIndex, clearCache } =
-      (await import(
-        src + 'store/resume-library/library/load-cache.ts'
-      )) as typeof import('@/store/resume-library/library/load-cache')
-
     const db = await getDB()
-    const tx = db.transaction('resumes', 'readwrite')
-    const runtime = createLibraryRuntime()
+
+    const { libraryQuery, invalidateLibrary } = (await import(
+      src + 'modules/resume/library/store/library/queries.ts'
+    )) as typeof import('@/modules/resume/library/store/library/queries')
+
+    const { workspaceQueryClient: client } = (await import(
+      src + 'lib/data/query-client.ts'
+    )) as typeof import('@/lib/data/query-client')
 
     const row = (index: number): OfflineResumeRecord => ({
       resume_id: 'local-' + index,
@@ -142,6 +150,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       type: 'default',
       data: {},
     })
+
+    const tx = db.transaction('resumes', 'readwrite')
 
     for (let i = 0; i < 24; i++) {
       const item = row(i)
@@ -165,6 +175,8 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
     IDBIndex.prototype.openKeyCursor = function (...args) {
       const request = open.apply(this, args)
 
+      if (this.name === 'updated_at') return request
+
       scans.push(this.name)
       active += 1
       maxActive = Math.max(maxActive, active)
@@ -176,25 +188,33 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       return request
     }
 
-    const find = (query: string) =>
-      readLocalIndex(
-        getQueryCache(runtime, query),
-        query,
-        getQueryCache(runtime, ''),
+    async function find(query: string, filter: 'all' | 'variants' = 'all') {
+      const result = await client.fetchInfiniteQuery({
+        ...libraryQuery(null, filter, query),
+        pages: 3,
+      })
+
+      return result.pages.flatMap((page) =>
+        page.items.map((item) => item.resume_id),
       )
+    }
 
     await find('')
 
     const before = scans.length
 
-    const [text, name] = await Promise.all([find('react'), find('简历')])
+    const [text, name, variants] = await Promise.all([
+      find('react'),
+      find('简历'),
+      find('react', 'variants'),
+    ])
 
     for (let i = 0; i < 5; i++) await find(String(i))
 
     const initialScans = scans.slice().sort()
 
     await db.put('resumes', { ...row(1), description: 'Vue' })
-    clearCache(runtime)
+    await invalidateLibrary()
 
     const changed = await find('vue')
 
@@ -203,10 +223,10 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
       maxActive,
       initialScans,
       scans: scans.sort(),
-      text: text.all,
-      variants: text.variants,
-      last: name.all.at(-1),
-      changed: changed.all,
+      text,
+      variants,
+      last: name.at(-1),
+      changed,
     }
   })
 
@@ -228,4 +248,71 @@ test('本地库同批搜索顺序扫描名称和描述各一次，写入失效�
   expect(result.variants).toEqual(['local-1'])
   expect(result.last).toBe('local-0')
   expect(result.changed).toEqual(['local-1'])
+})
+
+test('首次升级旧本地库保留正文、其他存储和正常副本，只结束中断的生成任务', async ({
+  page,
+  baseURL,
+}) => {
+  await setupNetwork(page, baseURL)
+  await page.goto('/tests/browser/fixtures/options/options.html')
+
+  const result = await page.evaluate(async () => {
+    const dir = '/src/modules/resume/adapters/indexeddb'
+
+    const { getDB, DB_NAME } = (await import(
+      dir + '/storage/database.ts'
+    )) as typeof import('@/modules/resume/adapters/indexeddb/storage/database')
+
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 12)
+
+      request.onupgradeneeded = () => {
+        const old = request.result
+
+        old.createObjectStore('preferences')
+
+        const store = old.createObjectStore('resumes', { keyPath: 'resume_id' })
+
+        store.createIndex('created_at', 'created_at')
+
+        for (const status of ['generating', 'completed']) {
+          store.add({
+            resume_id: status,
+            derived_status: status,
+            data: { basics: { name: '保留' } },
+          })
+        }
+      }
+      request.onerror = () => reject(request.error)
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+    })
+
+    const db = await getDB()
+
+    return {
+      kept: [...db.objectStoreNames],
+      rows: await db.getAll('resumes'),
+      index: [...db.transaction('resumes').store.indexNames],
+    }
+  })
+
+  expect(result.kept).toContain('preferences')
+  expect(result.index).toContain('option_metadata')
+
+  expect(result.rows).toEqual([
+    {
+      resume_id: 'completed',
+      derived_status: 'completed',
+      data: { basics: { name: '保留' } },
+    },
+    {
+      resume_id: 'generating',
+      derived_status: 'failed',
+      data: { basics: { name: '保留' } },
+    },
+  ])
 })

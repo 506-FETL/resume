@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
-import useResumeListStore from '@/store/resume-library'
+import useResumeListStore from '@/modules/resume/library/store'
 import { RESUME_SEARCH_DELAY_MS } from '../const'
 
 export function useLibrarySearch() {

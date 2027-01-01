@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import QueryProvider from '@/lib/data/query-provider'
 import {
   act,
   fireEvent,
@@ -9,9 +11,11 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useExperienceSourcesStore as sources } from '@/flows/experience/sources'
+import user, { type SupabaseUser } from '@/modules/identity/store'
 import { ExperienceSourceError } from '@/modules/experience/contracts/types'
 import { useExperiencePageStore as page } from '../../../store'
+import { pageKey } from '@/modules/experience/store/pages'
+import ReadingView from '../../reading-view'
 import SourceDetail from '..'
 import { CopySourceButton } from '../copy-source-button'
 
@@ -27,30 +31,30 @@ const api = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: api.toast }))
 
-vi.mock('@/flows/experience/sources', async () => {
-  const { create } = await import('zustand')
-
-  return {
-    useExperienceSourcesStore: create(() => ({ ...api, generation: 1 })),
-  }
-})
+vi.mock('@/modules/experience/store', async (original) => ({
+  ...(await original<typeof import('@/modules/experience/store')>()),
+  removeExperience: api.remove,
+}))
 
 vi.mock('@/modules/experience/adapters/remote/api', () => ({
   readExperienceSourceText: api.text,
+  readExperienceSource: api.read,
+  renameExperienceSource: api.rename,
+  downloadExperienceSource: api.original,
 }))
 
-vi.mock('@/flows/experience/original-preview/prepare', () => ({
+vi.mock('@/modules/experience/flows/original-preview/prepare', () => ({
   prepareOriginalViewer: api.prepare,
   needsPagePreview: () => false,
 }))
 
-vi.mock('@/flows/experience/original-preview', () => ({
+vi.mock('@/modules/experience/flows/original-preview', () => ({
   default: ({ version }: { version: { id: string } }) => (
     <div>原件{version.id}</div>
   ),
 }))
 
-vi.mock('@/flows/experience/library/source-reader', () => ({
+vi.mock('@/modules/experience/flows/library/source-reader', () => ({
   ExperienceSourceReader: ({
     blockId,
     versionId,
@@ -65,13 +69,13 @@ vi.mock('@/flows/experience/library/source-reader', () => ({
   ),
 }))
 
-vi.mock('@/flows/experience/library/file-citation-view', () => ({
+vi.mock('@/modules/experience/flows/library/file-citation-view', () => ({
   default: ({ page, sheet }: { page?: number; sheet?: string }) => (
     <div>引用{page ?? sheet}</div>
   ),
 }))
 
-vi.mock('@/flows/experience/upload/deferred-dialog', () => ({
+vi.mock('@/modules/experience/flows/upload/deferred-dialog', () => ({
   DeferredExperienceUploadDialog: Object.assign(
     ({
       open,
@@ -123,6 +127,7 @@ function mount(search = '', blockId?: string) {
       <Address />
       {reader('v1', blockId)}
     </MemoryRouter>,
+    { wrapper: QueryProvider, reactStrictMode: true },
   )
 }
 
@@ -139,16 +144,43 @@ async function menu(name: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  user.getState().setCurrentUser({ id: 'owner' } as SupabaseUser)
   api.read.mockResolvedValue(detail())
   api.original.mockResolvedValue(new Blob(['file']))
   page.getState().select('source', 'v1')
 })
 
 afterEach(() => {
+  client.clear()
   page.setState(page.getInitialState(), true)
-  sources.setState(sources.getInitialState(), true)
+  user.getState().setCurrentUser(null)
   vi.unstubAllGlobals()
   vi.useRealTimers()
+})
+
+it('预取和详情读取复用版本查询，后台更新后标题同步变化', async () => {
+  const { sourceReadQuery } = await import('@/modules/experience/store/reads')
+  const query = sourceReadQuery('owner', 'source', 'v1')
+
+  await client.prefetchQuery(query)
+  mount()
+  await screen.findByRole('heading', { name: '项目记录' })
+  expect(api.read).toHaveBeenCalledOnce()
+
+  act(() => {
+    client.setQueryData(
+      query.queryKey,
+      (previous) =>
+        previous && {
+          ...previous,
+          source: { ...previous.source, name: '档案新名称' },
+        },
+    )
+  })
+
+  expect(
+    await screen.findByRole('heading', { name: '档案新名称' }),
+  ).toBeInTheDocument()
 })
 
 it('资料读取失败后强制重试，原件与提取文字可往返切换', async () => {
@@ -156,8 +188,17 @@ it('资料读取失败后强制重试，原件与提取文字可往返切换', a
   mount()
   fireEvent.click(await screen.findByRole('button', { name: '重新读取' }))
   expect(await screen.findByText('原件v1')).toBeInTheDocument()
-  expect(api.read).toHaveBeenLastCalledWith('source', 'v1', 0, true)
-  expect(api.original).toHaveBeenCalledWith('source', 'v1')
+  expect(api.read).toHaveBeenCalledTimes(2)
+
+  expect(api.read).toHaveBeenLastCalledWith(
+    expect.objectContaining({ sourceId: 'source', versionId: 'v1', offset: 0 }),
+  )
+
+  expect(api.original).toHaveBeenCalledWith({
+    sourceId: 'source',
+    versionId: 'v1',
+  })
+
   fireEvent.click(button('提取文字'))
   expect(screen.getByText('正文v1')).toBeInTheDocument()
   fireEvent.click(button('查看原件'))
@@ -220,7 +261,7 @@ it('复制全文重用已读文字，剪贴板失败可重试，切换资料时�
 
   copy()
   expect(screen.getByTitle('复制全文')).toBeDisabled()
-  page.getState().select('other')
+  rerender(<CopySourceButton sourceId='other' versionId='v1' />)
   expect(api.text.mock.calls[1][0].signal.aborted).toBe(true)
   await act(async () => finish({ text: '迟到内容' }))
   expect(writeText).toHaveBeenCalledTimes(2)
@@ -256,18 +297,17 @@ it('菜单重命名校验空白、保留错误输入，重试成功后显示实�
     'source',
     '新名称',
     '项目记录',
-    expect.any(AbortSignal),
+    undefined,
   )
 })
 
-it('资料已由其他窗口改名，展示现名并保留输入，明确确认后再按现名提交', async () => {
+it('他处改名时提示错误并保留输入，不自动重发', async () => {
   api.rename
     .mockRejectedValueOnce(
       new ExperienceSourceError(
         '资料名称已更改',
         'source_name_conflict',
         'rejected',
-        '他处更新',
       ),
     )
     .mockResolvedValueOnce({ ...detail().source, name: '本地修改' })
@@ -279,25 +319,14 @@ it('资料已由其他窗口改名，展示现名并保留输入，明确确认�
 
   fireEvent.change(field, { target: { value: '本地修改' } })
   fireEvent.click(button('保存名称'))
-  await screen.findByText('资料现名为「他处更新」。')
+  await screen.findByText('资料名称已更改')
   expect(field).toHaveValue('本地修改')
 
   expect(api.rename).toHaveBeenCalledExactlyOnceWith(
     'source',
     '本地修改',
     '项目记录',
-    expect.any(AbortSignal),
-  )
-
-  fireEvent.click(button('确认改名'))
-  await screen.findByRole('heading', { name: '本地修改' })
-  expect(api.rename).toHaveBeenCalledTimes(2)
-
-  expect(api.rename).toHaveBeenLastCalledWith(
-    'source',
-    '本地修改',
-    '他处更新',
-    expect.any(AbortSignal),
+    undefined,
   )
 })
 
@@ -331,8 +360,8 @@ it('确认删除后清除当前版本和地址定位，失败时保留详情供�
   expect(api.remove).toHaveBeenCalledTimes(2)
 
   expect(api.remove.mock.calls).toEqual([
-    ['source', '2026-01-02'],
-    ['source', '2026-01-02'],
+    ['source', 'v1'],
+    ['source', 'v1'],
   ])
 
   expect(api.toast.success).toHaveBeenCalledWith('资料已删除')
@@ -388,4 +417,32 @@ it('下载使用选定版本原文件名，延后释放临时地址', async () =
   expect(revoke).not.toHaveBeenCalled()
   vi.advanceTimersByTime(1000)
   expect(revoke).toHaveBeenCalledWith('blob:download')
+})
+
+it('打开资料按编号读取当前版本，不把过期搜索结果当作指定版本，也不为阅读页重拉列表', async () => {
+  const key = pageKey('owner', '搜索', 0)
+  const old = { ...detail('v0').source, name: '旧标题' }
+
+  client.setQueryData(key, { items: [old], total: 1, hasMore: false })
+  await client.invalidateQueries({ queryKey: key })
+  page.getState().setQuery('搜索')
+  page.getState().select('source')
+
+  render(
+    <MemoryRouter>
+      <ReadingView backRef={{ current: null }} />
+    </MemoryRouter>,
+    { wrapper: QueryProvider },
+  )
+
+  await screen.findByText('原件v1')
+
+  expect(api.read).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      sourceId: 'source',
+      versionId: undefined,
+    }),
+  )
+
+  expect(client.getQueryState(key)?.isInvalidated).toBe(true)
 })

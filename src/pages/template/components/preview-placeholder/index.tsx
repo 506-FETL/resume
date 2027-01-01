@@ -1,5 +1,5 @@
 import { PaperSkeleton } from '@/components/loading-skeleton'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
 import { useTemplatePageStore } from '../../store'
 
 export default function PreviewPlaceholder() {

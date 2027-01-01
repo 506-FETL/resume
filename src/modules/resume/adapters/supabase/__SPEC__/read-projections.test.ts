@@ -1,4 +1,3 @@
-import { assertDraftBody } from '../../../domain/variant/draft'
 import { expect, it } from 'vitest'
 import {
   db,
@@ -6,13 +5,12 @@ import {
   result,
 } from '@/lib/transport/supabase/__SPEC__/query-client'
 import {
-  bindResumeContentReader,
+  readCloudResume,
   readCloudResumeAppearance,
   readCloudResumeJobDescription,
   readCloudResumeMetadata,
   readCloudResumeRevision,
   readCloudResumeSection,
-  readCloudResumeType,
   readCloudVariantMetadata,
 } from '../get-by-id'
 import {
@@ -23,11 +21,9 @@ import {
 import { readOwnedRenderSource, readOwnedResumeForm } from '../owned-content'
 import { readCloudVariantParent } from '../variant-parent'
 import {
-  readCloudResume,
   readSavedResumePreview,
   readSavedResumeSource,
-} from '@/composition/library/cloud-documents'
-import { resolveTemplateBinding } from '@/composition/template/lazy-defaults'
+} from '@/modules/resume/library/adapters/cloud-documents'
 import { FORM_DATA_KEYS } from '../../../contracts/fields'
 import {
   RESUME_PERSISTED_SELECTOR,
@@ -88,9 +84,8 @@ it('按需读取分析正文和渲染源，预览转交取消信号且不写入�
 it('指定用途读取会话内的简历，选择器由简历查询限定并保留原有字段', async () => {
   const cases: [string, (id: string) => Promise<unknown>][] = [
     ['*', readCloudResume],
-    ['type', readCloudResumeType],
     ['updated_at', readCloudResumeRevision],
-    ['linked_jd_text', readCloudResumeJobDescription],
+    ['linked_jd_text,updated_at', readCloudResumeJobDescription],
     ['derived_metadata', readCloudVariantMetadata],
     [
       'resume_id,display_name,description,type,created_at,updated_at',
@@ -111,7 +106,7 @@ it('指定用途读取会话内的简历，选择器由简历查询限定并保�
     expect(db.select).toHaveBeenLastCalledWith(fields)
   }
 
-  expect(db.auth.getSession).toHaveBeenCalledTimes(cases.length)
+  expect(db.auth.getSession).not.toHaveBeenCalled()
 
   expect(db.eq.mock.calls).toEqual(
     cases.flatMap(() => [
@@ -156,10 +151,7 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     user_id: 'owner',
   })
 
-  const parent = await readCloudVariantParent(
-    bindResumeContentReader(resolveTemplateBinding),
-    id,
-  )
+  const parent = await readCloudVariantParent(id)
 
   expect(db.select).toHaveBeenCalledExactlyOnceWith(
     `${RESUME_RENDER_SELECTOR},display_name,derived_metadata,updated_at`,
@@ -181,14 +173,12 @@ it('派生只向调用方交付正文、模板、标题和派生元数据，隔�
     expect(parent.snapshot).not.toHaveProperty(key)
   result(null)
 
-  await expect(
-    readCloudVariantParent(bindResumeContentReader(resolveTemplateBinding), id),
-  ).rejects.toMatchObject({
+  await expect(readCloudVariantParent(id)).rejects.toMatchObject({
     code: 'RESUME_NOT_FOUND',
   })
 })
 
-it('重试历史派生任务时保留父稿的缺省字段，避免补默认值后被误报冲突', async () => {
+it('从旧稿生成岗位副本时保留原文和模板引用', async () => {
   const templateBinding = {
     source: 'official' as const,
     templateId: 'classic',
@@ -204,22 +194,10 @@ it('重试历史派生任务时保留父稿的缺省字段，避免补默认值�
     work_experience: null,
   })
 
-  const { snapshot } = await readCloudVariantParent(
-    bindResumeContentReader(resolveTemplateBinding),
-    id,
-  )
+  const { snapshot } = await readCloudVariantParent(id)
 
   expect(snapshot.basics).toEqual(basics)
   expect(snapshot.work_experience).toBeNull()
 
-  const prior = { templateBinding, basics: snapshot.basics }
-
-  expect(() => assertDraftBody(snapshot, prior)).not.toThrow()
-
-  expect(() =>
-    assertDraftBody(snapshot, {
-      ...prior,
-      basics: { ...snapshot.basics!, name: '另一次编辑' },
-    }),
-  ).toThrow('岗位副本已更改或删除')
+  expect(snapshot.templateBinding).toEqual(templateBinding)
 })

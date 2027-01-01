@@ -38,18 +38,12 @@ export class ExperienceFileTurn {
   private delivered: FileEvidence[] = []
 
   private conversationId: string
-  private userMessageId: string
 
   private ports: FileTurnPorts
 
-  constructor(
-    conversationId: string,
-    userMessageId: string,
-    ports: FileTurnPorts,
-  ) {
+  constructor(conversationId: string, ports: FileTurnPorts) {
     this.ports = ports
     this.conversationId = conversationId
-    this.userMessageId = userMessageId
   }
 
   citationUrl(source: CitationTarget, target: FileViewTarget = {}) {
@@ -184,7 +178,6 @@ export class ExperienceFileTurn {
       messages,
       experienceFiles: {
         conversationId: this.conversationId,
-        userMessageId: this.userMessageId,
         sources: files.map(({ source }) => ({
           sourceId: source.sourceId,
           versionId: source.versionId,

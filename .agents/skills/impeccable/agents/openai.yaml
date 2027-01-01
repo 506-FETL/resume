@@ -1,4 +1,4 @@
 interface:
-  display_name: Impeccable
-  short_description: Use when the user wants to design, redesign, shape, critique, audit, polish, simplify,...
-  default_prompt: Use Impeccable to redesign, critique, audit, or polish this frontend.
+  display_name: "Impeccable"
+  short_description: "按 GResume 设计规范评审或精修页面的视觉层级与操作体验"
+  default_prompt: "用 $impeccable 检查指定页面的阅读顺序、主操作和移动端体验，按影响说明问题。"

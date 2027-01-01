@@ -1,58 +1,65 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { createDeferredComponent } from '..'
 import { expect, test, vi } from 'vitest'
 
-test.each([false, true])(
-  '预取与打开共享分包，失败重试保留最新参数，直接交接 %s',
-  async (revealOnLoad) => {
-    const Content = ({ title }: { title: string }) => <button>{title}</button>
-    let finish!: () => void
+test('预取与打开共享分包，加载后更新参数不丢失焦点', async () => {
+  const Content = ({ title }: { title: string }) => <button>{title}</button>
+  let finish!: () => void
 
-    const gate = new Promise<void>((resolve) => {
-      finish = resolve
-    })
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve
+  })
 
-    const load = vi
-      .fn(async () => {
-        await gate
+  const load = vi.fn(async () => {
+    await gate
 
-        return { default: Content }
-      })
-      .mockRejectedValueOnce(new Error('连接失败'))
+    return { default: Content }
+  })
 
-    const Deferred = createDeferredComponent(load, '详情', <div>读取中</div>, {
-      revealOnLoad,
-    })
+  const Deferred = createDeferredComponent(load, '详情', <div>读取中</div>)
 
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const pending = Deferred.preload()
+  const page = render(<Deferred title='旧标题' />)
 
-    try {
-      const page = render(<Deferred title='旧标题' />)
-      const retry = await page.findByRole('button', { name: '重试' })
+  page.rerender(<Deferred title='新标题' />)
+  expect(page.getByText('读取中')).toBeVisible()
 
-      fireEvent.click(retry)
+  await act(async () => {
+    finish()
+    await pending
+  })
 
-      const pending = Deferred.preload()
+  const button = await page.findByRole('button', { name: '新标题' })
 
-      page.rerender(<Deferred title='新标题' />)
-      expect(page.getByText('读取中')).toBeVisible()
+  button.focus()
+  page.rerender(<Deferred title='刷新后' />)
+  expect(page.getByRole('button', { name: '刷新后' })).toHaveFocus()
+  page.unmount()
 
-      await act(async () => {
-        finish()
-        await pending
-      })
+  const reopened = render(<Deferred title='再次打开' />)
 
-      expect(await page.findByRole('button', { name: '新标题' })).toBeVisible()
-      expect(load).toHaveBeenCalledTimes(2)
-      page.unmount()
+  expect(reopened.getByText('再次打开')).toBeVisible()
+  expect(load).toHaveBeenCalledOnce()
+  reopened.unmount()
+})
 
-      const reopened = render(<Deferred title='再次打开' />)
+test('分包加载失败提示刷新页面，避免重复请求失效的脚本', async () => {
+  const load = vi.fn().mockRejectedValue(Error('连接失败'))
+  const Deferred = createDeferredComponent(load, '详情')
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-      expect(reopened.getByText('再次打开')).toBeVisible()
-      expect(load).toHaveBeenCalledTimes(2)
-    } finally {
-      errors.mockRestore()
-    }
-  },
-)
+  try {
+    const page = render(<Deferred />)
+
+    await waitFor(() =>
+      expect(page.getByRole('button', { name: '刷新页面' })).toBeVisible(),
+    )
+
+    expect(page.getByRole('alert')).toHaveTextContent('暂时无法加载详情')
+    expect(load).toHaveBeenCalledOnce()
+    page.unmount()
+  } finally {
+    errors.mockRestore()
+  }
+})

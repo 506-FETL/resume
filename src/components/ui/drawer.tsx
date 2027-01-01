@@ -238,7 +238,7 @@ function DrawerContent({
                 (node) =>
                   node instanceof Element &&
                   node.matches(
-                    '[data-slot="dialog-content"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"], [role="combobox"][aria-expanded="true"]',
+                    '[data-slot="dialog-content"], [role="alertdialog"], [role="listbox"], [role="menu"], [data-slot="popover-content"], [role="combobox"][aria-expanded="true"]:not([data-slot="command-input"])',
                   ),
               )
           )

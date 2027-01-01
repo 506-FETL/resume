@@ -1,14 +1,13 @@
 import { Coins, ExternalLink, FileText, MapPin } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import useTrackerStore from '../../store'
-import { selectTrackerDrawerJob } from '../../store/selectors'
 import JobDescription from './job-description'
 import { CompanyDetails } from './company-details'
 
 export default function DrawerMetaBar() {
   const { selectedJob } = useTrackerStore(
     useShallow((state) => ({
-      selectedJob: selectTrackerDrawerJob(state),
+      selectedJob: state.selectedJob,
     })),
   )
 

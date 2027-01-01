@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useHistoryDialogMotion } from '../../hooks/use-history-dialog-motion'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import RestoreVersionDialog from './restore-version-dialog'
 
 export interface HistoryDialogsProps {
@@ -37,19 +37,15 @@ export default function HistoryDialogs({
   onCloseDelete,
   onConfirmDelete,
 }: HistoryDialogsProps) {
-  const versions = useHistoryStore((s) => s.versions)
-  const restoring = useHistoryStore((s) => s.restoring)
-  const deletingVersionId = useHistoryStore((s) => s.deletingVersionId)
+  const { selected } = useHistory()
+  const { restoring, deletingVersionId } = useHistory()
   const dialogMotion = useHistoryDialogMotion()
 
   const [restoreStrategy, setRestoreStrategy] =
     useState<RestoreStrategy | null>(null)
 
-  const restoreTarget = versions.find(
-    (version) => version.id === restoreTargetId,
-  )
-
-  const deleteTarget = versions.find((version) => version.id === deleteTargetId)
+  const restoreTarget = selected?.id === restoreTargetId ? selected : undefined
+  const deleteTarget = selected?.id === deleteTargetId ? selected : undefined
   const [retainedDeleteTarget, setRetainedDeleteTarget] = useState(deleteTarget)
   const displayedDeleteTarget = deleteTarget ?? retainedDeleteTarget
 

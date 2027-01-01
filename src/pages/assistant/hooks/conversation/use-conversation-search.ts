@@ -1,172 +1,77 @@
 import type { ConversationSearchStatus } from '../../types'
-import type { AiConversationSearchResult } from '@/modules/assistant/contracts/types'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { searchConversations } from '@/composition/assistant/conversations'
+import { useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { uniqBy } from 'es-toolkit/array'
+import { useDebouncedValue } from '@/hooks/timing/use-debounce'
+import useUserStore from '@/modules/identity/store'
+import { searchConversations } from '@/modules/assistant/application/conversations-service'
 import {
   CONVERSATION_SEARCH_DEBOUNCE_MS,
   CONVERSATION_SEARCH_MIN_LENGTH,
-  CONVERSATION_SEARCH_PAGE_SIZE,
+  CONVERSATION_SEARCH_PAGE_SIZE as pageSize,
 } from '../../const'
-
-function mergeResults(
-  current: AiConversationSearchResult[],
-  incoming: AiConversationSearchResult[],
-) {
-  const seen = new Set(
-    current.map(
-      (result) =>
-        `${result.matchType}:${result.conversationId}:${result.messageId ?? 'title'}`,
-    ),
-  )
-
-  return [
-    ...current,
-    ...incoming.filter((result) => {
-      const key = `${result.matchType}:${result.conversationId}:${result.messageId ?? 'title'}`
-
-      if (seen.has(key)) return false
-
-      seen.add(key)
-
-      return true
-    }),
-  ]
-}
 
 export function useConversationSearch(open: boolean) {
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<AiConversationSearchResult[]>([])
-  const [status, setStatus] = useState<ConversationSearchStatus>('idle')
-  const [hasMore, setHasMore] = useState(false)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const nextOffsetRef = useRef(0)
-  const requestIdRef = useRef(0)
-  const controllerRef = useRef<AbortController | null>(null)
+  const owner = useUserStore((state) => state.currentUser?.id)
+  const normalized = query.trim()
 
-  const runSearch = useCallback(
-    async (searchQuery: string, offset = 0, append = false) => {
-      const requestId = ++requestIdRef.current
-
-      controllerRef.current?.abort()
-
-      const controller = new AbortController()
-
-      controllerRef.current = controller
-
-      if (append) {
-        setLoadingMore(true)
-      } else {
-        setResults([])
-        setHasMore(false)
-        setStatus('loading')
-      }
-
-      try {
-        const next = await searchConversations({
-          query: searchQuery,
-          limit: CONVERSATION_SEARCH_PAGE_SIZE + 1,
-          offset,
-          signal: controller.signal,
-        })
-
-        if (requestIdRef.current !== requestId) return
-
-        const page = next.slice(0, CONVERSATION_SEARCH_PAGE_SIZE)
-
-        nextOffsetRef.current = offset + page.length
-        setResults((current) => (append ? mergeResults(current, page) : page))
-        setHasMore(next.length > page.length)
-        setStatus(next.length === 0 && !append ? 'empty' : 'ready')
-      } catch {
-        if (controller.signal.aborted || requestIdRef.current !== requestId)
-          return
-
-        setStatus('error')
-
-        if (!append) setResults([])
-
-        setHasMore(append)
-      } finally {
-        if (requestIdRef.current === requestId) setLoadingMore(false)
-      }
-    },
-    [],
+  const debounced = useDebouncedValue(
+    normalized,
+    CONVERSATION_SEARCH_DEBOUNCE_MS,
   )
 
-  useEffect(() => {
-    if (!open) {
-      controllerRef.current?.abort()
-      requestIdRef.current += 1
+  const searchable = normalized.length >= CONVERSATION_SEARCH_MIN_LENGTH
+  const term = searchable && normalized === debounced ? normalized : ''
 
-      return
-    }
+  const search = useInfiniteQuery({
+    queryKey: ['assistant-search', owner, term],
+    enabled: open && !!owner && !!term,
+    gcTime: 0,
+    staleTime: 0,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
+      const rows = await searchConversations({
+        query: term,
+        limit: pageSize + 1,
+        offset: pageParam,
+        signal,
+      })
 
-    const normalized = query.trim()
+      return {
+        items: rows.slice(0, pageSize),
+        next: rows.length > pageSize ? pageParam + pageSize : undefined,
+      }
+    },
+    getNextPageParam: (page) => page.next,
+    select: (data) =>
+      uniqBy(
+        data.pages.flatMap((page) => page.items),
+        (item) => `${item.conversationId}:${item.messageId ?? 'title'}`,
+      ),
+  })
 
-    if (normalized.length < CONVERSATION_SEARCH_MIN_LENGTH) {
-      controllerRef.current?.abort()
-      requestIdRef.current += 1
-      setResults([])
-      setHasMore(false)
-      setStatus('idle')
+  const results = search.data ?? []
 
-      return
-    }
-
-    controllerRef.current?.abort()
-    requestIdRef.current += 1
-    nextOffsetRef.current = 0
-    setHasMore(false)
-    setLoadingMore(false)
-    setResults([])
-    setStatus('loading')
-
-    const timer = window.setTimeout(() => {
-      runSearch(normalized)
-    }, CONVERSATION_SEARCH_DEBOUNCE_MS)
-
-    return () => {
-      window.clearTimeout(timer)
-      controllerRef.current?.abort()
-    }
-  }, [open, query, runSearch])
-
-  const loadMore = useCallback(() => {
-    if (loadingMore || !hasMore) return
-
-    const normalized = query.trim()
-
-    if (normalized.length < CONVERSATION_SEARCH_MIN_LENGTH) return
-
-    runSearch(normalized, nextOffsetRef.current, true)
-  }, [hasMore, loadingMore, query, runSearch])
-
-  const retry = useCallback(() => {
-    const normalized = query.trim()
-
-    if (normalized.length >= CONVERSATION_SEARCH_MIN_LENGTH)
-      runSearch(normalized, nextOffsetRef.current, hasMore)
-  }, [query, hasMore, runSearch])
-
-  const reset = useCallback(() => {
-    controllerRef.current?.abort()
-    requestIdRef.current += 1
-    setQuery('')
-    setResults([])
-    setStatus('idle')
-    setHasMore(false)
-    setLoadingMore(false)
-  }, [])
+  const status: ConversationSearchStatus = !searchable
+    ? 'idle'
+    : search.isPending
+      ? 'loading'
+      : search.isError
+        ? 'error'
+        : results.length
+          ? 'ready'
+          : 'empty'
 
   return {
     query,
     setQuery,
     results,
     status,
-    hasMore,
-    loadingMore,
-    loadMore,
-    retry,
-    reset,
+    hasMore: search.hasNextPage,
+    loadingMore: search.isFetchingNextPage,
+    loadMore: () => search.fetchNextPage({ cancelRefetch: false }),
+    retry: () =>
+      search.isFetchNextPageError ? search.fetchNextPage() : search.refetch(),
   }
 }

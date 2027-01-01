@@ -1,205 +1,188 @@
-import type { RealtimeChannel } from '@supabase/supabase-js'
+import { COLLABORATION_CONNECTION_TIMEOUT_MS } from '../../../contracts/session'
 import type { Awareness } from 'y-protocols/awareness'
-import type { Doc } from 'yjs'
 import {
   applyAwarenessUpdate,
   encodeAwarenessUpdate,
   removeAwarenessStates,
 } from 'y-protocols/awareness'
-import { applyUpdate, encodeStateAsUpdate } from 'yjs'
+import {
+  applyUpdate,
+  encodeStateAsUpdate,
+  encodeStateVector,
+  decodeStateVector,
+  type Doc,
+} from 'yjs'
 import { decodeBase64ToBytes, encodeBytesToBase64 } from '@/lib/data/base64'
-import supabase from '@/lib/transport/supabase/client'
+import type { RichTextInbox } from '../../../contracts/rich-text'
 
-interface YjsUpdateBroadcast {
-  payload?: { update?: unknown }
+type Packet = {
+  kind: 'update' | 'awareness' | 'step1' | 'step2'
+  data: string
+  vector?: string
+  clientId: number
 }
 
-interface YjsPresence {
-  clientId?: unknown
-}
-
-/**
- * 在 Supabase Realtime broadcast 之上同步一个 `Y.Doc` 与其 `Awareness`。
- *
- * 与 Automerge 的 `SupabaseNetworkAdapter` 平行，但用独立频道
- * `yjs:resume:<resumeId>:<sessionId>`，互不干扰。
- *
- * - 文档同步：本地 `doc.update`（非本 provider 触发）→ 广播二进制 update；
- *   收远端 update → `applyUpdate(doc, bytes, this)`（origin=this 防回环）。
- * - 初始全量：新加入者广播 `sync-request`，在场者回其完整状态（`encodeStateAsUpdate`）。
- * - awareness：本地变化 → 广播 `encodeAwarenessUpdate`；收远端 → `applyAwarenessUpdate`。
- * - presence：本频道 presence；peer 离开时清其 awareness 状态。
- *
- * `CollaborationCaret` 读取 `provider.awareness`，故以公共字段暴露。
- */
 export class SupabaseYjsProvider {
-  readonly awareness: Awareness
-  private readonly doc: Doc
-  private readonly channelName: string
-  private channel: RealtimeChannel | null = null
-  private connected = false
+  private detach?: () => void
+  private synced = false
+  private finishSync?: (synced: boolean) => void
+  private clients = new Map<string, number>()
 
-  private readonly onDocUpdate: (update: Uint8Array, origin: unknown) => void
-  private readonly onAwarenessUpdate: (
-    changes: { added: number[]; updated: number[]; removed: number[] },
-    origin: unknown,
-  ) => void
+  private readonly inbox: RichTextInbox
+  private readonly doc: Doc
+  private readonly canAnswerSync: () => boolean
+  readonly awareness: Awareness
 
   constructor(
-    resumeId: string,
-    sessionId: string,
+    inbox: RichTextInbox,
     doc: Doc,
     awareness: Awareness,
+    canAnswerSync = () => true,
   ) {
+    this.inbox = inbox
     this.doc = doc
     this.awareness = awareness
-    this.channelName = `yjs:resume:${resumeId}:${sessionId}`
-
-    this.onDocUpdate = (update, origin) => {
-      // 本 provider 应用远端 update 时 origin===this，跳过以免回环广播
-      if (origin === this) {
-        return
-      }
-
-      this.broadcast('yjs-update', { update: encodeBytesToBase64(update) })
-    }
-
-    this.onAwarenessUpdate = ({ added, updated, removed }, origin) => {
-      if (origin === 'remote') {
-        return
-      }
-
-      const changed = [...added, ...updated, ...removed]
-
-      this.broadcast('yjs-awareness', {
-        update: encodeBytesToBase64(
-          encodeAwarenessUpdate(this.awareness, changed),
-        ),
-      })
-    }
+    this.canAnswerSync = canAnswerSync
   }
 
-  connect(): void {
-    if (this.channel) {
-      return
-    }
+  private readonly update = (bytes: Uint8Array, origin: unknown) => {
+    if (origin !== this && origin !== 'initial-load') this.send('update', bytes)
+  }
 
-    const channel = supabase.channel(this.channelName)
+  private readonly cursor = (_changes: unknown, origin: unknown) => {
+    if (origin !== this) this.sendCursor()
+  }
 
-    this.channel = channel
+  private sendCursor() {
+    this.send(
+      'awareness',
+      encodeAwarenessUpdate(this.awareness, [this.doc.clientID]),
+    )
+  }
 
-    channel.on(
-      'broadcast',
-      { event: 'yjs-update' },
-      (payload: YjsUpdateBroadcast) => {
-        const b64 = payload?.payload?.update
+  private send(
+    kind: Packet['kind'],
+    bytes: Uint8Array,
+    target?: string,
+    vector?: Uint8Array,
+  ) {
+    this.inbox.send({
+      kind,
+      clientId: this.doc.clientID,
+      data: encodeBytesToBase64(bytes),
+      vector: vector && encodeBytesToBase64(vector),
+      target,
+    })
+  }
 
-        if (typeof b64 === 'string') {
-          applyUpdate(this.doc, decodeBase64ToBytes(b64), this)
+  connect() {
+    this.doc.on('update', this.update)
+    this.awareness.on('update', this.cursor)
+
+    this.detach = this.inbox.listen({
+      ready: () => {
+        this.send('step1', encodeStateVector(this.doc))
+        this.sendCursor()
+      },
+      packet: (sender, packet) => {
+        try {
+          this.receive(sender, packet)
+        } catch {
+          console.warn('已忽略无效的协作消息')
         }
       },
-    )
+      leave: (sender) => {
+        const id = this.clients.get(sender)
 
-    channel.on(
-      'broadcast',
-      { event: 'yjs-awareness' },
-      (payload: YjsUpdateBroadcast) => {
-        const b64 = payload?.payload?.update
+        if (id !== undefined) removeAwarenessStates(this.awareness, [id], this)
 
-        if (typeof b64 === 'string') {
-          applyAwarenessUpdate(
-            this.awareness,
-            decodeBase64ToBytes(b64),
-            'remote',
-          )
-        }
+        this.clients.delete(sender)
+
+        if (!this.inbox.peerCount()) this.finishSync?.(false)
       },
+    })
+  }
+
+  private receive(sender: string, raw: unknown) {
+    if (!raw || typeof raw !== 'object') return
+
+    const { kind, clientId, data, vector } = raw as Packet
+
+    if (
+      typeof data !== 'string' ||
+      !Number.isSafeInteger(clientId) ||
+      clientId === this.doc.clientID
     )
-
-    // 新加入者请求全量；在场者以完整状态响应
-    channel.on('broadcast', { event: 'yjs-sync-request' }, () => {
-      this.broadcast('yjs-update', {
-        update: encodeBytesToBase64(encodeStateAsUpdate(this.doc)),
-      })
-    })
-
-    // presence：peer 离开时立即移除其 awareness（本端渲染的远端光标），
-    // 不必等 y-protocols 30s 超时回收。用各 peer 上报的 Yjs clientID 定位。
-    channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
-      const leftClientIds = (leftPresences ?? [])
-        .map((presence) => (presence as YjsPresence).clientId)
-        .filter((id: unknown): id is number => typeof id === 'number')
-
-      if (leftClientIds.length > 0) {
-        removeAwarenessStates(this.awareness, leftClientIds, 'remote')
-      }
-    })
-
-    channel.subscribe((status) => {
-      if (status !== 'SUBSCRIBED') {
-        return
-      }
-
-      this.connected = true
-      this.doc.on('update', this.onDocUpdate)
-      this.awareness.on('update', this.onAwarenessUpdate)
-      // 上报自己的 Yjs clientID，供他人在本端离开时清理 awareness
-      this.channel?.track({ clientId: this.doc.clientID }).catch(() => {})
-      // 请求已有对等方的全量状态
-      this.broadcast('yjs-sync-request', {})
-    })
-  }
-
-  /** 是否已订阅成功（host 种子化前应等待此为 true）。 */
-  isConnected(): boolean {
-    return this.connected
-  }
-
-  /**
-   * 当前频道上的远端对等方数量（基于 Supabase presence，比尽力而为的 sync 广播可靠）。
-   * 用于 host 重连时判定：无远端在场（无人持有内容）才回落种子化，避免与他人已有 Yjs 状态叠加。
-   */
-  getRemotePeerCount(): number {
-    if (!this.channel) {
-      return 0
-    }
-
-    const state = this.channel.presenceState() as Record<string, unknown[]>
-    // 每个 presence key 对应一个连接；扣除自己（本端 track 一次）
-    const total = Object.keys(state).length
-
-    return Math.max(0, total - 1)
-  }
-
-  getChannelName(): string {
-    return this.channelName
-  }
-
-  destroy(): void {
-    // 先在解绑监听、退订频道之前广播本地离开（清除自己的 awareness），
-    // 让他人即时移除本端光标，而非等 y-protocols 30s 超时回收。
-    try {
-      removeAwarenessStates(this.awareness, [this.doc.clientID], 'local')
-    } catch {
-      // 忽略清理异常
-    }
-
-    this.doc.off('update', this.onDocUpdate)
-    this.awareness.off('update', this.onAwarenessUpdate)
-
-    if (this.channel) {
-      this.channel.unsubscribe()
-      this.channel = null
-    }
-
-    this.connected = false
-  }
-
-  private broadcast(event: string, payload: Record<string, unknown>): void {
-    if (!this.channel || !this.connected) {
       return
-    }
 
-    this.channel.send({ type: 'broadcast', event, payload })
+    const bytes = decodeBase64ToBytes(data)
+
+    if (kind === 'awareness') {
+      applyAwarenessUpdate(this.awareness, bytes, this)
+      this.clients.set(sender, clientId)
+
+      const states = this.awareness.getStates()
+      const userId = states.get(clientId)?.user?.id
+
+      if (!userId) return
+
+      // 同一人重新加入时，仅保留最新收到的光标。
+      for (const [id, state] of states) {
+        if (
+          id !== this.doc.clientID &&
+          id !== clientId &&
+          state.user?.id === userId
+        )
+          removeAwarenessStates(this.awareness, [id], this)
+      }
+    } else if (kind === 'step1' && this.canAnswerSync()) {
+      this.send(
+        'step2',
+        encodeStateAsUpdate(this.doc, bytes),
+        sender,
+        encodeStateVector(this.doc),
+      )
+
+      this.sendCursor()
+    } else if (kind === 'step2' && typeof vector === 'string') {
+      const remote = decodeBase64ToBytes(vector)
+
+      decodeStateVector(remote)
+      applyUpdate(this.doc, bytes, this)
+
+      // 重连后也把本地尚未发送的编辑交给对方。
+      const diff = encodeStateAsUpdate(this.doc, remote)
+
+      if (diff.length > 2) this.send('update', diff, sender)
+
+      this.synced = true
+      this.finishSync?.(true)
+    } else if (kind === 'update') {
+      applyUpdate(this.doc, bytes, this)
+    }
+  }
+
+  async waitForInitialSync() {
+    if (this.synced) return true
+
+    return new Promise<boolean>((resolve) => {
+      const timer = setTimeout(
+        () => resolve(false),
+        COLLABORATION_CONNECTION_TIMEOUT_MS,
+      )
+
+      this.finishSync = (synced) => {
+        clearTimeout(timer)
+        resolve(synced)
+      }
+    })
+  }
+
+  destroy() {
+    removeAwarenessStates(this.awareness, [this.doc.clientID], this)
+    this.detach?.()
+    this.doc.off('update', this.update)
+    this.awareness.off('update', this.cursor)
+    this.finishSync?.(false)
   }
 }

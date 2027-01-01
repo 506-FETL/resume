@@ -1,10 +1,7 @@
-import type { CorsMode } from './cors.ts'
 import { buildCorsHeaders } from './cors.ts'
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
-
-export type RequestOutcome = 'success' | 'client_error' | 'server_error'
 
 export interface StructuredLogEvent {
   level: 'info' | 'warn' | 'error'
@@ -25,11 +22,7 @@ export function readOrCreateRequestId(request: Request) {
     : crypto.randomUUID()
 }
 
-export function createRequestContext(
-  request: Request,
-  functionName: string,
-  corsMode: CorsMode,
-) {
+export function createRequestContext(request: Request, functionName: string) {
   const startedAt = performance.now()
   const requestId = readOrCreateRequestId(request)
   const configuredRegion = Deno.env.get('SB_REGION')?.trim() ?? ''
@@ -39,7 +32,7 @@ export function createRequestContext(
     : null
 
   const responseHeaders = (extra?: Headers | Record<string, string>) => {
-    const headers = buildCorsHeaders(request, corsMode)
+    const headers = buildCorsHeaders()
 
     headers.set('X-Request-Id', requestId)
 

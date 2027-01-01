@@ -1,297 +1,181 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+// @vitest-environment jsdom
+import { beforeEach, afterEach, expect, test } from 'vitest'
+import { renderHook, waitFor, cleanup, act } from '@testing-library/react'
 import {
   db,
   id,
   setupDB,
   first,
-  last,
   version,
-  delayed,
   record,
   oldSnapshot,
   switchAccount,
-  range,
 } from './records'
-import useHistoryStore from '../store'
+import { snapshotQuery } from '@/modules/template/application/history-snapshot'
+import { useHistoryData } from '../store'
 import { DEFAULT_VERSION_FILTER as all } from '../filter'
 import { createMetadataDraft } from '../utils/metadata'
 import { ResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import {
-  useJobOptions,
-  useResumeOptions,
-  resetHistoryOptions,
-} from '../store/options'
+import { jobSummaryQuery } from '../store/options'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { timelineQuery, preloadHistory } from '../store/queries'
+import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
+import { resumeChanges } from '@/modules/resume/application/changes'
 
-const state = useHistoryStore.getState
+const snapshot = (n: number) => snapshotQuery('owner', id, n)
+const draft = () => ({ ...createMetadataDraft(), versionName: '投递版' })
 
-const draft = () => ({
-  ...createMetadataDraft(),
-  versionName: '  投递版  ',
-  tags: ['前端', '前端'],
-})
-
-beforeEach(async () => {
+beforeEach(() => {
   setupDB()
   switchAccount('owner')
-  resetHistoryOptions()
-  await state().init(null)
-  state().resetJobOptions()
+  client.clear()
 })
 
-test('本地简历不会查询云端，当前简历与时间线分别失败、重试；检测到目标已删除后移除旧正文', async () => {
-  await state().init('local-a')
-  expect(state().error).toContain('请先同步到云端')
-  expect(db.resume).not.toHaveBeenCalled()
-  db.resume.mockRejectedValueOnce(new Error('简历读取失败'))
-  db.timeline.mockRejectedValueOnce(new Error('时间线读取失败'))
-  await state().init(id)
+afterEach(() => cleanup())
 
-  expect(state()).toMatchObject({
-    currentResumeError: '简历读取失败',
-    versionsError: '时间线读取失败',
-  })
+async function open() {
+  await preloadHistory('owner', id)
 
-  await state().reloadVersions()
-  expect(state().versionTotal).toBe(3)
-  expect(await state().saveCurrentVersion(draft())).toBeNull()
-  await state().reloadCurrentResume()
-  expect(state().currentResume?.displayName).toBe('开发简历')
-  db.resume.mockRejectedValueOnce(new ResumeNotFoundError())
-  await state().reload()
-  expect(state().currentResume).toBeNull()
-  expect(state().currentResumeMissing).toBe(true)
-})
-
-const pendingRestore = {
-  operation_id: 'first',
-  target_no: 2,
-  restored_id: 4,
-  version_exists: true,
-  still_current: true,
+  return renderHook(() => useHistoryData('owner', id)).result
 }
 
-test('回执核对失败仍能读正文和时间线，刷新后仅确认已完成的恢复，不再次写入', async () => {
-  db.pending.mockRejectedValueOnce(new Error('恢复查询暂不可用'))
-  await state().init(id)
+test('当前简历和时间线分别失败后可以单独重试，确认为已删除就不再展示旧内容', async () => {
+  db.resume.mockRejectedValueOnce(Error('简历读取失败'))
+  db.timeline.mockRejectedValueOnce(Error('时间线读取失败'))
 
-  expect(db.toast.error).toHaveBeenCalledExactlyOnceWith(
-    '暂时无法核对上次恢复结果，请刷新版本记录后再试',
-  )
+  const { result } = renderHook(() => useHistoryData('owner', id))
 
-  expect(state().currentResume?.snapshot.basics.name).toBe('当前姓名')
-  expect(state().versionTotal).toBe(3)
-  expect(db.acknowledge).not.toHaveBeenCalled()
-
-  db.pending.mockResolvedValueOnce([
-    {
-      ...pendingRestore,
-      operation_id: 'second',
-      target_no: 3,
-      restored_id: 5,
-      still_current: false,
-    },
-    pendingRestore,
-  ])
-
-  db.acknowledge.mockRejectedValueOnce(new Error('确认失败'))
-  await state().reload()
-
-  expect(db.pending).toHaveBeenLastCalledWith('owner', id)
-
-  expect(db.toast.info).toHaveBeenCalledWith(
-    '此前已完成 2 次恢复，最后一次恢复到 V3。此后简历又有修改。',
-  )
-
-  expect(db.acknowledge).toHaveBeenCalledExactlyOnceWith('owner', id, [
-    'second',
-    'first',
-  ])
-
-  expect(db.toast.error).toHaveBeenCalledOnce()
-  expect(db.restore).not.toHaveBeenCalled()
-})
-
-test.each([
-  [true, '请核对当前内容'],
-  [false, '恢复记录后来已被删除'],
-] as const)(
-  '恢复记录仍存在为 %s 时按服务端事实提示并确认',
-  async (exists, message) => {
-    db.pending.mockResolvedValueOnce([
-      { ...pendingRestore, version_exists: exists },
-    ])
-
-    await state().init(id)
-
-    expect(db.toast.info).toHaveBeenCalledWith(
-      '此前已恢复到 V2。' + message + '。',
-    )
-
-    expect(db.acknowledge).toHaveBeenCalledExactlyOnceWith('owner', id, [
-      'first',
-    ])
-
-    expect(db.restore).not.toHaveBeenCalled()
-  },
-)
-
-test('账号切换再切回原简历时，上一轮回执不能弹提示或被新会话自动确认', async () => {
-  const old = delayed<(typeof pendingRestore)[]>()
-
-  db.pending.mockReturnValueOnce(old.promise)
-  await state().init(id)
-  switchAccount('other')
-  switchAccount('owner')
-  await state().init(id)
-  old.resolve([pendingRestore])
-  await old.promise
-  expect(db.toast.info).not.toHaveBeenCalled()
-  expect(db.acknowledge).not.toHaveBeenCalled()
-})
-
-test('相同筛选去空格忽略大小写合并请求，跨页迟到结果只填充缓存，越界页返回最后有效页', async () => {
-  await state().init(id)
-
-  const delayedPage = delayed<typeof first>()
-
-  db.timeline.mockReturnValueOnce(delayedPage.promise)
-
-  const filter = { ...all, keyword: 'Aa' }
-  const stale = state().showVersionPage(filter, 0)
-  const duplicate = state().showVersionPage({ ...filter, keyword: ' aa ' }, 0)
-
-  expect(db.timeline).toHaveBeenCalledTimes(2)
-  await state().showVersionPage(all, 1)
-  delayedPage.resolve({ ...first, total: 1, items: [version(2)] })
-  await Promise.all([stale, duplicate])
-  expect(state().timelineVersions[0].id).toBe(1)
-  await state().showVersionPage(filter, 0)
-  expect(state().timelineVersions[0].id).toBe(2)
-  expect(state().matchingVersions).toBe(1)
-  expect(db.timeline).toHaveBeenCalledTimes(3)
-  await state().showVersionPage(all, 8)
-  expect(state().versionPage).toBe(1)
-  expect(state().timelineVersions[0].id).toBe(1)
-})
-
-test('读取正文并发去重，失败允许重试，完成后复用缓存，账户 A → B → A 后丢弃迟到正文、时间线和岗位', async () => {
-  await state().init(id)
-  db.snapshot.mockRejectedValueOnce(new Error('正文读取失败'))
-  expect(await state().loadVersionSnapshot(2)).toBeNull()
-  expect(state().snapshotErrors[2]).toBe('正文读取失败')
-
-  const a = state().loadVersionSnapshot(2)
-  const b = state().loadVersionSnapshot(2)
-
-  expect(await a).toBe(await b)
-  expect(await state().loadVersionSnapshot(2)).toBe(await a)
-  expect(db.snapshot).toHaveBeenCalledTimes(2)
-  expect(state().snapshotErrors).toEqual({})
-
-  const snapshot = delayed<object>()
-  const jobs = delayed<object[]>()
-  const page = delayed<typeof last>()
-
-  db.snapshot.mockReturnValueOnce(snapshot.promise)
-  db.jobs.mockReturnValueOnce(jobs.promise)
-  db.timeline.mockReturnValueOnce(page.promise)
-
-  const work = [
-    state().loadVersionSnapshot(3),
-    state().loadJobOptions('x'),
-    state().showVersionPage(all, 1),
-  ]
-
-  switchAccount('other')
-  switchAccount('owner')
-  await state().init(id)
-  snapshot.resolve(oldSnapshot)
-  jobs.resolve([{ id: 'x' }])
-  page.resolve(last)
-  await Promise.all(work)
-
-  expect(state()).toMatchObject({
-    versionPage: 0,
-    snapshotCache: {},
-    jobOptions: {},
-    snapshotErrors: {},
-  })
-
-  expect(Object.keys(state().snapshotCache)).toHaveLength(0)
-  expect(state().jobOptions.x).toBeUndefined()
-  expect(state().timelineVersions.map((v) => v.id)).toEqual([3, 2])
-})
-
-test('保存失败释放忙碌状态，重试按当前内容和修改时间提交，新增后匹配最新摘要时不再保存', async () => {
-  await state().init(id)
-  db.create.mockRejectedValueOnce(new Error('存储失败'))
-  expect(await state().saveCurrentVersion(draft())).toBeNull()
-  expect(db.toast.error).toHaveBeenCalledWith('存储失败')
-
-  const created = state().saveCurrentVersion(draft())
-
-  expect(state().savingCurrent).toBe(true)
-  expect(await state().saveCurrentVersion(draft())).toBeNull()
-
-  const result = await created
-
-  expect(db.create).toHaveBeenCalledWith(
-    expect.objectContaining({
-      resume_id: id,
-      version_name: '投递版',
-      tags: ['前端'],
-      base_updated_at: record.updated_at,
-      source_type: 'manual',
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      currentResumeError: '简历读取失败',
+      versionsError: '时间线读取失败',
     }),
-    expect.any(Function),
   )
 
-  expect(state().versionTotal).toBe(4)
-  expect(state().timelineVersions.map((v) => v.id)).toEqual([4, 3])
-  expect(state().snapshotCache[4]).toBe(result?.snapshot)
-  expect(await state().saveCurrentVersion(draft())).toBeNull()
-  expect(db.toast.info).toHaveBeenCalledWith('内容没有变化，已是最新版本')
-  expect(db.create).toHaveBeenCalledTimes(2)
+  await result.current.reloadVersions()
+  await waitFor(() => expect(result.current.versionTotal).toBe(3))
+  expect(db.resume).toHaveBeenCalledOnce()
+  await result.current.reloadCurrentResume()
+
+  await waitFor(() =>
+    expect(result.current.currentResume?.displayName).toBe('开发简历'),
+  )
+
+  db.resume.mockRejectedValueOnce(new ResumeNotFoundError())
+  await result.current.reloadCurrentResume()
+  await waitFor(() => expect(result.current.currentResumeMissing).toBe(true))
+  expect(result.current.currentResume).toBeNull()
 })
 
-test('编辑未改变元数据时不写入，失败保留原记录，成功使原记录退出当前搜索并同步未筛选的缓存', async () => {
-  await state().init(id)
-
-  const existing = state().versions[0]
-
-  await state().updateVersionMetadata(existing, createMetadataDraft(existing))
-
-  expect(db.update).not.toHaveBeenCalled()
-  db.timeline.mockResolvedValueOnce({ ...first, total: 1, items: [version(3)] })
-  await state().showVersionPage({ ...all, keyword: '草稿3' }, 0)
-  db.update.mockRejectedValueOnce(new Error('没有权限'))
-  expect(await state().updateVersionMetadata(existing, draft())).toBeNull()
-  expect(state().timelineVersions[0].version_name).toBe('草稿3')
-  await state().updateVersionMetadata(existing, draft())
-  expect(state().timelineVersions).toEqual([])
-  expect(state().matchingVersions).toBe(0)
-  expect(state().versionTotal).toBe(3)
-  await state().showVersionPage(all, 0)
-  expect(state().timelineVersions[0].version_name).toBe('投递版')
+test('路由预取复用请求，其他页面保存简历或版本后重新读取', async () => {
+  await Promise.all([preloadHistory('owner', id), preloadHistory('owner', id)])
+  expect(db.resume).toHaveBeenCalledOnce()
+  expect(db.timeline).toHaveBeenCalledOnce()
+  notifyResumeReadChanged(id)
+  await preloadHistory('owner', id)
+  expect(db.resume).toHaveBeenCalledTimes(2)
+  resumeChanges.publish('owner', 'version')
+  await preloadHistory('owner', id)
   expect(db.timeline).toHaveBeenCalledTimes(2)
 })
 
-test('先前已提交的历史版本只重读时间线，不重复增加版本数', async () => {
-  await state().init(id)
+test('同一关键词合并请求，版本正文按账号和版本隔离，读取失败可重试', async () => {
+  await Promise.all(
+    ['Aa', ' aa '].map((keyword) =>
+      client.fetchQuery(timelineQuery('owner', id, { ...all, keyword })),
+    ),
+  )
 
-  db.create.mockResolvedValueOnce({
-    ...version(3),
-    snapshot: oldSnapshot,
+  expect(db.timeline).toHaveBeenCalledOnce()
+  db.snapshot.mockRejectedValueOnce(Error('读取失败'))
+  await expect(client.fetchQuery(snapshot(2))).rejects.toThrow('读取失败')
+
+  const read = () => client.fetchQuery(snapshot(2))
+  const [a, b] = await Promise.all([read(), read()])
+
+  expect(a).toBe(b)
+  expect(await read()).toBe(a)
+  expect(db.snapshot).toHaveBeenCalledTimes(2)
+
+  expect(
+    client.getQueryData(snapshotQuery('other', id, 2).queryKey),
+  ).toBeUndefined()
+})
+
+test('未确认版本保存后重试，沿用同一操作号且不重复创建', async () => {
+  const result = await open()
+
+  db.create.mockRejectedValueOnce(Error('断网')).mockResolvedValueOnce({
+    ...version(4),
+    snapshot: result.current.currentResume?.snapshot,
     replayed: true,
   })
 
-  await state().saveCurrentVersion(draft())
-  expect(state().versionTotal).toBe(3)
-  expect(db.timeline).toHaveBeenCalledTimes(2)
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
 
-  expect(db.toast.info).toHaveBeenCalledWith(
-    '此前已保存该版本，正在刷新历史记录',
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
+
+  const ids = db.create.mock.calls.map(([input]) => input.operation_id)
+
+  expect(ids).toEqual([expect.any(String), ids[0]])
+  expect(client.getQueryData(snapshot(4).queryKey)).toBeUndefined()
+  expect(await client.fetchQuery(snapshot(4))).toEqual(oldSnapshot)
+})
+
+test('同一份正文不重复保存，切号后不再提交旧简历', async () => {
+  const result = await open()
+  const content_hash = result.current.currentResume?.contentHash
+
+  db.timeline.mockResolvedValueOnce({
+    ...first,
+    latest: { ...version(4), content_hash },
+    total: 4,
+  })
+
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
+
+  await waitFor(() => expect(result.current.versionTotal).toBe(4))
+
+  await act(async () => {
+    await result.current.saveCurrentVersion(draft())
+  })
+
+  expect(db.create).toHaveBeenCalledOnce()
+  expect(db.toast.info).toHaveBeenCalledWith('内容没有变化，已是最新版本')
+  switchAccount('other')
+
+  await act(async () => {
+    await result.current.deleteVersion(version(2))
+  })
+
+  expect(db.remove).not.toHaveBeenCalled()
+})
+
+test('编辑版本信息无变更不写库，提交失败可保留原记录并重试', async () => {
+  const result = await open()
+  const original = result.current.timelineVersions[1]
+
+  await result.current.updateVersionMetadata(
+    original,
+    createMetadataDraft(original),
   )
+
+  expect(db.update).not.toHaveBeenCalled()
+  db.update.mockRejectedValueOnce(Error('版本信息已变化'))
+
+  await act(async () => {
+    await result.current.updateVersionMetadata(original, draft())
+  })
+
+  expect(result.current.timelineVersions[1]).toEqual(original)
+  expect(result.current.savingMetadata).toBe(false)
+  expect(db.timeline).toHaveBeenCalledOnce()
 })
 
 function selection() {
@@ -300,192 +184,106 @@ function selection() {
     versionId: 2,
     operationId: crypto.randomUUID(),
     revision: record.updated_at,
-    targetNo: version(2).version_no,
-    targetRevision: version(2).updated_at,
-    generation: state().snapshotGeneration,
   }
 }
 
-test('恢复失败不留下半份备份，按原操作重试只使用原子事务返回的快照和元数据', async () => {
-  await state().init(id)
-
+test('确认失败后按原操作重试，恢复与备份只使用事务已确认的正文', async () => {
+  const result = await open()
   const target = selection()
+  const restore = () => result.current.restoreVersion(target, 'with_backup')
 
   db.restore.mockResolvedValueOnce({
     status: 'unconfirmed',
-    error: new Error('待核实'),
+    error: Error('待核实'),
   })
 
-  expect(await state().restoreVersion(target, 'with_backup')).toBeNull()
-  expect(state().restoring).toBe(false)
-  expect(state().versionTotal).toBe(3)
-  expect(db.acknowledge).not.toHaveBeenCalled()
+  await act(async () => {
+    expect(await restore()).toBeNull()
+  })
+
+  expect(result.current.restoring).toBe(false)
+  expect(result.current.versionTotal).toBe(3)
 
   db.restore.mockImplementationOnce(async (input) => ({
     status: 'committed',
     current: { ...record, display_name: '恢复简历' },
-    restored: {
-      ...version(5),
-      snapshot: oldSnapshot,
-      content_hash: 'restored-hash',
-    },
+    restored: { ...version(5), snapshot: oldSnapshot },
     backup: { ...version(4), snapshot: input.currentSnapshot },
-    contentHash: 'restored-hash',
   }))
 
-  const result = await state().restoreVersion(target, 'with_backup')
-
-  expect(db.snapshot).not.toHaveBeenCalled()
-  expect(db.acknowledge).toHaveBeenCalledWith('owner', id, [target.operationId])
-
-  expect(db.restore).toHaveBeenCalledWith(
-    expect.objectContaining({
-      resumeId: id,
-      strategy: 'with_backup',
-      currentUpdatedAt: record.updated_at,
-    }),
-    expect.anything(),
-  )
-
-  expect(result?.version_no).toBe(5)
-  expect(state().currentResume?.displayName).toBe('恢复简历')
-  expect(state().currentResume?.snapshot.basics.name).toBe('历史姓名')
-  expect(state().snapshotCache[4].basics.name).toBe('当前姓名')
-  expect(state().versionTotal).toBe(5)
-  expect(state().timelineVersions.map((v) => v.id)).toEqual([5, 4])
-})
-
-test('恢复重放只重读最新简历，不能用旧正文覆盖后续编辑', async () => {
-  await state().init(id)
-  db.resume.mockResolvedValueOnce({ ...record, display_name: '后续编辑' })
-  await state().restoreVersion(selection(), 'without_backup')
-  expect(state().currentResume?.displayName).toBe('后续编辑')
-  expect(state().versionTotal).toBe(3)
-  expect(db.snapshot).not.toHaveBeenCalled()
-})
-
-function removeVersion(no: number) {
-  const row = version(no)
-
-  return state().deleteVersion(
-    {
-      ownerId: 'owner',
-      resumeId: id,
-      resumeName: record.display_name,
-      versionId: no,
-      versionNo: no,
-      name: row.version_name,
-      revision: row.updated_at,
-      events: [],
-    },
-    state().snapshotGeneration,
-  )
-}
-
-test('删除末页唯一版本后清除该正文，页码回退；删除最新版本时重新确认最新摘要', async () => {
-  await state().init(id)
-  await state().showVersionPage(all, 1)
-  await state().loadVersionSnapshot(1)
-  db.remove.mockRejectedValueOnce(new Error('删除失败'))
-  expect(await removeVersion(1)).toBe(false)
-  expect(state().snapshotCache[1]).toBeTruthy()
-  db.timeline.mockResolvedValueOnce({ ...last, total: 2, items: [] })
-  expect(await removeVersion(1)).toBe(true)
-  await vi.waitFor(() => expect(state().versionPage).toBe(0))
-  expect(state().snapshotCache[1]).toBeUndefined()
-
   db.timeline.mockResolvedValueOnce({
-    total: 1,
-    items: [version(2)],
-    latest: version(2),
+    items: [version(5), version(4)],
+    latest: version(5),
+    total: 5,
   })
 
-  expect(await removeVersion(3)).toBe(true)
-  await vi.waitFor(() => expect(state().latestVersion?.id).toBe(2))
-  expect(state().versionTotal).toBe(1)
-  expect(state().deletingVersionId).toBeNull()
-})
+  await act(async () => {
+    expect(await restore()).toBe(true)
+  })
 
-test('岗位读取合并在途，失败重试后命中缓存；选项首次探测一项，展开再按偏移读取', async () => {
-  db.jobs.mockRejectedValueOnce(new Error('读取失败'))
+  await waitFor(() => expect(result.current.versionTotal).toBe(5))
+  expect(db.snapshot).not.toHaveBeenCalled()
 
-  const pending = state().loadJobOptions('company')
-
-  expect(state().loadJobOptions('company')).toBe(pending)
-  await pending
-  expect(state().jobOptions.company?.error).toBe('读取失败')
-  await state().loadJobOptions('company')
-  await state().loadJobOptions('company')
-  expect(db.jobs).toHaveBeenCalledTimes(2)
-
-  range
-    .mockResolvedValueOnce({ data: [record] })
-    .mockResolvedValueOnce({
-      data: [{ ...record, resume_id: 'other', display_name: ' ' }],
-    })
-    .mockResolvedValueOnce({ error: new Error('未授权') })
-
-  await useResumeOptions.getState().load('owner', 'probe')
-  await useResumeOptions.getState().load('owner', 'open')
-  expect(range).toHaveBeenNthCalledWith(1, 0, 0)
-  expect(range).toHaveBeenNthCalledWith(2, 1, 10)
-
-  expect(useResumeOptions.getState().items.map((i) => i.displayName)).toEqual([
-    '开发简历',
-    '未命名简历',
+  expect(db.restore.mock.calls.map(([input]) => input.operationId)).toEqual([
+    target.operationId,
+    target.operationId,
   ])
 
-  await useJobOptions.getState().load('owner', 'open')
-  expect(useJobOptions.getState().error).toBe('未授权')
+  expect(result.current.currentResume?.displayName).toBe('恢复简历')
+  expect(result.current.currentResume?.snapshot.basics.name).toBe('历史姓名')
+
+  expect(client.getQueryData(snapshot(4).queryKey)?.basics.name).toBe(
+    '当前姓名',
+  )
 })
 
-test.each(['target-removed', 'target-edited', 'current-edited'])(
-  '断线后 %s 只核实原恢复意图，不发送新正文',
-  async (change) => {
-    await state().init(id)
+test('恢复回执重放时重新读取后续编辑，保留最新正文', async () => {
+  const result = await open()
 
-    const target = selection()
+  db.resume.mockResolvedValueOnce({ ...record, basics: { name: '后来编辑' } })
 
-    db.restore.mockResolvedValueOnce({
-      status: 'unconfirmed',
-      error: new Error('断线'),
-    })
+  await act(async () => {
+    await result.current.restoreVersion(selection(), 'without_backup')
+  })
 
-    await state().restoreVersion(target, 'with_backup')
+  await waitFor(() =>
+    expect(result.current.currentResume?.snapshot.basics.name).toBe('后来编辑'),
+  )
 
-    if (change === 'current-edited')
-      useHistoryStore.setState({
-        currentResume: { ...state().currentResume!, updatedAt: 'changed' },
-      })
-    else
-      useHistoryStore.setState({
-        versions:
-          change === 'target-removed'
-            ? []
-            : [{ ...version(2), updated_at: 'changed' }],
-      })
+  expect(db.resume).toHaveBeenCalledTimes(2)
+})
 
-    db.resume.mockResolvedValueOnce({ ...record, display_name: '后续编辑' })
-    await state().restoreVersion(target, 'with_backup')
+test('删除末页唯一版本后清除正文并回到上一页', async () => {
+  const result = await open()
 
-    expect(db.restore).toHaveBeenLastCalledWith(
-      {
-        ownerId: 'owner',
-        resumeId: id,
-        operationId: target.operationId,
-        targetVersion: {
-          id: 2,
-          version_no: 2,
-          updated_at: target.targetRevision,
-        },
-        strategy: 'with_backup',
-        currentUpdatedAt: target.revision,
-        verificationOnly: true,
-      },
-      expect.any(Function),
-    )
+  act(() => result.current.showVersionPage(all, 1))
+  await waitFor(() => expect(result.current.timelineVersions[0]?.id).toBe(1))
+  await client.fetchQuery(snapshot(1))
 
-    expect(state().currentResume?.displayName).toBe('后续编辑')
-    expect(state().versionTotal).toBe(3)
-  },
-)
+  db.timeline
+    .mockResolvedValueOnce({ total: 2, items: [], latest: version(3) })
+    .mockResolvedValueOnce({ ...first, total: 2 })
+
+  await act(async () => {
+    await result.current.deleteVersion(version(1))
+  })
+
+  await waitFor(() => expect(result.current.versionPage).toBe(0))
+  expect(client.getQueryData(snapshot(1).queryKey)).toBeUndefined()
+  expect(result.current.timelineVersions.map((r) => r.id)).toEqual([3, 2])
+})
+
+test('岗位读取合并在途，失败重试后命中缓存', async () => {
+  db.jobs.mockRejectedValueOnce(new Error('读取失败'))
+
+  const query = jobSummaryQuery('owner', 'company')
+
+  await expect(
+    Promise.all([client.fetchQuery(query), client.fetchQuery(query)]),
+  ).rejects.toThrow('读取失败')
+
+  expect(db.jobs).toHaveBeenCalledTimes(1)
+  await client.fetchQuery(query)
+  await client.fetchQuery(query)
+  expect(db.jobs).toHaveBeenCalledTimes(2)
+})

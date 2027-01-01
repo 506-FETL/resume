@@ -1,3 +1,4 @@
+import { useTrackerPages } from '@/pages/tracker/hooks/use-tracker-jobs'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -67,7 +68,7 @@ export function Agenda({ jobs }: { jobs: JobApplication[] }) {
     [jobs, rules],
   )
 
-  const complete = useTrackerStore((state) => state.scopeComplete)
+  const { complete } = useTrackerPages()
 
   const pending = useTrackerStore(
     (state) => state.boardTarget?.metric === 'pending',

@@ -2,19 +2,18 @@ import type { TrackerFilters } from '../../contracts/reads'
 import type { PersistenceState } from '../workflow/types'
 import type { ViewMode } from '@/modules/tracker/contracts/jobs'
 
-function trackerBase(state: PersistenceState) {
+export const jobDetailKey = (owner: string | null, id: string) =>
+  ['tracker-detail', owner, id] as const
+
+export function trackerBase(state: PersistenceState) {
   const base: TrackerFilters = {}
   const keyword = state.searchKeyword.trim().toLowerCase()
 
   if (keyword) base.keyword = keyword
-  if (state.filterCompanyId) base.companyId = state.filterCompanyId
+  if (state.filterCompany) base.companyId = state.filterCompany.id
   if (state.focusedOnly) base.focused = true
 
   return base
-}
-
-export function trackerBaseKey(state: PersistenceState) {
-  return JSON.stringify(trackerBase(state))
 }
 
 export function trackerQuery(state: PersistenceState, view: ViewMode) {
@@ -22,7 +21,7 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
   const filters: TrackerFilters = { ...base }
 
   if (state.filterStatus) filters.status = state.filterStatus
-  if (state.metricFilter) filters.metric = state.metricFilter
+  if (view === 'list' && state.metricFilter) filters.metric = state.metricFilter
   if (
     view === 'list' &&
     state.sortBy !== 'company' &&
@@ -40,6 +39,5 @@ export function trackerQuery(state: PersistenceState, view: ViewMode) {
     filters,
     localOrder,
     key: JSON.stringify(filters),
-    baseKey: JSON.stringify(base),
   }
 }

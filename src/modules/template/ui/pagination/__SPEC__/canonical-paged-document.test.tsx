@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react'
 import { expect, it, afterEach, vi } from 'vitest'
+import { RESUME_FONT_FAMILIES } from '@/modules/resume/contracts/schema/config/font'
 import { ResumeThumbnailContext } from '../../runtime/thumbnail-context'
 import { definition } from '../../runtime/__SPEC__/fixture'
 import CanonicalPagedDocument from '../canonical-paged-document'
@@ -45,8 +46,11 @@ it('测量区与预览页共享字体和区域，稳定后输出打印签名，�
     <ResumeThumbnailContext value>
       <CanonicalPagedDocument
         definition={definition}
-        appearance={definition.appearanceDefaults}
-        contentVersion='v1'
+        appearance={{
+          ...definition.appearanceDefaults,
+          font: { fontSize: 14, fontFamily: RESUME_FONT_FAMILIES.wenkai },
+        }}
+        contentVersion={{}}
         onStateChange={state}
         sourceRef={source}
         documentRef={root}
@@ -67,6 +71,7 @@ it('测量区与预览页共享字体和区域，稳定后输出打印签名，�
     status: 'ready',
     error: null,
     fontFamily: 'system-ui',
+    fontWeights: [500, 700],
   })
 
   expect(root.current).toHaveAttribute('data-layout-signature')

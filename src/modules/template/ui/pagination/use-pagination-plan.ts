@@ -1,8 +1,7 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { PaginationSnapshot, PaginationStatus } from './types'
-import { useEffect, useRef, useState } from 'react'
-import { MAX_STABILITY_FRAMES } from './const'
+import { useEffect, useState } from 'react'
 import {
-  layoutSignaturesEqual,
   measurePaginationSnapshot,
   nextAnimationFrame,
   waitForResumeFont,
@@ -13,7 +12,7 @@ interface UsePaginationPlanOptions {
   page: HTMLElement | null
   viewport: HTMLElement | null
   source: HTMLElement | null
-  contentVersion: string
+  contentVersion: object
   familyName: string
   weights: number[]
 }
@@ -26,24 +25,16 @@ export function usePaginationPlan({
   familyName,
   weights,
 }: UsePaginationPlanOptions) {
-  const [measuredVersion, setMeasuredVersion] = useState<string | null>(null)
+  const [measuredVersion, setMeasuredVersion] = useState<object | null>(null)
   const [status, setStatus] = useState<PaginationStatus>('measuring')
   const [snapshot, setSnapshot] = useState<PaginationSnapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const generationRef = useRef(0)
 
   useEffect(() => {
     if (!page || !viewport || !source) return
 
-    const generation = ++generationRef.current
-    let disposed = false
     let scheduledFrame = 0
     let measurementId = 0
-
-    const isCurrent = (requestId: number) =>
-      !disposed &&
-      generationRef.current === generation &&
-      measurementId === requestId
 
     const measure = async (requestId: number) => {
       setStatus('measuring')
@@ -72,39 +63,24 @@ export function usePaginationPlan({
           waitForResumeImages(source),
         ])
 
-        let previous: PaginationSnapshot | null = null
+        await nextAnimationFrame()
 
-        for (let frame = 0; frame < MAX_STABILITY_FRAMES; frame += 1) {
-          await nextAnimationFrame()
+        if (requestId !== measurementId) return
 
-          if (!isCurrent(requestId)) return
+        const current = measurePaginationSnapshot({
+          page,
+          viewport,
+          source,
+          fontFamily:
+            source.ownerDocument.defaultView?.getComputedStyle(source)
+              .fontFamily ?? familyName,
+        })
 
-          const current = measurePaginationSnapshot({
-            page,
-            viewport,
-            source,
-            fontFamily:
-              source.ownerDocument.defaultView?.getComputedStyle(source)
-                .fontFamily ?? familyName,
-          })
-
-          if (
-            previous &&
-            layoutSignaturesEqual(previous.signature, current.signature)
-          ) {
-            setMeasuredVersion(contentVersion)
-            setSnapshot(current)
-            setStatus('ready')
-
-            return
-          }
-
-          previous = current
-        }
-
-        throw new Error('简历布局在限定时间内未稳定')
+        setMeasuredVersion(contentVersion)
+        setSnapshot(current)
+        setStatus('ready')
       } catch (caught) {
-        if (!isCurrent(requestId)) return
+        if (requestId !== measurementId) return
 
         setMeasuredVersion(contentVersion)
         setStatus('error')
@@ -120,7 +96,7 @@ export function usePaginationPlan({
       cancelAnimationFrame(scheduledFrame)
 
       scheduledFrame = requestAnimationFrame(() => {
-        measure(requestId).catch(() => undefined)
+        measure(requestId).catch(backgroundFailure.render)
       })
     }
 
@@ -148,9 +124,7 @@ export function usePaginationPlan({
     schedule()
 
     return () => {
-      disposed = true
       measurementId += 1
-      generationRef.current += 1
       cancelAnimationFrame(scheduledFrame)
       resizeObserver.disconnect()
       mutationObserver.disconnect()

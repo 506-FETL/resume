@@ -20,9 +20,9 @@ import {
   hobbiesFormSchema,
   PRESET_HOBBIES,
 } from '@/modules/resume/contracts/schema/form/qualifications/hobbies'
-import { createResumeEntryId } from '@/composition/resume/document/initialization'
+import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { cn } from '@/lib/utils'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldExitSnapshot } from '../shared/resume-field-exit-snapshot'
 import { focusBeforeFieldRemoval } from '../shared/focus-before-field-removal'

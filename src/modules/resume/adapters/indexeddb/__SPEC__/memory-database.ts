@@ -1,3 +1,7 @@
+import {
+  useUserStore,
+  type SupabaseUser,
+} from '@/modules/identity/store/account'
 import { beforeEach, vi } from 'vitest'
 import type { OfflineResumeRecord } from '../storage/database'
 
@@ -39,6 +43,12 @@ function objectStore(store: string) {
   const data = table(store)
 
   return {
+    add: async (value: OfflineResumeRecord) => {
+      if (data.has(value.resume_id))
+        throw new DOMException('已存在', 'ConstraintError')
+
+      data.set(value.resume_id, structuredClone(value))
+    },
     get: async (id: string) => structuredClone(data.get(id)),
     put: async (value: OfflineResumeRecord, id?: string) =>
       data.set(id ?? value.resume_id, structuredClone(value)),
@@ -76,8 +86,6 @@ const put = async (store: string, value: OfflineResumeRecord, key?: string) =>
 const database = {
   transaction,
   get: async (store: string, key: string) => objectStore(store).get(key),
-  getKey: async (store: string, key: string) =>
-    table(store).has(key) ? key : undefined,
   add: async (store: string, value: OfflineResumeRecord, key?: string) => {
     if (table(store).has(key ?? value.resume_id))
       throw new DOMException('已存在', 'ConstraintError')
@@ -92,8 +100,7 @@ const database = {
     entries('created_at').map((row) => row.primaryKey),
 }
 
-const { session, upload, cloud, toast } = vi.hoisted(() => ({
-  session: vi.fn(),
+const { upload, cloud, toast } = vi.hoisted(() => ({
   upload: vi.fn(),
   cloud: {
     getResumeSummaries: vi.fn(),
@@ -116,31 +123,27 @@ vi.mock('../storage/database', () => ({
   OPTION_KEY: ['resume_id', 'display_name', 'created_at', 'updated_at'],
 }))
 
-vi.mock('@/lib/transport/supabase/session', () => ({
-  readSessionOwner: session,
-  readSessionUser: session,
-}))
-
 vi.mock('@/modules/resume/adapters/supabase/form', () => ({
   uploadOfflineResumeToCloud: upload,
 }))
 
-vi.mock('@/modules/resume/public/catalog', () => ({
+vi.mock('@/modules/resume/adapters/supabase/catalog/summaries', () => ({
   getResumeSummaries: cloud.getResumeSummaries,
 }))
 
 vi.mock('@/modules/resume/adapters/supabase/get-by-id', () => ({
-  bindResumeContentReader: () => cloud.getResumeById,
+  readCloudResume: cloud.getResumeById,
+  readProjection: cloud.getResumeById,
   readCloudResumeMetadata: cloud.getResumeById,
   readCloudVariantMetadata: cloud.getResumeById,
   readCloudResumeSection: cloud.getResumeById,
 }))
 
-vi.mock('@/modules/resume/public/library-events', () => ({
+vi.mock('@/modules/resume/adapters/supabase/library-events', () => ({
   updateResumeLibraryMeta: cloud.updateResumeLibraryMeta,
 }))
 
-vi.mock('@/composition/template/default-selection', () => ({
+vi.mock('@/modules/template/application/default-selection', () => ({
   resolveDefaultTemplateBinding: async () => binding,
 }))
 
@@ -173,7 +176,7 @@ beforeEach(() => {
     cmp: (a: string, b: string) => a.localeCompare(b),
   })
 
-  session.mockResolvedValue({ id: 'u' })
+  setUser('u')
   cloud.getResumeSummaries.mockResolvedValue([{ resume_id: 'cloud' }])
 
   upload.mockImplementation(async (_data, _info, _type, options) => ({
@@ -183,4 +186,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
-export { database, session, upload, cloud, toast }
+export function setUser(id: string | null) {
+  useUserStore.getState().setCurrentUser(id ? ({ id } as SupabaseUser) : null)
+}
+
+export { database, upload, cloud, toast }

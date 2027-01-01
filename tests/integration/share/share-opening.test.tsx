@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { prepareShareView } from '@/routes/share/view'
 import { describeRoute } from '@/routes/policy'
 import { useShareView } from '@/pages/share/view/hooks/use-share-view'
-import { fetchSharedResume } from '@/composition/share/view'
+import { fetchSharedResume } from '@/modules/share/adapters/view-service'
 
 function open(path = '/share/view/public-test', callback = false) {
   prepareShareView(describeRoute(path, '', callback))
@@ -47,12 +47,14 @@ test('分包等待期间提前读取，挂载只接续一次，提交密码使�
   })
 
   await waitFor(() => expect(hook.result.current.state.phase).toBe('password'))
-  expect(prepare).toHaveBeenCalledTimes(1)
+  expect(prepare).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledTimes(1)
 
   await act(async () => {
     await hook.result.current.load('test')
   })
+
+  expect(prepare).not.toHaveBeenCalled()
 
   expect(
     fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body))),

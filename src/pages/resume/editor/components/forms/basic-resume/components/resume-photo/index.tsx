@@ -35,8 +35,7 @@ export function ResumePhotoField({
   const imageRef = useRef<HTMLImageElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const chooseRef = useRef<HTMLButtonElement>(null)
-  const requestRef = useRef(0)
-  const mountedRef = useRef(true)
+  const cropSessionRef = useRef(0)
   const reduceMotion = useReducedMotion()
 
   useEffect(
@@ -46,18 +45,8 @@ export function ResumePhotoField({
     [source],
   )
 
-  useEffect(() => {
-    mountedRef.current = true
-
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
   const choose = async (file?: File) => {
     if (!file) return
-
-    const request = ++requestRef.current
 
     setBusy(true)
     setError('')
@@ -65,7 +54,7 @@ export function ResumePhotoField({
     try {
       const url = await readPhotoFile(file)
 
-      if (!mountedRef.current || requestRef.current !== request) {
+      if (!inputRef.current) {
         URL.revokeObjectURL(url)
 
         return
@@ -75,19 +64,18 @@ export function ResumePhotoField({
       setSource(url)
       setOpen(true)
     } catch (caught) {
-      if (mountedRef.current && requestRef.current === request)
-        setError(
-          caught instanceof Error ? caught.message : '照片读取失败，请重新选择',
-        )
+      setError(
+        caught instanceof Error ? caught.message : '照片读取失败，请重新选择',
+      )
     } finally {
-      if (mountedRef.current && requestRef.current === request) setBusy(false)
+      setBusy(false)
     }
   }
 
   const save = async () => {
     if (!imageRef.current || !crop) return
 
-    const request = ++requestRef.current
+    const session = cropSessionRef.current
 
     setBusy(true)
     setError('')
@@ -95,23 +83,23 @@ export function ResumePhotoField({
     try {
       const next = await cropResumePhoto(imageRef.current, crop)
 
-      if (!mountedRef.current || requestRef.current !== request) return
+      if (!imageRef.current || cropSessionRef.current !== session) return
 
       form.setValue('photo', next, { shouldDirty: true, shouldValidate: true })
       setOpen(false)
     } catch (caught) {
-      if (mountedRef.current && requestRef.current === request)
+      if (cropSessionRef.current === session)
         setError(
           caught instanceof Error ? caught.message : '照片保存失败，请重试',
         )
     } finally {
-      if (mountedRef.current && requestRef.current === request) setBusy(false)
+      if (cropSessionRef.current === session) setBusy(false)
     }
   }
 
   const close = (next: boolean) => {
     if (!next) {
-      requestRef.current++
+      cropSessionRef.current++
       setBusy(false)
     }
 

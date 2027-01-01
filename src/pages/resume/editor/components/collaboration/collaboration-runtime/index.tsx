@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
-import { useCollaborationStore } from '@/flows/collaboration/session'
+import { useCollaborationStore } from '@/modules/collaboration/store/session'
 import { CollaborationUISync } from '../collaboration-ui-sync'
 import { RealtimeCursors } from '../realtime-cursors'
 
@@ -19,19 +19,19 @@ export function CollaborationRuntime({
   updateActiveTabId,
   scrollContainerRef,
 }: CollaborationRuntimeProps) {
-  const roomName = useCollaborationStore((state) => state.roomName)
+  const room = useCollaborationStore((state) => state.room)
   const isSharing = useCollaborationStore((state) => state.isSharing)
   const self = useCollaborationStore((state) => state.self)
 
-  if (!roomName || !isSharing || !self) {
+  if (!room || !isSharing || !self) {
     return null
   }
 
   return (
     <>
-      <RealtimeCursors roomName={roomName} identity={self} />
+      <RealtimeCursors room={room} identity={self} />
       <CollaborationUISync
-        roomName={roomName}
+        room={room}
         identity={self}
         drawerOpen={drawerOpen}
         setDrawerOpen={setDrawerOpen}

@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 const Form = FormProvider
 
 export interface FormFeedback {
-  severity: 'error' | 'warning' | 'suggestion'
+  kind: 'error' | 'warning' | 'suggestion' | 'example'
   message: string
 }
 
@@ -31,6 +31,7 @@ const FEEDBACK_STYLES = {
   error: { icon: CircleAlert, color: 'text-red-700 dark:text-red-300' },
   warning: { icon: TriangleAlert, color: 'text-amber-700 dark:text-amber-300' },
   suggestion: { icon: Info, color: 'text-blue-700 dark:text-blue-300' },
+  example: { icon: null, color: '' },
 }
 
 interface FormFieldContextValue<
@@ -103,7 +104,7 @@ function FormItem({
       <div
         data-slot='form-item'
         data-form-field={field.name}
-        data-feedback={feedback?.severity}
+        data-feedback={feedback?.kind}
         role={feedback ? 'group' : undefined}
         aria-describedby={feedback ? `${id}-form-item-feedback` : undefined}
         className={cn('grid gap-2', className)}
@@ -126,7 +127,7 @@ function FormLabel({
   ...props
 }: React.ComponentProps<typeof LabelPrimitive.Root>) {
   const { error, formItemId, feedback } = useFormField()
-  const style = feedback ? FEEDBACK_STYLES[feedback.severity] : null
+  const style = feedback ? FEEDBACK_STYLES[feedback.kind] : null
   const Icon = style?.icon
 
   return (
@@ -142,13 +143,13 @@ function FormLabel({
       {...props}
     >
       {children}
-      {Icon && (
+      {Icon && <Icon className='size-3.5 shrink-0' aria-hidden />}
+      {feedback?.kind === 'example' && (
         <span
-          role='img'
-          aria-label={feedback?.message}
-          className='inline-flex shrink-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
+          aria-hidden
+          className='text-muted-foreground shrink-0 text-xs leading-none font-normal'
         >
-          <Icon className='size-3.5' aria-hidden />
+          {feedback.message}
         </span>
       )}
     </Label>

@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { getExperienceListSource, groupArchiveMonths } from '../utils'
+import { groupArchiveMonths } from '../utils'
 import type { ExperienceSource } from '@/modules/experience/contracts/types'
 
 const source: ExperienceSource = {
@@ -12,47 +12,6 @@ const source: ExperienceSource = {
   currentVersionId: 'one',
   previewText: '第一版',
 }
-
-const query = { query: '面试', offset: 0, filter: 'all' as const }
-const key = JSON.stringify(['面试', 0, null])
-const pages = { [key]: { items: [source], total: 1, hasMore: false } }
-
-test('列表未过期时只使用当前查询中的目标，支持按资料类别取子集', () => {
-  const state = { pages, stalePages: {}, metadata: {} }
-
-  expect(getExperienceListSource(state, query, null)).toBeUndefined()
-  expect(getExperienceListSource(state, query, 'unknown')).toBeUndefined()
-  expect(getExperienceListSource(state, query, 'a')).toBe(source)
-
-  expect(
-    getExperienceListSource(state, { ...query, filter: 'paste' }, 'a'),
-  ).toBe(source)
-
-  expect(
-    getExperienceListSource(state, { ...query, filter: 'files' }, 'a'),
-  ).toBeUndefined()
-})
-
-test('搜索缓存过期只允许使用版本号和时间仍一致的资料', () => {
-  const stale = { pages, stalePages: { [key]: true as const }, metadata: {} }
-
-  expect(getExperienceListSource(stale, query, 'a')).toBeUndefined()
-
-  function lookup(next: ExperienceSource) {
-    return getExperienceListSource(
-      { ...stale, metadata: { a: { status: 'ready', source: next } } },
-      query,
-      'a',
-    )
-  }
-
-  expect(lookup({ ...source })).toBe(source)
-  expect(lookup({ ...source, currentVersionId: 'new' })).toBeUndefined()
-
-  expect(
-    lookup({ ...source, updatedAt: '2026-11-02T09:00:00' }),
-  ).toBeUndefined()
-})
 
 test('月份标题区分不同年份，同月按服务端顺序展示', () => {
   const second = { ...source, id: 'b' }

@@ -1,3 +1,4 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { PointerEvent } from 'react'
 import type {
   ExampleRef,
@@ -5,7 +6,7 @@ import type {
 } from '@/modules/template/contracts/source'
 import { useCallback, useEffect, useRef } from 'react'
 import { TEMPLATE_PREFETCH_DELAY_MS } from '../const'
-import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
+import { prefetchTemplatePreview } from '@/modules/template/flows/catalog/utils'
 
 /** 划过卡片不会下载详情；点击仍立即启动必要数据加载。 */
 export function useTemplatePrefetch(
@@ -25,7 +26,8 @@ export function useTemplatePrefetch(
   const prefetch = useCallback(() => {
     cancel()
 
-    if (!disabled) prefetchTemplatePreview(item, example).catch(() => {})
+    if (!disabled)
+      prefetchTemplatePreview(item, example).catch(backgroundFailure.request)
   }, [cancel, disabled, item, example])
 
   const schedule = useCallback(() => {

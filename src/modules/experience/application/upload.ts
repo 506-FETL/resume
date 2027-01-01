@@ -6,8 +6,6 @@ import type { SaveOptions, UploadCommand } from '../contracts/upload'
 
 interface UploadPorts {
   ownerId: () => string | null
-  generation: () => number
-  subscribe: (listener: (state: { generation: number }) => void) => () => void
   prepareFile: (file: File) => ExtractedExperienceFile
   loadTextExtractor: () => Promise<
     (input: string, name: string) => ExtractedExperienceFile
@@ -17,56 +15,21 @@ interface UploadPorts {
 
 export function createExperienceUpload(ports: UploadPorts) {
   return async function persistExperienceUpload(
-    options: UploadCommand & {
-      extracted?: ExtractedExperienceFile
-      controller: AbortController
-      onExtracted: (value: ExtractedExperienceFile) => void
-      onSaving: () => void
-    },
+    options: UploadCommand & { signal?: AbortSignal },
   ) {
-    const {
-      controller,
-      onExtracted,
-      onSaving,
-      extracted: cached,
-      text,
-      ...command
-    } = options
+    if (!ports.ownerId()) throw new Error('请先登录后使用职业档案。')
 
-    const generation = ports.generation()
-    const ownerId = ports.ownerId()
+    const { signal, text, ...command } = options
 
-    if (!ownerId) throw new Error('请先登录后使用职业档案。')
+    signal?.throwIfAborted()
 
-    const signal = controller.signal
+    const extracted =
+      text === undefined
+        ? ports.prepareFile(options.file)
+        : (await ports.loadTextExtractor())(text, options.name)
 
-    const unsubscribe = ports.subscribe((state) => {
-      if (state.generation !== generation) controller.abort()
-    })
+    signal?.throwIfAborted()
 
-    try {
-      let extracted = cached
-
-      if (!extracted) {
-        signal.throwIfAborted()
-
-        if (text === undefined) extracted = ports.prepareFile(options.file)
-        else {
-          const extractExperienceText = await ports.loadTextExtractor()
-
-          signal.throwIfAborted()
-          extracted = extractExperienceText(text, options.name)
-        }
-
-        onExtracted(extracted)
-      }
-
-      signal.throwIfAborted()
-      onSaving()
-
-      return await ports.save({ ...command, ownerId, extracted, signal })
-    } finally {
-      unsubscribe()
-    }
+    return ports.save({ ...command, extracted })
   }
 }

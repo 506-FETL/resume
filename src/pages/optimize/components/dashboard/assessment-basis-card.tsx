@@ -8,12 +8,12 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion'
 import { SCORE_LABELS } from '../../const'
-import useAtsStore from '../../store'
+import { useAtsReport } from '../../store'
 import ProTips from '../pro-tips'
 import ScoresRadarChart from './scores-radar-chart'
 
 export default function AssessmentBasisCard() {
-  const report = useAtsStore((s) => s.currentAtsConfig)
+  const { report } = useAtsReport()
   const isMobile = useIsMobile()
   const id = useId()
 

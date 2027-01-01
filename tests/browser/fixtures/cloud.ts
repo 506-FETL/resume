@@ -98,7 +98,7 @@ export async function serveCloudResume(page: Page) {
         cloud.response === 'error' ||
         (call.p_expected_updated_at !== undefined &&
           call.p_expected_updated_at !== summary.updated_at) ||
-        !isDeepStrictEqual(cloud.document?.heads, call.p_expected_heads)
+        !isDeepStrictEqual(cloud.document?.heads ?? null, call.p_expected_heads)
       )
         return {
           status: 409,
@@ -125,7 +125,7 @@ export async function serveCloudResume(page: Page) {
   }
 
   await page.route(
-    'https://p0.invalid/rest/v1/rpc/save_resume_document',
+    'https://p0.invalid/rest/v1/rpc/{save_resume_document,save_resume_field_changes}',
     (route) => route.fulfill(saveDocument(route.request().postDataJSON())),
   )
 

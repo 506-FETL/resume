@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { formatToolError } from '@/modules/optimization/ui/tools/config'
-import useAtsStore from '@/pages/optimize/store'
+import { useAtsReport } from '@/pages/optimize/store'
 import { EditResume } from '../presentation/workspace'
 import FindingCard from './finding-card'
 import {
@@ -26,12 +26,9 @@ export default function FormatterTool({
   resumeContext,
   onResumeUpdated,
 }: FormatterToolProps) {
-  const report = useAtsStore((s) => s.currentAtsConfig)
+  const { report } = useAtsReport()
 
-  const [edits, setEdits] = useState<Edits>(
-    () => useAtsStore.getState().appliedSuggestionDrafts(report) ?? {},
-  )
-
+  const [edits, setEdits] = useState<Edits>({})
   const [selected, setSelected] = useState<string[]>([])
   const [multiple, setMultiple] = useState(false)
   const [busy, setBusy] = useState<string>()
@@ -74,8 +71,6 @@ export default function FormatterTool({
 
     if (!report || !chosen.length || busy) return
 
-    const current = useAtsStore.getState().isReportAccountCurrent()
-
     setBusy(one?.id ?? 'bulk')
     setError('')
 
@@ -90,7 +85,7 @@ export default function FormatterTool({
       if (Object.keys(changes).length < items.length)
         toast.success('已更新简历')
     } catch (e) {
-      if (current()) setError(formatToolError(e))
+      setError(formatToolError(e))
     } finally {
       setBusy(undefined)
     }

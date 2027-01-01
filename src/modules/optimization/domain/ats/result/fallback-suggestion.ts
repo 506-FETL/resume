@@ -1,145 +1,60 @@
-import type { Suggestion } from '@/modules/optimization/contracts/ats.ts'
-import type { AtsAssessmentField } from '../types.ts'
-import { isRecord, readString } from './values.ts'
+import type {
+  Evidence,
+  Suggestion,
+  ValueType,
+} from '@/modules/optimization/contracts/ats.ts'
+import { toInternalSuggestionValueType } from './suggestion-readiness.ts'
+import { isRecord } from './values.ts'
 
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-}
-
-export function buildFallbackSuggestion(
-  field: AtsAssessmentField,
-  fixSummary: string,
-  steps: string[],
-): Suggestion {
-  const instruction = readString(
-    steps[0],
-    readString(fixSummary, `完善${field.locate.fieldLabel}`),
-  )
-    .replace(/[。；;]+$/g, '')
-    .slice(0, 48)
-
-  const placeholder = `（待补充：${instruction}）`
-  const { rawValue } = field
-  const normalizedPath = field.locate.path.toLowerCase()
-
-  if (Array.isArray(rawValue) && /(?:^|\.)skills$/.test(normalizedPath)) {
-    return {
-      kind: 'replace_value',
-      valueType: 'skill_list',
-      locate: field.locate,
-      before: rawValue,
-      after:
-        rawValue.length > 0
-          ? rawValue
-          : [
-              {
-                entryId: 'ats_pending_skill',
-                label: placeholder,
-                proficiencyLevel: '一般',
-                displayType: 'text',
-              },
-            ],
-      reason: '请先补充并确认真实技能信息，再应用这条修复建议。',
-      fixed: false,
-      requiresUserInput: true,
-    }
-  }
-
-  if (
-    Array.isArray(rawValue) &&
-    /(?:^|\.)(?:certificates|hobbies)$/.test(normalizedPath)
-  ) {
-    return {
-      kind: 'replace_value',
-      valueType: normalizedPath.endsWith('.certificates')
-        ? 'certificate_list'
-        : 'object_array',
-      locate: field.locate,
-      before: rawValue,
-      after:
-        rawValue.length > 0
-          ? rawValue
-          : [
-              {
-                entryId: `ats_pending_${normalizedPath.endsWith('.certificates') ? 'certificate' : 'hobby'}`,
-                name: placeholder,
-              },
-            ],
-      reason: '请先补充并确认真实信息，再应用这条修复建议。',
-      fixed: false,
-      requiresUserInput: true,
-    }
-  }
-
-  if (
-    Array.isArray(rawValue) &&
-    rawValue.every((item) => typeof item === 'string')
-  ) {
-    const isDateRange = /duration|dateRange|时间|日期/i.test(
-      `${field.locate.path} ${field.locate.fieldLabel}`,
+function fieldType({
+  locate,
+  rawValue,
+}: Pick<Evidence, 'locate' | 'rawValue'>): ValueType {
+  if (typeof rawValue === 'number' || typeof rawValue === 'boolean')
+    return typeof rawValue === 'number' ? 'number' : 'boolean'
+  if (Array.isArray(rawValue)) {
+    if (
+      /(?:^|\.)(?:skills|certificates|hobbies)$/i.test(locate.path) ||
+      rawValue.some(isRecord)
     )
+      return toInternalSuggestionValueType('object_array', locate.path)
 
-    return {
-      kind: isDateRange ? 'normalize_date' : 'replace_value',
-      valueType: 'string_array',
-      locate: field.locate,
-      before: rawValue,
-      after: isDateRange
-        ? ['（待补充：开始时间）', '（待补充：结束时间）']
-        : [placeholder],
-      reason: '请先补充并确认真实信息，再应用这条修复建议。',
-      fixed: false,
-      requiresUserInput: true,
-    }
+    return 'string_array'
   }
-
-  if (Array.isArray(rawValue) && rawValue.every((item) => isRecord(item))) {
-    return {
-      kind: 'replace_value',
-      valueType: 'object_array',
-      locate: field.locate,
-      before: rawValue,
-      after: [{ content: placeholder }],
-      reason: '请先补充并确认真实信息，再应用这条修复建议。',
-      fixed: false,
-      requiresUserInput: true,
-    }
-  }
-
-  if (typeof rawValue === 'number' || typeof rawValue === 'boolean') {
-    return {
-      kind: 'replace_value',
-      valueType: typeof rawValue === 'number' ? 'number' : 'boolean',
-      locate: field.locate,
-      before: rawValue,
-      after: rawValue,
-      reason: `请先填写并确认真实的${field.locate.fieldLabel}，再应用这条修复建议。`,
-      fixed: false,
-      requiresUserInput: true,
-    }
-  }
-
-  const isHtmlField =
+  if (isRecord(rawValue)) return 'object'
+  if (
     typeof rawValue === 'string' &&
     (/<[a-z][\s\S]*>/i.test(rawValue) ||
-      /(?:info|description|\.content)$/i.test(field.locate.path))
+      /(?:info|description|\.content)$/i.test(locate.path))
+  )
+    return 'html_string'
+
+  return 'string'
+}
+
+// 缺少可靠改写时，编辑器从同一字段的原值开始，用户填写后才允许采纳。
+export function buildFallbackSuggestion(
+  field: Pick<Evidence, 'locate' | 'rawValue'>,
+  reason: string,
+): Suggestion {
+  const { locate, rawValue } = field
+  const valueType = fieldType(field)
+
+  const dateRange =
+    valueType === 'string_array' &&
+    /duration|dateRange|时间|日期/i.test(locate.path + locate.fieldLabel)
 
   return {
-    kind: isHtmlField
-      ? 'replace_text'
-      : rawValue
-        ? 'replace_value'
-        : 'fill_field',
-    valueType: isHtmlField ? 'html_string' : 'string',
-    locate: field.locate,
+    kind: dateRange
+      ? 'normalize_date'
+      : valueType === 'html_string'
+        ? 'replace_text'
+        : 'replace_value',
+    valueType,
+    locate,
     before: rawValue,
-    after: isHtmlField ? `<p>${escapeHtml(placeholder)}</p>` : placeholder,
-    reason: '请先补充并确认真实信息，再应用这条修复建议。',
+    after: rawValue,
+    reason,
     fixed: false,
     requiresUserInput: true,
   }

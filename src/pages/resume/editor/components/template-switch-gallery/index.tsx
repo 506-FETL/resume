@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
 import {
@@ -29,20 +29,30 @@ import { DURATION, EASE, staggerDelay } from '@/lib/motion'
 import { toTemplateBinding } from '@/modules/template/domain/binding'
 import { templateKey } from '@/modules/template/contracts/catalog-keys'
 import { cn } from '@/lib/utils'
-import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
-import { useTemplatePreview } from '@/flows/template/catalog/hooks/use-template-preview'
-import useResumeStore from '@/store/resume/form'
+import { useTemplateIntersection } from '@/modules/template/flows/catalog/hooks/use-template-intersection'
+import { useTemplatePreview } from '@/modules/template/flows/catalog/hooks/use-template-preview'
+import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateCatalogEntry } from '../../hooks/templates/use-template-catalog-entry'
-import { useTemplateSwitchCatalog } from '../../template-switch/const'
-import { useTemplateSwitchStore } from '../../template-switch/store'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { fullCatalogQuery } from '@/modules/template/store'
+import { facetsQuery, useCatalog } from '@/modules/template/store/catalog'
+import type { CatalogQuery } from '@/modules/template/contracts/source'
 import { sameTemplateBinding } from '../../template-switch/utils'
 
+interface Selection {
+  selected?: ResumeTemplateBinding
+  select: (binding: ResumeTemplateBinding) => void
+}
+
 function TemplateCard({
+  selected,
+  select,
   binding,
   item,
   index,
   disabled,
-}: {
+}: Selection & {
   binding: ResumeTemplateBinding
   item?: TemplateCatalogItem | null
   index: number
@@ -50,9 +60,6 @@ function TemplateCard({
 }) {
   const reduceMotion = useReducedMotion()
   const currentBinding = useResumeStore((state) => state.templateBinding)
-  const selected = useTemplateSwitchStore((state) => state.selectedBinding)
-  const select = useTemplateSwitchStore((state) => state.selectTemplate)
-
   const current = sameTemplateBinding(binding, currentBinding)
   const active = sameTemplateBinding(binding, selected)
   const { ref, inRange } = useTemplateIntersection('160px', true)
@@ -169,33 +176,28 @@ function TemplateCard({
   )
 }
 
-export default function TemplateSwitchGallery() {
-  const state = useTemplateSwitchCatalog()
-  const showRefreshing = useDelayedBusy(state.refreshingCatalog)
+export default function TemplateSwitchGallery(selection: Selection) {
+  const [query, setQuery] = useState<CatalogQuery>({})
+  const state = useCatalog(fullCatalogQuery(query))
+
+  const {
+    data: facets,
+    isError,
+    refetch,
+  } = useQuery(facetsQuery, workspaceQueryClient)
+
+  const showRefreshing = useDelayedBusy(state.refreshing)
   const currentBinding = useResumeStore((state) => state.templateBinding)
   const current = useTemplateCatalogEntry(currentBinding?.templateId)
   const { loadMore, loadMoreError, nextOffset } = state
   const { ref, inRange } = useTemplateIntersection('160px', false, nextOffset)
 
-  useEffect(() => {
-    const catalog = useTemplateSwitchCatalog.getState()
-
-    catalog.loadCatalog(catalog.catalogQuery)
-    catalog.loadFacets()
-    // 打开弹窗时恢复原有筛选，加载函数自身负责缓存和请求去重。
-  }, [])
+  const { loadingMore, items } = state
 
   useEffect(() => {
-    if (inRange && !loadMoreError) loadMore()
-  }, [inRange, nextOffset, loadMoreError, loadMore])
-
-  const query = state.catalogQuery
-  const items = state.catalog.status === 'ready' ? state.catalog.data : []
-
-  const facets =
-    state.facets.status === 'ready'
-      ? state.facets.data
-      : { styles: ['简约', '创意'], layouts: ['单栏', '双栏'] }
+    if (inRange && nextOffset !== null && !loadingMore && !loadMoreError)
+      loadMore()
+  }, [inRange, nextOffset, loadingMore, loadMoreError, loadMore])
 
   const currentMatches =
     (!query.style && !query.layout) ||
@@ -229,60 +231,71 @@ export default function TemplateSwitchGallery() {
           <LayoutGrid className='size-4 text-muted-foreground' aria-hidden />
           模板库
         </h3>
-        <Select
-          value={query.style || 'all'}
-          onValueChange={(value) =>
-            state.loadCatalog({
-              ...query,
-              style: value === 'all' ? null : value,
-            })
-          }
-        >
-          <SelectTrigger
-            className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
-            aria-label='模板风格'
-          >
-            <Palette className='text-muted-foreground' aria-hidden />
-            <SelectValue placeholder='全部风格' />
-          </SelectTrigger>
-          <SelectContent className='[&_[role=option]]:cursor-pointer'>
-            <SelectItem value='all'>全部风格</SelectItem>
-            {facets.styles.map((style) => (
-              <SelectItem key={style} value={style}>
-                {style}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={query.layout || 'all'}
-          onValueChange={(value) =>
-            state.loadCatalog({
-              ...query,
-              layout: value === 'all' ? null : value,
-            })
-          }
-        >
-          <SelectTrigger
-            className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
-            aria-label='模板排版'
-          >
-            <PanelsLeftRight className='text-muted-foreground' aria-hidden />
-            <SelectValue placeholder='全部排版' />
-          </SelectTrigger>
-          <SelectContent className='[&_[role=option]]:cursor-pointer'>
-            <SelectItem value='all'>全部排版</SelectItem>
-            {facets.layouts.map((layout) => (
-              <SelectItem key={layout} value={layout}>
-                {layout}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {isError && !facets ? (
+          <Button size='sm' variant='outline' onClick={() => refetch()}>
+            重新加载筛选选项
+          </Button>
+        ) : (
+          <>
+            <Select
+              value={query.style || 'all'}
+              onValueChange={(value) =>
+                setQuery({
+                  ...query,
+                  style: value === 'all' ? null : value,
+                })
+              }
+            >
+              <SelectTrigger
+                className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
+                aria-label='模板风格'
+              >
+                <Palette className='text-muted-foreground' aria-hidden />
+                <SelectValue placeholder='全部风格' />
+              </SelectTrigger>
+              <SelectContent className='[&_[role=option]]:cursor-pointer'>
+                <SelectItem value='all'>全部风格</SelectItem>
+                {facets?.styles.map((style) => (
+                  <SelectItem key={style} value={style}>
+                    {style}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={query.layout || 'all'}
+              onValueChange={(value) =>
+                setQuery({
+                  ...query,
+                  layout: value === 'all' ? null : value,
+                })
+              }
+            >
+              <SelectTrigger
+                className='min-w-0 flex-1 cursor-pointer justify-start rounded-lg shadow-none max-md:text-xs max-md:px-2 lg:w-32 lg:flex-none [&>svg:last-child]:ml-auto'
+                aria-label='模板排版'
+              >
+                <PanelsLeftRight
+                  className='text-muted-foreground'
+                  aria-hidden
+                />
+                <SelectValue placeholder='全部排版' />
+              </SelectTrigger>
+              <SelectContent className='[&_[role=option]]:cursor-pointer'>
+                <SelectItem value='all'>全部排版</SelectItem>
+                {facets?.layouts.map((layout) => (
+                  <SelectItem key={layout} value={layout}>
+                    {layout}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
       </div>
       <div className={switchLayout.items} data-testid='template-switch-list'>
         <div role='status' className='sr-only'>
-          {state.refreshingCatalog ? '正在更新模板列表' : ''}
+          {state.refreshing ? '正在更新模板列表' : ''}
         </div>
         {showRefreshing && (
           <p
@@ -292,16 +305,15 @@ export default function TemplateSwitchGallery() {
             正在更新模板列表…
           </p>
         )}
-        {(state.catalog.status === 'idle' ||
-          state.catalog.status === 'loading') && <TemplateGridSkeleton />}
-        {(state.catalog.status === 'error' || state.catalogRefreshError) && (
+        {!state.ready && !state.error && <TemplateGridSkeleton />}
+        {state.error && (
           <div role='alert' className='shrink-0 text-sm md:mb-3'>
             <p>模板列表加载失败，请重试。</p>
             <Button
               variant='outline'
               size='sm'
               className='mt-2'
-              onClick={() => state.loadCatalog(query, true)}
+              onClick={() => state.retry()}
             >
               <RefreshCw className='size-3' />
               重试列表
@@ -313,34 +325,32 @@ export default function TemplateSwitchGallery() {
           animationKey={JSON.stringify([query.style, query.layout])}
         >
           <div className={galleryGrid}>
-            {state.catalog.status === 'ready' &&
-              currentBinding &&
-              currentMatches && (
-                <TemplateCard
-                  key={templateKey(currentBinding)}
-                  binding={currentBinding}
-                  item={current.item}
-                  index={0}
-                  disabled={false}
-                />
-              )}
+            {state.ready && currentBinding && currentMatches && (
+              <TemplateCard
+                key={templateKey(currentBinding)}
+                {...selection}
+                binding={currentBinding}
+                item={current.item}
+                index={0}
+                disabled={false}
+              />
+            )}
             {entries.map(({ binding, item }, index) => (
               <TemplateCard
                 key={templateKey(binding)}
+                {...selection}
                 binding={binding}
                 item={item}
                 index={index + 1}
-                disabled={
-                  state.refreshingCatalog || !!state.catalogRefreshError
-                }
+                disabled={state.refreshing || !!state.error}
               />
             ))}
           </div>
         </AnimatedContent>
         {!entries.length &&
           !currentMatches &&
-          state.catalog.status === 'ready' &&
-          !state.refreshingCatalog && (
+          state.ready &&
+          !state.refreshing && (
             <p className='w-full shrink-0 py-10 text-center text-sm text-muted-foreground'>
               没有符合条件的模板
             </p>
@@ -350,7 +360,7 @@ export default function TemplateSwitchGallery() {
             <Button
               variant='ghost'
               size='sm'
-              disabled={state.loadingMore || state.refreshingCatalog}
+              disabled={state.loadingMore || state.refreshing}
               onClick={() => state.loadMore()}
             >
               {state.loadingMore && (

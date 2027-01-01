@@ -16,12 +16,8 @@ import {
   useState,
 } from 'react'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
-import StaticResumePaper from '@/flows/template/components/resume/static-resume-paper'
-import { resolveTemplateReference } from '@/modules/template/domain/binding'
-import { templateKey } from '@/modules/template/contracts/catalog-keys'
-import { useResumeTemplateStore } from '@/store/resume-template'
-import { useTemplateImageStore } from '@/store/resume-template/images'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
+import StaticResumePaper from '@/modules/template/flows/components/resume/static-resume-paper'
 import { HistoryPaperContext, paperViewport } from './paper'
 
 interface HistoryResumePreviewProps {
@@ -118,26 +114,12 @@ function LivePreview({
       const { pages, state } = live
 
       if (
-        !cache?.active ||
+        !cache ||
         state?.status !== 'ready' ||
         !pages?.offsetWidth ||
         pages.dataset.paginationStatus !== 'ready'
       )
         return
-
-      const key = templateKey(
-        resolveTemplateReference(snapshot.templateBinding),
-      )
-
-      const definition = useResumeTemplateStore.getState().definitions[key]
-
-      if (definition?.status !== 'ready') return
-
-      const releases = definition.data.assets.map((asset) =>
-        useTemplateImageStore.getState().retain(asset.sha256),
-      )
-
-      cache.paper?.release()
 
       cache.paper = {
         snapshot,
@@ -147,7 +129,6 @@ function LivePreview({
         width: pages.offsetWidth,
         height: pages.offsetHeight,
         state,
-        release: () => releases.forEach((release) => release()),
       }
     }
   }, [cache, snapshot, projectionReferenceDate, documentRef])

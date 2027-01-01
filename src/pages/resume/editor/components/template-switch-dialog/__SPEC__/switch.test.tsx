@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useTemplateSwitchStore as picker } from '../../../template-switch/store'
-import { createTemplateSwitchContentKey } from '../../../template-switch/utils'
 import { useResumeReviewStore as review } from '../../../review-store'
 import DialogBody from '../components/dialog-body'
 
@@ -20,10 +19,7 @@ const data = vi.hoisted(() => {
   return {
     item: template,
     catalog: { status: 'ready', data: [template] },
-    catalogQuery: {},
-    facets: { status: 'idle' },
     loadCatalog: vi.fn(),
-    loadFacets: vi.fn(),
     loadMore: vi.fn(),
     nextOffset: 8,
     loadMoreError: '暂不可用',
@@ -34,25 +30,42 @@ const data = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../../template-switch/const', () => ({
-  useTemplateSwitchCatalog: Object.assign(() => data, { getState: () => data }),
+vi.mock('@/modules/template/store/catalog', () => ({
+  useCatalog: () => ({
+    ...data,
+    items: data.catalog.data,
+    ready: data.catalog.status === 'ready',
+    error: data.catalog.status === 'error',
+    retry: data.loadCatalog,
+  }),
+  facetsQuery: {
+    queryKey: ['facets'],
+    queryFn: async () => ({ styles: [], layouts: [] }),
+  },
+  catalogQuery: () => ({}),
 }))
 
 vi.mock('../../../hooks/templates/use-template-catalog-entry', () => ({
   useTemplateCatalogEntry: () => ({ item: data.item }),
 }))
 
-vi.mock('@/flows/template/catalog/hooks/use-template-intersection', () => ({
-  useTemplateIntersection: () => ({ inRange: false }),
-}))
+vi.mock(
+  '@/modules/template/flows/catalog/hooks/use-template-intersection',
+  () => ({
+    useTemplateIntersection: () => ({ inRange: false }),
+  }),
+)
 
-vi.mock('@/flows/template/catalog/hooks/use-template-preview', () => ({
+vi.mock('@/modules/template/flows/catalog/hooks/use-template-preview', () => ({
   useTemplatePreview: () => ({ status: 'error', retry: data.retry }),
 }))
 
-vi.mock('@/flows/template/preview/use-resolved-resume-template', () => ({
-  useResolvedResumeTemplate: () => ({ retry: data.retry }),
-}))
+vi.mock(
+  '@/modules/template/flows/preview/use-resolved-resume-template',
+  () => ({
+    useResolvedResumeTemplate: () => ({ retry: data.retry }),
+  }),
+)
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
@@ -62,24 +75,27 @@ vi.mock('sonner', () => ({
   toast: { success: data.success, error: data.error, info: data.info },
 }))
 
-vi.mock('@/flows/template/components/resume/scaled-readonly-preview', () => ({
-  default: ({
-    onDocumentStateChange: emit,
-  }: {
-    onDocumentStateChange: (state: object) => void
-  }) => (
-    <>
-      <button
-        onClick={() => emit({ status: 'ready', signature: { pages: [1] } })}
-      >
-        排版完成
-      </button>
-      <button onClick={() => emit({ status: 'error', error: '失败' })}>
-        排版失败
-      </button>
-    </>
-  ),
-}))
+vi.mock(
+  '@/modules/template/flows/components/resume/scaled-readonly-preview',
+  () => ({
+    default: ({
+      onDocumentStateChange: emit,
+    }: {
+      onDocumentStateChange: (state: object) => void
+    }) => (
+      <>
+        <button
+          onClick={() => emit({ status: 'ready', signature: { pages: [1] } })}
+        >
+          排版完成
+        </button>
+        <button onClick={() => emit({ status: 'error', error: '失败' })}>
+          排版失败
+        </button>
+      </>
+    ),
+  }),
+)
 
 const original = {
   templateId: 'classic',
@@ -92,12 +108,6 @@ const form = useResumeStore.getState
 const state = picker.getState
 const write = vi.fn()
 
-const key = () =>
-  createTemplateSwitchContentKey(form().getPersistedSnapshot(), candidate)
-
-const apply = (contentKey = key()) =>
-  state().applyTemplate({ binding: candidate, contentKey })
-
 const button = (name: string) => screen.getByRole('button', { name })
 
 beforeEach(() => {
@@ -106,7 +116,6 @@ beforeEach(() => {
 
   write.mockImplementation((binding) => {
     useResumeStore.setState({ templateBinding: binding })
-    state().synchronizeSession()
   })
 
   useResumeStore.setState({
@@ -165,47 +174,55 @@ test('列表请求失败时重试原筛选，取消不写当前模板', () => {
   data.catalog.status = 'error'
   render(<DialogBody />)
   fireEvent.click(button('重试列表'))
-  expect(data.loadCatalog).toHaveBeenLastCalledWith({}, true)
+  expect(data.loadCatalog).toHaveBeenCalledOnce()
   fireEvent.click(button('取消'))
   expect(state().open).toBe(false)
   expect(write).not.toHaveBeenCalled()
 })
 
-test('外部更换模板保留预览选择，正文已变动则必须重新预览', () => {
-  state().selectTemplate(candidate)
+test('外部更换模板时保留选择，应用和撤销都只更新模板', () => {
+  render(<DialogBody />)
+  fireEvent.click(button('预览经典新版'))
 
-  const preview = key()
   const external = { ...original, templateId: 'modern' }
 
-  useResumeStore.setState({
-    templateBinding: external,
-    basics: { ...form().basics, name: '新内容' },
-  })
+  act(() =>
+    useResumeStore.setState({
+      templateBinding: external,
+      basics: { ...form().basics, name: '新内容' },
+    }),
+  )
 
-  state().synchronizeSession()
-  expect(state().conflictBinding).toEqual(external)
-  expect(state().selectedBinding).toEqual(candidate)
-  expect(apply(preview)).toBe(false)
-  expect(apply()).toBe(true)
-  expect(state().undoRecord?.previous).toEqual(external)
-  expect(state().undoTemplate('other')).toBe(false)
-  useResumeStore.setState({ currentResumeId: 'next' })
-  expect(state().undoTemplate()).toBe(false)
-  expect(state().undoRecord).toBeNull()
+  expect(
+    screen.getByRole('button', { name: /预览经典/, pressed: true }),
+  ).toBeTruthy()
+
+  fireEvent.click(screen.getByText('排版完成'))
+  fireEvent.click(button('应用模板'))
+  expect(form().templateBinding).toEqual(candidate)
+  expect(form().basics.name).toBe('新内容')
+  act(() => data.success.mock.calls[0][1].action.onClick())
+  expect(form().templateBinding).toEqual(external)
+  expect(form().basics.name).toBe('新内容')
 })
 
-test('写入失败后重试，撤销失败时保留原操作，切换到快照只读状态禁止打开', () => {
-  state().selectTemplate(candidate)
+test('模板写入失败可重试，撤销失败保留上次更换，快照只读时不能应用', () => {
+  render(<DialogBody />)
+  fireEvent.click(button('预览经典新版'))
+  fireEvent.click(screen.getByText('排版完成'))
 
   write.mockImplementationOnce(() => {
     throw Error()
   })
 
-  expect(apply()).toBe(false)
-  expect(state().open).toBe(true)
-  expect(apply()).toBe(true)
+  fireEvent.click(button('应用模板'))
+  expect(data.error).toHaveBeenCalledOnce()
+  expect(state().open).toBeTruthy()
+  fireEvent.click(button('应用模板'))
 
   const record = state().undoRecord
+
+  expect(record?.previous).toEqual(original)
 
   write.mockImplementationOnce(() => {
     throw Error()
@@ -213,21 +230,21 @@ test('写入失败后重试，撤销失败时保留原操作，切换到快照�
 
   expect(state().undoTemplate()).toBe(false)
   expect(state().undoRecord).toEqual(record)
-  expect(state().undoTemplate()).toBe(true)
+
+  act(() => {
+    expect(state().undoTemplate()).toBe(true)
+  })
+
   review.setState({ active: true })
   expect(state().openDialog()).toBe(false)
 })
 
-test('写入过程中换了简历或保存被忽略，不能记录成功操作', () => {
-  state().selectTemplate(candidate)
+test('没有实际应用时不显示成功，已切换简历不能用旧提示撤销', () => {
   write.mockImplementationOnce(() => undefined)
-  expect(apply()).toBe(false)
+  expect(state().applyTemplate(candidate)).toBe(false)
   expect(state().undoRecord).toBeNull()
-  expect(apply()).toBe(true)
-
-  write.mockImplementationOnce(() =>
-    useResumeStore.setState({ currentResumeId: 'next' }),
-  )
-
+  expect(state().applyTemplate(candidate)).toBe(true)
+  useResumeStore.setState({ documentSessionId: form().documentSessionId + 1 })
   expect(state().undoTemplate()).toBe(false)
+  expect(form().templateBinding).toEqual(candidate)
 })

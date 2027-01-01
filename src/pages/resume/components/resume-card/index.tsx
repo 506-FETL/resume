@@ -1,34 +1,41 @@
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { ComponentLoadError } from '@/lib/loading/load-component'
+import type { useJobPreparation } from '../../hooks/use-job-preparation'
+import { isVariantSource } from '@/modules/resume/domain/variant/draft'
 import { prepareEditor } from '@/routes/resume/editor/entry'
 import { Checkbox } from '@/components/ui/checkbox'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { toast } from 'sonner'
-import type { ResumeItem } from '@/store/resume-library/items/item'
+import type { ResumeItem } from '@/modules/resume/library/store/items/item'
 import { Check, Cloud, HardDrive, Maximize2, PencilLine } from 'lucide-react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { memo, useEffect, useState, type CSSProperties } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
 import { Button } from '@/components/ui/button'
 import { DURATION } from '@/lib/motion'
-import useResumeListStore from '@/store/resume-library'
-import useShareStore from '@/flows/share/store'
-import useJdVariantStore from '@/flows/optimization/variants'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
+import { downloadBackup } from '@/modules/resume/library/adapters/local-documents'
+import useQuickShare from '@/modules/share/store/quick-dialog'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
 import { deferDialog } from '@/components/deferred-dialog'
 import { loadComponent } from '@/lib/loading/load-component'
 import type { CardAction } from './dialogs'
 import TemplateBadge from '../template-badge'
 import { VariantDetails } from './variant-details'
-import ResumeFocusPreview from '@/flows/template/preview/components/resume-focus-preview'
+import ResumeFocusPreview from '@/modules/template/flows/preview/components/resume-focus-preview'
 import CardActions from './card-actions'
 import './card.css'
 
 const CardDialog = deferDialog(
-  loadComponent(() => import('./dialogs'), 'default', 'library-dialogs'),
+  loadComponent(() => import('./dialogs'), 'default'),
   '简历操作',
 )
+
+export interface EditAction {
+  disabled: boolean
+  label: string
+  run: () => void
+}
 
 interface ResumeCardProps {
   resume: ResumeItem
@@ -36,11 +43,9 @@ interface ResumeCardProps {
   selected?: boolean
   selectionDisabled: boolean
   onSelect: (items: ResumeItem[], checked: boolean) => void
+  onInfo: (resume: ResumeItem) => void
   onDeletedClose?: () => void
-  onPrepareForJob?: () => Promise<void>
-  preparedForJob?: boolean
-  preparingForJob?: boolean
-  prepareDisabled?: boolean
+  job: ReturnType<typeof useJobPreparation>
 }
 
 function ResumeCard({
@@ -49,16 +54,16 @@ function ResumeCard({
   selected,
   selectionDisabled,
   onSelect,
+  onInfo,
   onDeletedClose,
-  onPrepareForJob,
-  preparedForJob = false,
-  preparingForJob = false,
-  prepareDisabled = false,
+  job,
 }: ResumeCardProps) {
   const accountId = useUserStore((state) => state.currentUser?.id ?? null)
 
   const navigate = useNavigate()
-  const [routeParams] = useSearchParams()
+  const location = useLocation()
+  const preparedForJob = job.jobContext?.resumeId === resume.resume_id
+  const preparingForJob = job.preparingResume === resume.resume_id
 
   // 首次打开前不挂载；关闭后让 Radix 完成退出和回焦。
   const [downloading, setDownloading] = useState(false)
@@ -66,7 +71,6 @@ function ResumeCard({
   const [dialog, setDialog] = useState<{
     action: CardAction
     resume: ResumeItem
-    generation: number
   }>()
 
   const [open, setOpen] = useState(false)
@@ -79,7 +83,6 @@ function ResumeCard({
     setDialog({
       action: next,
       resume,
-      generation: useResumeListStore.getState().libraryGeneration,
     })
 
     setOpen(true)
@@ -118,50 +121,9 @@ function ResumeCard({
     templateBinding: resume.templateBinding,
   }
 
-  const isGenerating = resume.derived_status === 'generating'
-
-  const handleCardClick = async () => {
-    if (isGenerating && !resume.isOffline) {
-      toast.info('岗位副本正在生成，请完成后再打开')
-
-      return
-    }
-
-    const jobId = routeParams.get('jobId')
-
+  function openEditor(jobId?: string) {
     try {
-      if (jobId) {
-        if (resume.isOffline) {
-          toast.info('请先将这份简历同步到云端，再用于岗位准备')
-
-          return
-        }
-
-        const original = useJobContextStore.getState().context
-
-        if (original?.id !== jobId || original.userId !== accountId)
-          throw new Error('请等岗位加载完成后再试。')
-
-        const { bindJobResume } = await import('@/flows/tracker/job-context')
-
-        const isCurrent = () =>
-          useJobContextStore.getState().context === original
-
-        const context = await bindJobResume(
-          jobId,
-          resume.resume_id,
-          isCurrent,
-          original.resumeId,
-        )
-
-        if (!isCurrent()) return
-
-        useJobContextStore.getState().setContext(context)
-      }
-
-      useCurrentResumeStore
-        .getState()
-        .setCurrentResume(resume.resume_id, resume.type)
+      useCurrentResumeStore.getState().setCurrentResume(resume.resume_id)
 
       prepareEditor(request)
 
@@ -169,33 +131,29 @@ function ResumeCard({
         jobId ? jobContextUrl('/resume/editor', jobId) : '/resume/editor',
       )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '关联失败，请重试')
+      toast.error(
+        error instanceof Error ? error.message : '简历打开失败，请重试',
+      )
     }
   }
 
-  const handleDeriveClick = () => {
-    const task = useJdVariantStore.getState().tasks[resume.resume_id]
-
-    if (
-      task &&
-      (task.phase === 'success' ||
-        task.phase === 'error' ||
-        task.phase === 'aborted')
-    )
-      useJdVariantStore.getState().clearTask(resume.resume_id)
-
-    useResumeListStore.getState().openDeriveFor(resume.resume_id)
+  const edit: EditAction = {
+    disabled: !!job.preparingResume,
+    label: '继续编辑',
+    run: () => job.edit(resume, openEditor),
   }
 
   async function download() {
     setDownloading(true)
 
     try {
-      const { downloadBackup } = await import('@/composition/library/backup')
-
       await downloadBackup(resume.resume_id)
-    } catch {
-      toast.error('备份失败，请检查简历内容后重试。')
+    } catch (error) {
+      toast.error(
+        error instanceof ComponentLoadError
+          ? '备份失败，请刷新页面后重试。'
+          : '备份失败，请重试。',
+      )
     } finally {
       setDownloading(false)
     }
@@ -204,7 +162,7 @@ function ResumeCard({
   const handleShareClick = () => {
     if (resume.isOffline) return
 
-    useShareStore
+    useQuickShare
       .getState()
       .openDialog(resume.resume_id, resume.display_name || '未命名简历')
   }
@@ -255,7 +213,8 @@ function ResumeCard({
               aria-label={`编辑${name}`}
               data-resume-edit-trigger={resume.resume_id}
               className='resume-edit absolute inset-0 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-              onClick={handleCardClick}
+              disabled={edit.disabled}
+              onClick={edit.run}
             />
             <div className='resume-paper pointer-events-none'>
               <ResumeFocusPreview
@@ -269,7 +228,7 @@ function ResumeCard({
               aria-hidden
             >
               <PencilLine className='size-3.5' />
-              继续编辑
+              {edit.label}
             </span>
             <Button
               variant='outline'
@@ -292,7 +251,8 @@ function ResumeCard({
                   type='button'
                   title={name}
                   className='line-clamp-2 cursor-pointer text-left text-balance underline-offset-4 [overflow-wrap:anywhere] hover:underline'
-                  onClick={handleCardClick}
+                  disabled={edit.disabled}
+                  onClick={edit.run}
                 >
                   {name}
                 </button>
@@ -303,14 +263,22 @@ function ResumeCard({
             </div>
             {!selecting && (
               <CardActions
+                key={JSON.stringify([
+                  location.key,
+                  job.jobContext?.id,
+                  job.jobContext?.resumeId,
+                  resume.resume_id,
+                  resume.isOffline,
+                  updatedAt,
+                ])}
                 local={!!resume.isOffline}
                 downloading={downloading}
-                generating={isGenerating}
-                onEdit={handleCardClick}
+                canDerive={isVariantSource(resume)}
+                edit={edit}
                 onPreview={() => show('放大预览')}
-                onDerive={handleDeriveClick}
+                onDerive={() => job.customize(resume.resume_id)}
                 onShare={resume.isOffline ? download : handleShareClick}
-                onInfo={() => show('编辑信息')}
+                onInfo={() => onInfo(resume)}
                 onDelete={() => show('删除简历')}
               />
             )}
@@ -338,18 +306,16 @@ function ResumeCard({
               {resume.description}
             </p>
           )}
-          {(isVariant ||
-            isGenerating ||
-            resume.derived_status === 'failed') && (
-            <VariantDetails resume={resume} onEdit={handleCardClick} />
+          {(isVariant || resume.derived_status === 'failed') && (
+            <VariantDetails resume={resume} edit={edit} />
           )}
-          {onPrepareForJob && (
+          {job.jobContext && !resume.isOffline && (
             <Button
               size='sm'
               variant={preparedForJob ? 'secondary' : 'outline'}
-              disabled={prepareDisabled || preparedForJob}
+              disabled={!!job.preparingResume || preparedForJob}
               aria-busy={preparingForJob}
-              onClick={onPrepareForJob}
+              onClick={() => job.prepareForJob(resume.resume_id)}
               className='mt-3 h-9 max-w-full text-xs'
             >
               {preparingForJob ? (
@@ -375,12 +341,11 @@ function ResumeCard({
           {(Content) => (
             <Content
               action={dialog.action}
-              generation={dialog.generation}
               resume={dialog.action === '删除简历' ? dialog.resume : resume}
               request={request}
               open={open}
               onOpenChange={setOpen}
-              onEdit={handleCardClick}
+              edit={edit}
               onDeletedClose={onDeletedClose}
             />
           )}
@@ -390,4 +355,7 @@ function ResumeCard({
   )
 }
 
-export default memo(ResumeCard)
+// 列表复用已加载卡片的弹窗入口和重试结果，空库无需另取弹窗加载器。
+const LibraryCard = Object.assign(memo(ResumeCard), { Dialog: CardDialog })
+
+export default LibraryCard

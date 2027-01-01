@@ -10,17 +10,15 @@ export function createTemplateTransport(
   publishableKey: string,
   fetcher: typeof fetch = fetch,
 ): TemplateTransport {
-  let active = 0
-  const queue: Array<() => void> = []
+  // 模板接口回显来源但 Vary 缺少 Origin，开发和本机预览切换端口时会误用旧响应。
+  const local =
+    import.meta.env.DEV ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname)
+
+  const versionCache = local ? 'no-store' : 'force-cache'
 
   return async (path, params = {}) => {
     // 仅公开资源，无认证锁、用户 token 或 Edge Function 冷启动。
-    if (active >= 4) await new Promise<void>((resolve) => queue.push(resolve))
-    else active++
-
-    const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 10000)
-
     try {
       const url = new URL(`/rest/v1/${path}`, baseUrl)
 
@@ -28,7 +26,8 @@ export function createTemplateTransport(
 
       const response = await fetcher(url, {
         headers: { apikey: publishableKey, Accept: 'application/json' },
-        signal: controller.signal,
+        signal: AbortSignal.timeout(10000),
+        cache: path.endsWith('_versions') ? versionCache : 'default',
         credentials: 'omit',
       })
 
@@ -46,13 +45,11 @@ export function createTemplateTransport(
         'LOAD_FAILED',
         '无法连接模板服务，请检查网络后重试',
       )
-    } finally {
-      clearTimeout(timeout)
-
-      const next = queue.shift()
-
-      if (next) next()
-      else active--
     }
   }
 }
+
+export const publicTemplateTransport = createTemplateTransport(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)

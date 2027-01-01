@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { setupNetwork } from '../../support/playwright/network'
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -6,134 +6,52 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
 })
 
-function openingLayout(page: Page) {
-  return page
-    .locator('main h1, main h2, main button[data-create-entry]')
-    .evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const { x, y, width, height } = node.getBoundingClientRect()
-
-        return [
-          node.textContent?.trim(),
-          ...[x, y, width, height].map(Math.round),
-        ]
-      }),
-    )
-}
-
 const pages = [
   { path: '/workspace', title: '写第一份简历' },
   { path: '/resume', title: '开始写第一份简历' },
 ] as const
 
-async function openBeforeRenderer(
-  page: Page,
-  { path, title }: (typeof pages)[number],
-  action: 'tap' | 'escape' | 'focus',
-) {
-  let release!: () => void
+for (const { path, title } of pages) {
+  test(path + ' 首帧仅展示骨架，挂载后可以用键盘打开导入', async ({ page }) => {
+    let release!: () => void
 
-  const waiting = new Promise<void>((resolve) => {
-    release = resolve
-  })
-
-  let blocked = false
-
-  // 渲染器先到会启动骨架回退计时。这里固定测试首屏先到的路径。
-  await page.route('**/assets/client-*.js', async (route) => {
-    blocked = true
-    await waiting
-    await route.continue()
-  })
-
-  const trigger = page.getByRole('button', { name: '导入旧简历', exact: true })
-  const create = page.getByRole('button', { name: '创建简历', exact: true })
-  const dialog = page.getByRole('dialog')
-  let before
-
-  try {
-    await page.goto(path, { waitUntil: 'domcontentloaded' })
-    await expect.poll(() => blocked).toBe(true)
-
-    await expect(
-      page.getByRole('heading', { name: title, exact: true }),
-    ).toBeVisible()
-
-    // WebKit 在渲染器被拦住时可能暂停动画帧。确认中心点可命中后直接发出真实输入。
-    await expect
-      .poll(() =>
-        trigger.evaluate((button) => {
-          const box = button.getBoundingClientRect()
-
-          const hit = document.elementFromPoint(
-            box.left + box.width / 2,
-            box.top + box.height / 2,
-          )
-
-          return !button.matches(':disabled') && button.contains(hit)
-        }),
-      )
-      .toBe(true)
-
-    before = await openingLayout(page)
-
-    const { x, y } = await trigger.evaluate((button) => {
-      const rect = button.getBoundingClientRect()
-
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    const ready = new Promise<void>((resolve) => {
+      release = resolve
     })
 
-    if (action === 'tap') await page.touchscreen.tap(x, y)
-    else await page.mouse.click(x, y)
+    await page.route('**/assets/client-*.js', async (route) => {
+      await ready
+      await route.continue()
+    })
 
-    await expect(trigger).toHaveAttribute('aria-busy', 'true')
-    await expect(dialog).toHaveCount(0)
+    try {
+      await page.goto(path, { waitUntil: 'commit' })
 
-    if (action === 'escape') await page.keyboard.press('Escape')
-    if (action === 'focus') await create.focus()
-    if (action !== 'tap')
-      await expect(trigger).not.toHaveAttribute('aria-busy', 'true')
-  } finally {
-    release()
-  }
+      const opening = page.locator(
+        path === '/resume' ? '#library-opening' : '#workspace-opening',
+      )
 
-  if (action === 'tap') {
-    await expect(dialog).toHaveCount(1)
+      await expect(opening).toBeVisible()
+      await expect(opening.getByRole('button')).toHaveCount(0)
+    } finally {
+      release()
+    }
 
-    await expect(
-      dialog.getByRole('button', { name: '粘贴文字', exact: true }),
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(page.locator('#opening-style')).toHaveCount(0)
 
+    const trigger = page.getByRole('button', {
+      name: '导入旧简历',
+      exact: true,
+    })
+
+    await trigger.press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
-  }
-
-  await expect(page.getByRole('button', { name: '切换导航栏' })).toBeVisible()
-  await page.waitForLoadState('networkidle')
-  await expect(dialog).toHaveCount(0)
-  await expect(action === 'focus' ? create : trigger).toBeFocused()
-  expect(await openingLayout(page)).toEqual(before)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
 }
-
-test.describe('访客手机首屏', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
-
-  for (const entry of pages) {
-    test(
-      entry.path + ' 首次点按只打开一次导入，关闭后回焦且布局不变',
-      async ({ page }) => {
-        await openBeforeRenderer(page, entry, 'tap')
-      },
-    )
-  }
-})
-
-test('工作台首屏按 Escape 取消导入，接管后保留原焦点', async ({ page }) => {
-  await openBeforeRenderer(page, pages[0], 'escape')
-})
-
-test('简历库首屏移焦后取消导入，接管后保留新焦点', async ({ page }) => {
-  await openBeforeRenderer(page, pages[1], 'focus')
-})
 
 test('本地已有简历时，直达工作台与简历库均不闪现空态', async ({ page }) => {
   await page.goto('/resume', { waitUntil: 'networkidle' })
@@ -198,20 +116,6 @@ test('本地已有简历时，直达工作台与简历库均不闪现空态', as
   }
 })
 
-test('简历库样式慢到时仍可取消导入，接管后复用同一份样式', async ({ page }) => {
-  await page.route('**/assets/workspace-app-*.css', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 65))
-    await route.continue()
-  })
-
-  await openBeforeRenderer(page, pages[1], 'focus')
-  await expect(page.locator('#opening-style')).toHaveCount(0)
-
-  await expect(
-    page.locator('link[rel="stylesheet"][href*="/workspace-app-"]'),
-  ).toHaveCount(1)
-})
-
 test('简历库样式预载失败后，正式页面能重新加载样式并打开导入', async ({
   page,
 }) => {
@@ -223,9 +127,15 @@ test('简历库样式预载失败后，正式页面能重新加载样式并打�
   await expect(page.getByRole('button', { name: '切换导航栏' })).toBeVisible()
   await expect(page.locator('#opening-style')).toHaveCount(0)
 
-  await expect(
-    page.locator('link[rel="stylesheet"][href*="/workspace-app-"]'),
-  ).toHaveCount(1)
+  const style = page.locator('link[rel="stylesheet"][href*="/workspace-app-"]')
+
+  await expect(style).toHaveCount(1)
+
+  expect(
+    await style.evaluate(
+      (link: HTMLLinkElement) => link.sheet?.cssRules.length,
+    ),
+  ).toBeGreaterThan(0)
 
   await page.getByRole('button', { name: '导入旧简历', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(1)

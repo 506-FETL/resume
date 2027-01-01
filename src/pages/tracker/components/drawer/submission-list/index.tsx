@@ -1,7 +1,6 @@
 import { useSubmissionList } from './use-submission-list'
 import { RecordFacts } from './record-facts'
 import { RecordJd } from './record-jd'
-import type { JobSubmission } from '@/modules/tracker/contracts/submissions'
 import { ChevronDown, Pencil } from 'lucide-react'
 import { DURATION } from '@/lib/motion'
 import AnimatedContent from '@/components/motion/animated-content'
@@ -21,18 +20,18 @@ import SubmissionFileRow from '../submission-file-row'
 
 const Preview = deferDialog(() => import('../submission-preview'), '投递原件')
 
-const Correction = deferDialog(
+const Submission = deferDialog(
   () => import('../submission-dialog'),
-  '更正投递记录',
+  '投递记录',
   'SubmissionForm',
 )
 
 export default function SubmissionList({
   jobId,
-  onViewDetails,
+  compact = false,
 }: {
   jobId: string
-  onViewDetails?: () => void
+  compact?: boolean
 }) {
   const {
     reduce,
@@ -40,49 +39,20 @@ export default function SubmissionList({
     sectionRef,
     editTriggerRef,
     historyTriggerRef,
-    legacyTriggerRef,
     viewing,
     setViewing,
-    materialEdit,
-    setMaterialEdit,
+    formTarget,
+    setFormTarget,
     details,
     setDetails,
     historyOpen,
     setHistoryOpen,
-    legacyOpen,
-    setLegacyOpen,
-    busy,
-    error,
-    current,
+    readError,
+    retryHistory,
     primary,
-    legacy,
-    rows,
-    compact,
     history,
     historyError,
-    choose,
-  } = useSubmissionList(jobId, onViewDetails)
-
-  const readonlyRecord = (row: JobSubmission) => (
-    <article
-      key={row.id}
-      className='space-y-3 border-t py-4 first:border-t-0 first:pt-1'
-    >
-      <RecordFacts record={row} />
-      {row.material_kind !== 'pending' && (
-        <SubmissionFileRow
-          record={row}
-          onPreview={() => setViewing({ record: row })}
-        />
-      )}
-      <RecordJd recordId={row.id} />
-      {!primary && (
-        <Button size='sm' disabled={busy} onClick={() => choose(row)}>
-          选为本岗位的投递
-        </Button>
-      )}
-    </article>
-  )
+  } = useSubmissionList(jobId, compact)
 
   return (
     <section
@@ -104,15 +74,17 @@ export default function SubmissionList({
               <Pencil aria-hidden className='size-3.5' />
               编辑
             </Button>
-          ) : rows?.length === 0 && !resource?.loading ? (
+          ) : primary === null && !resource.isFetching ? (
             <Button
               size='sm'
-              onClick={() =>
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true })
+
                 useTrackerStore
                   .getState()
                   .requestSubmission(jobId)
                   .catch(reportWorkflowDialogFailure)
-              }
+              }}
             >
               记录投递
             </Button>
@@ -121,53 +93,46 @@ export default function SubmissionList({
       )}
       <AnimatedContent
         animationKey={
-          current?.error
+          readError
             ? 'error'
-            : !rows
+            : resource.isPending
               ? 'loading'
               : primary
                 ? `primary-${primary.id}`
-                : rows.length
-                  ? 'resolve'
-                  : 'empty'
+                : 'empty'
         }
       >
-        {current?.error ? (
+        {readError ? (
           <Alert variant='destructive'>
             <AlertTitle>
               {compact ? '投递原件加载失败' : '投递详情加载失败'}
             </AlertTitle>
-            <AlertDescription>{resource.error}</AlertDescription>
+            <AlertDescription>{readError}</AlertDescription>
             <Button
               size='sm'
               variant='outline'
               className='mt-2 w-fit'
               onClick={() => {
                 sectionRef.current?.focus({ preventScroll: true })
-                useTrackerStore.getState().loadSubmissions(jobId)
+                resource.refetch()
               }}
             >
               重新加载
             </Button>
           </Alert>
-        ) : !rows ? (
+        ) : resource.isPending ? (
           <ContentSkeleton
             label={compact ? '正在读取投递原件' : '正在加载投递详情'}
             className='p-0'
             rows={compact ? 1 : 2}
           />
         ) : compact ? (
-          <div className='space-y-2'>
-            {(primary ? [primary] : legacy)
-              .filter((row) => row.material_kind !== 'pending')
-              .map((row) => (
-                <SubmissionFileRow
-                  key={row.id}
-                  record={row}
-                  onPreview={() => setViewing({ record: row })}
-                />
-              ))}
-          </div>
+          primary && primary.material_kind !== 'pending' ? (
+            <SubmissionFileRow
+              record={primary}
+              onPreview={() => setViewing({ record: primary })}
+            />
+          ) : null
         ) : primary ? (
           <div className='space-y-4'>
             <RecordFacts record={primary} />
@@ -176,8 +141,9 @@ export default function SubmissionList({
                 record={primary}
                 onPreview={() => setViewing({ record: primary })}
                 onCorrect={() =>
-                  setMaterialEdit({
-                    record: primary,
+                  setFormTarget({
+                    jobId,
+                    correctingRecord: primary,
                     requestId: crypto.randomUUID(),
                   })
                 }
@@ -185,7 +151,7 @@ export default function SubmissionList({
             )}
             <div className='space-y-2 border-t pt-3'>
               <RecordJd
-                key={`${primary.id}-${resource?.revision ?? 0}`}
+                key={`${primary.id}-${primary.jd_updated_at ?? ''}`}
                 recordId={primary.id}
               />
               <Collapsible
@@ -237,9 +203,7 @@ export default function SubmissionList({
                               preventScroll: true,
                             })
 
-                            useTrackerStore
-                              .getState()
-                              .loadSubmissionHistory(primary.id)
+                            retryHistory()
                           }}
                         >
                           重试
@@ -253,7 +217,7 @@ export default function SubmissionList({
                       />
                     ) : history.length === 0 ? (
                       <p className='px-2.5 py-2 text-sm text-muted-foreground'>
-                        暂无更正记录
+                        暂无历史记录
                       </p>
                     ) : (
                       <ul className='space-y-2 px-1 pt-2 pb-1'>
@@ -264,7 +228,7 @@ export default function SubmissionList({
                           >
                             <div className='min-w-0 flex-1 basis-40 space-y-1'>
                               <p className='whitespace-pre-wrap break-words text-sm'>
-                                {entry.reason}
+                                {entry.reason ?? '更换投递原件'}
                               </p>
                               <p className='text-xs text-muted-foreground'>
                                 {new Date(entry.created_at).toLocaleString()}
@@ -281,7 +245,7 @@ export default function SubmissionList({
                                 })
                               }
                             >
-                              查看更正前信息
+                              查看历史记录
                             </Button>
                           </li>
                         ))}
@@ -290,52 +254,7 @@ export default function SubmissionList({
                   </AnimatedContent>
                 </CollapsibleContent>
               </Collapsible>
-              {legacy.length > 0 && (
-                <Collapsible
-                  open={legacyOpen}
-                  onOpenChange={(next) => {
-                    if (!next)
-                      legacyTriggerRef.current?.focus({ preventScroll: true })
-
-                    setLegacyOpen(next)
-                  }}
-                >
-                  <CollapsibleTrigger asChild>
-                    <Button
-                      ref={legacyTriggerRef}
-                      size='sm'
-                      variant='ghost'
-                      className='group text-muted-foreground focus-visible:ring-inset'
-                    >
-                      <ChevronDown
-                        aria-hidden
-                        className='transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none'
-                        style={{
-                          transitionDuration: `${reduce ? 0 : DURATION.fast}s`,
-                        }}
-                      />
-                      旧版历史记录（{legacy.length}）
-                    </Button>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent
-                    inert={!legacyOpen}
-                    aria-hidden={!legacyOpen || undefined}
-                    className='motion-reduce:animate-none'
-                  >
-                    <div className='px-1 pt-2 pb-1'>
-                      {legacy.map(readonlyRecord)}
-                    </div>
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
             </div>
-          </div>
-        ) : rows.length ? (
-          <div className='space-y-3'>
-            <p className='text-sm text-muted-foreground'>
-              这个岗位有多份历史记录。请选择实际投递的一份，其余记录仍可查看，不会删除。
-            </p>
-            {rows.map(readonlyRecord)}
           </div>
         ) : (
           <p className='text-sm text-muted-foreground'>
@@ -343,22 +262,6 @@ export default function SubmissionList({
           </p>
         )}
       </AnimatedContent>
-      {error && (
-        <Alert variant='destructive'>
-          <AlertDescription>{error}</AlertDescription>
-          {primary && (
-            <Button
-              size='sm'
-              variant='outline'
-              className='mt-2 w-fit'
-              disabled={busy}
-              onClick={() => choose(primary)}
-            >
-              重新读取职位
-            </Button>
-          )}
-        </Alert>
-      )}
       <Preview open={Boolean(viewing)} onClose={() => setViewing(null)}>
         {(Content, opener) =>
           viewing && (
@@ -371,23 +274,22 @@ export default function SubmissionList({
           )
         }
       </Preview>
-      <Correction
-        open={Boolean(materialEdit)}
-        onClose={() => setMaterialEdit(null)}
+      <Submission
+        open={Boolean(formTarget)}
+        onClose={() => setFormTarget(null)}
       >
         {(Content, opener) =>
-          materialEdit && (
+          formTarget && (
             <Content
-              key={materialEdit.requestId}
-              jobId={jobId}
-              requestId={materialEdit.requestId}
-              correctingRecord={materialEdit.record}
+              key={formTarget.requestId}
+              {...formTarget}
               opener={opener}
-              onClose={() => setMaterialEdit(null)}
+              fallbackFocus={() => editTriggerRef.current ?? sectionRef.current}
+              onClose={() => setFormTarget(null)}
             />
           )
         }
-      </Correction>
+      </Submission>
       {details && (
         <SubmissionDetails
           record={details}

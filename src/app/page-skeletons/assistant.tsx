@@ -1,26 +1,13 @@
-import {
-  FileText,
-  PanelLeft,
-  PanelRight,
-  Search,
-  SquarePen,
-} from 'lucide-react'
+import { FileText, PanelRight } from 'lucide-react'
 import { useState } from 'react'
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  SidebarGroup,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import { readAssistantCanvasPreferences } from '@/store/assistant/preferences/canvas-preferences'
-import { CHAT_MIN_WIDTH } from '@/store/assistant/preferences/preferences'
-import { isWinterSeason } from '@/store/assistant/preferences/winter-season'
+import { SidebarTrigger } from '@/components/ui/sidebar'
+import { readAssistantCanvasPreferences } from '@/modules/assistant/store/preferences/canvas-preferences'
+import { CHAT_MIN_WIDTH } from '@/modules/assistant/store/preferences/preferences'
+import { isWinterSeason } from '@/modules/assistant/store/preferences/winter-season'
 
 export function AssistantMessagesSkeleton() {
   return (
@@ -59,37 +46,7 @@ export function AssistantConversationListSkeleton() {
   )
 }
 
-export function AssistantNavigationSkeleton() {
-  return (
-    <>
-      <SidebarGroup className='shrink-0'>
-        <SidebarGroupLabel>对话</SidebarGroupLabel>
-        <SidebarMenu>
-          {[
-            { label: '新建对话', icon: SquarePen },
-            { label: '搜索历史', icon: Search },
-          ].map(({ label, icon: Icon }) => (
-            <SidebarMenuItem key={label}>
-              <SidebarMenuButton disabled>
-                <Icon />
-                <span>{label}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
-      </SidebarGroup>
-      <div className='flex min-h-0 flex-1 flex-col group-data-[collapsible=icon]:hidden'>
-        <AssistantConversationListSkeleton />
-      </div>
-    </>
-  )
-}
-
-export function AssistantPageSkeleton({
-  shellPending = false,
-}: {
-  shellPending?: boolean
-}) {
+export function AssistantPageSkeleton() {
   const [canvas] = useState(readAssistantCanvasPreferences)
   const [winter] = useState(() => isWinterSeason())
 
@@ -97,19 +54,7 @@ export function AssistantPageSkeleton({
     <div className='@container/assistant flex h-full min-h-0 w-full overflow-hidden bg-background'>
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         <header className='flex h-16 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-5'>
-          {shellPending ? (
-            <Button
-              disabled
-              variant='ghost'
-              size='icon'
-              className='size-7'
-              aria-label='切换侧边栏'
-            >
-              <PanelLeft />
-            </Button>
-          ) : (
-            <SidebarTrigger aria-label='切换侧边栏' />
-          )}
+          <SidebarTrigger aria-label='切换侧边栏' />
           <div className='min-w-0 flex-1'>
             <Skeleton className='h-6 w-24' />
           </div>

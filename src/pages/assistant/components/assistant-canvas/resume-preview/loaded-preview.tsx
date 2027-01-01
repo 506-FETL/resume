@@ -5,7 +5,7 @@ import { buildCommentAnchorDocument } from '@/modules/review/domain/anchors/docu
 import AnnotationControls from './annotation-controls'
 import { useAnnotationTarget } from './use-annotation-target'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
 import type { CanvasResume } from '../../../hooks/canvas/canvas-resume'
 import { PreviewHeader } from './preview-header'
 
@@ -48,18 +48,8 @@ export default function LoadedPreview({
     documentState?.key === previewKey ? documentState.state : null,
   )
 
-  const guidePreviewStatus =
-    documentState?.key === previewKey ? documentState.state.status : 'loading'
-
   return (
-    <div
-      ref={rootRef}
-      data-feature-guide-canvas-resume={
-        guidePreviewStatus === 'ready' ? '' : undefined
-      }
-      data-feature-guide-preview-status={guidePreviewStatus}
-      className='flex h-full min-h-0 flex-col'
-    >
+    <div ref={rootRef} className='flex h-full min-h-0 flex-col'>
       <PreviewHeader name={name}>
         <AnnotationControls
           rootRef={rootRef}

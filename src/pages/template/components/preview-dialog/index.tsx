@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { useCallback, useEffect, useRef } from 'react'
 import { usePreviewDrawer } from '../../hooks/use-preview-drawer'
 import { X } from 'lucide-react'
 import { useIsMobile } from '@/hooks/viewport/use-mobile'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import AnimatedContent from '@/components/motion/animated-content'
 import PreviewPlaceholder from '../preview-placeholder'
-import { clearPreviewPaper } from '../../store/preview-paper'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient } from '@/lib/data/query-client'
+import { catalogEntryQuery } from '@/modules/template/store'
 import { Button } from '@/components/ui/button'
 import { createDeferredComponent } from '@/components/deferred-content'
 import {
@@ -19,12 +21,8 @@ import {
 } from '@/components/ui/dialog'
 import { DURATION } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import type {
-  TemplateCardSummary,
-  TemplateCatalogItem,
-} from '@/modules/template/contracts/source'
 import { useTemplatePageStore } from '../../store'
-import { prefetchTemplatePreview } from '@/flows/template/catalog/utils'
+import { prefetchTemplatePreview } from '@/modules/template/flows/catalog/utils'
 
 const previewSkeleton = <PreviewPlaceholder />
 
@@ -34,10 +32,6 @@ const Content = createDeferredComponent(
   previewSkeleton,
   { wrapFallback: false },
 )
-
-type DetailResult =
-  | { target: TemplateCardSummary; item: TemplateCatalogItem }
-  | { target: TemplateCardSummary; error: string; changed?: boolean }
 
 function returnTarget(trigger: HTMLButtonElement | null) {
   if (trigger?.isConnected) return trigger
@@ -58,8 +52,6 @@ export default function TemplatePreviewDialog() {
     (state) => state.previewStep === 'details',
   )
 
-  const [result, setResult] = useState<DetailResult | null>(null)
-  const [attempt, setAttempt] = useState(0)
   const isMobile = useIsMobile()
 
   const {
@@ -71,7 +63,6 @@ export default function TemplatePreviewDialog() {
   const reduceMotion = useReducedMotion()
   const desktopTitleRef = useRef<HTMLHeadingElement>(null)
   const mobileTitleRef = useRef<HTMLHeadingElement>(null)
-  const previousAttemptRef = useRef(attempt)
 
   const cancelDrawerOpening = useCallback(() => {
     setPreviewOpen(false)
@@ -79,12 +70,10 @@ export default function TemplatePreviewDialog() {
     returnTarget(previewTrigger)?.focus({ preventScroll: true })
   }, [previewTrigger, setPreviewOpen])
 
-  useEffect(() => clearPreviewPaper, [])
-
   useEffect(() => {
     if (!isMobile || !previewOpen || drawer) return
 
-    Content.preload().catch(() => {})
+    Content.preload().catch(backgroundFailure.script)
 
     const cancel = (event: KeyboardEvent) => {
       if (event.key === 'Escape') cancelDrawerOpening()
@@ -98,61 +87,35 @@ export default function TemplatePreviewDialog() {
   useEffect(() => {
     if (!target || !previewOpen) return
 
-    let active = true
-    const force = previousAttemptRef.current !== attempt
-
-    previousAttemptRef.current = attempt
-
     const example =
       useTemplatePageStore.getState().selectedExamples[target.templateId]
         ?.example ?? target.defaultExample
 
-    prefetchTemplatePreview(target, example).catch(() => {})
+    prefetchTemplatePreview(target, example).catch(backgroundFailure.request)
+  }, [target, previewOpen])
 
-    import('@/modules/template/public/catalog')
-      .then(({ resumeTemplateSource }) =>
-        resumeTemplateSource.getTemplateCatalogEntry(target.templateId, {
-          force,
-        }),
-      )
-      .then((entry) => {
-        if (
-          !entry?.listed ||
-          entry.item.currentVersion !== target.currentVersion
-        ) {
-          if (active) {
-            const catalog = useTemplateGalleryCatalog.getState()
+  const {
+    data: entry,
+    error,
+    refetch,
+  } = useQuery(
+    {
+      ...catalogEntryQuery(target?.templateId),
+      enabled: !!target && previewOpen,
+    },
+    workspaceQueryClient,
+  )
 
-            catalog.loadCatalog(catalog.catalogQuery, true)
+  const changed =
+    entry !== undefined &&
+    (!entry?.listed || entry.item.currentVersion !== target?.currentVersion)
 
-            setResult({
-              target,
-              changed: true,
-              error: '这套模板的发布信息已更新，请返回列表重新选择。',
-            })
-          }
-
-          return
-        }
-        if (active) setResult({ target, item: entry.item })
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setResult({
-            target,
-            error:
-              error instanceof Error ? error.message : '暂时无法加载模板详情。',
-          })
-      })
-
-    return () => {
-      active = false
-    }
-  }, [target, previewOpen, attempt])
+  useEffect(() => {
+    if (changed && previewOpen)
+      workspaceQueryClient.invalidateQueries({ queryKey: ['template-catalog'] })
+  }, [changed, previewOpen])
 
   if (!target) return null
-
-  const current = result?.target === target ? result : null
 
   function panel(mobile: boolean) {
     const Header = mobile && drawer ? drawer.DrawerHeader : DialogHeader
@@ -198,9 +161,9 @@ export default function TemplatePreviewDialog() {
             </Button>
           )}
         </Header>
-        {current && 'error' in current && current.changed ? (
+        {changed ? (
           <div className='m-auto space-y-3 text-center'>
-            <p role='alert'>{current.error}</p>
+            <p role='alert'>这套模板的发布信息已更新，请返回列表重新选择。</p>
             <Button variant='outline' onClick={() => setPreviewOpen(false)}>
               返回列表
             </Button>
@@ -210,24 +173,17 @@ export default function TemplatePreviewDialog() {
             <Content
               key={target.templateId + '@' + target.currentVersion}
               item={target}
-              entry={current && 'item' in current ? current.item : undefined}
+              entry={entry?.item}
               mobile={mobile}
               Footer={mobile && drawer ? drawer.DrawerFooter : DialogFooter}
               titleRef={titleRef}
             />
           )
         )}
-        {current && 'error' in current && !current.changed && (
+        {error && (
           <div className='flex items-center justify-center gap-3 border-t p-3'>
             <p role='alert'>模板详情加载失败</p>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => {
-                setResult(null)
-                setAttempt((value) => value + 1)
-              }}
-            >
+            <Button variant='outline' size='sm' onClick={() => refetch()}>
               重试
             </Button>
           </div>

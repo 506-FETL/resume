@@ -5,18 +5,10 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DURATION, EASE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-import {
-  getTrackerAccountScope,
-  isTrackerAccountScopeCurrent,
-} from '@/store/tracker/account-scope'
 import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 
-export function FocusButton({
-  job,
-}: {
-  job: Pick<JobApplication, 'id' | 'position' | 'focused_at'>
-}) {
+export function FocusButton({ job }: { job: JobApplication }) {
   const reduce = useReducedMotion()
   const focused = Boolean(job.focused_at)
 
@@ -41,7 +33,6 @@ export function FocusButton({
       onClick={(event) => {
         event.stopPropagation()
 
-        const scope = getTrackerAccountScope()
         const state = useTrackerStore.getState()
 
         if (focused && state.focusedOnly && !state.drawerOpen)
@@ -51,12 +42,11 @@ export function FocusButton({
 
         useTrackerStore
           .getState()
-          .toggleJobFocus(job.id, !focused, job.focused_at)
+          .toggleJobFocus(job)
           .catch((error) => {
-            if (isTrackerAccountScopeCurrent(scope))
-              toast.error('关注标记保存失败', {
-                description: getTrackerErrorMessage(error),
-              })
+            toast.error('关注标记保存失败', {
+              description: getTrackerErrorMessage(error),
+            })
           })
       }}
     >

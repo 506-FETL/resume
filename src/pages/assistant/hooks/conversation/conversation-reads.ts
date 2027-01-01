@@ -1,186 +1,95 @@
-import { create } from 'zustand'
-import type {
-  ConversationCursor,
-  ConversationPage,
-} from '@/modules/assistant/contracts/history'
+import { backgroundFailure } from '@/lib/diagnostics'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import {
-  loadAssistantConversations,
+  collectConversations,
+  collectMessages,
+  getConversations,
+  upsertConversation,
+} from '@/modules/assistant/application/conversation-history'
+import {
+  conversationListQuery,
+  conversationMessagesQuery,
+  loadConversationSummary,
   readLatestMessages,
-  resetConversationReads,
-} from '@/composition/assistant/conversations'
-import useUserStore from '@/store/user'
-import useAssistantStore, { cancelActiveAssistantRun } from '../../store'
-import { mergeConversations } from '@/store/assistant/slices/history-slice'
-import { readLastConversationId } from '@/flows/assistant/sessions'
-
-export const useConversationReadScope = create(() => ({
-  owner: useUserStore.getState().currentUser?.id ?? null,
-  generation: 0,
-}))
-
-let appliedPage: ConversationPage | undefined
-
-let preload:
-  | {
-      expires: number
-      list: ReturnType<typeof loadAssistantConversations>
-      target: string | null
-      messages?: ReturnType<typeof readLatestMessages>
-    }
-  | undefined
-
-useUserStore.subscribe((state) => {
-  const owner = state.currentUser?.id ?? null
-
-  if (owner === useConversationReadScope.getState().owner) return
-
-  preload = undefined
-  appliedPage = undefined
-  resetConversationReads()
-  cancelActiveAssistantRun()
-  useAssistantStore.getState().setConversations([])
-  useAssistantStore.getState().setConversationView(null, [], {})
-
-  useAssistantStore.setState({
-    bootstrapGeneration: null,
-    initializing: true,
-    nextConversationCursor: null,
-    loadingMoreConversations: false,
-    searchOpen: false,
-    conversationListError: false,
-  })
-
-  useConversationReadScope.setState((scope) => ({
-    owner,
-    generation: scope.generation + 1,
-  }))
-})
+} from '@/modules/assistant/application/conversations-service'
+import { accountIdentity } from '@/modules/identity/store/account'
+import useAssistantStore, {
+  readLastConversationId,
+} from '@/modules/assistant/store'
 
 function preloadAssistantText() {
   import('../../components/message-bubble/text-part')
     .then(({ TextPart }) => TextPart.preload())
-    .catch(() => undefined)
+    .catch(backgroundFailure.request)
 }
 
-export function loadAssistantMessages(id: string, restoreOwner?: string) {
-  return readLatestMessages(id, restoreOwner, preloadAssistantText)
+// 首屏预取和导航按需发起首读。翻页、重试和写入始终使用同一份查询数据。
+export function useConversationList() {
+  const owner = accountIdentity.getState().userId ?? ''
+
+  return useInfiniteQuery(
+    {
+      ...conversationListQuery(owner),
+      enabled: false,
+      select: collectConversations,
+    },
+    client,
+  )
+}
+
+export function useConversationMessages() {
+  const owner = accountIdentity.getState().userId ?? ''
+  const id = useAssistantStore((s) => s.activeConversationId)
+
+  return useInfiniteQuery(
+    {
+      ...conversationMessagesQuery(owner, id, preloadAssistantText),
+      enabled: false,
+      select: collectMessages,
+    },
+    client,
+  )
+}
+
+export async function loadAssistantMessages(
+  owner: string,
+  id: string,
+  restore = false,
+) {
+  const known = getConversations().find((row) => row.id === id)
+
+  const page = await readLatestMessages(
+    owner,
+    id,
+    restore || !known,
+    preloadAssistantText,
+  )
+
+  const conversation =
+    page.conversation === undefined
+      ? (known ?? (await loadConversationSummary(owner, id)))
+      : page.conversation
+
+  if (!conversation) return null
+  if (!known || restore) upsertConversation(conversation)
+
+  return page
 }
 
 export function preloadAssistantHistory() {
-  const { owner } = useConversationReadScope.getState()
+  const owner = accountIdentity.getState().userId
 
-  if (!owner || (preload && preload.expires > Date.now())) return
-
-  const active = useAssistantStore.getState()
+  if (!owner) return
 
   const target =
-    active.bootstrapGeneration === null
-      ? readLastConversationId()
-      : active.activeConversationId
+    useAssistantStore.getState().activeConversationId ??
+    readLastConversationId()
 
-  const list = loadAssistantConversations(owner)
-  const messages = target ? loadAssistantMessages(target, owner) : undefined
+  client.prefetchInfiniteQuery(conversationListQuery(owner))
 
-  list.catch(() => undefined)
-  messages?.catch(() => undefined)
-  preload = { list, messages, target, expires: Date.now() + 30_000 }
-}
-
-export function consumeAssistantPreload() {
-  const prepared = preload
-
-  preload = undefined
-
-  return prepared && prepared.expires > Date.now() ? prepared : undefined
-}
-
-export async function loadMoreConversations(cursor: ConversationCursor) {
-  const scope = useConversationReadScope.getState()
-  const state = useAssistantStore.getState()
-
-  if (!scope.owner || state.loadingMoreConversations) return
-
-  useAssistantStore.setState({ loadingMoreConversations: true })
-
-  try {
-    const page = await loadAssistantConversations(scope.owner, cursor)
-
-    if (scope !== useConversationReadScope.getState()) return
-
-    useAssistantStore.setState((current) => {
-      if (current.nextConversationCursor !== cursor) return {}
-
-      return {
-        conversations: mergeConversations(
-          current.conversations,
-          page.conversations,
-        ),
-        nextConversationCursor: page.next,
-      }
-    })
-  } finally {
-    if (scope === useConversationReadScope.getState())
-      useAssistantStore.setState({ loadingMoreConversations: false })
-  }
-}
-
-export function applyAssistantConversationPage(
-  page: ConversationPage,
-  preserve: boolean,
-) {
-  if (appliedPage !== page || !preserve) {
-    const state = useAssistantStore.getState()
-
-    const visibleIds = new Set(page.conversations.map((item) => item.id))
-
-    const retained = state.conversations.filter(
-      (item) =>
-        item.id === state.activeConversationId || visibleIds.has(item.id),
+  if (target)
+    client.prefetchInfiniteQuery(
+      conversationMessagesQuery(owner, target, preloadAssistantText, true),
     )
-
-    const conversations = mergeConversations(retained, page.conversations)
-
-    useAssistantStore.setState({
-      conversations,
-      nextConversationCursor: page.next,
-    })
-
-    appliedPage = page
-  }
-
-  useAssistantStore.setState({
-    loadingConversations: false,
-    conversationListError: false,
-  })
-}
-
-export async function retryAssistantConversationList() {
-  const scope = useConversationReadScope.getState()
-  const state = useAssistantStore.getState()
-
-  if (!scope.owner || state.loadingConversations) return
-  if (
-    state.bootstrapGeneration === null &&
-    state.bootstrapError &&
-    !state.bootstrapError.conversationId
-  ) {
-    useAssistantStore.setState({ bootstrapAttempt: state.bootstrapAttempt + 1 })
-
-    return
-  }
-
-  useAssistantStore.setState({ loadingConversations: true })
-
-  try {
-    const page = await loadAssistantConversations(scope.owner)
-
-    if (scope === useConversationReadScope.getState())
-      applyAssistantConversationPage(page, true)
-  } catch {
-    if (scope === useConversationReadScope.getState())
-      useAssistantStore.setState({
-        loadingConversations: false,
-        conversationListError: true,
-      })
-  }
 }

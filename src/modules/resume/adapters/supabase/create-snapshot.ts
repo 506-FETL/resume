@@ -1,16 +1,9 @@
-import { resumeChanges } from '@/modules/resume/application/changes'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
-import { isCloudResumeId } from '@/modules/resume/contracts/identity'
-import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
-import { renderFields, readRenderedSnapshot } from './render-record'
-import supabase from '@/lib/transport/supabase/client'
-import { readSessionOwner } from '@/lib/transport/supabase/session'
-import { RESUME_PERSISTED_SELECTOR } from '@/modules/resume/contracts/persisted-fields'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { renderFields } from './render-record'
+import { insertResume } from './form'
 
-const CREATED_RESUME_SELECTOR =
-  'resume_id,display_name,description,created_at,updated_at'
-
-interface CreatedResumeRecord extends Record<string, unknown> {
+interface CreatedResumeRecord {
   resume_id: string
   display_name: string | null
   description: string | null
@@ -18,69 +11,25 @@ interface CreatedResumeRecord extends Record<string, unknown> {
   updated_at: string | null
 }
 
-type CreationTarget = Pick<
-  PreparedResumeCreation,
-  'ownerId' | 'resumeId' | 'operationId' | 'mode'
->
-
-export async function findPreparedCloudResume(prepared: CreationTarget) {
-  const user = await assertCreationOwner(prepared)
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select(`${CREATED_RESUME_SELECTOR},template_binding`)
-    .eq('user_id', user.id)
-    .eq('resume_id', prepared.resumeId)
-    .maybeSingle()
-
-  if (error) throw error
-
-  return data
-}
-
 export async function createResumeFromSnapshot(
   prepared: PreparedResumeCreation,
 ) {
-  const user = await assertCreationOwner(prepared)
+  const { userId } = accountIdentity.getState()
 
-  const fields = renderFields(prepared.snapshot)
-
-  const { data, error } = await supabase
-    .from('resume_config')
-    .insert({
-      ...fields,
-      type: 'default',
-      resume_id: prepared.resumeId,
-      user_id: user.id,
-      display_name: prepared.displayName,
-      description: prepared.description,
-    })
-    .select(`${CREATED_RESUME_SELECTOR},${RESUME_PERSISTED_SELECTOR}`)
-    .single()
-    .overrideTypes<CreatedResumeRecord, { merge: false }>()
-
-  if (error) throw error
-
-  if (data?.resume_id !== prepared.resumeId)
-    throw new Error('未收到目标简历的创建回执')
-
-  resumeChanges.publish(user.id, 'created')
-  notifyResumeReadChanged(prepared.resumeId)
-
-  return { ...data, snapshot: readRenderedSnapshot(data) }
-}
-
-async function assertCreationOwner(prepared: CreationTarget) {
-  const user = await readSessionOwner()
-
-  if (!user || user.id !== prepared.ownerId)
+  if (!userId || userId !== prepared.ownerId)
     throw new Error('登录状态已改变，请使用发起创建时的账号重试')
-  if (
-    prepared.mode !== 'cloud' ||
-    prepared.resumeId !== prepared.operationId ||
-    !isCloudResumeId(prepared.resumeId)
-  )
+  if (prepared.mode !== 'cloud' || prepared.resumeId !== prepared.operationId)
     throw new Error('云端创建操作无效')
 
-  return user
+  return insertResume<CreatedResumeRecord>(
+    userId,
+    {
+      ...renderFields(prepared.snapshot),
+      type: 'default',
+      display_name: prepared.displayName,
+      description: prepared.description,
+    },
+    prepared.resumeId,
+    'resume_id,display_name,description,created_at,updated_at',
+  )
 }

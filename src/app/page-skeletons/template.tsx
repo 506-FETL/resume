@@ -1,6 +1,6 @@
 import { LoadingRegion, PaperSkeleton } from '@/components/loading-skeleton'
 import { Skeleton } from '@/components/ui/skeleton'
-import GalleryLayout from '@/flows/template/catalog/components/gallery-layout'
+import GalleryLayout from '@/modules/template/flows/catalog/components/gallery-layout'
 
 export function TemplateFilterSkeleton() {
   return (

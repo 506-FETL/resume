@@ -6,7 +6,7 @@ const userId = crypto.randomUUID()
 const shareId = crypto.randomUUID()
 const supabaseUrl = 'https://example.invalid'
 
-async function save(settings: Record<string, unknown>, code?: string) {
+async function save(settings: Record<string, unknown>, code?: string | null) {
   const req = new Request(supabaseUrl, {
     method: 'POST',
     headers: { Authorization: 'Bearer fixture.test.only' },
@@ -15,27 +15,29 @@ async function save(settings: Record<string, unknown>, code?: string) {
 
   const writes: Record<string, unknown>[] = []
 
-  const query = {
-    select: () => query,
-    eq: () => query,
-    maybeSingle: () => ({ data: { id: shareId }, error: null }),
-  }
-
   const admin = {
-    from: () => query,
     rpc(name: string, args: Record<string, unknown>) {
-      if (name === 'consume_resume_share_owner_write')
-        return { data: true, error: null }
+      if (name === 'consume_resume_share_owner_write') {
+        assert.equal(typeof settings.password, 'string')
 
-      assert.equal(name, 'save_share_settings')
+        return { data: true, error: null }
+      }
+
+      assert.equal(
+        name,
+        settings.op === 'create_release'
+          ? 'create_share_once'
+          : 'save_share_settings',
+      )
+
       writes.push(args)
 
-      return code
+      return code !== undefined
         ? { data: null, error: { code, message: 'internal' } }
         : { data: { settings_revision: 8 }, error: null }
     },
     auth: {
-      getClaims: () => ({
+      getClaims: async () => ({
         data: {
           header: { alg: 'ES256' },
           claims: {
@@ -58,7 +60,6 @@ async function save(settings: Record<string, unknown>, code?: string) {
     req,
     admin: admin as unknown as Input['admin'],
     supabaseUrl,
-    serviceRoleKey: 'unused',
     context: { log: () => {} } as unknown as Input['context'],
     input: await readShareRequest(req),
     json: (body, status) => Response.json(body, { status }),
@@ -83,68 +84,105 @@ Deno.test('未核实修订不得改写分享设置，重读后使用服务端修
         p_share_id: shareId,
         p_expected_revision: 4,
         p_patch: { label: '展示' },
-        p_activation_operation_id: null,
       },
     ],
     status: 200,
-    body: { ok: true, settingsRevision: 8 },
+    body: { ok: true, settingsRevision: 8, settings: { settings_revision: 8 } },
   })
 })
 
+Deno.test('改密只提交哈希，写入冲突与服务故障分别提示', async () => {
+  const password = 'test-only'
+
+  for (const [code, status, result] of [
+    ['PS409', 409, 'share_settings_conflict'],
+    ['XX000', 500, 'unexpected'],
+  ] as const) {
+    const saved = await save({ expectedRevision: 0, password: password }, code)
+
+    assert.equal(saved.writes.length, 1)
+
+    const { p_patch, ...args } = saved.writes[0]
+
+    assert.deepEqual(args, {
+      p_owner_id: userId,
+      p_share_id: shareId,
+      p_expected_revision: 0,
+    })
+
+    const patch = p_patch as Record<string, unknown>
+
+    assert.deepEqual(Object.keys(patch), ['password_hash'])
+
+    assert.ok(
+      typeof patch.password_hash === 'string' &&
+        patch.password_hash &&
+        patch.password_hash !== password,
+    )
+
+    assert.equal(saved.status, status)
+    assert.deepEqual(saved.body, { error: result })
+  }
+})
+
 Deno.test(
-  '激活必须同时提交初始修订、设密操作和密码，写入冲突与服务故障分别提示',
+  '发布密码分享只向事务提交哈希，不能跨账号或在密码缺失时创建',
   async () => {
-    const activationOperationId = crypto.randomUUID()
-
-    const activate = {
-      activate: true,
-      expectedRevision: 0,
-      activationOperationId,
-      password: 'test-only',
+    const body = {
+      op: 'create_release',
+      command: { p_operation_id: crypto.randomUUID() },
     }
 
-    for (const invalid of [
-      { activationOperationId: undefined },
-      { expectedRevision: 1 },
-      { password: null },
-    ]) {
-      assert.deepEqual(await save({ ...activate, ...invalid }), {
-        writes: [],
-        status: 400,
-        body: { error: 'invalid_activation' },
-      })
+    assert.equal((await save({ ...body })).status, 400)
+    assert.equal((await save({ ...body, password: '' })).status, 400)
+
+    const regular = await save({
+      ...body,
+      password: null,
+      ownerId: crypto.randomUUID(),
+    })
+
+    assert.equal(regular.status, 200)
+    assert.equal(regular.writes[0].p_owner_id, userId)
+    assert.equal(regular.writes[0].p_password_hash, null)
+
+    const { writes, status } = await save({ ...body, password: 'test-only' })
+
+    assert.equal(status, 200)
+    assert.equal(writes.length, 1)
+    assert.equal(writes[0].p_owner_id, userId)
+    assert.deepEqual(writes[0].p_command, body.command)
+
+    assert.ok(
+      typeof writes[0].p_password_hash === 'string' &&
+        writes[0].p_password_hash !== 'test-only',
+    )
+
+    assert.ok(!JSON.stringify(writes).includes('test-only'))
+  },
+)
+
+Deno.test(
+  '建链时版本已变化属于明确冲突，数据库缺失错误码时结果未知',
+  async () => {
+    const body = {
+      op: 'create_release',
+      password: null,
+      command: { p_operation_id: crypto.randomUUID() },
     }
 
-    for (const [code, status, result] of [
-      ['PS401', 409, 'password_required'],
-      ['PS409', 409, 'share_settings_conflict'],
-      ['XX000', 500, 'unexpected'],
-    ] as const) {
-      const saved = await save(activate, code)
+    for (const code of ['P0409', 'PS409', '23505']) {
+      const { status, body: result } = await save(body, code)
 
-      assert.equal(saved.writes.length, 1)
+      assert.equal(status, 409)
+      assert.deepEqual(result, { error: 'share_changed' })
+    }
 
-      const { p_patch, ...args } = saved.writes[0]
+    for (const code of [null, '']) {
+      const { status, body: result } = await save(body, code)
 
-      assert.deepEqual(args, {
-        p_owner_id: userId,
-        p_share_id: shareId,
-        p_expected_revision: 0,
-        p_activation_operation_id: activationOperationId,
-      })
-
-      const patch = p_patch as Record<string, unknown>
-
-      assert.deepEqual(Object.keys(patch), ['password_hash'])
-
-      assert.ok(
-        typeof patch.password_hash === 'string' &&
-          patch.password_hash &&
-          patch.password_hash !== activate.password,
-      )
-
-      assert.equal(saved.status, status)
-      assert.deepEqual(saved.body, { error: result })
+      assert.equal(status, 500)
+      assert.deepEqual(result, { error: 'unexpected' })
     }
   },
 )

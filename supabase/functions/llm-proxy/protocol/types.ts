@@ -1,4 +1,3 @@
-import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.0'
 import type { RequestContext } from '../../shared/http/request-context.ts'
 import type { createQuotaLedger } from '../settlement/ledger.ts'
 
@@ -41,17 +40,15 @@ export interface StreamUsage {
 
 export interface InspectedEvent {
   done: boolean
-  meaningful: boolean
+  hasAnswer: boolean
+  hasReasoning: boolean
   upstreamRequestId: string | null
   finishReason: string | null
   usage: StreamUsage | null
 }
 
 export interface DeliveryContext {
-  admin: SupabaseClient
-  userId: string
   context: RequestContext
   reservationHeaders: Headers
   ledger: ReturnType<typeof createQuotaLedger>
-  cleanupUpstream: () => void
 }

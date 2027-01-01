@@ -1,92 +1,43 @@
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
-import { createClient } from '@supabase/supabase-js'
 import supabase from '@/lib/transport/supabase/client'
-import { INVALID_RECOVERY_MESSAGE } from '../application/auth/recovery-message'
+import { recoveryCallback } from './callback'
 
-export interface RecoveryIdentity {
-  userId: string
-  sessionId: string
-  session: Session
-}
+export async function authorizeRecovery() {
+  const { tokenHash, hasError, hasCode } = recoveryCallback
 
-export const initializeRecovery = () => supabase.auth.initialize()
+  if (hasError) return false
 
-export function verifyRecoveryToken(tokenHash: string) {
-  return supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
-}
-
-export function watchRecoverySession(
-  listener: (event: AuthChangeEvent, session: Session | null) => void,
-) {
-  return supabase.auth.onAuthStateChange(listener)
-}
-
-export async function verifyRecoveryIdentity(
-  verifiedToken?: string,
-): Promise<RecoveryIdentity> {
-  const {
-    data: { session },
-    error,
-  } = await supabase.auth.getSession()
-
-  if (error || !session) throw new Error(INVALID_RECOVERY_MESSAGE)
-
-  const { data, error: claimsError } = await supabase.auth.getClaims(
-    session.access_token,
-  )
-
-  const claims = data?.claims
+  const { error } = await supabase.auth.initialize()
 
   if (
-    claimsError ||
-    !claims ||
-    claims.sub !== session.user.id ||
-    typeof claims.session_id !== 'string' ||
-    (verifiedToken !== session.access_token &&
-      !claims.amr?.some(
-        (method) => typeof method !== 'string' && method.method === 'recovery',
-      ))
-  ) {
-    throw new Error(INVALID_RECOVERY_MESSAGE)
+    error ||
+    (hasCode && new URL(window.location.href).searchParams.has('code'))
+  )
+    return false
+  if (tokenHash) {
+    const verified = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: 'recovery',
+    })
+
+    return !verified.error && !!verified.data.session
   }
 
-  const { data: latest, error: latestError } = await supabase.auth.getSession()
+  // 旧邮件由 SDK 交换会话，认证方式可能只标记为 otp。普通邮件登录也有 otp。
+  const { data } = await supabase.auth.getClaims()
 
-  if (latestError || latest.session?.access_token !== session.access_token)
-    throw new Error(INVALID_RECOVERY_MESSAGE)
-
-  return { userId: claims.sub, sessionId: claims.session_id, session }
+  return (
+    data?.claims.amr?.some(
+      (entry) =>
+        typeof entry !== 'string' &&
+        (entry.method === 'recovery' ||
+          (recoveryCallback.implicitRecovery && entry.method === 'otp')),
+    ) ?? false
+  )
 }
 
-export async function updateRecoveryPassword(
-  identity: RecoveryIdentity,
-  password: string,
-) {
-  // A private, non-persistent client binds the mutation to the verified recovery
-  // tokens even if another tab signs in as a different user during this request.
-  const client = createClient(
-    import.meta.env.VITE_SUPABASE_URL,
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-    {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-        storageKey: 'password-recovery-submit',
-      },
-    },
-  )
+export async function updateRecoveryPassword(password: string) {
+  const { data, error } = await supabase.auth.updateUser({ password })
 
-  try {
-    const { data, error } = await client.auth.setSession(identity.session)
-
-    if (error || data.user?.id !== identity.userId)
-      throw new Error(INVALID_RECOVERY_MESSAGE)
-
-    const { error: updateError } = await client.auth.updateUser({ password })
-
-    if (updateError) throw updateError
-  } finally {
-    await client.auth.stopAutoRefresh()
-  }
+  if (error) throw error
+  if (!data.user?.id) throw new Error('密码重置未确认')
 }

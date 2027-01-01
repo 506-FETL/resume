@@ -14,10 +14,6 @@ const rest = 'https://p0.invalid/rest/v1'
 async function openComparison(page: Page, detailed = false) {
   const { config, summary } = await serveCloudResume(page)
 
-  await page.route(rest + '/rpc/pending_resume_restores', (route) =>
-    route.fulfill({ json: [] }),
-  )
-
   const snapshot = structuredClone(config)
 
   config.job_intent.dateEntry = '随时到岗'
@@ -61,6 +57,7 @@ async function openComparison(page: Page, detailed = false) {
     route.fulfill({
       json: {
         items: [version],
+        pending: [],
         total: 1,
         latest: { id: 7, version_no: 1, content_hash: null },
       },

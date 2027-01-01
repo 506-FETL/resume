@@ -9,21 +9,13 @@ test.beforeEach(async ({ page, baseURL }) => {
   await openAssistant(page, baseURL)
 })
 
-const targetRevision = '2026-11-20T00:00:00.000Z'
-
 function restore(
   page: Page,
   currentUpdatedAt: string,
   operationId = crypto.randomUUID(),
 ) {
   return page.evaluate(
-    async ({
-      ownerId,
-      resumeId,
-      operationId,
-      currentUpdatedAt,
-      targetRevision,
-    }) => {
+    async ({ ownerId, resumeId, operationId, currentUpdatedAt }) => {
       const { history, snapshot } = window.assistant
       const { restoreResumeHistoryVersion } = await history()
 
@@ -33,7 +25,7 @@ function restore(
           resumeId,
           operationId,
           currentUpdatedAt,
-          targetVersion: { id: 3, version_no: 3, updated_at: targetRevision },
+          targetVersion: { id: 3 },
           strategy: 'with_backup',
           currentSnapshot: snapshot('原文'),
         },
@@ -49,7 +41,7 @@ function restore(
         version: receipt.restored.version_no,
       }
     },
-    { ownerId, resumeId, operationId, currentUpdatedAt, targetRevision },
+    { ownerId, resumeId, operationId, currentUpdatedAt },
   )
 }
 
@@ -60,29 +52,8 @@ async function serveHistory(page: Page) {
     window.assistant.snapshot('历史正文'),
   )
 
-  const completed = new Set<string>()
   const actions: string[] = []
   let lost = false
-
-  await page.route(
-    'https://p0.invalid/rest/v1/rpc/inspect_resume_restore',
-    (route) => {
-      const request = route.request().postDataJSON()
-
-      actions.push('inspect')
-
-      expect(request).toMatchObject({
-        p_owner: ownerId,
-        p_resume_id: resumeId,
-        p_target_revision: targetRevision,
-        p_with_backup: true,
-        p_target_id: 3,
-        p_target_no: 3,
-      })
-
-      return route.fulfill({ json: completed.has(request.p_operation) })
-    },
-  )
 
   await page.route(
     'https://p0.invalid/rest/v1/resume_config_versions?*',
@@ -91,7 +62,7 @@ async function serveHistory(page: Page) {
       expect(route.request().method()).toBe('GET')
 
       return route.fulfill({
-        json: [{ id: 3, version_no: 3, updated_at: targetRevision, snapshot }],
+        json: [{ snapshot }],
       })
     },
   )
@@ -104,12 +75,9 @@ async function serveHistory(page: Page) {
       const body = route.request().postDataJSON()
 
       expect(body).toMatchObject({
-        p_owner: ownerId,
         p_resume_id: resumeId,
         p_with_backup: true,
         p_target_id: 3,
-        p_target_no: 3,
-        p_target_revision: targetRevision,
         p_expected_heads: null,
       })
 
@@ -122,7 +90,6 @@ async function serveHistory(page: Page) {
           json: { code: 'PS409', message: '版本冲突' },
         })
 
-      completed.add(body.p_operation)
       cloud.config.self_evaluation.content = '历史正文'
       cloud.summary.updated_at = '2026-12-10T00:00:00.000Z'
 
@@ -149,8 +116,6 @@ async function serveHistory(page: Page) {
         json: {
           operation_id: body.p_operation,
           resume_id: resumeId,
-          target_id: 3,
-          target_no: 3,
           replayed: false,
           current: cloud.summary,
           restored: {
@@ -158,14 +123,14 @@ async function serveHistory(page: Page) {
             id: 5,
             version_no: 5,
             source_type: 'restore',
-            content_hash: body.p_content_hash,
+            content_hash: null,
           },
           backup: {
             ...row,
             id: 4,
             version_no: 4,
             source_type: 'autosave',
-            content_hash: body.p_backup_hash,
+            content_hash: null,
           },
         },
       })
@@ -199,14 +164,7 @@ test('备份、恢复正文和写入新版本只走一次事务，冲突时没�
     version: 5,
   })
 
-  expect(actions).toEqual([
-    'inspect',
-    'target',
-    'commit',
-    'inspect',
-    'target',
-    'commit',
-  ])
+  expect(actions).toEqual(['target', 'commit', 'target', 'commit'])
 
   expect(cloud.calls).toEqual([])
 })
@@ -228,47 +186,28 @@ test('原事务已提交但回执丢失，后续编辑与目标删除都不能�
 
   await page.route(
     'https://p0.invalid/rest/v1/resume_config_versions?*',
-    () => {
-      throw Error('目标已删除，不应读取')
+    (route) => {
+      actions.push('missing')
+
+      return route.fulfill({ json: [] })
     },
   )
 
   expect(await restore(page, revision, operation)).toEqual({
-    status: 'replayed',
+    status: 'rejected',
   })
 
   expect(cloud.config.self_evaluation.content).toBe('继续编辑')
-  expect(actions).toEqual(['inspect', 'target', 'commit', 'inspect'])
+  expect(actions).toEqual(['target', 'commit', 'missing'])
   expect(cloud.calls).toEqual([])
 })
 
-test('历史基线补齐旧模板后，从同一行读回最新正文和更新时间', async ({
-  page,
-}) => {
+test('读取历史基线不写回模板，也不改变正文时间', async ({ page }) => {
   const cloud = await serveCloudResume(page)
-  const binding = cloud.config.template_binding
   const calls: string[] = []
 
   await page.route('https://p0.invalid/rest/v1/resume_config?*', (route) => {
-    const method = route.request().method()
-
-    calls.push(method)
-
-    if (method === 'PATCH') {
-      expect(route.request().postDataJSON()).toEqual({
-        template_binding: binding,
-      })
-
-      cloud.summary.updated_at = '2026-12-02T00:00:00.000Z'
-      cloud.config.self_evaluation.content = '并发更新后的内容'
-
-      return route.fulfill({ json: [{ template_binding: binding }] })
-    }
-
-    if (calls.length === 1)
-      return route.fulfill({
-        json: [{ ...cloud.summary, ...cloud.config, template_binding: null }],
-      })
+    calls.push(route.request().method())
 
     return route.fallback()
   })
@@ -279,11 +218,11 @@ test('历史基线补齐旧模板后，从同一行读回最新正文和更新�
     return getResumeHistoryResume(id)
   }, resumeId)
 
-  expect(calls).toEqual(['GET', 'PATCH', 'GET'])
+  expect(calls).toEqual(['GET'])
 
   expect(row).toMatchObject({
-    self_evaluation: { content: '并发更新后的内容' },
-    updated_at: '2026-12-02T00:00:00.000Z',
-    template_binding: binding,
+    self_evaluation: { content: '原文' },
+    updated_at: cloud.summary.updated_at,
+    template_binding: cloud.config.template_binding,
   })
 })

@@ -26,8 +26,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { CONTENT_SWITCH, DURATION, EASE } from '@/lib/motion'
 import { CANVAS_MAX_WIDTH, CANVAS_MIN_WIDTH, CHAT_MIN_WIDTH } from '../../const'
 import { useCanvasModel } from '../../hooks/canvas/use-canvas-model'
-import useAssistantStore from '../../store'
-import { useFeatureGuidesStore } from '@/store/feature-guides'
+import useAssistantStore from '@/modules/assistant/store'
 import { createDeferredComponent } from '@/components/deferred-content'
 import { CanvasTabs } from './canvas-tabs'
 import ResumePreview from './resume-preview'
@@ -180,10 +179,6 @@ function CanvasInner() {
 }
 
 export default function AssistantCanvas() {
-  const guiding = useFeatureGuidesStore(
-    (state) => state.active?.id === 'assistant-quote' && state.active.step > 0,
-  )
-
   const {
     canvasOpen,
     canvasMobileOpen,
@@ -220,7 +215,6 @@ export default function AssistantCanvas() {
   const [dragging, setDragging] = useState(false)
   // 首次打开后保留分页结果与滚动位置，关闭时由外层裁切并禁用交互。
   const [hasOpened, setHasOpened] = useState(canvasOpen)
-  const [openedDuringGuide, setOpenedDuringGuide] = useState(false)
 
   const dragStateRef = useRef<{ startX: number; startWidth: number } | null>(
     null,
@@ -229,11 +223,6 @@ export default function AssistantCanvas() {
   useEffect(() => {
     if (canvasOpen) setHasOpened(true)
   }, [canvasOpen])
-
-  useEffect(() => {
-    if (canvasMobileOpen && guiding) setOpenedDuringGuide(true)
-    if (!canvasMobileOpen) setOpenedDuringGuide(false)
-  }, [canvasMobileOpen, guiding])
 
   const onHandlePointerDown = (e: ReactPointerEvent) => {
     e.preventDefault()
@@ -263,22 +252,9 @@ export default function AssistantCanvas() {
 
   if (isMobile) {
     return (
-      <Drawer
-        modal={!guiding && !openedDuringGuide}
-        open={canvasMobileOpen}
-        onOpenChange={setCanvasMobileOpen}
-      >
+      <Drawer open={canvasMobileOpen} onOpenChange={setCanvasMobileOpen}>
         <DrawerContent
           direction='right'
-          onInteractOutside={(event) => {
-            if (guiding || openedDuringGuide) event.preventDefault()
-          }}
-          onEscapeKeyDown={(event) => {
-            if (guiding) event.preventDefault()
-          }}
-          onOpenAutoFocus={(event) => {
-            if (guiding) event.preventDefault()
-          }}
           data-assistant-canvas
           className='flex-col! gap-0 overflow-hidden p-0 motion-reduce:transition-none'
           overlayClassName='motion-reduce:transition-none'
@@ -304,10 +280,7 @@ export default function AssistantCanvas() {
             } as CSSProperties
           }
         >
-          <DrawerHeader
-            data-feature-guide-canvas-header
-            className='relative border-b pr-14 text-left'
-          >
+          <DrawerHeader className='relative border-b pr-14 text-left'>
             <DrawerTitle>画布</DrawerTitle>
             <DrawerDescription className='sr-only'>
               简历预览与本轮变更。
@@ -372,10 +345,7 @@ export default function AssistantCanvas() {
               }}
               className='absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize bg-transparent transition-colors hover:bg-primary/30 active:bg-primary/50'
             />
-            <div
-              data-feature-guide-canvas-header
-              className='flex h-12 shrink-0 items-center justify-between border-b px-3'
-            >
+            <div className='flex h-12 shrink-0 items-center justify-between border-b px-3'>
               <span className='text-sm font-medium'>画布</span>
             </div>
             <CanvasInner />

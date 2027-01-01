@@ -1,6 +1,6 @@
 import type { ExperienceSourceKind } from '@/modules/experience/contracts/types'
-import { needsPagePreview } from '@/flows/experience/original-preview/prepare'
-import FileCitationView from '@/flows/experience/library/file-citation-view'
+import { needsPagePreview } from '@/modules/experience/flows/original-preview/prepare'
+import FileCitationView from '@/modules/experience/flows/library/file-citation-view'
 import { useState } from 'react'
 import { FileText, FileType } from 'lucide-react'
 import { SourceHeading } from './source-heading'
@@ -9,9 +9,9 @@ import {
   OriginalPreviewPlaceholder,
   sourceHeadingLayout,
   sourcePreviewLayout,
-} from '@/flows/experience/original-preview/placeholder'
-import { ExperienceSourceReader } from '@/flows/experience/library/source-reader'
-import ExperienceOriginalPreview from '@/flows/experience/original-preview'
+} from '@/modules/experience/flows/original-preview/placeholder'
+import { ExperienceSourceReader } from '@/modules/experience/flows/library/source-reader'
+import ExperienceOriginalPreview from '@/modules/experience/flows/original-preview'
 import type {
   ExperienceSource,
   ExperienceSourceReadResult,
@@ -26,9 +26,6 @@ export default function SourceDetailContent({
   sheet,
   source,
   detail,
-  onLoaded,
-  onRenamed,
-  preparedOriginal,
   previewKind,
 }: {
   actionDetail: ExperienceSourceReadResult | null
@@ -38,9 +35,6 @@ export default function SourceDetailContent({
   sheet?: string
   source?: ExperienceSource
   detail: ExperienceSourceReadResult | null
-  onLoaded: (next: ExperienceSourceReadResult) => void
-  onRenamed: (source: ExperienceSource) => void
-  preparedOriginal?: Promise<Blob>
   previewKind?: ExperienceSourceKind | null
 }) {
   const [alternateVersion, setAlternateVersion] = useState<string>()
@@ -92,7 +86,6 @@ export default function SourceDetailContent({
               versionId: actionDetail.version.id,
               name: source?.name ?? actionDetail.source.name,
             }}
-            onRenamed={onRenamed}
           />
         )}
       </header>
@@ -112,7 +105,6 @@ export default function SourceDetailContent({
             key={detail.version.id}
             sourceId={sourceId}
             version={detail.version}
-            preparedOriginal={preparedOriginal}
           />
         )}
         {detail && (!detail.version.fileName || showExtracted) && (
@@ -122,7 +114,6 @@ export default function SourceDetailContent({
               sourceId={sourceId}
               versionId={detail.version.id}
               blockId={blockId}
-              onLoaded={onLoaded}
             />
           </div>
         )}

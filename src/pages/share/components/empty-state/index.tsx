@@ -1,3 +1,4 @@
+import { useManagement } from '../../hooks/use-management'
 import { Link2, Plus, SearchX } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -10,7 +11,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { useShareFilterActions } from '../../hooks/use-share-filter-actions'
-import useShareStore from '@/flows/share/store'
+import useShareStore from '@/modules/share/store'
 import { CreateShareDialog } from '../create-dialog/deferred'
 
 interface EmptyStateProps {
@@ -20,9 +21,8 @@ interface EmptyStateProps {
 export default function EmptyState({ filtered }: EmptyStateProps) {
   const { resetFilters } = useShareFilterActions()
 
-  const hasResumes = useShareStore((state) =>
-    state.statsError ? undefined : state.pageStats?.hasResumes,
-  )
+  const { pageStats, statsError } = useManagement()
+  const hasResumes = statsError ? undefined : pageStats?.hasResumes
 
   const open = useShareStore((state) => state.setCreateDialogOpen)
 

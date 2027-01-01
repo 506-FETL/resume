@@ -1,19 +1,18 @@
+import { queryOptions, useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
+import {
+  workspaceQueryClient as client,
+  refreshQueries,
+} from '@/lib/data/query-client'
+import { backgroundFailure } from '@/lib/diagnostics'
 import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
 import { WorkspaceReadError } from '@/modules/workspace/contracts/read-error'
-import { showOpeningCards } from './opening-cards'
-import { create } from 'zustand'
 import { loadComponent } from '@/lib/loading/load-component'
 import { preloadComponent } from '@/lib/loading/preload-component'
-import { getDashboardCloudResumes } from '@/composition/workspace/insights'
-import {
-  loadDashboardInsights,
-  disconnectDashboardInsights,
-} from './hooks/dashboard-insights/resources'
-import { isOfflineResumeStoreEmpty } from '@/modules/resume/public/offline-storage'
-import { getDashboardOfflineResumes } from '@/modules/resume/public/offline-reads'
-import useUserStore from '@/store/user'
+import { getDashboardCloudResumes } from '@/modules/workspace/adapters/insights-service'
+import { getDashboardOfflineResumes } from '@/modules/resume/adapters/indexeddb/dashboard'
 import type { Resume } from './types'
-import { clearRecentCards } from '@/modules/library/public/recent-cards'
+import { clearRecentCards } from '@/modules/resume/library/application/recent-cards'
 import { subscribeResumeReadChanges } from '@/modules/resume/application/read-events'
 import { readDashboardCards, rememberDashboardCards } from './recent-cards'
 
@@ -22,7 +21,7 @@ const panels = () => import('./components/insight-cards/job-panels')
 function panel<Key extends keyof Awaited<ReturnType<typeof panels>>>(
   name: Key,
 ) {
-  return preloadComponent(loadComponent(panels, name, 'job-panels'))
+  return preloadComponent(loadComponent(panels, name))
 }
 
 export const jobPanels = {
@@ -32,222 +31,93 @@ export const jobPanels = {
   FunnelCard: panel('FunnelCard'),
 }
 
-type ResumeSource = 'cloud' | 'local'
+const empty = { items: [] as Resume[], total: 0 }
 
-interface ResumeResource {
-  items: Resume[]
-  total: number
-  loading: boolean
-  error: string | null
-  hasLoaded: boolean
+const localOptions = queryOptions({
+  queryKey: ['dashboard-resumes', 'local'],
+  networkMode: 'always',
+  queryFn: () => getDashboardOfflineResumes(),
+  refetchOnWindowFocus: 'always',
+})
+
+function cloudOptions(owner: string | null) {
+  return queryOptions({
+    queryKey: ['dashboard-resumes', 'cloud', owner],
+    networkMode: 'always',
+    refetchOnWindowFocus: true,
+    queryFn: async ({ queryKey }) => {
+      if (!owner) return empty
+
+      try {
+        return await getDashboardCloudResumes(owner)
+      } catch (error) {
+        if (error instanceof WorkspaceReadError && error.reason === 'denied') {
+          clearRecentCards()
+          client.setQueryData(queryKey, null)
+        }
+
+        throw error
+      }
+    },
+  })
 }
 
-interface IndexStore {
-  accountId: string | null
-  cloud: ResumeResource
-  local: ResumeResource
-  openPage: () => void
-  leavePage: () => void
-  retrySource: (source: ResumeSource) => Promise<void>
+export function preloadDashboard(owner: string | null) {
+  client.prefetchQuery(localOptions)
+  client.prefetchQuery(cloudOptions(owner))
+
+  if (owner)
+    import('./hooks/dashboard-insights/resources')
+      .then((m) => m.loadDashboardInsights(owner))
+      .catch(backgroundFailure.request)
 }
 
-const initialResource: ResumeResource = {
-  items: [],
-  total: 0,
-  loading: true,
-  error: null,
-  hasLoaded: false,
-}
+export function useDashboardResumes(owner: string | null, enabled: boolean) {
+  const local = useQuery({ ...localOptions, enabled }, client)
+  const cloud = useQuery({ ...cloudOptions(owner), enabled }, client)
 
-const pending = new Map<ResumeSource, Promise<void>>()
+  const cached = useMemo(
+    () =>
+      owner && enabled && cloud.data === undefined
+        ? readDashboardCards(owner)
+        : [],
+    [owner, enabled, cloud.data],
+  )
 
-let pageOpen = false
-let cloudChanged = false
+  useEffect(() => {
+    if (owner && cloud.data) rememberDashboardCards(owner, cloud.data.items)
+  }, [owner, cloud.data])
 
-const useIndexStore = create<IndexStore>()((set, get) => {
-  const loadSource = (source: ResumeSource) => {
-    if (useUserStore.getState().authStatus === 'unknown')
-      return Promise.resolve()
-
-    const existing = pending.get(source)
-
-    if (existing) return existing
-
-    const { accountId, cloud } = get()
-    const owner = source === 'cloud' ? accountId : null
-
-    const task = readSource(source, get())
-      .then((result) => {
-        if (pending.get(source) !== task) return
-
-        if (owner) rememberDashboardCards(owner, result.items)
-
-        set({
-          [source]: {
-            ...result,
-            loading: false,
-            error: null,
-            hasLoaded: true,
-          },
-        })
-      })
-      .catch((error) => {
-        if (pending.get(source) !== task) return
-
-        const revoked =
-          owner &&
-          error instanceof WorkspaceReadError &&
-          error.reason === 'denied'
-
-        if (revoked) clearRecentCards()
-
-        set((state) => ({
-          [source]: {
-            ...(revoked ? initialResource : state[source]),
-            loading: false,
-            error: source === 'cloud' ? '云端简历加载失败' : '本地简历加载失败',
-          },
-        }))
-      })
-      .finally(() => {
-        if (pending.get(source) === task) pending.delete(source)
-      })
-
-    pending.set(source, task)
-
-    // 摘要可用于编辑和可见卡片预览，只有真实列表能确认总数和空库。
-    const cached =
-      owner && !cloud.hasLoaded ? readDashboardCards(owner) : undefined
-
-    // 已有同账号卡片时，概览会展示本周活动。等统计返回才开始下载会与纸页争用带宽。
-    if (owner && (cached ?? cloud.items).length)
-      jobPanels.ActivityChart.load().catch(() => {})
-
-    set((state) => ({
-      [source]: {
-        ...state[source],
-        items: cached ?? state[source].items,
-        loading: true,
-        error: null,
-      },
-    }))
-
-    return task
-  }
+  useEffect(() => {
+    if (cached.length)
+      jobPanels.ActivityChart.load().catch(backgroundFailure.script)
+  }, [cached])
 
   return {
-    accountId: useUserStore.getState().currentUser?.id ?? null,
-    cloud: initialResource,
-    local: initialResource,
-    openPage() {
-      if (pageOpen) return
-
-      pageOpen = true
-
-      if (cloudChanged) {
-        set({ cloud: initialResource })
-        cloudChanged = false
-      }
-
-      loadPageData()
+    cloudState: {
+      items: cloud.data?.items ?? cached,
+      total: cloud.data?.total ?? 0,
+      loading: cloud.isFetching,
+      hasLoaded: !!cloud.data,
+      error: cloud.isError ? '云端简历加载失败' : null,
     },
-    leavePage() {
-      pageOpen = false
-      pending.clear()
-      disconnectDashboardInsights(false)
+    localState: {
+      ...(local.data ?? empty),
+      loading: local.isFetching,
+      hasLoaded: !!local.data,
+      error: local.isError ? '本地简历加载失败' : null,
     },
-    retrySource: loadSource,
+    retrySource: (source: 'cloud' | 'local') =>
+      source === 'cloud' ? cloud.refetch() : local.refetch(),
   }
-})
-
-function loadPageData() {
-  const { currentUser, authStatus } = useUserStore.getState()
-
-  if (!pageOpen || authStatus === 'unknown') return
-
-  const { cloud, retrySource } = useIndexStore.getState()
-
-  if (currentUser || !cloud.hasLoaded) retrySource('cloud')
-
-  retrySource('local')
-  loadDashboardInsights(currentUser?.id ?? null)
 }
 
-useUserStore.subscribe((state, previous) => {
-  const accountId = state.currentUser?.id ?? null
-  const changedAccount = accountId !== (previous.currentUser?.id ?? null)
+subscribeResumeReadChanges((id) => {
+  const queryKey = ['dashboard-resumes']
 
-  if (!changedAccount && state.authStatus === previous.authStatus) return
+  if (id) queryKey.push(isOfflineResumeId(id) ? 'local' : 'cloud')
 
-  pending.clear()
-  cloudChanged = false
-  disconnectDashboardInsights(true)
+  client.removeQueries({ queryKey, type: 'inactive' })
 
-  useIndexStore.setState({
-    accountId,
-    cloud: initialResource,
-    local: initialResource,
-  })
-
-  loadPageData()
+  return refreshQueries({ queryKey })
 })
-
-if (
-  typeof document !== 'undefined' &&
-  document.getElementById('workspace-opening')
-) {
-  const unsubscribe = useIndexStore.subscribe(
-    ({ accountId, cloud, local }, previous) => {
-      if (!document.getElementById('workspace-opening')) return unsubscribe()
-      if (
-        accountId !== previous.accountId ||
-        cloud.items !== previous.cloud.items ||
-        local.items !== previous.local.items
-      )
-        showOpeningCards(accountId, cloud.items, local.items)
-    },
-  )
-}
-
-subscribeResumeReadChanges((id, receipt) => {
-  if (isOfflineResumeId(id)) return
-  if (receipt && receipt.owner !== useIndexStore.getState().accountId) return
-
-  pending.delete('cloud')
-
-  if (cloudChanged) return
-
-  cloudChanged = true
-
-  if (!pageOpen) return
-
-  // 切到编辑器的创建回执不重拉即将卸载的首页。已回页的迟到保存需要核对新版本。
-  setTimeout(() => {
-    if (!cloudChanged || !pageOpen) return
-
-    cloudChanged = false
-    useIndexStore.getState().retrySource('cloud')
-  }, 0)
-})
-
-async function readSource(
-  source: ResumeSource,
-  { accountId, local }: IndexStore,
-) {
-  if (source === 'local') {
-    if (
-      local.hasLoaded &&
-      !local.error &&
-      local.total === 0 &&
-      (await isOfflineResumeStoreEmpty())
-    )
-      return { items: local.items, total: 0 }
-
-    return getDashboardOfflineResumes()
-  }
-  if (!accountId) return { items: [], total: 0 }
-
-  return getDashboardCloudResumes(accountId)
-}
-
-export default useIndexStore

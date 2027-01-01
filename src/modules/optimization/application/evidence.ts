@@ -161,60 +161,6 @@ export function createEvidenceRecorder({
     })
   }
 
-  const pendingEvidence = new Map<
-    string,
-    { resumeId: string; ownerId: string | null; evidence: ContentEvidence[] }
-  >()
-
-  const evidenceListeners = new Set<() => void>()
-  let evidenceRevision = 0
-
-  const subscribeEvidence = (listener: () => void) => {
-    evidenceListeners.add(listener)
-
-    return () => {
-      evidenceListeners.delete(listener)
-    }
-  }
-
-  const getEvidenceRevision = () => evidenceRevision
-
-  function notifyEvidence() {
-    evidenceRevision += 1
-    evidenceListeners.forEach((listener) => listener())
-  }
-
-  async function flushPendingEvidence(
-    resumeId: string,
-    ownerId: string | null,
-  ) {
-    const key = JSON.stringify([ownerId, resumeId])
-    const pending = pendingEvidence.get(key)
-
-    if (!pending) return
-
-    await updatePreparation(resumeId, ownerId, (record) => {
-      const ids = new Set(pending.evidence.map((item) => item.id))
-      const resolutions = { ...record.resolutions }
-
-      pending.evidence.forEach((item) => {
-        delete resolutions[item.id]
-      })
-
-      return {
-        ...record,
-        evidence: [
-          ...record.evidence.filter((item) => !ids.has(item.id)),
-          ...pending.evidence,
-        ],
-        resolutions,
-      }
-    })
-
-    if (pendingEvidence.get(key) === pending) pendingEvidence.delete(key)
-  }
-
-  /** 正文成功后独立记录；失败不抛回正文写入，导出时重试附属记录。 */
   async function recordPreparationEvidence(
     resumeId: string,
     ownerId: string | null,
@@ -223,27 +169,20 @@ export function createEvidenceRecorder({
   ) {
     if (!evidence.length) return
 
-    const key = JSON.stringify([ownerId, resumeId])
-    const previous = pendingEvidence.get(key)?.evidence ?? []
-
-    pendingEvidence.set(key, {
-      resumeId,
-      ownerId,
-      evidence: [
-        ...new Map(
-          [...previous, ...evidence].map((item) => [item.id, item]),
-        ).values(),
-      ],
-    })
-
-    notifyEvidence()
-
     try {
-      await flushPendingEvidence(resumeId, ownerId)
+      await updatePreparation(resumeId, ownerId, (record) => {
+        const entries = new Map(record.evidence.map((item) => [item.id, item]))
+        const resolutions = { ...record.resolutions }
+
+        for (const item of evidence) {
+          entries.set(item.id, item)
+          delete resolutions[item.id]
+        }
+
+        return { ...record, evidence: [...entries.values()], resolutions }
+      })
     } catch {
       onFailure(failureMessage)
-    } finally {
-      notifyEvidence()
     }
   }
 
@@ -258,7 +197,7 @@ export function createEvidenceRecorder({
       resumeId,
       ownerId,
       collectSectionEvidence(section, after, 'ai', before),
-      '简历已更新，但 AI 来源记录保存失败，请在导出检查中重试',
+      '简历已更新，但 AI 来源记录保存失败，请在导出前核对改写内容',
     )
   }
 
@@ -268,9 +207,6 @@ export function createEvidenceRecorder({
     collectSectionEvidence,
     evidencePath,
     derivedEvidence,
-    subscribeEvidence,
-    getEvidenceRevision,
-    flushPendingEvidence,
     recordPreparationEvidence,
     recordAppliedAiEvidence,
   }

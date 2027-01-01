@@ -1,33 +1,13 @@
 // @vitest-environment jsdom
-import {
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-} from '@testing-library/react'
+import { act, fireEvent, renderHook } from '@testing-library/react'
 import { it, expect, vi } from 'vitest'
-import {
-  findScrollableAncestor,
-  autoScrollAtEdge,
-  useMotionReorder,
-} from '../motion-reorder'
+import { autoScrollAtEdge, useMotionReorder } from '../motion-reorder'
 
-it('按轴找到最近的可滚动父容器，仅靠近边缘时滚动', () => {
-  render(
-    <div style={{ overflowX: 'auto' }}>
-      <div style={{ overflowY: 'scroll' }}>
-        <span>行</span>
-      </div>
-    </div>,
-  )
+it('只沿拖动方向滚动指定容器，未挂载或远离边缘时不滚动', () => {
+  const x = document.createElement('div')
+  const y = document.createElement('div')
 
-  const row = screen.getByText('行')
-  const y = findScrollableAncestor(row, 'y')!
-  const x = findScrollableAncestor(row, 'x')!
-
-  expect(y).toBe(row.parentElement)
-  expect(x).toBe(y.parentElement)
+  expect(autoScrollAtEdge(null, { x: 100, y: 0 }, 'y')).toBe(false)
 
   for (const el of [x, y]) {
     el.getBoundingClientRect = () => new DOMRect(0, 0, 200, 200)
@@ -114,5 +94,4 @@ it('暂存模式下键盘只更新草稿，无滚动祖先时无需滚动', () =
   act(() => result.current.moveByKeyboard('乙', -1))
   expect(result.current.draft).toEqual(['乙', '甲'])
   expect(onCommit).not.toHaveBeenCalled()
-  expect(findScrollableAncestor(document.createElement('div'), 'y')).toBeNull()
 })

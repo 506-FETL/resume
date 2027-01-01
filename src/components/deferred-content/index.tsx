@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { MotionProps } from 'motion/react'
 import { motion } from 'motion/react'
-import { lazy, Suspense, useState } from 'react'
+import { Suspense } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
@@ -24,7 +24,6 @@ export function createDeferredComponent<Props extends object>(
   options?: {
     wrapFallback?: boolean
     errorClassName?: string
-    revealOnLoad?: boolean
   },
 ): ComponentType<Props> & {
   preload: () => Promise<DeferredModule<Props>>
@@ -52,10 +51,7 @@ export function createDeferredComponent<Props extends object>(
     return Resolved ? <Resolved {...props} /> : placeholder(props)
   }
 
-  let LazyContent = lazy(load)
-
   function DeferredComponent(props: Props) {
-    const [Content, setContent] = useState(() => source.ready ?? LazyContent)
     const reduced = useReducedMotion()
 
     const feedbackMotion = {
@@ -68,11 +64,7 @@ export function createDeferredComponent<Props extends object>(
 
     return (
       <ErrorBoundary
-        onReset={() => {
-          LazyContent = lazy(load)
-          setContent(() => LazyContent)
-        }}
-        fallbackRender={({ resetErrorBoundary }) => (
+        fallbackRender={() => (
           <motion.div
             {...feedbackMotion}
             className={cn(
@@ -83,18 +75,18 @@ export function createDeferredComponent<Props extends object>(
             <p role='alert' className='text-muted-foreground'>
               暂时无法加载{label}
             </p>
-            <Button variant='outline' size='sm' onClick={resetErrorBoundary}>
-              重试
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => window.location.reload()}
+            >
+              刷新页面
             </Button>
           </motion.div>
         )}
       >
         <Suspense fallback={placeholder(props)}>
-          {options?.revealOnLoad ? (
-            <ReadyContent {...props} />
-          ) : (
-            <Content {...props} />
-          )}
+          <ReadyContent {...props} />
         </Suspense>
       </ErrorBoundary>
     )

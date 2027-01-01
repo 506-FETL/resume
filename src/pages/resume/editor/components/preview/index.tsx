@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
-import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
 import {
   useCallback,
@@ -12,10 +11,10 @@ import {
 import { useEditorContent } from '../../hooks/document/use-editor-snapshot'
 import { useDebouncedValue } from '@/hooks/timing/use-debounce'
 import { buildTemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
-import ScaledReadonlyPreview from '@/flows/template/components/resume/scaled-readonly-preview'
-import useResumeConfigStore from '@/store/resume/config'
-import useResumeStore from '@/store/resume/form'
-import useResumeExportStore from '@/store/resume/export'
+import ScaledReadonlyPreview from '@/modules/template/flows/components/resume/scaled-readonly-preview'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import useResumeStore from '@/modules/resume/store/form'
+import useResumeExportStore from '@/modules/resume/store/export'
 import CheckHighlight from '../check-highlight'
 import { PaperFocus } from './paper-focus'
 
@@ -27,7 +26,6 @@ interface ResumePreviewProps {
   onDocumentStateChange?: ResumeDocumentStateChange
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   snapshotOverride?: PersistedResumeSnapshot | null
-  definitionOverride?: TemplateDefinition | null
   projectionReferenceDate?: string
 }
 
@@ -39,7 +37,6 @@ export default function ResumePreview({
   onDocumentStateChange,
   scrollContainerRef,
   snapshotOverride,
-  definitionOverride,
   projectionReferenceDate,
 }: ResumePreviewProps) {
   const fallbackScrollRef = useRef<HTMLDivElement | null>(null)
@@ -140,7 +137,6 @@ export default function ResumePreview({
       <ScaledReadonlyPreview
         data={previewData}
         appearance={editorAppearance}
-        definition={definitionOverride}
         documentRef={resumeRef}
         sourceRef={sourceRef}
         onDocumentStateChange={handleDocumentStateChange}

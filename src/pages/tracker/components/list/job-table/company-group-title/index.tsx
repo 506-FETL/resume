@@ -1,13 +1,20 @@
-import { useCompanyFacts } from '@/flows/tracker/use-company-reads'
+import type { CompanyFacts } from '@/modules/tracker/contracts/reads'
 import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Skeleton } from '@/components/ui/skeleton'
-import { invalidateCompany } from '@/store/tracker/company-reads'
 import { Button } from '@/components/ui/button'
-import { COMPANY_POLICY_LABELS } from '@/store/tracker/companies'
+import { COMPANY_POLICY_LABELS } from '@/modules/tracker/store/companies'
 
-export function CompanyGroupTitle({ job }: { job: JobApplication }) {
-  const facts = useCompanyFacts(job.tracker_company_id, true)
-
+export function CompanyGroupTitle({
+  job,
+  facts,
+  failed,
+  onRetry,
+}: {
+  job: JobApplication
+  facts?: { data?: CompanyFacts; error?: string }
+  failed: boolean
+  onRetry: () => void
+}) {
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1'>
       <span className='min-w-0 break-words text-sm font-semibold'>
@@ -16,12 +23,8 @@ export function CompanyGroupTitle({ job }: { job: JobApplication }) {
       <span className='text-xs font-normal text-muted-foreground'>
         {facts?.data ? (
           `${facts.data.active} 个进行中 · ${COMPANY_POLICY_LABELS[facts.data.process_policy]}`
-        ) : facts?.error ? (
-          <Button
-            variant='link'
-            size='sm'
-            onClick={() => invalidateCompany(job.tracker_company_id, 'facts')}
-          >
+        ) : failed || facts?.error ? (
+          <Button variant='link' size='sm' onClick={onRetry}>
             公司规则加载失败，重试
           </Button>
         ) : (

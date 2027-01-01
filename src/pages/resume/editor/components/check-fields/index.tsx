@@ -6,13 +6,13 @@ import { useShallow } from 'zustand/react/shallow'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { FormFeedbackProvider } from '@/components/ui/form'
 import { DURATION, EASE } from '@/lib/motion'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeCheckStore } from '../../store/checks'
 import { checkFormPath } from '../../utils/check-focus'
 import { CHECK_LEVELS } from '../../utils/check-presentation'
 import './style.css'
 
-const PRIORITY = { error: 0, warning: 1, suggestion: 2 }
+const PRIORITY = { error: 0, warning: 1, suggestion: 2, example: 3 }
 
 export default function CheckFields({
   section,
@@ -57,22 +57,18 @@ export default function CheckFields({
       if (!path) return
 
       const names = [path, path.replace(/\.[01]$/, '')]
+      const kind = issue.kind === 'example' ? 'example' : issue.severity
 
       for (const name of names) {
-        if (
-          fields[name] &&
-          (issue.kind === 'example' ||
-            (fields[name].message !== '示例' &&
-              PRIORITY[fields[name].severity] <= PRIORITY[issue.severity]))
-        )
+        if (fields[name] && PRIORITY[fields[name].kind] <= PRIORITY[kind])
           continue
 
         fields[name] = {
-          severity: issue.severity,
+          kind,
           message:
-            issue.kind === 'example'
+            kind === 'example'
               ? '示例'
-              : `${CHECK_LEVELS[issue.severity].label}：${issue.title}`,
+              : `${CHECK_LEVELS[kind].label}：${issue.title}`,
         }
       }
     })

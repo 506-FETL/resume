@@ -1,24 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useConversationList } from '../conversation/conversation-reads'
+import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { isResumeNotFoundError } from '@/modules/resume/contracts/identity'
-import useCurrentResumeStore from '@/store/resume/current'
-import useUserStore from '@/store/user'
-import useAssistantStore from '../../store'
-import {
-  invalidateCanvasSnapshot,
-  useCanvasResources,
-} from './canvas-resources'
-import { type CanvasResume, loadCanvasResume } from './canvas-resume'
-
-export { invalidateCanvasSnapshot } from './canvas-resources'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useUserStore from '@/modules/identity/store'
+import useAssistantStore from '@/modules/assistant/store'
+import { resumeKey } from './canvas-resources'
+import { type CanvasResume, readCanvasResume } from './canvas-resume'
 
 export function useCanvasPreview() {
   const owner = useUserStore((s) => s.currentUser?.id)
-  const generation = useCanvasResources((s) => s.generation)
-  const revision = useCanvasResources((s) => s.resumeRevision)
   const current = useCurrentResumeStore((s) => s.resumeId)
   const explicit = useAssistantStore((s) => s.explicitPreviewResumeId)
-  const refresh = useAssistantStore((s) => s.canvasRefreshTick)
-  const lastRefreshRef = useRef(refresh)
 
   const visible = useAssistantStore(
     (s) =>
@@ -27,99 +20,62 @@ export function useCanvasPreview() {
   )
 
   const waiting = useAssistantStore(
-    (s) => s.initializing && !s.pendingConversationId,
+    (s) => s.pendingConversationId === undefined,
   )
 
-  const bound = useAssistantStore(
-    (s) =>
-      s.conversations.find(
-        (row) => row.id === (s.pendingConversationId ?? s.activeConversationId),
-      )?.resumeId,
+  const targetId = useAssistantStore(
+    (s) => s.pendingConversationId ?? s.activeConversationId,
   )
 
-  const [view, setView] = useState<{
-    generation: number
-    resume?: CanvasResume | null
-    error?: boolean
-  }>({ generation })
+  const bound = useConversationList().data?.find(
+    (row) => row.id === targetId,
+  )?.resumeId
 
-  useEffect(() => {
-    if (lastRefreshRef.current === refresh) return
+  const enabled = visible && !!owner && (!waiting || !!explicit)
 
-    lastRefreshRef.current = refresh
+  const { data, error } = useQuery({
+    queryKey: [...resumeKey, owner, explicit, bound, current],
+    enabled,
+    networkMode: 'always',
+    staleTime: 0,
+    queryFn: async ({ client, queryKey, signal }) => {
+      const previous = useAssistantStore.getState().previewResumeId
+      const cached = client.getQueryData<CanvasResume | null>(queryKey)
 
-    invalidateCanvasSnapshot(
-      useAssistantStore.getState().previewResumeId ?? undefined,
-    )
-  }, [refresh])
-
-  useEffect(() => {
-    if (!visible || !owner || (waiting && !explicit)) return
-
-    let active = true
-    const previous = useAssistantStore.getState().previewResumeId
-
-    const targets = explicit
-      ? [explicit]
-      : [
-          ...new Set(
-            [bound, current, previous].filter((id): id is string =>
-              Boolean(id),
+      const targets = explicit
+        ? [explicit]
+        : [
+            ...new Set(
+              [bound, current, previous].filter((id): id is string => !!id),
             ),
-          ),
-          null,
-        ]
+            null,
+          ]
 
-    const owns = () =>
-      active && useCanvasResources.getState().generation === generation
-
-    setView((value) =>
-      value.generation === generation &&
-      value.resume &&
-      targets[0] === value.resume.id
-        ? { generation, resume: value.resume }
-        : { generation },
-    )
-
-    async function load() {
       for (const target of targets) {
+        signal.throwIfAborted()
+
         try {
-          const resume = await loadCanvasResume(owner!, target)
-
-          if (!owns()) return
-
-          useAssistantStore.getState().setPreviewResumeId(resume?.id ?? null)
-          setView({ generation, resume })
-
-          return
+          return await readCanvasResume(owner!, target, cached)
         } catch (error) {
-          if (!owns()) return
           if (explicit || !target || !isResumeNotFoundError(error)) throw error
-          if (target === current)
+          if (target === current && !signal.aborted)
             useCurrentResumeStore.getState().clearCurrentResume()
         }
       }
-    }
 
-    load().catch((error: unknown) => {
-      if (owns())
-        setView((value) => ({
-          generation,
-          resume: isResumeNotFoundError(error) ? undefined : value.resume,
-          error: true,
-        }))
-    })
+      return null
+    },
+  })
 
-    return () => {
-      active = false
-    }
-  }, [owner, generation, revision, visible, current, explicit, bound, waiting])
+  useEffect(() => {
+    if (enabled && data !== undefined)
+      useAssistantStore.getState().setPreviewResumeId(data?.id ?? null)
+  }, [enabled, data])
 
-  const owned = view.generation === generation
-  const resume = owned ? view.resume : undefined
+  const resume = isResumeNotFoundError(error) ? undefined : data
 
   const status =
-    owned && view.error && !resume
+    error && !resume
       ? 'error'
       : resume === undefined
         ? 'loading'
@@ -130,6 +86,6 @@ export function useCanvasPreview() {
   return {
     status,
     resume,
-    refreshFailed: Boolean(owned && view.error && resume),
+    refreshFailed: Boolean(error && resume),
   }
 }

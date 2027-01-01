@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { CompanyPicker } from '..'
+import store from '../../../../store'
 import { INITIAL_FORM_DATA } from '../../add-job/types'
 import { validateAddJobForm, buildJobPayload } from '../../add-job/utils'
 
@@ -13,15 +14,20 @@ const fixtures = vi.hoisted(() => ({
     { id: 'b73609', name: '青山科技' },
   ],
   companyHints: { a32d08: '前端工程师', b73609: '设计师' },
-  companiesInitialized: true,
-  companyOptionsComplete: true,
-  loadCompanyHints: vi.fn(),
+  initialized: true,
+  complete: true,
   loadCompanies: vi.fn(),
-  jobs: [],
 }))
 
-vi.mock('../../../../store', () => ({
-  default: (read: (value: typeof fixtures) => unknown) => read(fixtures),
+vi.mock('@/modules/tracker/flows/use-company-reads', () => ({
+  useCompanyOptions: (_open: boolean, query: string) => ({
+    ...fixtures,
+    companies: (query === '第二页'
+      ? [{ id: 'page2', name: '第二页公司' }]
+      : fixtures.companies
+    ).filter(({ name }) => name.includes(query)),
+  }),
+  useCompanyHints: () => fixtures.companyHints,
 }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
@@ -110,4 +116,34 @@ it('键盘可新建，编辑已选名称会取消确认，失焦保留输入', a
   await user.tab()
   expect(input).toHaveValue('新公司一')
   expect(screen.getByText(/请选择已有公司/)).toBeTruthy()
+})
+
+it('按关键词选中首屏外的公司后，关闭下拉仍显示公司名', async () => {
+  function Filter() {
+    const value = store((state) => state.filterCompany)
+
+    return (
+      <CompanyPicker
+        id='filter'
+        value={value?.id ?? null}
+        name={value?.name}
+        onChange={store.getState().setFilterCompany}
+        allLabel='全部公司'
+      />
+    )
+  }
+
+  const user = userEvent.setup()
+
+  const view = render(<Filter />)
+
+  const input = screen.getByRole('combobox') as HTMLInputElement
+
+  await user.type(input, '第二页')
+  await user.click(await screen.findByRole('option', { name: '第二页公司' }))
+  expect(input.value).toBe('第二页公司')
+  view.unmount()
+  render(<Filter />)
+  expect(screen.getByRole('combobox')).toHaveValue('第二页公司')
+  store.getState().clearFilters()
 })

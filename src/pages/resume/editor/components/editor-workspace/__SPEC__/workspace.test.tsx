@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { registerRichTextSession } from '@/modules/resume/application/document/rich-text-session'
 import { act, renderHook } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { usePreparationUiStore as prep } from '../../../preparation-store'
 import { useResumeCheckStore as checks } from '../../../store/checks'
 import { useResumeReviewStore as review } from '../../../review-store'
 import { useEditorWorkspace } from '../use-editor-workspace'
+import { useWorkspaceDocument } from '../use-workspace-document'
+import { usePrepareWorkingCommentWrite } from '../../../hooks/use-comment-review-mode/prepare-write'
 
 const ui = vi.hoisted(() => ({
   mobile: false,
@@ -21,11 +25,12 @@ const ui = vi.hoisted(() => ({
   nav: vi.fn(),
   role: 'host',
   commentAccess: { token: 'access' },
-  refreshCommentAccess: vi.fn(),
 }))
 
 const form = vi.hoisted(() => ({
   basics: { name: '候选人' },
+  documentDisplayName: '展示名' as string | null,
+  documentUpdatedAt: '2026-12-02T00:00:00Z' as string | null,
   mode: 'online',
   currentResumeId: 'r',
   pendingChanges: false,
@@ -38,25 +43,25 @@ const form = vi.hoisted(() => ({
   getPersistedSnapshot: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (s: typeof form) => unknown) => select(form),
     { getState: () => form },
   ),
 }))
 
-vi.mock('@/flows/collaboration/session', () => ({
+vi.mock('@/modules/collaboration/store/session', () => ({
   useCollaborationStore: Object.assign(
     (select: (s: typeof ui) => unknown) => select(ui),
     { getState: () => ui },
   ),
 }))
 
-vi.mock('@/store/resume/current', () => ({
+vi.mock('@/modules/resume/store/current', () => ({
   default: (select: (s: object) => unknown) => select({ resumeId: 'r' }),
 }))
 
-vi.mock('@/store/resume/export', () => ({
+vi.mock('@/modules/resume/store/export', () => ({
   default: (select: (s: object) => unknown) =>
     select({ ...ui, setHandlePrint: ui.setPrint }),
 }))
@@ -65,7 +70,7 @@ vi.mock('@/modules/template/ui/pagination/use-resume-print', () => ({
   useResumePrint: () => ui.print,
 }))
 
-vi.mock('@/flows/share/publication/source', () => ({
+vi.mock('@/modules/share/flows/publication/source', () => ({
   buildResumeShareSnapshotSource: (body: object, name: string) => ({
     body,
     name,
@@ -80,10 +85,6 @@ vi.mock('@/hooks/viewport/use-mobile', () => ({ useIsMobile: () => ui.mobile }))
 
 vi.mock('@/hooks/rendering/use-reduced-motion', () => ({
   useReducedMotion: () => true,
-}))
-
-vi.mock('../../../hooks/document/use-resume-display-name', () => ({
-  useResumeDisplayName: () => '展示名',
 }))
 
 vi.mock('../../../hooks/paper/use-paper-editing', () => ({
@@ -121,11 +122,14 @@ function mount(route = '/', loading = false) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  client.clear()
   prep.setState(prep.getInitialState())
   checks.setState(checks.getInitialState())
   Object.assign(ui, { mobile: false, working: true, role: 'host' })
 
   Object.assign(form, {
+    documentDisplayName: '展示名',
+    documentUpdatedAt: '2026-12-02T00:00:00Z',
     mode: 'online',
     currentResumeId: 'r',
     pendingChanges: false,
@@ -169,7 +173,7 @@ test('加载完再处理编辑入口，保留无关查询参数，折叠面板�
   expect(ui.scroll).toHaveBeenLastCalledWith('hobbies')
 })
 
-test('回看分享版本后返回工作稿，恢复章节、面板和滚动位置', async () => {
+test('回看分享版本后返回工作稿，恢复章节、面板和滚动位置', () => {
   vi.useFakeTimers()
 
   const { result, rerender } = mount()
@@ -179,15 +183,16 @@ test('回看分享版本后返回工作稿，恢复章节、面板和滚动位�
   scroller.scrollTo = vi.fn()
   result.current.previewScrollRef.current = scroller
   act(() => result.current.setPanelOpen(true))
-  ui.select.mockResolvedValueOnce(false).mockResolvedValue(true)
-  await act(async () => result.current.handleCommentSourceChange('history:2'))
+  act(() => result.current.handleCommentSourceChange('history:2'))
+  expect(ui.select).toHaveBeenCalledWith('history:2')
   expect(result.current.panelOpen).toBe(true)
-  await act(async () => result.current.handleCommentSourceChange('history:2'))
-  expect(result.current.panelOpen).toBe(false)
   ui.working = false
   rerender(false)
+  expect(result.current.panelOpen).toBe(false)
   expect(review.getState().active).toBe(true)
-  await act(async () => result.current.handleCommentSourceChange('working'))
+  act(() => result.current.handleCommentSourceChange('working'))
+  ui.working = true
+  rerender(false)
   expect(form.updateActiveTabId).toHaveBeenCalledWith('basics')
   expect(result.current.panelOpen).toBe(true)
   vi.advanceTimersByTime(50)
@@ -234,25 +239,42 @@ test('只定位当前文档的指定经历，切离编辑页签取消待处理�
   expect(ui.focus).toHaveBeenCalledWith(target, true)
   act(() => checks.getState().setTab('layout'))
   expect(ui.cancel).toHaveBeenCalledOnce()
-  ui.refreshCommentAccess.mockResolvedValue({ token: 'new' })
 
   expect(result.current.collaboratorCommentContext).toEqual({
     kind: 'collaborator',
     token: 'access',
   })
-
-  await expect(
-    result.current.refreshCollaboratorCommentAccess(),
-  ).resolves.toEqual({ kind: 'collaborator', token: 'new' })
 })
 
-test('共享前先同步，按持久化后的内容生成快照，卸载时解除打印绑定', async () => {
+function pendingMirror() {
+  return registerRichTextSession({
+    resumeId: 'r',
+    flush: () => {
+      form.pendingChanges = true
+    },
+    end: vi.fn(),
+    disconnect: vi.fn(),
+  })
+}
+
+test('协作正文未保存时不在旧内容上提交评论', async ({ onTestFinished }) => {
+  onTestFinished(pendingMirror())
+
+  const { result } = renderHook(() => usePrepareWorkingCommentWrite('r'))
+
+  await expect(result.current()).rejects.toThrow('尚未保存')
+  expect(form.manualSync).toHaveBeenCalledOnce()
+})
+
+test('共享前先提交协作富文本，按持久化后的内容生成快照，卸载时解除打印绑定', async ({
+  onTestFinished,
+}) => {
   const { result, unmount } = mount()
 
   expect(ui.setPrint).toHaveBeenCalledWith(ui.print)
   expect(ui.setSourceRef).toHaveBeenCalledWith(result.current.sourceRef)
   expect(ui.setDocumentState).toHaveBeenCalledWith(result.current.documentState)
-  form.pendingChanges = true
+  onTestFinished(pendingMirror())
 
   form.manualSync.mockImplementation(async () => {
     form.pendingChanges = false
@@ -286,4 +308,49 @@ test('本地、同步失败或保存期间已切换的简历均不能分享', as
 
   await expect(result.current.getShareSnapshot()).rejects.toThrow('已切换')
   expect(form.getPersistedSnapshot).not.toHaveBeenCalled()
+})
+
+test('外部改名后从分页卡片打开，文档和新分享均不沿用旧缓存名', async () => {
+  const { result, rerender } = renderHook(useWorkspaceDocument)
+
+  const name = async (expected: string) => {
+    expect(result.current.currentDisplayName).toBe(expected)
+
+    await expect(result.current.getShareSnapshot()).resolves.toMatchObject({
+      name: expected,
+    })
+  }
+
+  await name('展示名')
+  form.documentDisplayName = '文档新名'
+  form.documentUpdatedAt = null
+  rerender()
+  await name('文档新名')
+  form.documentUpdatedAt = '2026-12-03T00:00:00Z'
+
+  client.setQueryData(['resume-library', 'pages', null, 'all', ''], {
+    pages: [
+      {
+        items: [
+          {
+            resume_id: 'r',
+            display_name: '后续改名',
+            updated_at: '2026-12-04T00:00:00Z',
+          },
+        ],
+      },
+    ],
+    pageParams: [0],
+  })
+
+  rerender()
+  await name('后续改名')
+  form.documentDisplayName = null
+  form.documentUpdatedAt = '2026-12-05T00:00:00Z'
+  rerender()
+  await name('未命名简历')
+  form.currentResumeId = 'other'
+  form.documentDisplayName = '其他文档'
+  rerender()
+  expect(result.current.currentDisplayName).toBe('后续改名')
 })

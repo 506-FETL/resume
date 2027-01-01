@@ -1,4 +1,8 @@
-import type { AtsRecordId } from '@/modules/optimization/contracts/ats'
+import type {
+  AtsRecordId,
+  AtsWritableFields,
+} from '@/modules/optimization/contracts/ats'
+import type { AtsAssessmentInput } from '@/modules/optimization/domain/ats/types'
 import type { LucideIcon } from 'lucide-react'
 import type { ElementType } from 'react'
 
@@ -31,17 +35,9 @@ export type {
   AtsEvaluationResult,
   AtsWritableFieldKey,
   AtsWritableFields,
-  AtsPersistPatch,
   AtsCreatePayload,
   AtsLlmDraft,
 } from '@/modules/optimization/contracts/ats'
-
-export interface ResumeItem {
-  id: string
-  name: string
-  date: string
-  score: number
-}
 
 export interface SeverityConfigVariant {
   label: string
@@ -82,10 +78,22 @@ export interface AnalysisState {
   content: string
 }
 
+export interface PendingAtsReport {
+  owner: string
+  assessment: AtsAssessmentInput
+  payload: AtsWritableFields & {
+    resume_id: string
+    meta: { requestId: string }
+  }
+}
+
 export interface AtsProgress {
   resumeId?: string
   reportId?: AtsRecordId
   offline?: boolean
   status: AnalysisStatus
   failedStep?: AnalysisStatus
+  error?: string
+  upload?: { owner: string; revision: string; id: string }
+  pending?: PendingAtsReport
 }

@@ -40,22 +40,6 @@ export function createRunSources(ports: SourcePorts) {
     )
   }
 
-  // 只预检明确选用的来源。提交后仍要重读，不能用提交前的目录决定哪些资料可交给模型。
-  async function checkRewriteSources(
-    references: AiUserReference[],
-    conversationId: string,
-    signal: AbortSignal,
-  ) {
-    const selected = selectedSourceVersions(references)
-
-    if (!selected.size) return
-
-    const available = await readMetadata([...selected.keys()], signal)
-
-    requireSelectedSources(selected, available, conversationId)
-  }
-
-  // 压缩与发送共用资料版本和更新时间，避免下一次请求把刚保存的摘要判为过期。
   async function loadRunSources(
     frozenSources: ExperienceSourceRelation[],
     conversationId: string,
@@ -66,23 +50,20 @@ export function createRunSources(ports: SourcePorts) {
       signal,
     )
 
-    const sources = frozenSources.flatMap(
-      ({ expectedRelationVersionId: _, ...source }) => {
-        const metadata = available.get(source.sourceId)
+    const sources = frozenSources.flatMap((source) => {
+      const metadata = available.get(source.sourceId)
 
-        return metadata?.status === 'ready' &&
-          (!metadata.conversationId ||
-            metadata.conversationId === conversationId)
-          ? [
-              {
-                ...source,
-                currentVersionId: metadata.currentVersionId,
-                updatedAt: metadata.updatedAt,
-              },
-            ]
-          : []
-      },
-    )
+      return metadata?.status === 'ready' &&
+        (!metadata.conversationId || metadata.conversationId === conversationId)
+        ? [
+            {
+              ...source,
+              currentVersionId: metadata.currentVersionId,
+              updatedAt: metadata.updatedAt,
+            },
+          ]
+        : []
+    })
 
     return { available, sources }
   }
@@ -92,7 +73,6 @@ export function createRunSources(ports: SourcePorts) {
     references: AiUserReference[],
     conversationId: string,
     signal: AbortSignal,
-    onLinked: () => void,
   ) {
     const { available, sources: runSources } = await loadRunSources(
       frozenSources,
@@ -104,34 +84,18 @@ export function createRunSources(ports: SourcePorts) {
 
     requireSelectedSources(selected, available, conversationId)
 
-    const changes = frozenSources.flatMap(
-      ({ sourceId, versionId, expectedRelationVersionId }) =>
-        expectedRelationVersionId !== undefined &&
-        selected.get(sourceId) === versionId
-          ? [
-              {
-                sourceId,
-                expectedVersionId: expectedRelationVersionId,
-                versionId,
-              },
-            ]
-          : [],
-    )
-
-    if (changes.length) {
+    if (selected.size) {
       signal.throwIfAborted()
 
-      try {
-        await ports.link({
-          target: 'conversation',
-          targetId: conversationId,
-          changes,
-          signal,
-        })
-      } finally {
-        // 关联冲突也需要失效原快照，下一次用户提交重新确认。
-        if (!signal.aborted) onLinked()
-      }
+      await ports.link({
+        target: 'conversation',
+        targetId: conversationId,
+        changes: [...selected].map(([sourceId, versionId]) => ({
+          sourceId,
+          versionId,
+        })),
+        signal,
+      })
 
       signal.throwIfAborted()
     }
@@ -139,5 +103,5 @@ export function createRunSources(ports: SourcePorts) {
     return runSources
   }
 
-  return { loadRunSources, prepareRunSources, checkRewriteSources }
+  return { prepareRunSources }
 }

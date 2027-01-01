@@ -22,7 +22,7 @@ export function ContactFields({ form }: ContactFieldsProps) {
           <FormItem>
             <FormLabel>姓名</FormLabel>
             <FormControl>
-              <Input autoComplete='name' placeholder='请输入姓名' {...field} />
+              <Input autoComplete='name' {...field} />
             </FormControl>
           </FormItem>
         )}

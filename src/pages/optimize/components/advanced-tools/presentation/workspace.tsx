@@ -1,7 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react'
 import { Check, Copy, SquarePen } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useJobContextStore } from '@/store/tracker/job-context'
+import { useJobContextStore } from '@/modules/tracker/store/job-context'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'

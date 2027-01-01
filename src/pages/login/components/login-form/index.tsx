@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AuthPanel } from '@/flows/identity/components/auth-form/panel'
-import { PasswordField } from '@/flows/identity/components/auth-form/fields'
-import {
-  authErrorMessage,
-  SignInWithEmailAndPassword,
-} from '@/modules/identity/public/session'
-import useUserStore from '@/store/user'
+import { AuthPanel } from '@/modules/identity/flows/components/auth-form/panel'
+import { PasswordField } from '@/modules/identity/flows/components/auth-form/fields'
+import { authErrorMessage } from '@/modules/identity/adapters/auth-error'
+import { SignInWithEmailAndPassword } from '@/modules/identity/adapters/supabase/auth'
+import useUserStore from '@/modules/identity/store'
 
 export function LoginForm({ redirect }: { redirect: string }) {
   const [email, setEmail] = useState('')

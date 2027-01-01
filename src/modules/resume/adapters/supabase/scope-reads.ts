@@ -24,14 +24,3 @@ export async function readCloudResumeOverview(
 
   return { data, count, error }
 }
-
-export async function ownsCloudResume(ownerId: string, resumeId: string) {
-  const { data, error } = await supabase
-    .from('resume_config')
-    .select('resume_id')
-    .eq('resume_id', resumeId)
-    .eq('user_id', ownerId)
-    .single()
-
-  return !error && Boolean(data)
-}

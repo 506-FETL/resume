@@ -1,86 +1,26 @@
+import type { useCatalog } from '@/modules/template/store/catalog'
 import { Spinner } from '@/components/ui/spinner'
 import { useEffect } from 'react'
-import { useShallow } from 'zustand/react/shallow'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import { useTemplateGalleryCatalog } from '@/store/resume-template/gallery-catalog'
-import {
-  TEMPLATE_LOAD_MORE_DISTANCE,
-  TEMPLATE_LOAD_MORE_ROOT_MARGIN,
-} from '../../const'
-import { useTemplateIntersection } from '@/flows/template/catalog/hooks/use-template-intersection'
-import { useTemplatePageStore } from '../../store'
-import { templateScrollRoot } from '@/flows/template/catalog/utils'
+import { TEMPLATE_LOAD_MORE_ROOT_MARGIN } from '../../const'
+import { useTemplateIntersection } from '@/modules/template/flows/catalog/hooks/use-template-intersection'
 
-export default function CatalogFooter() {
-  const {
-    catalog,
-    catalogQuery,
-    nextOffset,
-    loadingMore,
-    loadMoreError,
-    loadMore,
-  } = useTemplateGalleryCatalog(
-    useShallow((state) => ({
-      catalog: state.catalog,
-      catalogQuery: state.catalogQuery,
-      nextOffset: state.nextOffset,
-      loadingMore: state.loadingMore,
-      loadMoreError: state.loadMoreError,
-      loadMore: state.loadMore,
-    })),
-  )
+export default function CatalogFooter({
+  catalog,
+}: {
+  catalog: ReturnType<typeof useCatalog>
+}) {
+  const { items, nextOffset, loadingMore, loadMoreError, loadMore } = catalog
 
-  // 每次追加后重新观察新位置，快速连续滚动时也不会沿用上一批的相交状态。
   const { ref, inRange } = useTemplateIntersection(
     TEMPLATE_LOAD_MORE_ROOT_MARGIN,
-    false,
-    nextOffset,
   )
-
-  const { styleFilter, layoutFilter } = useTemplatePageStore(
-    useShallow((state) => ({
-      styleFilter: state.styleFilter,
-      layoutFilter: state.layoutFilter,
-    })),
-  )
-
-  const matchesFilter =
-    (catalogQuery.style || null) === styleFilter &&
-    (catalogQuery.layout || null) === layoutFilter
 
   useEffect(() => {
-    if (
-      !inRange ||
-      !matchesFilter ||
-      catalog.status !== 'ready' ||
-      nextOffset === null ||
-      loadingMore ||
-      loadMoreError ||
-      !ref.current
-    )
-      return
-
-    // 追加后的 observer 通知可能尚未到达；复查实际位置，防止旧 inRange 连续拉完整个目录。
-    const bounds = ref.current.getBoundingClientRect()
-    const root = templateScrollRoot(ref.current)?.getBoundingClientRect()
-
-    if (
-      bounds.top <=
-        (root?.bottom ?? window.innerHeight) + TEMPLATE_LOAD_MORE_DISTANCE &&
-      bounds.bottom >= (root?.top ?? 0)
-    )
+    if (inRange && nextOffset !== null && !loadingMore && !loadMoreError)
       loadMore()
-  }, [
-    inRange,
-    matchesFilter,
-    catalog.status,
-    nextOffset,
-    loadingMore,
-    loadMoreError,
-    loadMore,
-    ref,
-  ])
+  }, [inRange, nextOffset, loadingMore, loadMoreError, loadMore])
 
   const status = loadMoreError
     ? 'error'
@@ -100,7 +40,7 @@ export default function CatalogFooter() {
       <AnimatedContent animationKey={status}>
         {status === 'end' ? (
           <p role='status' className='text-xs text-muted-foreground'>
-            共 {catalog.status === 'ready' ? catalog.data.length : '—'} 套模板
+            共 {items.length} 套模板
           </p>
         ) : (
           <div className='flex flex-col items-center gap-2'>
@@ -111,8 +51,8 @@ export default function CatalogFooter() {
             )}
             <Button
               variant='outline'
-              disabled={loadingMore || !matchesFilter}
-              onClick={loadMore}
+              disabled={loadingMore}
+              onClick={() => loadMore()}
             >
               {loadingMore && (
                 <Spinner className='size-4' aria-label='正在加载更多模板' />

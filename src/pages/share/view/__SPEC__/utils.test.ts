@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest'
 import { definition } from '../../../../../tests/support/playwright/template'
 import { buildResumeSnapshot } from '@/modules/resume/domain/history/build-snapshot'
-import { applyShareResult, refreshDelay } from '../utils'
+import { applyShareResult } from '../utils'
 
 const initial = { phase: 'loading' } as const
 
@@ -55,9 +55,9 @@ test('访问失效或需要密码时撤下旧正文和评论权限', () => {
 test('重复版本复用正文，权限与发布信息每次独立更新', () => {
   expect(ready).toMatchObject({
     commentAccess: {
-      scopeId: 'scope',
       privacyKey: 'link:legacy',
-      context: { accessToken: 'synthetic', commentsEnabled: true },
+      accessToken: 'synthetic',
+      commentsEnabled: true,
     },
   })
 
@@ -75,7 +75,8 @@ test('重复版本复用正文，权限与发布信息每次独立更新', () =>
     displayName: '修订版',
     commentAccess: {
       privacyKey: 'link:new',
-      context: { releaseId: 'second', commentsEnabled: false },
+      releaseId: 'second',
+      commentsEnabled: false,
     },
   })
 
@@ -122,18 +123,4 @@ test('首次响应或换版缺少正文时不能展示缓存中的其他版本',
       templateDefinition: definition,
     }),
   ).toEqual({ phase: 'unavailable' })
-})
-
-test('当前内容快速刷新，历史版本降低频率，连续出错后等待不超过一分钟', () => {
-  expect(refreshDelay(ready, 0)).toBe(5000)
-  expect(refreshDelay(ready, 2)).toBe(20000)
-  expect(refreshDelay(ready, 10)).toBe(60000)
-
-  const historical = applyShareResult(initial, {
-    ...content,
-    contentRevision: undefined,
-  })
-
-  expect(refreshDelay(historical, 0)).toBe(30000)
-  expect(refreshDelay(historical, 2)).toBe(60000)
 })

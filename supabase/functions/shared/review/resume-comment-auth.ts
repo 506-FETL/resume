@@ -2,47 +2,16 @@ import { CommentApiError, isRecord } from './resume-comment-schema.ts'
 
 const encoder = new TextEncoder()
 
-export interface CommentTokenBase {
+type ShareAccessToken = {
   version: 1
-  kind: 'share' | 'collaborator' | 'realtime'
   issuedAt: number
   expiresAt: number
-}
-
-export interface ShareCommentAccessToken extends CommentTokenBase {
-  kind: 'share'
   shareId: string
-  versionId: number
-  releaseId: string
-  scopeId: string
   passwordGeneration: string
-}
-
-export interface CollaboratorCommentAccessToken extends CommentTokenBase {
-  kind: 'collaborator'
-  sessionId: string
-  resumeId: string
-  scopeId: string
-  versionId: number
-  userId: string
-  role: 'editor' | 'viewer'
-  /** 旧 token 不含该字段，按 protocol v1 处理。 */
-  protocolVersion?: 1 | 2
-  /** protocol v2 必须携带，protocol v1 必须省略。 */
-  memberLeaseId?: string
-}
-
-export interface RealtimeCommentAccessToken extends CommentTokenBase {
-  kind: 'realtime'
-  topic: string
-  scopeId?: string
-  userId?: string
-}
-
-export type CommentAccessToken =
-  | ShareCommentAccessToken
-  | CollaboratorCommentAccessToken
-  | RealtimeCommentAccessToken
+} & (
+  | { kind: 'read' }
+  | { kind: 'share'; versionId: number; releaseId: string; scopeId: string }
+)
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ''
@@ -81,7 +50,7 @@ async function importHmacKey(secret: string) {
 }
 
 export async function signCommentToken(
-  payload: CommentAccessToken,
+  payload: ShareAccessToken,
   secret: string,
 ): Promise<string> {
   const encodedPayload = bytesToBase64Url(
@@ -99,27 +68,24 @@ export async function signCommentToken(
   return `${encodedPayload}.${bytesToBase64Url(new Uint8Array(signature))}`
 }
 
-function readTokenPayload(value: unknown): CommentAccessToken {
+function readTokenPayload(value: unknown): ShareAccessToken {
   if (
     !isRecord(value) ||
     value.version !== 1 ||
-    !['share', 'collaborator', 'realtime'].includes(String(value.kind)) ||
+    (value.kind !== 'share' && value.kind !== 'read') ||
     !Number.isInteger(value.issuedAt) ||
     !Number.isInteger(value.expiresAt)
   ) {
     throw new CommentApiError('unauthorized', '评论访问凭证无效', 401)
   }
 
-  return value as unknown as CommentAccessToken
+  return value as unknown as ShareAccessToken
 }
 
-export async function verifyCommentToken<
-  TKind extends CommentAccessToken['kind'],
->(
+export async function verifyCommentToken(
   token: string,
-  expectedKind: TKind,
   secret: string,
-): Promise<Extract<CommentAccessToken, { kind: TKind }>> {
+): Promise<ShareAccessToken> {
   const [encodedPayload, encodedSignature, extra] = token.split('.')
 
   if (!encodedPayload || !encodedSignature || extra) {
@@ -155,7 +121,6 @@ export async function verifyCommentToken<
   const now = Math.floor(Date.now() / 1_000)
 
   if (
-    payload.kind !== expectedKind ||
     payload.issuedAt > now + 30 ||
     payload.expiresAt <= now ||
     payload.expiresAt - payload.issuedAt > 15 * 60
@@ -163,7 +128,7 @@ export async function verifyCommentToken<
     throw new CommentApiError('unauthorized', '评论访问凭证已失效', 401)
   }
 
-  return payload as Extract<CommentAccessToken, { kind: TKind }>
+  return payload
 }
 
 export function isAnonymousSecret(value: string): boolean {

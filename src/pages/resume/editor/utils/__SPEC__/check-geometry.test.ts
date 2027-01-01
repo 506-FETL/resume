@@ -152,7 +152,14 @@ test('只有越过可见页边界和页尾标题的实际测量证据才触发�
 
   const style = ['layout:font-size', 'layout:line-height']
 
-  expect(checkResumeLayout(doc).map((x) => x.id)).toEqual(style)
+  doc.basics.photo = { width: 10, height: 10, dataUrl: '私有照片' }
+
+  const issues = checkResumeLayout(doc)
+
+  expect(issues.map((x) => x.id)).toEqual(style)
+  expect(issues[0].signature).not.toContain('私有照片')
+  doc.font.fontSize = 10
+  expect(checkResumeLayout(doc)[0].signature).not.toBe(issues[0].signature)
 
   expect(checkResumeLayout(doc, root).map((x) => x.id)).toEqual([
     ...style,

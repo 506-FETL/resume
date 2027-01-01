@@ -1,55 +1,76 @@
+import type { TemplateResumeData } from '../../context/resume-data-context'
+import type { ResumeAppearanceConfig } from '@/modules/resume/contracts/schema/config/appearance'
+import { useResumeContext } from '../../context/resume-context'
 import type { DeclarativeRendererProps } from '../types'
 import { use } from 'react'
 import { TemplateRegionContext } from '../../template-region-context'
 import { createTemplateRenderer } from '../renderer'
-import { TemplateResolutionError } from '@/modules/template/domain/definition-schema'
+import { TemplateResolutionError } from '@/modules/template/domain/errors'
 import { routeTemplateSections } from '@/modules/template/domain/declarative/page'
 
-/** 同一解释器用于测量、展示和打印；模板 ID 从不参与结构分派。 */
-export function DeclarativeRenderer({
-  definition,
-  content,
-  environment,
-  assetUrls,
-}: DeclarativeRendererProps) {
+export interface RuntimeProps {
+  definition: DeclarativeRendererProps['definition']
+  data: TemplateResumeData
+  appearance: ResumeAppearanceConfig
+  projectionReferenceDate: string
+}
+
+function renderRegions(props: DeclarativeRendererProps) {
+  const { definition, content } = props
+  const renderNodes = createTemplateRenderer(props)
+
+  return definition.page.regions.map((region) => (
+    <div
+      key={region.id}
+      data-template-region={region.id}
+      style={{ minWidth: 0 }}
+    >
+      {renderNodes(region.document ?? definition.document, {
+        profile: content.profile,
+        sections: routeTemplateSections(definition, content.sections, region),
+        region,
+      })}
+    </div>
+  ))
+}
+
+// 同一正文投影只展开一次，跨区域累计预算与主评论投影，测量和每页复用对应区域。
+const rendered = new WeakMap<
+  DeclarativeRendererProps['content'],
+  Pick<RuntimeProps, 'definition' | 'appearance'> & {
+    regions: ReturnType<typeof renderRegions>
+  }
+>()
+
+export function DeclarativeRenderer({ definition, appearance }: RuntimeProps) {
   const regionId = use(TemplateRegionContext)
+  const { environment, content } = useResumeContext()
+  let cached = rendered.get(content)
 
-  const renderNodes = createTemplateRenderer({
-    definition,
-    content,
-    environment,
-    assetUrls,
-  })
+  if (
+    !cached ||
+    cached.definition !== definition ||
+    cached.appearance !== appearance
+  ) {
+    const regions = renderRegions({
+      definition,
+      content,
+      environment,
+    })
 
-  const regions = definition.page.regions.filter(
-    (region) => regionId === null || region.id === regionId,
-  )
+    cached = { definition, appearance, regions }
+    rendered.set(content, cached)
+  }
 
-  if (!regions.length)
+  if (regionId === null) return cached.regions
+
+  const region = cached.regions.find(({ key }) => key === regionId)
+
+  if (!region)
     throw new TemplateResolutionError(
       'INVALID_DEFINITION',
       '请求的模板区域不存在',
     )
 
-  // 先构造全部配方再选择输出，令字段主投影和展开预算的校验覆盖跨区域重复。
-  const renderedRegions = definition.page.regions.map((region) => ({
-    id: region.id,
-    node: (
-      <div
-        key={region.id}
-        data-template-region={region.id}
-        style={{ minWidth: 0 }}
-      >
-        {renderNodes(region.document ?? definition.document, {
-          profile: content.profile,
-          sections: routeTemplateSections(definition, content.sections, region),
-          region,
-        })}
-      </div>
-    ),
-  }))
-
-  return renderedRegions
-    .filter((region) => regionId === null || region.id === regionId)
-    .map((region) => region.node)
+  return region
 }

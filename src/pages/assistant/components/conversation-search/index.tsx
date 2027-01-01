@@ -1,6 +1,9 @@
+import { useConversationList } from '../../hooks/conversation/conversation-reads'
 import { useShallow } from 'zustand/react/shallow'
 import { MessageSquare, Search } from 'lucide-react'
-import { useEffect } from 'react'
+import type { RefObject } from 'react'
+import { useDialogOpener } from '@/hooks/a11y/use-dialog-opener'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
 import {
   CommandDialog,
@@ -15,34 +18,28 @@ import {
   CONVERSATION_SEARCH_MIN_LENGTH,
 } from '../../const'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import { useConversationReadScope } from '../../hooks/conversation/conversation-reads'
 import { useConversationSearch } from '../../hooks/conversation/use-conversation-search'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import SearchEmpty from './search-empty'
 import ConversationSearchResult from './search-result'
 
-export default function ConversationSearch() {
-  const generation = useConversationReadScope((scope) => scope.generation)
-
-  return <SearchDialog key={generation} />
-}
-
-function SearchDialog() {
-  const {
-    searchOpen,
-    setSearchOpen,
-    conversations,
-    loadingConversations,
-    conversationListError,
-  } = useAssistantStore(
+export default function ConversationSearch({
+  triggerRef,
+}: {
+  triggerRef: RefObject<HTMLButtonElement | null>
+}) {
+  const { searchOpen, setSearchOpen } = useAssistantStore(
     useShallow((state) => ({
       searchOpen: state.searchOpen,
       setSearchOpen: state.setSearchOpen,
-      conversations: state.conversations,
-      loadingConversations: state.loadingConversations || state.initializing,
-      conversationListError: state.conversationListError,
     })),
   )
+
+  const {
+    data: conversations = [],
+    isFetching: loadingConversations,
+    isError: conversationListError,
+  } = useConversationList()
 
   const { openConversation } = useAssistantNavigation()
 
@@ -55,24 +52,23 @@ function SearchDialog() {
     loadingMore,
     loadMore,
     retry,
-    reset,
   } = useConversationSearch(searchOpen)
 
   const normalizedQuery = query.trim()
   const showRecent = normalizedQuery.length < CONVERSATION_SEARCH_MIN_LENGTH
 
-  useEffect(() => {
-    if (searchOpen) return
-
-    const timer = window.setTimeout(reset, 200)
-
-    return () => window.clearTimeout(timer)
-  }, [reset, searchOpen])
+  const opener = useDialogOpener(searchOpen)
 
   return (
     <CommandDialog
       open={searchOpen}
       onOpenChange={setSearchOpen}
+      onCloseAutoFocus={(event) => {
+        setQuery('')
+
+        // 从近期对话进入时，原菜单项已随弹层卸载。
+        if (!opener?.isConnected) restoreDialogFocus(event, triggerRef.current)
+      }}
       title='搜索对话历史'
       description='搜索会话标题和历史消息正文'
       commandProps={{ shouldFilter: false }}

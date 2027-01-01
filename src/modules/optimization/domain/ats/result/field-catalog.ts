@@ -1,7 +1,7 @@
 import {
   flattenAssessmentFields,
   isMeaningfulAtsValue,
-} from '../assessment-input.ts'
+} from '../assessment-input'
 import type { AtsAssessmentField, AtsAssessmentInput } from '../types.ts'
 import { isRecord } from './values.ts'
 

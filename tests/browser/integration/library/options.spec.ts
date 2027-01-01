@@ -12,9 +12,11 @@ const firstId = '00000000-0000-4000-8000-000000000012'
 const secondId = '00000000-0000-4000-8000-000000000013'
 
 test.beforeEach(async ({ page, baseURL }) => {
-  await signIn(page)
+  const login = await signIn(page)
+
   await setupNetwork(page, baseURL)
   await page.goto('/tests/browser/fixtures/options/options.html')
+  await login.dispose()
   await page.waitForFunction(() => Boolean(window.optionCheck))
 })
 
@@ -30,23 +32,23 @@ test('默认顺序各自读取，搜索和翻页共享请求，保存后重新�
     display_name: '开发岗位' + (index + 1),
   }))
 
-  await page.route(rest + '/rpc/edit_resume_library_metadata', (route) => {
-    const body = route.request().postDataJSON()
-
-    writes.push(body)
-    rows[0].display_name = body.p_changes.display_name
-
-    return route.fulfill({
-      json: {
-        ...body.p_changes,
-        description: null,
-        updated_at: '2026-12-14T00:00:00Z',
-      },
-    })
-  })
-
   await page.route(rest + '/resume_config?*', (route) => {
     const params = new URL(route.request().url()).searchParams
+
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON()
+
+      expect(params.get('resume_id')).toBe('eq.' + firstId)
+      expect(params.get('display_name')).toBe('eq.开发岗位1')
+      writes.push(body)
+      rows[0].display_name = body.display_name
+
+      return route.fulfill({
+        json: [
+          { ...body, description: null, updated_at: '2026-12-14T00:00:00Z' },
+        ],
+      })
+    }
 
     recent.push(params)
 
@@ -126,14 +128,7 @@ test('默认顺序各自读取，搜索和翻页共享请求，保存后重新�
   await expect(options.first()).toHaveText('开发岗位修订稿')
   await expect(items.first()).toHaveText('开发岗位修订稿')
 
-  expect(writes).toEqual([
-    {
-      p_resume_id: firstId,
-      p_original: { display_name: '开发岗位1' },
-      p_changes: { display_name: '开发岗位修订稿' },
-    },
-  ])
-
+  expect(writes).toEqual([{ display_name: '开发岗位修订稿' }])
   expect(recent).toHaveLength(1)
   expect(reads.slice(3)).toEqual([{ p_keyword: '开发', p_offset: 0 }])
 })
@@ -259,32 +254,36 @@ test('定向失效后只重读目标版本，早先的响应不能覆盖新页',
   expect(calls).toHaveLength(3)
 })
 
-function switchAccount(page: Page, id: string, token: string) {
-  return page.evaluate(
-    async ({ id, token }) => {
+async function switchAccount(page: Page, id: string, token: string) {
+  await page.evaluate(
+    ({ id, token }) => {
       const key = 'sb-p0-auth-token'
       const session = JSON.parse(localStorage.getItem(key)!)
 
       session.user.id = id
       session.access_token = token
       localStorage.setItem(key, JSON.stringify(session))
-      await window.optionCheck.loadAccount()
     },
     { id, token },
   )
+
+  await page.reload()
+  await page.waitForFunction(() => Boolean(window.optionCheck))
+  await showVersions(page)
 }
 
-test('账户 A → B → A 重新读取相同目标，第一次 A 的慢响应失效', async ({
+test('账户 A → B → A 整页重载后按当前身份重新读取相同目标', async ({
   page,
 }) => {
   const { calls, next } = await holdVersions(page)
   const item = page.getByRole('listitem')
 
   await showVersions(page)
-
-  const old = await next(1)
+  await sendVersion(await next(1), '甲的旧版本')
+  await expect(item).toHaveText('V3 · 甲的旧版本')
 
   await switchAccount(page, crypto.randomUUID(), 'p1.b.token')
+  await expect(item).toHaveCount(0)
   await sendVersion(await next(2), '乙的版本')
   await expect(item).toHaveText('V3 · 乙的版本')
   await switchAccount(page, ownerId, 'p1.a.token')
@@ -293,8 +292,6 @@ test('账户 A → B → A 重新读取相同目标，第一次 A 的慢响应�
 
   await expect(item).toHaveCount(0)
   await sendVersion(fresh, '甲重新登录')
-  await expect(item).toHaveText('V3 · 甲重新登录')
-  await releaseLate(page, old)
   await expect(item).toHaveText('V3 · 甲重新登录')
 
   const auth = await Promise.all(

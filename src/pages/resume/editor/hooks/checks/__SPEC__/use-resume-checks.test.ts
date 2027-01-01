@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
-import * as contentCheck from '@/composition/optimization/content-check'
+import * as contentCheck from '@/modules/optimization/application/content-check'
 import type { ResumeCheckIssue } from '@/modules/optimization/domain/checks/types'
 import type { PreparationRecord } from '@/modules/optimization/domain/preparation/types'
 import { DEFAULT_BASICS } from '@/modules/resume/contracts/schema/form/identity/basic'
@@ -15,6 +15,8 @@ const io = vi.hoisted(() => ({
   form: {
     isInitialized: true,
     currentResumeId: 'r',
+    documentSessionId: 1,
+    documentChangeRevision: 0,
     getPersistedSnapshot: vi.fn(),
   },
   auth: { currentUser: { id: 'owner' } },
@@ -28,30 +30,26 @@ const io = vi.hoisted(() => ({
   proofread: vi.fn(),
 }))
 
-vi.mock('@/store/resume/form', () => ({
+vi.mock('@/modules/resume/store/form', () => ({
   default: Object.assign(
     (select: (form: typeof io.form) => unknown) => select(io.form),
     { getState: () => io.form },
   ),
 }))
 
-vi.mock('@/store/user', () => ({
+vi.mock('@/modules/identity/store', () => ({
   default: Object.assign(
     (select: (auth: typeof io.auth) => unknown) => select(io.auth),
     { getState: () => io.auth },
   ),
 }))
 
-vi.mock('../../document/use-editor-snapshot', () => ({
-  useEditorSnapshot: io.form.getPersistedSnapshot,
-}))
-
-vi.mock('@/flows/optimization/preparation/hooks', () => ({
+vi.mock('@/modules/optimization/flows/preparation/hooks', () => ({
   usePreparationRecord: () => io.preparation,
   useDerivedMetadata: () => io.derived,
 }))
 
-vi.mock('@/flows/optimization/proofread', () => ({
+vi.mock('@/modules/optimization/flows/proofread', () => ({
   proofreadResume: io.proofread,
 }))
 
@@ -97,6 +95,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.resetAllMocks()
   io.form.currentResumeId = 'r'
+  io.form.documentChangeRevision = 0
   io.form.getPersistedSnapshot.mockReturnValue(snapshot('123'))
   io.preparation.error = null
   io.preparation.record = null
@@ -123,7 +122,7 @@ test('本地规则已有相同目标时去重校对提示，按快照合并排�
 
   renderHook(useResumeChecks)
 
-  const signature = state().snapshotSignature
+  const signature = state().snapshotRevision
   const phone = state().issues.find((issue) => issue.id === 'contact:phone')!
 
   expect(phone.source).toBe('rule')
@@ -135,9 +134,7 @@ test('本地规则已有相同目标时去重校对提示，按快照合并排�
 
   await act(runProofreading)
 
-  act(() =>
-    checks.setState({ layoutIssues: [layout], layoutSnapshotSignature: 'old' }),
-  )
+  act(() => checks.setState({ layoutIssues: [layout], layoutRevision: -1 }))
 
   expect(state().issues.filter((issue) => issue.source === 'ai')).toEqual([
     { ...aiIssue, resolved: true },
@@ -145,9 +142,41 @@ test('本地规则已有相同目标时去重校对提示，按快照合并排�
 
   expect(state().issues).toContainEqual(phone)
   expect(state().issues).not.toContainEqual(layout)
-  act(() => checks.setState({ layoutSnapshotSignature: signature }))
+  act(() => checks.setState({ layoutRevision: signature }))
   expect(state().issues).toContainEqual(layout)
   expect(check).toHaveBeenCalledOnce()
+})
+
+test('输入和停笔后都只比较文档修订号，不序列化整份简历', () => {
+  const { rerender } = renderHook(useResumeChecks)
+  const intermediate = snapshot('1234')
+  const final = snapshot('1234567')
+  const stringify = vi.spyOn(JSON, 'stringify')
+
+  io.form.documentChangeRevision++
+  io.form.getPersistedSnapshot.mockReturnValue(intermediate)
+  rerender()
+  io.form.documentChangeRevision++
+  io.form.getPersistedSnapshot.mockReturnValue(final)
+  rerender()
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === intermediate),
+  ).toHaveLength(0)
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === final),
+  ).toHaveLength(0)
+
+  act(() => {
+    vi.advanceTimersByTime(250)
+  })
+
+  act(() => checks.setState({ layoutIssues: [layout] }))
+
+  expect(
+    stringify.mock.calls.filter(([value]) => value === final),
+  ).toHaveLength(0)
 })
 
 test('连续修改时立即标记校对过期，停笔后只检查最终正文，不沿用旧排版和校对', async () => {
@@ -160,12 +189,13 @@ test('连续修改时立即标记校对过期，停笔后只检查最终正文�
   act(() =>
     checks.setState({
       layoutIssues: [layout],
-      layoutSnapshotSignature: state().snapshotSignature,
+      layoutRevision: state().snapshotRevision,
     }),
   )
 
   expect(state().issues).toEqual(expect.arrayContaining([aiIssue, layout]))
 
+  io.form.documentChangeRevision++
   io.form.getPersistedSnapshot.mockReturnValue(snapshot('123456'))
   rerender()
   expect(state().proofreadStatus).toBe('stale')
@@ -176,6 +206,7 @@ test('连续修改时立即标记校对过期，停笔后只检查最终正文�
 
   const final = snapshot('13800138000')
 
+  io.form.documentChangeRevision++
   io.form.getPersistedSnapshot.mockReturnValue(final)
   rerender()
 
@@ -190,7 +221,7 @@ test('连续修改时立即标记校对过期，停笔后只检查最终正文�
   })
 
   expect(check).toHaveBeenCalledTimes(2)
-  expect(state().snapshotSignature).toBe(JSON.stringify(final))
+  expect(state().snapshotRevision).toBe(2)
   expect(state().issues.map((issue) => issue.id)).not.toContain('contact:phone')
   expect(state().issues.every((issue) => issue.source === 'rule')).toBe(true)
 })
@@ -226,6 +257,7 @@ test.each(['正文变化', '进入评审'] as const)(
     expect(controller.signal.aborted).toBe(false)
 
     if (change === '正文变化') {
+      io.form.documentChangeRevision++
       io.form.getPersistedSnapshot.mockReturnValue(snapshot('1234'))
       rerender()
     } else act(() => review.getState().setActive(true))

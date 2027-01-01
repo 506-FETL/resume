@@ -126,7 +126,10 @@ test('窄屏栏目管理与预览逐层返回，导出前检查示例并下载�
   await expect(button('导出 PDF')).toBeEnabled()
   await button('逐项查看').click()
   await button('前往修改').click()
-  await expect(page.getByRole('textbox', { name: /电话/ })).toBeFocused()
+
+  await expect(
+    page.getByRole('textbox', { name: '电话', exact: true }),
+  ).toBeFocused()
 })
 
 test.describe('手机 PDF 导出', () => {

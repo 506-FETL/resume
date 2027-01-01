@@ -4,32 +4,6 @@ import { getDB, OPTION_KEY, type OfflineResumeRecord } from './storage/database'
 import { readOfflineOption } from './options'
 import { checkedResumeSection, type ResumeSection } from '../../domain/section'
 
-/**
- * 获取所有离线简历
- */
-export async function getAllOfflineResumes(
-  resolveBinding: ResolveTemplateBinding,
-) {
-  const { hydrateOfflineResumeRecord } = await import('./storage/hydrate')
-
-  const db = await getDB()
-  const resumes = await db.getAllFromIndex('resumes', 'created_at')
-
-  const hydratedResumes = (
-    await Promise.all(
-      resumes.map((resume) =>
-        hydrateOfflineResumeRecord(resolveBinding, db, resume),
-      ),
-    )
-  ).filter((resume): resume is OfflineResumeRecord => Boolean(resume))
-
-  // 按创建时间倒序排列
-  return hydratedResumes.sort(
-    (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-  )
-}
-
 export type ReadOfflineResume = (
   resumeId: string,
 ) => Promise<OfflineResumeRecord | undefined>
@@ -55,14 +29,6 @@ export async function getOfflineResumeProjection(
 ): Promise<Record<string, unknown>> {
   const db = await getDB()
 
-  if (keys.length === 1 && keys[0] === 'resume_id') {
-    const id = await db.getKey('resumes', resumeId)
-
-    if (id === undefined) throw new ResumeNotFoundError()
-
-    return { resume_id: id }
-  }
-
   let source: Record<string, unknown>
 
   if (keys.every((key) => OPTION_KEY.includes(key))) {
@@ -85,10 +51,6 @@ export async function getOfflineResumeProjection(
   return Object.fromEntries(keys.map((key) => [key, source[key]]))
 }
 
-export function checkOfflineResume(id: string) {
-  return getOfflineResumeProjection(id, ['resume_id'])
-}
-
 export async function readOfflineResumeRevision(id: string) {
   const row = await getOfflineResumeProjection(id, ['updated_at'])
 
@@ -96,9 +58,13 @@ export async function readOfflineResumeRevision(id: string) {
 }
 
 export async function readOfflineResumeJobDescription(id: string) {
-  const row = await getOfflineResumeProjection(id, ['linked_jd_text'])
+  const row = await getOfflineResumeProjection(id, [
+    'linked_jd_text',
+    'updated_at',
+  ])
 
   return {
+    updated_at: typeof row.updated_at === 'string' ? row.updated_at : null,
     linked_jd_text:
       typeof row.linked_jd_text === 'string' ? row.linked_jd_text : null,
   }

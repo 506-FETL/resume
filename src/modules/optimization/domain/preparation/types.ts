@@ -1,5 +1,5 @@
 import type { ORDERType } from '@/modules/resume/contracts/fields'
-import type { ResumeProfile } from '@/modules/creation/contracts/drafts'
+import type { ResumeProfile } from '@/modules/resume/creation/contracts/drafts'
 
 export interface ContentEvidence {
   id: string

@@ -50,16 +50,16 @@ export async function deleteSource(
   admin: SupabaseClient,
   owner: string,
   sourceId: string,
-  revision?: string,
+  versionId: string | null,
+  conversationId: string | null,
 ) {
   const { data: paths, error } = await admin.rpc(
-    revision
-      ? 'begin_delete_archived_source'
-      : 'begin_delete_experience_source',
+    'begin_delete_experience_source',
     {
       p_owner: owner,
       p_source: sourceId,
-      ...(revision ? { p_revision: revision } : {}),
+      p_version: versionId,
+      p_conversation: conversationId,
     },
   )
 
@@ -70,39 +70,22 @@ export async function deleteSource(
       .from(BUCKET)
       .remove(paths.slice(offset, offset + 100))
 
-    if (removeError) {
-      await admin
-        .from('experience_sources')
-        .update({
-          status: 'delete-failed',
-          updated_at: new Date().toISOString(),
-        })
-        .eq('owner_id', owner)
-        .eq('id', sourceId)
-
+    if (removeError)
       fail('delete_failed', '原文件未能全部删除，请重试删除。', 503)
-    }
   }
 
-  const { data: deleted, error: deleteError } = await admin
+  let query = admin
     .from('experience_sources')
     .delete()
     .eq('owner_id', owner)
     .eq('id', sourceId)
-    .in('status', ['deleting', 'delete-failed'])
-    .select('id')
-    .maybeSingle()
+    .eq('status', 'deleting')
+
+  query = conversationId
+    ? query.eq('conversation_id', conversationId)
+    : query.is('conversation_id', null)
+
+  const { error: deleteError } = await query
 
   if (deleteError) throw deleteError
-  if (!deleted) {
-    const { data: remaining, error: readError } = await admin
-      .from('experience_sources')
-      .select('id')
-      .eq('owner_id', owner)
-      .eq('id', sourceId)
-      .maybeSingle()
-
-    if (readError) throw readError
-    if (remaining) fail('delete_failed', '删除未完成，请核对资料后重试。', 409)
-  }
 }

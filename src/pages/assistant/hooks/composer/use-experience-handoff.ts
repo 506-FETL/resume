@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 const handoffSchema = z.array(
   z.object({
@@ -16,8 +16,7 @@ export function useExperienceHandoff() {
   const navigate = useNavigate()
 
   const ready = useAssistantStore(
-    (state) =>
-      !state.initializing && !state.loadingMessages && !state.bootstrapError,
+    (state) => state.pendingConversationId === null && !state.bootstrapError,
   )
 
   useEffect(() => {

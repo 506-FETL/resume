@@ -1,4 +1,4 @@
-import { createSubmissionCleanup } from './submission-cleanup'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
 import type {
   PersistenceGet,
   PersistenceSet,
@@ -7,43 +7,60 @@ import type {
   WorkflowSaveStatus,
 } from './types'
 import { isJobPendingFollowUp } from '@/modules/tracker/domain/process/follow-up'
-import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import type { JobApplication } from '../../contracts/jobs'
 import type { WorkflowPorts } from './ports'
+import { jobDetailKey } from '../queries/job-query'
+
+export function isNewerJob(job: JobApplication, previous: JobApplication) {
+  return (
+    job.updated_at > previous.updated_at ||
+    (job.workflow_revision ?? 0) > (previous.workflow_revision ?? 0)
+  )
+}
 
 export function createWorkflowRuntime(
   get: PersistenceGet,
   set: PersistenceSet,
   ports: WorkflowPorts,
 ) {
-  const { getTrackerAccountScope, assertTrackerAccountScope } = ports
-
   const runtimes = new Map<string, Runtime>()
-  const deleted = new Set<string>()
-  const generations = new Map<string, number>()
 
-  const find = (id: string) =>
-    get().jobs.find(
-      (job) => job.id === id && job.user_id === getTrackerAccountScope().userId,
-    )
+  const detailKey = (id: string) => jobDetailKey(ports.owner(), id)
+
+  function find(id?: string | null) {
+    if (!id) return
+
+    const editing = runtimes.get(id)?.editing
+
+    if (editing?.user_id === ports.owner()) return editing
+
+    const detail = client.getQueryData<JobApplication>(detailKey(id))
+    const card = get().findCard(id)
+
+    return !detail || (card && isNewerJob(card, detail)) ? card : detail
+  }
+
+  function remember(job: JobApplication) {
+    const runtime = runtimes.get(job.id)
+
+    // 草稿随保存任务保留，切换抽屉或回收读取缓存都不影响重试。
+    if (runtime?.draft || runtime?.editing) runtime.editing = job
+    else client.setQueryData(jobDetailKey(job.user_id, job.id), job)
+
+    if (get().selectedJob?.id === job.id) set({ selectedJob: job })
+
+    return job
+  }
 
   const runtimeFor = (id: string) => {
-    const job = find(id)
-
-    if (!job || deleted.has(id)) throw new Error('该职位已删除或不可用')
-
     let runtime = runtimes.get(id)
 
     if (!runtime) {
       runtime = {
         tail: Promise.resolve(),
         timer: null,
-        saveAfter: 0,
-        flushVersions: {},
-        flushTask: null,
-        versions: {},
-        baseline: job,
-        dirty: new Set(),
-        inFlight: new Set(),
+        draft: null,
+        editing: null,
         deleting: false,
       }
 
@@ -53,48 +70,28 @@ export function createWorkflowRuntime(
     return runtime
   }
 
-  const isLive = (id: string, runtime: Runtime) =>
-    runtimes.get(id) === runtime && !deleted.has(id) && Boolean(find(id))
+  function requireJob(id: string, runtime?: Runtime) {
+    const job = find(id)
 
-  const merge = (id: string, patch: JobFieldsPatch, initialRead = false) => {
-    const current = find(id)
-    const stale: JobFieldsPatch = {}
+    if (!job || (runtime && runtimes.get(id) !== runtime))
+      throw new Error('该职位已删除或不可用')
 
-    // 窄写可能接在另一标签页的修改之后，新版本不能继承这次未确认的详情。
-    if (
+    return job
+  }
+
+  const merge = (current: JobApplication, patch: JobFieldsPatch) => {
+    const updated_at =
       patch.updated_at &&
-      current &&
-      patch.updated_at !== current.updated_at
-    ) {
-      if (!('contacts' in patch)) stale.contacts = undefined
-      if (!('jd_text' in patch)) {
-        stale.jd_text = undefined
-        stale.jd_updated_at = undefined
+      current.updated_at &&
+      patch.updated_at < current.updated_at
+        ? current.updated_at
+        : (patch.updated_at ?? current.updated_at)
 
-        if (!('source' in patch)) stale.source = undefined
-      }
+    const merged = remember({ ...current, ...patch, updated_at })
 
-      const runtime = runtimes.get(id)
+    get().refreshJobPages()
 
-      if (runtime) runtime.baseline = { ...runtime.baseline, ...stale }
-    }
-
-    const next = { ...stale, ...patch }
-
-    set((state) => ({
-      jobs: state.jobs.map((job) =>
-        job.id === id ? { ...job, ...next } : job,
-      ),
-      selectedJob:
-        state.selectedJob?.id === id
-          ? { ...state.selectedJob, ...next }
-          : state.selectedJob,
-    }))
-
-    if (!current || initialRead) return
-
-    const merged = { ...current, ...patch }
-    const now = get().queryPeriod ?? ports.now()
+    const now = ports.now()
 
     const pendingChanged =
       isJobPendingFollowUp(now, current) !== isJobPendingFollowUp(now, merged)
@@ -113,21 +110,14 @@ export function createWorkflowRuntime(
 
     if (
       pendingChanged ||
-      filterFields.some(
-        (field) => field in patch && current[field] !== merged[field],
-      )
-    )
-      get().rememberJob(merged)
-    if (
-      patch.updated_at &&
-      (pendingChanged ||
-        filterFields.some((field) => field in patch) ||
-        'has_submission' in patch ||
-        'unresolved_submissions' in patch ||
-        (merged.has_submission &&
-          ('activities' in patch || 'stage_details' in patch)))
+      filterFields.some((field) => field in patch) ||
+      'has_submission' in patch ||
+      (merged.has_submission &&
+        ('activities' in patch || 'stage_details' in patch))
     )
       get().refreshJobCounts()
+
+    return merged
   }
 
   const saveState = (
@@ -139,7 +129,7 @@ export function createWorkflowRuntime(
     const previous = get().saveStates[id]
 
     if (
-      isLive(id, runtime) &&
+      runtimes.get(id) === runtime &&
       (previous?.status !== status || previous?.error !== error)
     )
       set((state) => ({
@@ -153,53 +143,20 @@ export function createWorkflowRuntime(
     runtime.timer = null
   }
 
-  const bump = (runtime: Runtime, field: keyof JobApplication) => {
-    runtime.versions[field] = (runtime.versions[field] ?? 0) + 1
-
-    return runtime.versions[field]!
-  }
-
-  const requestFlush = (runtime: Runtime) => {
-    runtime.flushVersions = Object.fromEntries(
-      [...runtime.dirty].map((field) => [field, runtime.versions[field]]),
-    )
-  }
-
-  const enqueue = <T>(
+  const enqueue = async <T>(
     id: string,
     operation: (runtime: Runtime) => Promise<T>,
   ): Promise<T> => {
-    const scope = getTrackerAccountScope()
-    let runtime: Runtime
+    const runtime = runtimeFor(id)
 
-    try {
-      assertTrackerAccountScope(scope)
-      runtime = runtimeFor(id)
-    } catch (error) {
-      return Promise.reject(error)
-    }
-
-    if (runtime.deleting) return Promise.reject(new Error('该职位正在删除'))
+    if (runtime.deleting) throw new Error('该职位正在删除')
 
     const task = runtime.tail
-      .catch(() => {})
-      .then(async () => {
-        assertTrackerAccountScope(scope)
+      .catch(() => undefined)
+      .then(() => {
+        requireJob(id, runtime)
 
-        if (!isLive(id, runtime)) throw new Error('该职位已删除或不可用')
-
-        try {
-          const result = await operation(runtime)
-
-          assertTrackerAccountScope(scope)
-
-          return result
-        } catch (error) {
-          // 已发出的旧请求可以结束，但不得触发新会话的成功/失败回调。
-          assertTrackerAccountScope(scope)
-
-          throw error
-        }
+        return operation(runtime)
       })
 
     runtime.tail = task
@@ -211,18 +168,15 @@ export function createWorkflowRuntime(
     get,
     set,
     ports,
-    fileCleanup: createSubmissionCleanup(ports),
     runtimes,
-    deleted,
-    generations,
+    detailKey,
+    remember,
     find,
     runtimeFor,
-    isLive,
+    requireJob,
     merge,
     saveState,
     clearTimer,
-    bump,
-    requestFlush,
     enqueue,
   }
 }

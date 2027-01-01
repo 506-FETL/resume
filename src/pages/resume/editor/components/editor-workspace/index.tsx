@@ -1,11 +1,11 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import { setEditorOpening } from '@/routes/resume/editor/opening'
 import { BasicResumeForm } from '../../const'
 import type { EditorWorkspaceProps } from './types'
 import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
-import { JobContextBar } from '@/flows/tracker/components/job-context'
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react'
-import { ErrorBoundary } from 'react-error-boundary'
+import { JobContextBar } from '@/app/job-context'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Edit, Eye } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { RouteSkeleton } from '@/app/route-skeleton'
@@ -17,10 +17,10 @@ import {
   DrawerContent,
   DrawerTrigger,
 } from '@/components/ui/drawer'
-import { CommentSourceSelector } from '@/flows/review/threads/components/composer/comment-source-selector.tsx'
-import { ResumeCommentProvider } from '@/flows/review/threads/context'
+import { CommentSourceSelector } from '@/modules/review/flows/threads/components/composer/comment-source-selector'
+import { ResumeCommentProvider } from '@/modules/review/flows/threads/context'
 import { DURATION, EASE } from '@/lib/motion'
-import QuickDialog from '@/flows/share/components/quick-dialog'
+import QuickDialog from '@/modules/share/flows/components/quick-dialog'
 import CollaborationPanelProvider from '../../components/collaboration'
 import { CollaborationControls } from '../../components/collaboration/collaboration-controls'
 import { CollaborationDialog } from '../../components/collaboration/collaboration-dialog'
@@ -33,8 +33,6 @@ import CheckRuntime from '../../components/check-runtime'
 import ResumePreview from '../../components/preview'
 import { useTemplateSwitchStore } from '../../template-switch/store'
 import SidebarEditor from '../../components/sidebar'
-
-const CommentGuide = lazy(() => import('@/flows/review/guide'))
 
 function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -58,7 +56,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
     editorMode,
     collaboratorMode,
     collaboratorCommentContext,
-    refreshCollaboratorCommentAccess,
     activeTabId,
     order,
     updateActiveTabId,
@@ -75,7 +72,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
   } = useEditorWorkspace(loading)
 
   useEffect(() => {
-    BasicResumeForm.preload().catch(() => {})
+    BasicResumeForm.preload().catch(backgroundFailure.script)
   }, [])
 
   useEffect(() => {
@@ -116,11 +113,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                   <CommentReviewBanner
                     sourceLabel={commentReview.sourceLabel}
                     switching={commentReview.switching}
-                    onReturn={() =>
-                      handleCommentSourceChange('working').catch(
-                        () => undefined,
-                      )
-                    }
+                    onReturn={() => handleCommentSourceChange('working')}
                   />
                 ) : null}
               </AnimatePresence>
@@ -132,7 +125,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 onDocumentStateChange={setDocumentState}
                 scrollContainerRef={previewScrollRef}
                 snapshotOverride={commentReview.snapshotOverride}
-                definitionOverride={commentReview.definitionOverride}
                 projectionReferenceDate={commentReview.projectionReferenceDate}
               />
             </div>
@@ -254,9 +246,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 <CommentReviewBanner
                   sourceLabel={commentReview.sourceLabel}
                   switching={commentReview.switching}
-                  onReturn={() =>
-                    handleCommentSourceChange('working').catch(() => undefined)
-                  }
+                  onReturn={() => handleCommentSourceChange('working')}
                 />
               ) : null}
             </AnimatePresence>
@@ -267,7 +257,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               onDocumentStateChange={setDocumentState}
               scrollContainerRef={previewScrollRef}
               snapshotOverride={commentReview.snapshotOverride}
-              definitionOverride={commentReview.definitionOverride}
               projectionReferenceDate={commentReview.projectionReferenceDate}
             />
           </div>
@@ -285,9 +274,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
               ? prepareCommentWrite
               : undefined
           }
-          refreshAccess={
-            collaboratorMode ? refreshCollaboratorCommentAccess : undefined
-          }
           panelHeaderContent={
             <>
               <CommentSourceSelector
@@ -296,9 +282,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
                 loading={
                   commentReview.sourcesLoading || commentReview.switching
                 }
-                onChange={(value) =>
-                  handleCommentSourceChange(value).catch(() => undefined)
-                }
+                onChange={handleCommentSourceChange}
               />
               {commentReview.error ? (
                 <p className='mt-2 text-xs text-destructive'>
@@ -316,6 +300,7 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             currentUserId={currentUser?.id ?? null}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
+            guideReady={documentState.status === 'ready'}
             onOpenChange={setCommentsOpen}
             layoutRevision={`${commentReview.selectedKey}:${JSON.stringify(documentState.signature)}`}
           />
@@ -323,25 +308,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
       ) : null}
       <CollaborationDialog />
       <QuickDialog getSnapshot={getShareSnapshot} />
-      <ErrorBoundary fallback={null}>
-        <Suspense fallback={null}>
-          <CommentGuide
-            rootRef={documentRef}
-            contextKey={`${currentResumeId}:${commentReview.selectedKey}`}
-            enabled={Boolean(
-              currentResumeId &&
-              currentUser &&
-              editorMode === 'online' &&
-              !collaboratorMode &&
-              commentReview.isWorking &&
-              documentState.status === 'ready' &&
-              !panelOpen &&
-              !open &&
-              !commentsOpen,
-            )}
-          />
-        </Suspense>
-      </ErrorBoundary>
     </CollaborationPanelProvider>
   )
 }

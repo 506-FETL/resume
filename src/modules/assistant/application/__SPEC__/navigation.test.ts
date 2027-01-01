@@ -4,7 +4,6 @@ import {
   rememberAssistantReturnPath as save,
   forgetAssistantReturnPath as clear,
   resolveAssistantReturnPath as resolve,
-  isSafeWorkspacePath,
   serializeInternalLocation,
 } from '../../../../routes/assistant/navigation'
 
@@ -36,10 +35,12 @@ test('拒绝外站、回到自身以及浏览器规范化后跳出站点的地�
     '//example.invalid',
     '/\\example.invalid',
     '/other/../assistant',
+    '/x/..//example.invalid',
+    '/%255cexample.invalid',
     '/assistant?x=1',
     '',
   ]) {
-    expect(isSafeWorkspacePath(path)).toBe(false)
+    expect(resolve(path)).toBe('/workspace')
     save(path)
     expect(resolve(path, true)).toBe('/resume')
   }

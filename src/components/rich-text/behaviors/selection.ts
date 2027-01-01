@@ -70,13 +70,8 @@ export function focusNextNode(editor: Editor) {
   return true
 }
 
-/**
- * Checks if a value is a valid number (not null, undefined, or NaN)
- * @param value - The value to check
- * @returns boolean indicating if the value is a valid number
- */
 export function isValidPosition(pos: number | null | undefined): pos is number {
-  return typeof pos === 'number' && pos >= 0
+  return typeof pos === 'number' && Number.isInteger(pos) && pos >= 0
 }
 
 /**
@@ -108,88 +103,36 @@ export function isExtensionAvailable(
   return found
 }
 
-/**
- * Finds a node at the specified position with error handling
- * @param editor The Tiptap editor instance
- * @param position The position in the document to find the node
- * @returns The node at the specified position, or null if not found
- */
-export function findNodeAtPosition(editor: Editor, position: number) {
-  try {
-    const node = editor.state.doc.nodeAt(position)
-
-    if (!node) {
-      console.warn(`No node found at position ${position}`)
-
-      return null
-    }
-
-    return node
-  } catch (error) {
-    console.error(`Error getting node at position ${position}:`, error)
-
-    return null
-  }
-}
-
-/**
- * Finds the position and instance of a node in the document
- * @param props Object containing editor, node (optional), and nodePos (optional)
- * @param props.editor The Tiptap editor instance
- * @param props.node The node to find (optional if nodePos is provided)
- * @param props.nodePos The position of the node to find (optional if node is provided)
- * @returns An object with the position and node, or null if not found
- */
-export function findNodePosition(props: {
+export function findNodePosition({
+  editor,
+  node,
+  nodePos,
+}: {
   editor: Editor | null
   node?: TiptapNode | null
   nodePos?: number | null
 }): { pos: number; node: TiptapNode } | null {
-  const { editor, node, nodePos } = props
+  const doc = editor?.state.doc
 
-  if (!editor || !editor.state?.doc) return null
+  if (!doc) return null
 
-  // Zero is valid position
-  const hasValidNode = node !== undefined && node !== null
-  const hasValidPos = isValidPosition(nodePos)
+  if (node) {
+    let position = -1
 
-  if (!hasValidNode && !hasValidPos) {
-    return null
-  }
+    doc.descendants((current, pos) => {
+      if (current === node) position = pos
 
-  // First search for the node in the document if we have a node
-  if (hasValidNode) {
-    let foundPos = -1
-    let foundNode: TiptapNode | null = null
-
-    editor.state.doc.descendants((currentNode, pos) => {
-      // TODO: Needed?
-      // if (currentNode.type && currentNode.type.name === node!.type.name) {
-      if (currentNode === node) {
-        foundPos = pos
-        foundNode = currentNode
-
-        return false
-      }
-
-      return true
+      return position === -1
     })
 
-    if (foundPos !== -1 && foundNode !== null) {
-      return { pos: foundPos, node: foundNode }
-    }
+    if (position !== -1) return { pos: position, node }
   }
 
-  // If we have a valid position, use findNodeAtPosition
-  if (hasValidPos) {
-    const nodeAtPos = findNodeAtPosition(editor, nodePos!)
+  if (!isValidPosition(nodePos) || nodePos >= doc.content.size) return null
 
-    if (nodeAtPos) {
-      return { pos: nodePos!, node: nodeAtPos }
-    }
-  }
+  const atPosition = doc.nodeAt(nodePos)
 
-  return null
+  return atPosition ? { pos: nodePos, node: atPosition } : null
 }
 
 /**

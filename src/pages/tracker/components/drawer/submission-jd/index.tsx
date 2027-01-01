@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
+import { submissionJdQuery } from '@/modules/tracker/store/submissions'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ContentSkeleton } from '@/components/loading-skeleton'
-import useTrackerStore from '../../../store'
+import useUserStore from '@/modules/identity/store'
 
 type SubmissionJd = { jdText: string | null; jdUpdatedAt: string | null }
 
@@ -31,13 +33,18 @@ export default function SubmissionJd({
   enabled: boolean
   onRetry: () => void
 }) {
-  const resource = useTrackerStore((state) => state.submissionJdsById[recordId])
-  const data = resource?.data
-  const error = resource?.error
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
 
-  useEffect(() => {
-    if (enabled) useTrackerStore.getState().loadSubmissionJd(recordId)
-  }, [recordId, enabled, resource?.revision])
+  const {
+    data,
+    error: cause,
+    refetch,
+  } = useQuery({
+    ...submissionJdQuery(owner, recordId),
+    enabled: enabled && !!owner,
+  })
+
+  const error = cause ? getTrackerErrorMessage(cause) : null
 
   return (
     <AnimatedContent
@@ -54,7 +61,7 @@ export default function SubmissionJd({
             className='mt-2 w-fit'
             onClick={() => {
               onRetry()
-              useTrackerStore.getState().loadSubmissionJd(recordId)
+              refetch()
             }}
           >
             重试

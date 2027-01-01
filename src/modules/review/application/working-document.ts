@@ -32,9 +32,15 @@ export function bindOwnerDocumentSync(
   createOwner: (resumeId: string) => DocumentWriter,
 ) {
   return async (resumeId: string, input: CommentDocumentSyncInput) => {
-    // 分享发布会自行重读版本，只有修订冲突可以交给这次读取恢复。
-    await syncAtRevision(createOwner(resumeId), input)
+    const result = await syncAtRevision(createOwner(resumeId), input)
+
+    return result?.data
   }
+}
+
+export interface EditorDocumentSyncResult extends CommentDocumentSyncResult {
+  eventSeq: number
+  nodeOrder: string[]
 }
 
 interface EditorSyncPorts {
@@ -45,9 +51,7 @@ interface EditorSyncPorts {
   now(): Date
   currentScope(): CommentScopeSummary | null
   replaceScope(input: CommentScopeSnapshot & { eventSeq: number }): void
-  applyDocumentSync(
-    input: CommentDocumentSyncResult & { eventSeq: number },
-  ): void
+  applyDocumentSync(input: EditorDocumentSyncResult): void
 }
 
 export function bindEditorDocumentSync(ports: EditorSyncPorts) {
@@ -93,7 +97,6 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
     if (scope.documentHash === documentHash) return
 
     const input = {
-      anchorDocument: document,
       documentHash,
       projectionReferenceDate,
       expectedDocumentRevision: scope.documentRevision,
@@ -118,7 +121,11 @@ export function bindEditorDocumentSync(ports: EditorSyncPorts) {
         )
       }
 
-      ports.applyDocumentSync({ ...response.data, eventSeq: response.eventSeq })
+      ports.applyDocumentSync({
+        ...response.data,
+        eventSeq: response.eventSeq,
+        nodeOrder: document.nodes.map((node) => node.nodeKey),
+      })
     } catch (error) {
       if (current()) throw error
     }

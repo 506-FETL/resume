@@ -1,5 +1,5 @@
 import type { HistoryDetailPanelState } from './use-detail-panel-state'
-import useHistoryStore from '../../store'
+import useHistory from '../../store'
 import HistoryDetailContent from './detail-content'
 import { HistoryDetailSkeleton } from '@/app/page-skeletons/history'
 import HistoryLoadError from '../shared/history-load-error'
@@ -11,10 +11,12 @@ interface HistoryDetailPanelProps {
 }
 
 export default function HistoryDetailPanel({ state }: HistoryDetailPanelProps) {
-  const currentResume = useHistoryStore((s) => s.currentResume)
-  const currentResumeError = useHistoryStore((s) => s.currentResumeError)
-  const currentResumeLoading = useHistoryStore((s) => s.currentResumeLoading)
-  const { reloadCurrentResume } = useHistoryStore.getState()
+  const {
+    currentResume,
+    currentResumeError,
+    currentResumeLoading,
+    reloadCurrentResume,
+  } = useHistory()
 
   const waitingForCurrent = state.selectedEntry === 'current' && !currentResume
 

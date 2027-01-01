@@ -1,18 +1,17 @@
 import { GitBranch } from 'lucide-react'
 import { type RefObject, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { VariantLineageTreeDialog } from '@/flows/optimization/components/jd-variant/components/lineage-dialog'
-import { VariantLineagePath } from '@/flows/optimization/components/jd-variant/components/lineage-tree'
-import { useVariantLineage } from '@/flows/optimization/components/jd-variant/hooks/use-lineage'
+import { VariantLineageTreeDialog } from '@/modules/optimization/flows/components/jd-variant/components/lineage-dialog'
+import { VariantLineagePath } from '@/modules/optimization/flows/components/jd-variant/components/lineage-tree'
+import { useVariantLineage } from '@/modules/optimization/flows/components/jd-variant/hooks/use-lineage'
 import AnimatedContent from '@/components/motion/animated-content'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ContentSkeleton } from '@/components/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import useResumeListStore from '@/store/resume-library'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeStore from '@/store/resume/form'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function VariantLineagePopover({
   triggerRef,
@@ -44,10 +43,7 @@ export function VariantLineagePopover({
   )
 
   const handleOpen = (id: string) => {
-    const { libraryParents, resumes } = useResumeListStore.getState()
-    const target = libraryParents[id] ?? resumes.find((r) => r.resume_id === id)
-
-    setCurrentResume(id, target?.type ?? 'default')
+    setCurrentResume(id)
     navigate('/resume/editor')
   }
 

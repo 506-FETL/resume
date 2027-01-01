@@ -21,7 +21,7 @@ import {
   fontFamilyOptions,
 } from '@/modules/resume/contracts/schema/config/font'
 import { cn } from '@/lib/utils'
-import useResumeConfigStore from '@/store/resume/config'
+import useResumeConfigStore from '@/modules/resume/store/config'
 
 interface FontSettingsProps {
   isMobile: boolean

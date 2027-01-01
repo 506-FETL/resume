@@ -6,10 +6,8 @@ import type {
   Suggestion,
 } from '@/modules/optimization/contracts/ats.ts'
 import type { AtsAssessmentField } from '../types.ts'
-import { buildFallbackSuggestion } from './fallback-suggestion.ts'
 import { resolveField } from './field-catalog.ts'
 import { normalizeSuggestion } from './normalize-suggestions.ts'
-import { ensureAtsFindingsHaveSuggestions } from './persisted-findings.ts'
 import {
   deepEqual,
   isRecord,
@@ -84,10 +82,7 @@ export function normalizeFinding(
     fix: {
       summary: fixSummary,
       steps,
-      suggestions:
-        suggestions.length > 0
-          ? suggestions
-          : [buildFallbackSuggestion(field, fixSummary, steps)],
+      suggestions,
     },
   }
 }
@@ -122,5 +117,5 @@ export function normalizeFindings(
     }),
   ) as unknown as FindingsGroup
 
-  return ensureAtsFindingsHaveSuggestions(findings)
+  return findings
 }

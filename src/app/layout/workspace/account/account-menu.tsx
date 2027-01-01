@@ -1,9 +1,9 @@
 import type React from 'react'
 import { LogIn, LogOut, ScrollText, Settings } from 'lucide-react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { createDeferredComponent } from '@/components/deferred-content'
-import { QuotaMenuSkeleton } from '@/flows/model/components/quota/skeleton'
+import { QuotaMenuSkeleton } from '@/modules/model/flows/components/quota/skeleton'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,16 +12,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useSidebar } from '@/components/ui/sidebar'
 import { WORKSPACE_PATH } from '@/lib/workspace-path'
-import useCurrentUser from '@/flows/identity/hooks/use-current-user'
+import useCurrentUser from '@/modules/identity/flows/hooks/use-current-user'
 import { ChangelogIndicator } from './changelog-indicator'
 
 const QuotaMenuRow = createDeferredComponent(
   () =>
-    import('@/flows/model/components/quota/quota-menu-row').then((module) => ({
-      default: module.QuotaMenuRow,
-    })),
+    import('@/modules/model/flows/components/quota/quota-menu-row').then(
+      (module) => ({
+        default: module.QuotaMenuRow,
+      }),
+    ),
   'AI 额度',
   <QuotaMenuSkeleton />,
   { wrapFallback: false },
@@ -39,8 +40,6 @@ export function AccountMenu({
   align = 'end',
 }: AccountMenuProps) {
   const user = useCurrentUser()
-  const navigate = useNavigate()
-  const { setOpenMobile } = useSidebar()
   const { pathname, search, hash } = useLocation()
 
   const returnTo = [
@@ -54,11 +53,10 @@ export function AccountMenu({
 
   const handleSignOut = async () => {
     try {
-      const { SignOut } = await import('@/modules/identity/public/session')
+      const { SignOut } =
+        await import('@/modules/identity/adapters/supabase/auth')
 
       await SignOut()
-      setOpenMobile(false)
-      navigate('/login')
     } catch (error) {
       toast.error(`登出失败，请稍后重试, ${error}`)
     }

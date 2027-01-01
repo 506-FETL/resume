@@ -1,19 +1,17 @@
+import { upsertConversation } from '@/modules/assistant/application/conversation-history'
 import { useShallow } from 'zustand/react/shallow'
 import type { AiConversation } from '@/modules/assistant/contracts/types'
 import dayjs from 'dayjs'
 import { useMemo } from 'react'
 import { toast } from 'sonner'
 import { AssistantConversationListSkeleton } from '@/app/page-skeletons/assistant'
-import { updateConversation } from '@/composition/assistant/conversations'
+import { updateConversation } from '@/modules/assistant/application/conversations-service'
 import { Button } from '@/components/ui/button'
-import {
-  loadMoreConversations,
-  retryAssistantConversationList,
-  useConversationReadScope,
-} from '../../hooks/conversation/conversation-reads'
+import { useConversationList } from '../../hooks/conversation/conversation-reads'
+import { loadAssistantHistory } from '../../hooks/use-assistant-bootstrap'
 import { getErrorMessage } from '@/utils/error'
 import { useAssistantNavigation } from '../../hooks/use-assistant-navigation'
-import useAssistantStore from '../../store'
+import useAssistantStore from '@/modules/assistant/store'
 import { ConversationItem } from './conversation-item'
 import { readableConversationTitle } from '../../composer-references'
 
@@ -59,28 +57,27 @@ export default function ConversationList({
   query = '',
 }: ConversationListProps = {}) {
   const {
-    conversations,
     activeConversationId: activeId,
-    loadingConversations: loading,
-    initializing,
     pendingConversationId,
     bootstrapError,
-    conversationListError,
-    nextConversationCursor,
-    loadingMoreConversations,
   } = useAssistantStore(
     useShallow((state) => ({
-      conversations: state.conversations,
       activeConversationId: state.activeConversationId,
-      loadingConversations: state.loadingConversations,
-      initializing: state.initializing,
       pendingConversationId: state.pendingConversationId,
       bootstrapError: state.bootstrapError,
-      conversationListError: state.conversationListError,
-      nextConversationCursor: state.nextConversationCursor,
-      loadingMoreConversations: state.loadingMoreConversations,
     })),
   )
+
+  const {
+    data: conversations = [],
+    isFetching: loading,
+    // 恢复单个会话会更新缓存，只有列表请求成功才清掉重试入口。
+    failureReason: conversationListError,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+    isFetchingNextPage: loadingMoreConversations,
+  } = useConversationList()
 
   const { openConversation, deleteAndSelectConversation } =
     useAssistantNavigation()
@@ -110,8 +107,6 @@ export default function ConversationList({
   }
 
   const handleRename = async (id: string, expected: string, title: string) => {
-    const scope = useConversationReadScope.getState()
-
     try {
       const updated = await updateConversation(id, {
         kind: 'rename',
@@ -119,20 +114,17 @@ export default function ConversationList({
         title,
       })
 
-      if (scope !== useConversationReadScope.getState()) return false
-
-      useAssistantStore.getState().upsertConversation(updated, 'metadata')
+      upsertConversation(updated, 'metadata')
 
       return true
     } catch (error) {
-      if (scope === useConversationReadScope.getState())
-        toast.error('重命名失败', { description: getErrorMessage(error) })
+      toast.error('重命名失败', { description: getErrorMessage(error) })
 
       return false
     }
   }
 
-  if (loading && initializing && conversations.length === 0)
+  if (loading && conversations.length === 0)
     return <AssistantConversationListSkeleton />
 
   const listRetry = conversationListError && (
@@ -142,7 +134,11 @@ export default function ConversationList({
         size='sm'
         variant='ghost'
         disabled={loading}
-        onClick={retryAssistantConversationList}
+        onClick={() => {
+          if (bootstrapError && !bootstrapError.conversationId)
+            loadAssistantHistory()
+          else refetch()
+        }}
       >
         重试
       </Button>
@@ -196,17 +192,16 @@ export default function ConversationList({
             ))}
           </div>
         ))}
-        {nextConversationCursor && !query.trim() && (
+        {hasNextPage && !query.trim() && (
           <Button
             variant='ghost'
             size='sm'
             disabled={loadingMoreConversations}
             onClick={() =>
-              loadMoreConversations(nextConversationCursor).catch(
-                (error: unknown) =>
-                  toast.error('加载更早对话失败', {
-                    description: getErrorMessage(error),
-                  }),
+              fetchNextPage({ throwOnError: true }).catch((error: unknown) =>
+                toast.error('加载更早对话失败', {
+                  description: getErrorMessage(error),
+                }),
               )
             }
           >

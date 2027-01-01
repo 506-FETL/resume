@@ -1,0 +1,230 @@
+import { notifyRichTextExternalWrite } from '../../rich-text-hook'
+import { RICH_TEXT_FIELDS } from '@/modules/resume/application/document/classify-leaf'
+import { currentRichTextSession } from '@/modules/resume/application/document/rich-text-session'
+import {
+  assertDocumentSource,
+  openCloudDocument,
+  type WorkingDocument,
+} from '@/modules/resume/adapters/open-document'
+import { isOfflineResumeId } from '@/modules/resume/contracts/identity'
+import { FORM_DATA_KEYS } from '@/modules/resume/contracts/fields'
+import { normalizeResumeSection } from '@/modules/resume/contracts/schema/normalize'
+import { accountIdentity } from '@/modules/identity/store/account'
+import { toast } from 'sonner'
+import type { StoreApi } from 'zustand'
+import type { DocHandleChangePayload } from '@automerge/automerge-repo'
+import useResumeConfigStore from '@/modules/resume/store/config'
+import type { ResumeState } from '@/modules/resume/store/form'
+import {
+  mapSnapshotToState,
+  mapSourceToPersistedSnapshot,
+} from '@/modules/resume/domain/snapshot'
+import {
+  getCloudAppearanceSource,
+  isLocalResumeWrite,
+  schedulePersist,
+} from '@/modules/resume/store/helpers/sync-service'
+import { documentDefaults, ResumeLoadSupersededError } from './defaults'
+import { syncDefaults } from '../sync'
+import { loadOfflineDocument } from './offline'
+import type { DocumentSlice, ResumeLoadOptions } from './types'
+
+type DocumentChange = DocHandleChangePayload<WorkingDocument>
+
+function projectDocumentChange({ doc, patches }: DocumentChange) {
+  const keys = new Set(patches?.map((patch) => patch.path[0]))
+
+  keys.delete('_metadata')
+
+  const sections = FORM_DATA_KEYS.filter((key) => keys.has(key))
+
+  if (patches && sections.length === keys.size)
+    return Object.fromEntries(
+      sections.map((key) => [key, normalizeResumeSection(key, doc[key])]),
+    )
+
+  const snapshot = mapSourceToPersistedSnapshot(doc)
+
+  // 调整栏目顺序和显隐不能把旧文档的默认样式覆盖到当前稿。
+  const appearance = (['spacing', 'font', 'theme'] as const).filter(
+    (key) => !patches || keys.has(key),
+  )
+
+  if (appearance.length)
+    useResumeConfigStore
+      .getState()
+      .replaceConfig(
+        Object.fromEntries(appearance.map((key) => [key, doc[key]])),
+      )
+
+  return mapSnapshotToState(snapshot)
+}
+
+export function createDocumentSlice(
+  set: StoreApi<ResumeState>['setState'],
+  get: StoreApi<ResumeState>['getState'],
+): DocumentSlice {
+  let latestLoadRequestId = 0
+
+  return {
+    ...documentDefaults,
+
+    loadResumeData: async (resumeId: string, options?: ResumeLoadOptions) => {
+      const source = options?.source ?? { kind: 'owner' }
+
+      assertDocumentSource(resumeId, source)
+
+      const requestId = ++latestLoadRequestId
+      const isCurrentRequest = () => requestId === latestLoadRequestId
+
+      const assertCurrentRequest = () => {
+        if (!isCurrentRequest()) throw new ResumeLoadSupersededError()
+      }
+
+      currentRichTextSession(get().currentResumeId)?.flush()
+      await get().flushPendingChanges()
+      assertCurrentRequest()
+
+      const { docManager, cleanupFns } = get()
+
+      cleanupFns.forEach((fn) => fn())
+      docManager?.destroy()
+
+      const offline = isOfflineResumeId(resumeId)
+
+      set({
+        ...documentDefaults,
+        ...syncDefaults,
+        isSyncing: true,
+        currentResumeId: resumeId,
+        mode: offline ? 'offline' : 'online',
+        documentSessionId: get().documentSessionId + 1,
+      })
+
+      try {
+        if (offline)
+          return await loadOfflineDocument(
+            set,
+            resumeId,
+            assertCurrentRequest,
+            options?.preloadTemplate,
+          )
+
+        const owner = accountIdentity.getState().userId
+
+        if (!owner) throw new Error('用户未登录')
+
+        await openCloudDocument({
+          id: resumeId,
+          owner,
+          source,
+          readAppearance: getCloudAppearanceSource,
+          assertCurrent: assertCurrentRequest,
+          preloadTemplate(binding) {
+            if (isCurrentRequest()) options?.preloadTemplate?.(binding)
+          },
+          save: () => get().syncToSupabase(),
+          attach({ manager, handle }, view) {
+            const changeHandler = (change: DocumentChange) => {
+              const { doc } = change
+
+              // 新 load 等待旧文档落盘期间，旧文档仍是当前编辑目标。
+              // 用实际 manager/handle 身份隔离回调，切换失败后旧文档也能继续编辑。
+              if (
+                !doc ||
+                isLocalResumeWrite(manager) ||
+                get().docManager !== manager ||
+                get().docHandle !== handle
+              )
+                return
+
+              const previous = get()
+              const updates = projectDocumentChange(change)
+              const canPersist = manager.canPersist()
+
+              set((prev) => ({
+                ...updates,
+                isInitialized: true,
+                pendingChanges: canPersist ? true : prev.pendingChanges,
+                documentChangeRevision: prev.documentChangeRevision + 1,
+              }))
+
+              if (canPersist) {
+                const next = get()
+
+                if (currentRichTextSession(next.currentResumeId)) {
+                  for (const key of Object.keys(
+                    RICH_TEXT_FIELDS,
+                  ) as (keyof typeof RICH_TEXT_FIELDS)[])
+                    if (previous[key] !== next[key])
+                      notifyRichTextExternalWrite(
+                        next.currentResumeId,
+                        key,
+                        previous[key],
+                        next[key],
+                      )
+                }
+
+                schedulePersist(get)
+              }
+            }
+
+            handle.on('change', changeHandler)
+
+            const offChange = () => handle.off('change', changeHandler)
+
+            // 助手改稿和旧条目补写都可能早于编辑页挂载。
+            useResumeConfigStore.getState().hydrateFromSnapshot(view.snapshot)
+
+            set({
+              ...mapSnapshotToState(view.snapshot),
+              docManager: manager,
+              documentDisplayName: view.documentDisplayName,
+              documentUpdatedAt: view.documentUpdatedAt,
+              documentParentResumeId: view.documentParentResumeId,
+              docHandle: handle,
+              cleanupFns: [offChange],
+              isSyncing: false,
+              isInitialized: true,
+              hasCloudAppearance: view.hasCloudAppearance,
+            })
+          },
+        })
+      } catch (error) {
+        assertCurrentRequest()
+
+        set({
+          isSyncing: false,
+          currentResumeId: null,
+          mode: null,
+          syncError: error instanceof Error ? error.message : '初始化失败',
+        })
+
+        throw error
+      }
+    },
+
+    cleanup: () => {
+      latestLoadRequestId += 1
+
+      get()
+        .flushPendingChanges('leave')
+        .catch((error) =>
+          toast.error(
+            `离开前保存失败：${error instanceof Error ? error.message : '同步失败'}`,
+          ),
+        )
+
+      const { cleanupFns, docManager } = get()
+
+      cleanupFns.forEach((fn) => fn())
+      docManager?.destroy()
+
+      set({
+        ...documentDefaults,
+        ...syncDefaults,
+        documentSessionId: get().documentSessionId + 1,
+      })
+    },
+  }
+}

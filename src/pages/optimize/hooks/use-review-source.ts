@@ -1,46 +1,35 @@
-import { useEffect, useState } from 'react'
-import useAtsStore from '../store'
+import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { workspaceQueryClient as client } from '@/lib/data/query-client'
+import { reviewQuery, reviewContext } from '../store/review-source'
+import useAtsStore, { useAtsReport } from '../store'
 
-export function useReviewSource() {
+export function useReviewSource(enabled = true) {
   const id = useAtsStore((s) => s.selectedResumeId)
   const type = useAtsStore((s) => s.selectedResumeType)
-  const revision = useAtsStore((s) => s.selectedResumeRevision)
+  const { report } = useAtsReport()
 
-  const version = useAtsStore((s) =>
-    s.selectedResumeOption?.resume_id === id
-      ? (s.selectedResumeOption.updated_at ?? '')
-      : '',
+  const query = useQuery(
+    {
+      ...reviewQuery({
+        selectedResumeId: id,
+        selectedResumeType: type,
+      }),
+      enabled: enabled && !!id && !!type,
+    },
+    client,
   )
 
-  const context = useAtsStore((s) => s.advancedToolResumeContext)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    if (!id || !type) return
-
-    let active = true
-
-    setFailed(false)
-
-    useAtsStore
-      .getState()
-      .loadAdvancedToolContext(version)
-      .catch(() => {
-        if (active) setFailed(true)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [id, type, version, revision, attempt])
-
-  const current =
-    context?.resumeId === id && context?.resumeType === type ? context : null
+  const context = useMemo(
+    () => reviewContext(id, type, report, query.data),
+    [id, type, report, query.data],
+  )
 
   return {
-    context: current,
-    failed,
-    retry: () => setAttempt((n) => n + 1),
+    context,
+    error: query.error,
+    failed: query.isError,
+    loading: query.isFetching,
+    retry: () => query.refetch(),
   }
 }

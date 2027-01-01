@@ -1,20 +1,31 @@
-import useResumeListStore from '@/store/resume-library'
-import useCurrentResumeStore from '@/store/resume/current'
-import useResumeStore from '@/store/resume/form'
+import useUserStore from '@/modules/identity/store'
+import { cachedResume } from '@/modules/resume/library/store/library/queries'
+import useCurrentResumeStore from '@/modules/resume/store/current'
+import useResumeStore from '@/modules/resume/store/form'
 
 export function useResumeDisplayName() {
   const resumeId = useCurrentResumeStore((state) => state.resumeId)
 
-  const listName = useResumeListStore(
-    (state) =>
-      state.resumes.find((resume) => resume.resume_id === resumeId)
-        ?.display_name,
-  )
+  const owner = useUserStore((s) => s.currentUser?.id ?? null)
+  const cached = resumeId ? cachedResume(owner, resumeId) : undefined
 
-  // 刷新或直接打开编辑器时列表尚未加载，复用文档加载时读取的元信息。
-  const documentName = useResumeStore((state) =>
-    state.currentResumeId === resumeId ? state.documentDisplayName : null,
-  )
+  const name = useResumeStore((state) => {
+    if (
+      state.currentResumeId !== resumeId ||
+      (state.documentDisplayName == null && !state.documentUpdatedAt)
+    )
+      return cached?.display_name
 
-  return listName?.trim() || documentName?.trim() || '未命名简历'
+    // 名称和修订来自同一次读取。只有列表能证明已更新时才替换文档标题。
+    if (
+      cached?.updated_at &&
+      state.documentUpdatedAt &&
+      Date.parse(cached.updated_at) > Date.parse(state.documentUpdatedAt)
+    )
+      return cached.display_name
+
+    return state.documentDisplayName
+  })
+
+  return name?.trim() || '未命名简历'
 }

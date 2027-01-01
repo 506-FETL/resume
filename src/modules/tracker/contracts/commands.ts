@@ -1,20 +1,10 @@
-import type { TrackerAccountScope } from './account'
 import { WorkflowRevisionConflict } from './errors'
 import type { JobApplication } from './jobs'
 
 export type JobDeletionTarget = Pick<
   JobApplication,
-  | 'id'
-  | 'user_id'
-  | 'company'
-  | 'position'
-  | 'created_at'
-  | 'updated_at'
-  | 'workflow_revision'
-  | 'focused_at'
-  | 'primary_submission_id'
-  | 'material_updated_at'
-> & { scope: TrackerAccountScope }
+  'id' | 'user_id' | 'tracker_company_id' | 'status' | 'company' | 'position'
+>
 
 export type JobFieldsPatch = Partial<
   Omit<JobApplication, 'id' | 'created_at' | 'user_id'>
@@ -41,10 +31,6 @@ export type EditableJobFields = Partial<
   >
 >
 
-export type JobPatchFactory = (
-  job: Readonly<JobApplication>,
-) => EditableJobFields
-
 export type CreateJobInput = Omit<
   JobApplication,
   | 'id'
@@ -55,14 +41,12 @@ export type CreateJobInput = Omit<
   | 'user_id'
   | 'tracker_company_id'
   | 'focused_at'
-  | 'primary_submission_id'
-  | 'material_updated_at'
 > & { tracker_company_id: string | null }
 
 export type TimelineNoteCommand =
   | { kind: 'add'; text: string }
-  | { kind: 'edit'; id: string; text: string; original: string }
-  | { kind: 'remove'; notes: ReadonlyMap<string, string> }
+  | { kind: 'edit'; id: string; text: string }
+  | { kind: 'remove'; notes: ReadonlySet<string> }
 
 // 这些字段共同构成一个流程快照。摘要修订只能用于核对来源，不得替换已加载正文的修订。
 export const WORKFLOW_FIELDS = [
@@ -70,8 +54,6 @@ export const WORKFLOW_FIELDS = [
   'activities',
   'stage_details',
   'interview_sub_stages',
-  'next_action',
-  'next_action_date',
 ] as const
 
 export function isWorkflowWrite(patch: JobFieldsPatch) {
@@ -95,8 +77,4 @@ export function storedWorkflowRevision(revision?: number) {
     throw new WorkflowRevisionConflict()
 
   return revision
-}
-
-export function assertWorkflowRevision(job: JobApplication, expected: number) {
-  if (workflowRevision(job) !== expected) throw new WorkflowRevisionConflict()
 }

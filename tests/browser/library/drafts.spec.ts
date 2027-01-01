@@ -2,8 +2,6 @@ import { expect, test } from '../../support/playwright/test'
 import { readFile } from 'node:fs/promises'
 import { setupNetwork } from '../../support/playwright/network'
 
-const api = 'https://p0.invalid'
-
 const sample = [
   '林晓云',
   'lin@example.com',
@@ -14,10 +12,6 @@ const sample = [
 
 test.beforeEach(async ({ page, baseURL }) => {
   await setupNetwork(page, baseURL)
-
-  await page.route(api + '/rest/v1/rpc/get_app_github_stars', (route) =>
-    route.fulfill({ json: null }),
-  )
 })
 
 test('改用空白稿前可以保留已输入的导入草稿', async ({ page }) => {
@@ -54,13 +48,54 @@ test('改用空白稿前可以保留已输入的导入草稿', async ({ page }) 
   await expect(dialog.getByRole('heading', { name: '选择示例' })).toBeVisible()
 })
 
+test('从导入草稿创建后保存原文并清除草稿', async ({ page }) => {
+  await page.goto('/workspace')
+  await page.getByRole('button', { name: '导入旧简历' }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  const button = (name: string) =>
+    dialog.getByRole('button', { name, exact: true })
+
+  await button('粘贴文字').click()
+
+  await dialog
+    .getByRole('textbox', { name: '简历内容' })
+    .fill(sample.join('\n'))
+
+  await button('导入').click()
+  await button('选择模板').click()
+  await button('选择验收模板').click()
+  await button('下一步').click()
+  await expect(button('创建简历')).toBeEnabled()
+
+  await button('创建简历').click()
+  await expect(page).toHaveURL(/resume\/editor/)
+
+  const saved = await page.evaluate(async () => {
+    const path = '/src/lib/data/preparation-database.ts'
+    const db = await (await import(path)).preparationDatabase()
+
+    return {
+      draft: await db.get('drafts', 'guest'),
+      source: (await db.getAll('records'))[0]?.sourceText,
+    }
+  })
+
+  expect(saved.draft).toBeUndefined()
+  expect(saved.source).toBe(sample.join('\n'))
+})
+
 test('下载的备份能恢复为另一份本地简历，错误文件不写库', async ({ page }) => {
   await page.goto('/resume')
 
   const button = (name: string) =>
     page.getByRole('button', { name, exact: true })
 
-  await button('创建简历').click()
+  await page
+    .getByRole('region', { name: '创建第一份简历' })
+    .getByRole('button', { name: '创建简历', exact: true })
+    .click()
 
   const dialog = page.getByRole('dialog')
 

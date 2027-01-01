@@ -2,16 +2,13 @@ import type {
   JobSubmission,
   JobSubmissionMaterial,
   SubmissionRevision,
-  JobSubmissionState,
 } from '../../contracts/submissions'
 import supabase from '@/lib/transport/supabase/client'
-import { submissionState } from '../../domain/process/submissions'
-import type { TrackerRequestGuard } from '../../contracts/account'
 import { trackerProcessError } from '../process-error'
-import { submissionOwner } from './owner'
+import { trackerOwner } from '../owner'
 
 const SUMMARY_FIELDS =
-  'id,user_id,job_id,is_primary,submitted_on,channel,note,created_at,supplemented_at,jd_updated_at,material_kind,resume_id,version_id,file_name,file_mime,file_size'
+  'id,user_id,job_id,submitted_on,channel,note,created_at,supplemented_at,jd_updated_at,material_kind,resume_id,version_id,file_name,file_mime,file_size'
 
 interface SubmissionResponse<T> {
   data: T | null
@@ -20,22 +17,17 @@ interface SubmissionResponse<T> {
 }
 
 async function readSubmission<T>(
-  assertUser: TrackerRequestGuard | undefined,
   query: (owner: string) => PromiseLike<SubmissionResponse<T>>,
   message?: string,
 ) {
-  const owner = await submissionOwner(assertUser)
+  const owner = trackerOwner()
   let response: SubmissionResponse<T>
 
   try {
     response = await query(owner)
   } catch (cause) {
-    assertUser?.(owner)
-
     throw trackerProcessError(cause, undefined, message)
   }
-
-  assertUser?.(owner)
 
   const { data, error, status } = response
 
@@ -52,32 +44,19 @@ async function readSubmission<T>(
   return data
 }
 
-export async function listJobSubmissions(
-  jobId: string,
-  assertUser?: TrackerRequestGuard,
-): Promise<JobSubmission[]> {
-  const data = await readSubmission(assertUser, (owner) =>
+export function getJobSubmission(jobId: string) {
+  return readSubmission<JobSubmission>((owner) =>
     supabase
       .from('job_submissions')
       .select(SUMMARY_FIELDS)
       .eq('job_id', jobId)
       .eq('user_id', owner)
-      .order('created_at', { ascending: false }),
+      .maybeSingle<JobSubmission>(),
   )
-
-  return (data ?? []) as JobSubmission[]
-}
-
-export async function getJobSubmissionState(
-  jobId: string,
-  assertUser?: TrackerRequestGuard,
-): Promise<JobSubmissionState> {
-  return submissionState(await listJobSubmissions(jobId, assertUser))
 }
 
 export async function getJobSubmissionJd(
   id: string,
-  assertUser?: TrackerRequestGuard,
 ): Promise<Pick<JobSubmissionMaterial, 'jdText' | 'jdUpdatedAt'>> {
   const message = '无法读取 JD 副本，请重试'
 
@@ -85,7 +64,6 @@ export async function getJobSubmissionJd(
     jd_text: string | null
     jd_updated_at: string | null
   }>(
-    assertUser,
     (owner) =>
       supabase
         .from('job_submissions')
@@ -103,10 +81,8 @@ export async function getJobSubmissionJd(
 
 export async function listJobSubmissionRevisions(
   id: string,
-  assertUser?: TrackerRequestGuard,
 ): Promise<SubmissionRevision[]> {
   const data = await readSubmission(
-    assertUser,
     (owner) =>
       supabase
         .from('job_submission_revisions')
@@ -117,5 +93,8 @@ export async function listJobSubmissionRevisions(
     '无法读取更正历史，请重试',
   )
 
-  return data ?? []
+  if (!Array.isArray(data))
+    throw trackerProcessError('无法读取更正历史，请重试')
+
+  return data
 }

@@ -1,7 +1,4 @@
-import {
-  EXPERIENCE_EXTRACTOR_VERSION,
-  EXPERIENCE_MAX_BYTES,
-} from '../contracts/limits'
+import { EXPERIENCE_MAX_BYTES } from '../contracts/limits'
 import type { ExtractedExperienceFile } from '../contracts/types'
 import { ExperienceSourceError } from '../contracts/types'
 
@@ -14,9 +11,7 @@ export function prepareExperienceFile(file: {
 
   return {
     text: '',
-    blocks: [],
     kind: 'file',
     sourceName: file.name,
-    extractorVersion: EXPERIENCE_EXTRACTOR_VERSION,
   }
 }

@@ -1,11 +1,9 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import type { ResumeHistoryVersionListRow } from '@/modules/resume/contracts/history'
 import {
   buildCurrentResume,
   getCurrentSyncState,
-  getVersionSubtitle,
   getVersionTitle,
-  groupVersionsByDay,
   normalizeHistoryVersionListItem,
 } from '../versions'
 
@@ -14,10 +12,6 @@ const templateBinding = {
   templateId: 'classic',
   templateVersion: 1,
 }
-
-afterEach(() => {
-  vi.useRealTimers()
-})
 
 test('只有最新版本的正文摘要存在且与当前内容一致时才显示已同步', async () => {
   const current = await buildCurrentResume({
@@ -91,10 +85,7 @@ function version(
   }
 }
 
-test('历史列表按本地日期分组，跨月仍显示昨天，保留同日顺序及里程碑', () => {
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 2, 1, 12))
-
+test('历史版本标题和里程碑去除首尾空格，空白名称回退到版本号', () => {
   const latest = normalizeHistoryVersionListItem({
     ...version(5, '2026-03-01T11:00:00'),
     tags: [' 投递 ', '', '投递', '定稿'],
@@ -104,25 +95,13 @@ test('历史列表按本地日期分组，跨月仍显示昨天，保留同日�
 
   const older = version(4, '2026-03-01T00:00:00')
 
-  const groups = groupVersionsByDay([
-    latest,
-    older,
-    version(3, '2026-02-28T23:59:59'),
-    version(2, '2026-02-26T10:00:00'),
-    version(1, '2025-12-30T10:00:00'),
-  ])
-
-  expect(groups.map((group) => group.label)).toEqual([
-    '今天',
-    '昨天',
-    '2 月 26 日',
-    '2025 年 12 月 30 日',
-  ])
-
-  expect(groups[0].items).toEqual([latest, older])
   expect(latest.tags).toEqual(['投递', '定稿'])
   expect(getVersionTitle(latest)).toBe('技术岗')
-  expect(getVersionSubtitle(latest)).toBe('春招')
+  expect(latest.milestone_name).toBe('春招')
   expect(getVersionTitle(older)).toBe('版本 V4')
-  expect(getVersionSubtitle(older)).toBe('V4')
+
+  expect(
+    normalizeHistoryVersionListItem({ ...older, milestone_name: '  ' })
+      .milestone_name,
+  ).toBeNull()
 })

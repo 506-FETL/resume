@@ -1,13 +1,14 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import {
   createUIMessageStream,
+  getToolName,
+  isToolUIPart,
   jsonSchema,
   readUIMessageStream,
   stepCountIs,
+  streamText,
   tool,
-  ToolLoopAgent,
 } from 'ai'
-import { getToolName, isToolUIPart } from 'ai'
 import type { AgentTransport } from '../application/agent/agent-loop/transport'
 import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-value'
 import { toMessageParts, type AgentUIMessage } from './message-parts'
@@ -72,14 +73,17 @@ export const streamAgent: AgentTransport = async function* ({
           ),
       })
 
-      const agent = new ToolLoopAgent({
+      const result = streamText({
         model: provider(model),
+        messages: turn.messages,
+        abortSignal: signal,
         tools,
         stopWhen: stepCountIs(maxSteps),
         maxRetries: 0,
         maxOutputTokens,
-        prepareStep: ({ messages }) => turn.prepareStep({ messages }),
         ...(!thinking ? { temperature: 0 } : {}),
+        // SDK 默认打印包含模型原文的校验错误，统一由下方消息流报告。
+        onError: () => undefined,
         onStepFinish: ({ usage }) =>
           turn.onUsage({
             inputTokens: usage.inputTokens,
@@ -87,21 +91,14 @@ export const streamAgent: AgentTransport = async function* ({
             totalTokens: usage.totalTokens,
             reported: reportedUsage(usage),
           }),
-        onFinish: ({ steps, finishReason }) =>
-          turn.onFinish(steps.length, finishReason),
-      })
-
-      const result = await agent.stream({
-        messages: turn.messages,
-        abortSignal: signal,
+        onFinish: ({ steps, finishReason, text }) =>
+          turn.onFinish(steps.length, finishReason, text),
       })
 
       writer.merge(
         result.toUIMessageStream({
           sendReasoning: true,
-          // SDK 同样用此回调格式化工具错误；工具失败由模型继续处理。
-          onError: (error) =>
-            error instanceof Error ? error.message : '回复失败',
+          onError: () => 'AI 输出异常，请重试',
         }),
       )
     },

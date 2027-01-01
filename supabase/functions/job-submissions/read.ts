@@ -2,7 +2,6 @@ import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.103.
 import { UUID, BUCKET } from './constants.ts'
 
 interface SubmissionMaterialRow {
-  job_id: string
   material_kind: string
   file_path: string
   file_name: string
@@ -26,64 +25,52 @@ export async function readSubmissionMaterial({
   respond: (body: unknown, status?: number) => Response
   headers: Headers
 }): Promise<Response> {
-  const currentFields: string =
-    input.revisionId != null
-      ? 'id'
-      : action === 'download'
-        ? 'job_id,material_kind,file_path,file_name'
-        : '*'
+  if (input.revisionId != null && !UUID.test(String(input.revisionId)))
+    return respond({ error: '历史编号无效' }, 400)
 
-  const { data: current, error } = await admin
-    .from('job_submissions')
-    .select(currentFields)
-    .eq('id', id)
-    .eq('user_id', userId)
-    .maybeSingle()
+  const fields =
+    action === 'download' ? 'material_kind,file_path,file_name' : '*'
 
-  if (error) throw error
-  if (!current) return respond({ error: '投递记录不存在' }, 404)
-
-  let row = current as unknown as SubmissionMaterialRow
+  let row: SubmissionMaterialRow
 
   if (input.revisionId != null) {
-    if (!UUID.test(String(input.revisionId)))
-      return respond({ error: '历史编号无效' }, 400)
-
-    const revisionFields: string =
+    const revisionFields =
       action === 'download'
-        ? 'job_id:before_snapshot->>job_id,material_kind:before_snapshot->>material_kind,file_path:before_snapshot->>file_path,file_name:before_snapshot->>file_name'
+        ? 'material_kind:before_snapshot->>material_kind,file_path:before_snapshot->>file_path,file_name:before_snapshot->>file_name'
         : 'before_snapshot'
 
-    const { data: revision, error: revisionError } = await admin
+    const { data, error } = await admin
       .from('job_submission_revisions')
-      .select(revisionFields)
+      .select(
+        `${revisionFields},job_submissions!inner(user_id,company!inner(user_id))`,
+      )
       .eq('id', input.revisionId)
       .eq('submission_id', id)
       .eq('user_id', userId)
-      .maybeSingle()
+      .eq('job_submissions.user_id', userId)
+      .eq('job_submissions.company.user_id', userId)
+      .maybeSingle<
+        SubmissionMaterialRow & { before_snapshot: SubmissionMaterialRow }
+      >()
 
-    if (revisionError) throw revisionError
-    if (!revision) return respond({ error: '更正历史不存在' }, 404)
+    if (error) throw error
+    if (!data) return respond({ error: '更正历史不存在' }, 404)
 
-    row =
-      action === 'download'
-        ? (revision as unknown as SubmissionMaterialRow)
-        : (
-            revision as unknown as {
-              before_snapshot: SubmissionMaterialRow
-            }
-          ).before_snapshot
+    row = action === 'download' ? data : data.before_snapshot
+  } else {
+    const { data, error } = await admin
+      .from('job_submissions')
+      .select(`${fields},company!inner(user_id)`)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('company.user_id', userId)
+      .maybeSingle<SubmissionMaterialRow>()
+
+    if (error) throw error
+    if (!data) return respond({ error: '投递记录不存在' }, 404)
+
+    row = data
   }
-
-  const { data: job, error: jobError } = await admin
-    .from('company')
-    .select('id')
-    .eq('id', row.job_id)
-    .eq('user_id', userId)
-    .maybeSingle()
-
-  if (jobError) throw jobError
-  if (!job) return respond({ error: '岗位不存在' }, 404)
 
   if (action === 'download') {
     if (row.material_kind !== 'file')

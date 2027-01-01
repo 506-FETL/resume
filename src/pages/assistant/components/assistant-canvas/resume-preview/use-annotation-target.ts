@@ -1,17 +1,18 @@
+import { backgroundFailure } from '@/lib/diagnostics'
 import type { RefObject } from 'react'
 import type { CommentAnchorDocumentResult } from '@/modules/review/contracts/anchors'
 import type { ResumeDocumentState } from '@/modules/template/ui/pagination/types'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { commentAnchorToRange } from '@/flows/review/threads/hooks/use-highlight-geometry'
+import { commentAnchorToRange } from '@/modules/review/flows/threads/hooks/use-highlight-geometry'
 import { rangeToVisiblePageRects } from '@/modules/review/ui/anchors/geometry'
 import {
   COMMENT_MEASUREMENT_SOURCE_SELECTOR,
   COMMENT_HIDDEN_PAGE_SELECTOR,
 } from '@/modules/review/ui/anchors/const'
 import { DURATION, EASE } from '@/lib/motion'
-import useAssistantStore from '../../../store'
+import useAssistantStore from '@/modules/assistant/store'
 
 export function useAnnotationTarget(
   rootRef: RefObject<HTMLDivElement | null>,
@@ -126,7 +127,7 @@ export function useAnnotationTarget(
         if (useAssistantStore.getState().annotationTarget === target)
           useAssistantStore.setState({ annotationTarget: null })
       })
-      .catch(() => undefined)
+      .catch(backgroundFailure.render)
 
     return () => animation.cancel()
   }, [target, resumeId, model, rootRef, documentState, reduced])

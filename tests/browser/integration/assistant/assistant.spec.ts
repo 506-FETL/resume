@@ -2,6 +2,7 @@ import { expect, test } from '../../../support/playwright/test'
 import {
   confirmChange,
   openAssistant,
+  signOutFromAssistant,
   waitForAssistant,
 } from '../../fixtures/assistant/actions'
 import { signIn, ownerId } from '../../../support/playwright/auth'
@@ -63,7 +64,9 @@ test('本地写入失败时确认卡和工具均报错，重试成功后才记�
   ])
 })
 
-test('初始化曾经失败的同一目标不能静默接受字段修改', async ({ page }) => {
+test('初始化失败后再次修改会重新读取目标，简历仍不存在时不能写入', async ({
+  page,
+}) => {
   const missing = 'local-00000000-0000-4000-8000-000000000000'
 
   await expect(
@@ -82,13 +85,20 @@ test('初始化曾经失败的同一目标不能静默接受字段修改', async
         }),
       missing,
     ),
-  ).rejects.toThrow('简历尚未就绪')
+  ).rejects.toThrow('离线简历不存在')
 
   expect(
-    await page.evaluate(
-      () => window.assistant.editor().self_evaluation.content,
-    ),
-  ).toBe('')
+    await page.evaluate(() => {
+      const { currentResumeId, isInitialized, self_evaluation } =
+        window.assistant.editor()
+
+      return {
+        currentResumeId,
+        isInitialized,
+        content: self_evaluation.content,
+      }
+    }),
+  ).toEqual({ currentResumeId: null, isInitialized: false, content: '' })
 })
 
 test('等待确认时退出账户不接受原提案', async ({ page }) => {
@@ -99,12 +109,12 @@ test('等待确认时退出账户不接受原提案', async ({ page }) => {
   const accept = page.getByRole('button', { name: '确认应用' })
 
   await expect(accept).toBeVisible()
-  await page.evaluate(() => window.assistant.signOut())
+  await signOutFromAssistant(page)
   await expect(accept).toBeHidden()
 
-  expect(await page.evaluate(() => window.assistant.result())).toMatchObject({
-    cancelled: true,
-  })
+  await page.goto('/tests/browser/fixtures/assistant/assistant.html')
+  await waitForAssistant(page)
+  await expect(accept).toHaveCount(0)
 
   expect(await page.evaluate((id) => window.assistant.read(id), id)).toBe(
     '原文',
@@ -187,35 +197,35 @@ test('画布撤销和重做失败时保留既有标记，保存成功才更新�
 }) => {
   const updates: boolean[] = []
 
-  await page.route(
-    'https://p0.invalid/rest/v1/rpc/edit_assistant_message',
-    (route) => {
-      const {
-        p_message_id: id,
-        p_expected: expected,
-        p_next: next,
-        p_conversation_id: conversation_id,
-      } = route.request().postDataJSON()
+  await page.route('https://p0.invalid/rest/v1/ai_messages?*', (route) => {
+    const request = route.request()
+    const params = new URL(request.url()).searchParams
+    const id = params.get('id')!.slice(3)
+    const { parts, revision } = request.postDataJSON()
+    const [next] = parts
 
-      expect(conversation_id).toBe('test')
-      expect(expected.toolCallId).toBe('update')
-      expect(Boolean(expected.undone)).toBe(!next.undone)
+    expect(request.method()).toBe('PATCH')
+    expect(params.get('conversation_id')).toBe('eq.test')
+    expect(params.get('user_id')).toBe('eq.' + ownerId)
+    expect(params.get('revision')).toBe('eq.' + updates.length)
+    expect(revision).toBe(updates.length + 1)
+    expect(next.toolCallId).toBe('update')
+    updates.push(next.undone)
 
-      updates.push(next.undone)
-
-      return route.fulfill({
-        json: {
+    return route.fulfill({
+      json: [
+        {
           id,
-          parts: [next],
+          parts,
           user_id: ownerId,
           created_at: new Date().toISOString(),
-          revision: updates.length,
+          revision,
           role: 'assistant',
-          conversation_id,
+          conversation_id: 'test',
         },
-      })
-    },
-  )
+      ],
+    })
+  })
 
   const id = await page.evaluate(() => window.assistant.createLocal('原文'))
 
@@ -254,10 +264,8 @@ test('画布撤销和重做失败时保留既有标记，保存成功才更新�
 test('画布撤销正文成功但消息保存失败，保留撤销结果并提示核对记录', async ({
   page,
 }) => {
-  await page.route(
-    'https://p0.invalid/rest/v1/rpc/edit_assistant_message',
-    (route) =>
-      route.fulfill({ status: 400, json: { message: '消息写入失败' } }),
+  await page.route('https://p0.invalid/rest/v1/ai_messages?*', (route) =>
+    route.fulfill({ status: 400, json: { message: '消息写入失败' } }),
   )
 
   const id = await page.evaluate(() => window.assistant.createLocal('原文'))
@@ -266,13 +274,11 @@ test('画布撤销正文成功但消息保存失败，保留撤销结果并提�
   await page.evaluate(() => window.assistant.showChangeLog())
   await page.getByRole('button', { name: '撤销', exact: true }).click()
 
-  await expect(
-    page.getByText('修改结果已保留，继续时会先核对保存结果'),
-  ).toBeVisible()
+  await expect(page.getByText('简历已更新，记录待核对。')).toBeVisible()
 
   await expect(
     page.getByRole('button', { name: '撤销', exact: true }),
-  ).toBeDisabled()
+  ).toBeEnabled()
 
   await expect(page.getByText('已撤销该修改')).toHaveCount(0)
 

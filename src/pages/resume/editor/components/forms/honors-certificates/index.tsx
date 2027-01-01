@@ -20,10 +20,10 @@ import {
   honorsCertificatesFormSchema,
   PRESET_CERTIFICATES,
 } from '@/modules/resume/contracts/schema/form/qualifications/honorsCertificates'
-import { createResumeEntryId } from '@/composition/resume/document/initialization'
+import { createResumeEntryId } from '@/modules/resume/adapters/automerge/initialization'
 import { cn } from '@/lib/utils'
 import { RichTextFieldEditor } from '@/pages/resume/editor/components/forms/shared/rich-text-field-editor'
-import useResumeStore from '@/store/resume/form'
+import useResumeStore from '@/modules/resume/store/form'
 import { useResumeFieldForm } from '../hooks/use-resume-field-form'
 import { ResumeFieldExitSnapshot } from '../shared/resume-field-exit-snapshot'
 import { focusBeforeFieldRemoval } from '../shared/focus-before-field-removal'

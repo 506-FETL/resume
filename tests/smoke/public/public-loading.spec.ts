@@ -7,7 +7,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.emulateMedia({ reducedMotion })
 
-    await page.route('**/rpc/get_app_github_stars*', (route) =>
+    await page.route('https://api.github.com/repos/506-fetl/resume', (route) =>
       route.fulfill({ json: null }),
     )
 

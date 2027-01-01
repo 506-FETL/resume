@@ -1,19 +1,16 @@
-import type { ResumeDeletionTarget } from '../../contracts/deletion'
-import { planOfflineDeletion } from '../../domain/offline-deletion'
 import { libraryEdits, type ResumeLabels } from '../../domain/metadata'
-import { offlineResumeId } from '@/modules/resume/contracts/identity'
+import {
+  offlineResumeId,
+  ResumeNotFoundError,
+} from '@/modules/resume/contracts/identity'
 import { notifyResumeReadChanged } from '@/modules/resume/application/read-events'
 import type { PreparedResumeCreation } from '@/modules/resume/contracts/prepared-creation'
 import type { PersistedResumeSnapshot } from '@/modules/resume/contracts/schema/persisted'
-import {
-  mergeOfflineDocument,
-  type OfflineDocumentWrite,
-} from '../../domain/offline-document'
-import { mapSourceToPersistedSnapshot } from '../../domain/snapshot'
 import dayjs from 'dayjs'
 import type { OfflineResumeRecord } from './storage/database'
 import { getDB } from './storage/database'
-import { hydrateOfflineResumeData } from './storage/hydrate'
+import { hydrateOfflineResumeData } from './appearance'
+import { applyOfflineChanges } from './storage/legacy-fields'
 
 export function nextRevision(previous: string) {
   return new Date(
@@ -40,21 +37,33 @@ export async function createOfflineResumeFromSnapshot(
   const db = await getDB()
   const now = dayjs().toISOString()
 
-  const record: OfflineResumeRecord = {
+  let record: OfflineResumeRecord = {
     resume_id: prepared.resumeId,
     display_name: prepared.displayName,
     description: prepared.description,
     type: 'default',
     created_at: now,
     updated_at: now,
-    data: structuredClone(prepared.snapshot),
+    data: prepared.snapshot,
     parent_resume_id: null,
     linked_jd_text: null,
     derived_metadata: null,
     derived_status: null,
   }
 
-  await db.add('resumes', record)
+  try {
+    await db.add('resumes', record)
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'ConstraintError'))
+      throw error
+
+    const existing = await db.get('resumes', prepared.resumeId)
+
+    if (!existing) throw new Error('无法确认创建结果，请重试。')
+
+    record = existing
+  }
+
   notifyResumeReadChanged(record.resume_id)
 
   return record
@@ -66,7 +75,7 @@ export async function createOfflineResumeFromSnapshot(
 export async function updateOfflineResume(
   resumeId: string,
   data:
-    | OfflineDocumentWrite
+    | { expectedUpdatedAt: string; snapshot: PersistedResumeSnapshot }
     | ((
         latest: Partial<PersistedResumeSnapshot>,
       ) => Partial<PersistedResumeSnapshot>),
@@ -79,27 +88,25 @@ export async function updateOfflineResume(
     throw new Error('简历不存在')
   }
 
+  if (
+    typeof data !== 'function' &&
+    data.expectedUpdatedAt !== resume.updated_at
+  )
+    throw new Error('这份本地简历已更新，请先复制本页修改，再刷新核对。')
+
   const latest = hydrateOfflineResumeData(resume.data)
+  const changes = typeof data === 'function' ? data(latest) : data.snapshot
 
-  const { changes, merged } =
-    typeof data === 'function'
-      ? { changes: data(latest), merged: undefined }
-      : mergeOfflineDocument(data, mapSourceToPersistedSnapshot(latest))
+  if (!Object.keys(changes).length) return resume.updated_at
 
-  if (Object.keys(changes).length === 0) {
-    await tx.done
-
-    return merged
-  }
-
-  resume.data = { ...latest, ...changes }
+  resume.data = applyOfflineChanges(latest, changes)
   resume.updated_at = nextRevision(resume.updated_at)
 
   await tx.store.put(resume)
   await tx.done
   notifyResumeReadChanged(resume.resume_id)
 
-  return merged
+  return resume.updated_at
 }
 
 /**
@@ -110,7 +117,7 @@ export async function updateOfflineResumeMeta(
   meta: { display_name?: string; description?: string },
   original: ResumeLabels,
 ) {
-  const { changes, expected } = libraryEdits(original, meta)
+  const changes = libraryEdits(original, meta)
 
   if (!Object.keys(changes).length) return null
 
@@ -118,7 +125,7 @@ export async function updateOfflineResumeMeta(
   const tx = db.transaction('resumes', 'readwrite')
   const resume = await tx.store.get(resumeId)
 
-  if (!resume) throw new Error('简历不存在')
+  if (!resume) throw new ResumeNotFoundError()
 
   let changed = false
 
@@ -126,7 +133,7 @@ export async function updateOfflineResumeMeta(
     const value = changes[field]
 
     if (value == null || resume[field] === value) continue
-    if ((resume[field] ?? '') !== (expected[field] ?? ''))
+    if ((resume[field] ?? '') !== (original[field] ?? ''))
       throw new Error('简历信息已变化，请保留输入，刷新后重新核对。')
 
     resume[field] = value
@@ -147,85 +154,71 @@ export async function updateOfflineResumeMeta(
   return { display_name, description, updated_at }
 }
 
-type OfflineRemoval =
-  | {
-      source: 'library'
-      targets: ResumeDeletionTarget[]
-      available: (id: string) => boolean
-    }
-  | {
-      source: 'transfer'
-      target: ResumeDeletionTarget
-      snapshot: string
-      assertOwner: () => Promise<void>
-    }
-
-export async function deleteOfflineResumes(removal: OfflineRemoval) {
+// 同步期间若用户又编辑了原稿，保留新内容。未同步的子稿还需通过父稿编号查找云端映射。
+export async function removeTransferredResume(source: OfflineResumeRecord) {
   const db = await getDB()
-
-  if (removal.source === 'transfer') await removal.assertOwner()
-
-  const targets =
-    removal.source === 'transfer' ? [removal.target] : removal.targets
-
   const tx = db.transaction('resumes', 'readwrite')
-  const children = tx.store.index('parent_resume_id')
+  const row = await tx.store.get(source.resume_id)
 
-  const rows = await Promise.all(
-    targets.map(async (target) => {
-      const [row, related] = await Promise.all([
-        tx.store.get(target.id),
-        children.getAll(target.id),
-      ])
+  if (!row || row.updated_at !== source.updated_at)
+    throw new Error('本地简历有新修改或不可用，请先核对云端副本')
 
-      return { target, row, related }
-    }),
-  )
-
-  // 所有关联读取完成后再检查账号和同步状态。迁移还要覆盖未推进修订的旧格式。
-  const { receipts, interrupted } = planOfflineDeletion(
-    rows.map(({ target, row }) => ({
-      target,
-      row,
-      available: removal.source === 'transfer' || removal.available(target.id),
-      snapshotChanged:
-        removal.source === 'transfer' &&
-        JSON.stringify(row) !== removal.snapshot,
-    })),
-    rows.flatMap(({ related }) => related),
-    removal.source,
-  )
-
-  const deleted = receipts.filter((item) => item.status === 'removed')
-
-  await Promise.all([
-    tx.done,
-    ...deleted.map(({ id }) => tx.store.delete(id)),
-    ...interrupted.map((child) =>
-      tx.store.put({
-        ...child,
-        derived_status: 'failed',
-        description: '派生失败：源简历已删除',
-        updated_at: nextRevision(child.updated_at),
-      }),
-    ),
-  ])
-
-  for (const { id } of deleted) notifyResumeReadChanged(id)
-
-  for (const child of interrupted) notifyResumeReadChanged(child.resume_id)
-
-  return receipts
+  await tx.store.delete(row.resume_id)
+  await tx.done
+  notifyResumeReadChanged(row.resume_id)
 }
 
-export async function undoOfflineDeletion(record: OfflineResumeRecord) {
+type DeletedResume = OfflineResumeRecord & { detachedChildren?: string[] }
+
+export async function deleteOfflineResumes(ids: string[]) {
   const db = await getDB()
+  const tx = db.transaction('resumes', 'readwrite')
+  const backups: DeletedResume[] = []
 
-  // 撤销保留引用并推进修订，让删除之前打开的确认框失效。add 不覆盖同 ID 新内容。
-  await db.add('resumes', {
-    ...record,
-    updated_at: nextRevision(record.updated_at),
-  })
+  for (const id of ids) {
+    const row = await tx.store.get(id)
 
+    if (!row) continue
+
+    backups.push(row)
+    await tx.store.delete(id)
+  }
+
+  // 整批删除后再解除未选中子稿的关联，撤销时可以按原关系恢复。
+  const index = tx.store.index('parent_resume_id')
+
+  for (const backup of backups) {
+    const children = await index.getAll(backup.resume_id)
+
+    backup.detachedChildren = children.map((child) => child.resume_id)
+
+    for (const child of children)
+      await tx.store.put({ ...child, parent_resume_id: null })
+  }
+
+  await tx.done
+
+  for (const backup of backups) notifyResumeReadChanged(backup.resume_id)
+
+  return backups
+}
+
+export async function undoOfflineDeletion({
+  detachedChildren = [],
+  ...record
+}: DeletedResume) {
+  const db = await getDB()
+  const tx = db.transaction('resumes', 'readwrite')
+
+  await tx.store.add(record)
+
+  for (const id of detachedChildren) {
+    const child = await tx.store.get(id)
+
+    if (child && !child.parent_resume_id)
+      await tx.store.put({ ...child, parent_resume_id: record.resume_id })
+  }
+
+  await tx.done
   notifyResumeReadChanged(record.resume_id)
 }

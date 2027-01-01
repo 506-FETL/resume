@@ -1,84 +1,30 @@
 import { resolveLegacyWorkspacePath } from '@/lib/workspace-path'
 
-const REDIRECT_BASE = 'https://resume.local'
-const MAX_PATH_DECODE_DEPTH = 4
+const origin = 'https://resume.local'
 
-function hasControlCharacter(value: string) {
-  return Array.from(value).some((character) => {
-    const codePoint = character.codePointAt(0) ?? 0
-
-    return codePoint <= 0x1f || codePoint === 0x7f
-  })
-}
-
-function getRawPathname(value: string) {
-  const queryIndex = value.indexOf('?')
-  const hashIndex = value.indexOf('#')
-  const endIndexes = [queryIndex, hashIndex].filter((index) => index >= 0)
-
-  const endIndex =
-    endIndexes.length > 0 ? Math.min(...endIndexes) : value.length
-
-  return value.slice(0, endIndex)
-}
-
-function isUnsafePathname(pathname: string) {
-  return (
-    hasControlCharacter(pathname) ||
-    pathname.includes('\\') ||
-    pathname.startsWith('//')
-  )
-}
-
-function hasSafeDecodedPathname(pathname: string) {
-  let current = pathname
-
-  for (let depth = 0; depth <= MAX_PATH_DECODE_DEPTH; depth += 1) {
-    if (isUnsafePathname(current)) return false
-
-    let decoded: string
-
-    try {
-      decoded = decodeURIComponent(current)
-    } catch {
-      return false
-    }
-
-    if (decoded === current) return true
-    if (depth === MAX_PATH_DECODE_DEPTH) return false
-
-    current = decoded
-  }
-
-  return false
-}
-
-export function sanitizeAppRedirect(
-  value: string | null | undefined,
-  fallback = '/resume',
-) {
+export function sanitizeAppRedirect(value: unknown, fallback = '/resume') {
   if (
-    !value ||
-    hasControlCharacter(value) ||
+    typeof value !== 'string' ||
     !value.startsWith('/') ||
-    value.startsWith('//')
+    value.startsWith('//') ||
+    /[\p{Cc}]/u.test(value)
   )
     return fallback
 
-  if (!hasSafeDecodedPathname(getRawPathname(value))) return fallback
-
   try {
-    const parsed = new URL(value, REDIRECT_BASE)
+    const url = new URL(value, origin)
+    const path = decodeURIComponent(url.pathname)
 
+    // 浏览器会归一化点路径。拒绝变成双斜杠的路径和仍有嵌套转义的路径段。
     if (
-      parsed.origin !== REDIRECT_BASE ||
-      !hasSafeDecodedPathname(parsed.pathname)
+      url.origin !== origin ||
+      path.startsWith('//') ||
+      /\\|\p{Cc}|%[\da-f]{2}/iu.test(path) ||
+      value.split(/[?#]/, 1)[0].includes('\\')
     )
       return fallback
 
-    return resolveLegacyWorkspacePath(
-      `${parsed.pathname}${parsed.search}${parsed.hash}`,
-    )
+    return resolveLegacyWorkspacePath(url.pathname + url.search + url.hash)
   } catch {
     return fallback
   }
