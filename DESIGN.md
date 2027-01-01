@@ -381,7 +381,7 @@ AI 助手入口沿用真实 SidebarMenuButton 与 Link，使用 40px 高度、�
 
 MotionProvider 将 DURATION 与 EASE 映射到 `--ui-motion-*`，`src/styles/motion.css` 管理浮层、抽屉及常见控件。Radix 用 data-state，Base UI 按各自真实属性处理；不可跨 primitive 照搬选择器。退出内容先交接焦点，再隔离交互；Dialog 关联说明。
 
-减少动效必须从 `@/hooks/use-reduced-motion` 动态订阅，运行中变化立即生效；不能改回 Motion 12 只读挂载值的同名 hook。CSS 媒体规则同步归零时长/延迟，JS 动画仍需按组件取消或落到终态。仅已批准的简历检查原文荧光笔高亮保留一次划过动画，例外不扩展到其他界面。
+减少动效必须从 `@/hooks/rendering/use-reduced-motion` 动态订阅，运行中变化立即生效；不能改回 Motion 12 只读挂载值的同名 hook。CSS 媒体规则同步归零时长/延迟，JS 动画仍需按组件取消或落到终态。仅已批准的简历检查原文荧光笔高亮保留一次划过动画，例外不扩展到其他界面。
 
 ## Do's and Don'ts
 

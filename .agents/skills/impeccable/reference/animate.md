@@ -47,18 +47,9 @@ Do not stack techniques for spectacle. One strong material idea, carried through
 
 Sibling stagger is appropriate when a list appears as a list. Cap the total delay, and never reinterpret every scrolled section as a staggered list.
 
-## Timing and easing
+## 时长与交互
 
-Timing should express distance and consequence:
-
-| Duration | Typical use |
-|---|---|
-| 100–150 ms | immediate feedback |
-| 150–300 ms | routine state change |
-| 300–500 ms | layout, overlay, or view transition |
-| 500–800 ms | a deliberately authored focal entrance |
-
-Exit faster than entrance. Use natural deceleration such as `cubic-bezier(0.16, 1, 0.3, 1)` for confident arrivals; do not use bounce or elastic curves by reflex. Long feedback feels like latency.
+参考 [项目动效预设](../../../../src/lib/motion.ts) 和 [动效与弹层](../../../../AGENTS.md#动效与弹层)。沿用组件的进入、退出和折叠方式，检查快速反向操作与回焦。
 
 ## Implement to the runtime
 
@@ -74,7 +65,7 @@ Keep content visible in the default state so failed scripts do not hide the page
 
 Respect autoplay and sound preferences. Any nonessential loop must stop when offscreen or hidden.
 
-Every web animation needs a `prefers-reduced-motion` path with an intentional alternative. Remove or reduce spatial movement while preserving opacity, color, and state transitions that carry meaning. Reduced motion means fewer and gentler animations, not disabling all motion; feedback that confirms an action should remain legible.
+使用 [项目的减少动效 Hook](../../../../src/hooks/rendering/use-reduced-motion.ts) 响应运行中的偏好变化。按设计规范取消运动和延迟，确保终态可读、操作可用。
 
 ## Verify
 

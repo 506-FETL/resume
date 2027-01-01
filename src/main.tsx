@@ -90,10 +90,10 @@ async function loadPage() {
 
   preloadPage(route)
 
-  // Vite 会跳过已存在的样式链接。预先插入的样式也要等到可用或失败后再接管。
-  const style = document.querySelector<HTMLLinkElement>('#opening-style')
+  // 加载失败时也可能已有 sheet。等首屏脚本移除标记或失败的链接，避免 Vite 跳过样式。
+  const style = document.getElementById('opening-style')
 
-  if (style && !style.sheet) {
+  if (style) {
     await new Promise<void>((resolve) => {
       const done = () => resolve()
 
@@ -105,7 +105,6 @@ async function loadPage() {
   const { default: WorkspaceApp } = await (earlyWorkspaceApp ??
     loadWorkspaceApp())
 
-  style?.removeAttribute('id')
   document.title = 'GResume'
 
   return <WorkspaceApp />

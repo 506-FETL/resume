@@ -8,6 +8,7 @@ import { checkAtsProgress } from './ats-progress.ts'
 import { checkSubmissionSource } from './tracker-submissions.ts'
 import { checkSave } from './save-resume-document.ts'
 import { checkPublication } from './share-invariants.ts'
+import { checkTemplatePromotion } from './template-promotion.ts'
 
 const migrations = [
   '20260220021550_create_resume_config',
@@ -473,6 +474,12 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
           await admin.query('ROLLBACK')
         }
       },
+    )
+
+    await t.test('模板发布保留旧版，目录并发修改和版本冲突时整批回滚', () =>
+      checkTemplatePromotion(admin, (files) =>
+        applyInTransaction(admin, files),
+      ),
     )
 
     await t.test('空库创建公开字体桶，重放迁移保留已有桶的配置', async () => {

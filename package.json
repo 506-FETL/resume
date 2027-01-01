@@ -32,6 +32,7 @@
     "lint:fix": "eslint . --fix",
     "format": "pnpm release:prepare && prettier . --write && eslint . --fix --fix-type layout",
     "format:check": "node scripts/deployment/changelog.mjs --check && eslint . --max-warnings 0 && prettier . --check",
+    "templates:prepare": "node scripts/templates/prepare.mjs",
     "seo:images": "node scripts/templates/template-images.mjs"
   },
   "dependencies": {

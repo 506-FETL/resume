@@ -83,6 +83,7 @@ export async function buildWorkspacePages(app, hints, styles, mobileShell) {
         sheet.rel = 'stylesheet'
         sheet.id = 'opening-style'
         sheet.crossOrigin = ''
+        sheet.onload = () => sheet.removeAttribute('id')
         sheet.onerror = () => sheet.remove()
         sheet.href = '/${styles}'
         document.head.append(sheet)

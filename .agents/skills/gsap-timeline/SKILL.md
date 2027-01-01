@@ -1,16 +1,14 @@
 ---
 name: gsap-timeline
-description: Official GSAP skill for timelines — gsap.timeline(), position parameter, nesting, playback. Use when sequencing animations, choreographing keyframes, or when the user asks about animation sequencing, timelines, or animation order (in GSAP or when recommending a library that supports timelines).
+description: 编排和调试 GSAP 多段时间轴，处理标签、相对位置、嵌套和播放顺序。
 license: MIT
+metadata:
+  upstream: greensock/gsap-skills
 ---
 
 # GSAP Timeline
 
-## When to Use This Skill
-
-Apply when building multi-step animations, coordinating several tweens in sequence or parallel, or when the user asks about timelines, sequencing, or keyframe-style animation in GSAP.
-
-**Related skills:** For single tweens and eases use **gsap-core**; for scroll-driven timelines use **gsap-scrolltrigger**; for React use **gsap-react**.
+多段动画的播放顺序和起止状态由时间轴管理。组件卸载、重开和偏好切换时按 [React 指南](../gsap-react/SKILL.md) 清理。示例时长仅用于说明相对位置。
 
 ## Creating a Timeline
 

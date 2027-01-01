@@ -13,7 +13,7 @@
 
 分支预览由 Vercel 的 Git 集成单独构建。在项目的 Environment Variables 中选择 **Preview → 所有分支**，不填 Git 分支名。将同一个独立测试项目的 `VITE_SUPABASE_URL`（HTTPS 项目根地址，不带末尾斜杠）和 `VITE_SUPABASE_PUBLISHABLE_KEY`（以 `sb_publishable_` 开头的公开密钥）设为默认值。新分支自动继承这两项，无需逐个配置。Production 保持独立。
 
-正式站使用 Supabase 项目 `resume`。分支预览共用 `resume-preview` 的表结构、测试记录和 Edge 函数，只使用测试账号和合成数据。预览环境的 `VITE_SUPABASE_FUNCTION_REGION` 和 `VITE_EXPERIENCE_SOURCES_FUNCTION_REGION` 均与测试库所在区域 `us-east-1` 一致。
+本地开发、本地构建预览和分支预览共用 Supabase 项目 `resume-preview`，只使用测试账号和合成数据。本机在不入库的 `.env.local` 中配置该项目的地址和公开密钥，Supabase CLI 也链接到该项目。只有正式发布才使用 `resume`。预览环境的 `VITE_SUPABASE_FUNCTION_REGION` 和 `VITE_EXPERIENCE_SOURCES_FUNCTION_REGION` 均与测试库所在区域 `us-east-1` 一致。
 
 构建前端不会自动更新测试库。需要更改后端时，先在本机验证，再核准测试项目的迁移和函数清单。若预览构建成功但后端不可用，先检查[免费项目是否因长时间不活跃而暂停](https://supabase.com/docs/guides/platform/free-project-pausing)。
 
@@ -27,16 +27,17 @@
 
 ## GitHub Production 配置
 
-通过 [Environments](https://github.com/506-FETL/resume/settings/environments) 管理。生产凭据只给使用它的 Production 步骤，禁止写入仓库、前端变量、日志或验收产物。PR、定时任务、浏览器巡检和 GitHub Release 均不接触生产密钥。开发使用本地隔离库或独立测试项目。
+通过 [Environments](https://github.com/506-FETL/resume/settings/environments) 管理。生产凭据只给使用它的 Production 步骤，禁止写入仓库、前端变量、日志或验收产物。PR、定时任务、浏览器巡检和 GitHub Release 均不接触生产密钥。数据库自动化测试使用隔离空库。
 
-| 类型 | 名称                                                         | 用途                                                                                                  |
-| ---- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| 变量 | `VERCEL_ORG_ID`、`VERCEL_PROJECT_ID`、`SUPABASE_PROJECT_REF` | 固定团队、项目和数据库                                                                                |
-| 变量 | `SUPABASE_AUTO_DEPLOY_DISABLED`                              | 只有已确认关闭其他自动发布入口才填写                                                                  |
-| 密钥 | `VERCEL_TOKEN`                                               | 可管理该项目部署的专用令牌                                                                            |
-| 密钥 | `VERCEL_AUTOMATION_BYPASS_SECRET`                            | 仅用于同一项目的受保护候选站                                                                          |
-| 密钥 | `SUPABASE_ACCESS_TOKEN`                                      | 仅授权目标项目，供 CLI 核对项目、预演迁移、申请临时数据库登录角色、上传已发布模板的缺失图片及管理函数 |
-| 密钥 | `SMOKE_EMAIL`、`SMOKE_PASSWORD`                              | 专用合成验收账户，请勿使用真实求职者或管理员账户                                                      |
+| 类型 | 名称                                                         | 用途                                                                                            |
+| ---- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| 变量 | `VERCEL_ORG_ID`、`VERCEL_PROJECT_ID`、`SUPABASE_PROJECT_REF` | 固定团队、项目和数据库                                                                          |
+| 变量 | `SUPABASE_AUTO_DEPLOY_DISABLED`                              | 只有已确认关闭其他自动发布入口才填写                                                            |
+| 变量 | `SUPABASE_PREVIEW_PUBLISHABLE_KEY`                           | 开发库 `resume-preview` 的公开密钥，仅用于读取已审查的官方模板资源                              |
+| 密钥 | `VERCEL_TOKEN`                                               | 可管理该项目部署的专用令牌                                                                      |
+| 密钥 | `VERCEL_AUTOMATION_BYPASS_SECRET`                            | 仅用于同一项目的受保护候选站                                                                    |
+| 密钥 | `SUPABASE_ACCESS_TOKEN`                                      | 仅授权正式项目，供 CLI 核对项目、预演迁移、申请临时数据库登录角色、发布官方模板与图片及管理函数 |
+| 密钥 | `SMOKE_EMAIL`、`SMOKE_PASSWORD`                              | 专用合成验收账户，请勿使用真实求职者或管理员账户                                                |
 
 两个平台的部署令牌都限定到 `resume` 项目。Supabase 项目设置、生产分支和连接池只读，数据库和 Edge Functions 可读写。CLI 3.4.0 使用项目令牌申请临时登录角色，GitHub 无需保存数据库主密码。首次关联返回 `unverified` 时，必须从远端读回唯一的默认分支，核实项目、父项目及 production 环境。无法确认、临时登录失败或迁移预演失败都会停止发布。
 
@@ -49,7 +50,9 @@
 1. PR 和 main 都运行完整检查。database 在隔离的 Supabase PostgreSQL 17 从空库重放。PR 使用目标分支事件 SHA，main 使用 push 前的 SHA，各自与 HEAD 求 Git 合并基线。无基线或收到全零 SHA 时仅做空库重放，其他无效引用会报错。新增迁移时另建空库执行旧迁移，插入样本后再升级，回读普通用户数据与权限。禁止重写或插入旧迁移。
 2. 只有本仓库受保护的 main push 通过 check 才调用[正式发布](../.github/workflows/release-production.yml)。prepare-candidate 核对 Production 项目和配置、Office 预览 API 产物、字体与压缩清单。用 `--prebuilt --archive=tgz --prod --skip-domain` 上传，保留现有域名。访问保护凭据只发送到已确认属于该项目和提交的候选地址。检查发布标记、首页、工作台、入口脚本和预览 API 的拒绝响应。
 3. publish-production 独占 `gresume-production`。检查 main 仍是本次 SHA，三个域名 www.506resume.cc、506resume.cc、506resume.vercel.app 指向同一正式部署，主站发布标记与 Vercel 的提交一致且为目标祖先。不得把最新创建的候选当成正式基线。
-4. 核对 Supabase 生产分支、函数清单和鉴权。比较远端迁移版本与名称，预演清单完全吻合后只执行新增迁移。读回账本后，在 `resume-template-previews` 桶补齐已发布模板缺失的装饰图，逐张匿名回读核对 MIME 和哈希。只处理协议 3 的官方版本，包括已下架但仍被简历引用的版本。图片校验失败时停止发布。按正式 SHA 到当前提交的目录差异部署函数。无变化则跳过，shared 变化则部署所有函数，其余只更新命中的目录。部署后回读版本、状态和鉴权。函数增删、鉴权开关或破坏性 SQL 需独立审查。
+4. 核对 Supabase 生产分支、函数清单和鉴权。比较远端迁移版本与名称，预演清单完全吻合后只执行新增迁移。读回账本后，在 `resume-template-previews` 桶补齐已发布模板缺失的装饰图，逐张匿名回读核对 MIME 和哈希。只处理协议 3 的官方版本，包括已下架但仍被简历引用的版本。图片校验失败时停止发布。
+   - 对比正式站 SHA 和当前提交的[模板清单](../scripts/templates/catalog.json)。无变化则跳过。按[模板发布步骤](resume-template-maintenance.md#83-发布与迁移操作)将选定资源从 `resume-preview` 发布到 `resume`，公开回读通过后再继续。
+   - 按正式 SHA 到当前提交的目录差异部署函数。无变化则跳过，shared 变化则部署所有函数，其余只更新命中的目录。部署后回读版本、状态和鉴权。函数增删、鉴权开关或破坏性 SQL 需独立审查。
 5. 专用账号回读分享、历史版本与恢复回执、助手、岗位、ATS 和职业档案。再次核对最新 main 和原域名归属后提升同一部署 ID。全部域名指向目标且主站 HTTP 验收通过，保存 90 天的 `release-manifest.json`。仅记录 `sha`、`deployment_id`、`promoted_at` 和 `version`。运行记录用于追溯，下一次发布从正式站读取实际基线。
 6. 释放锁后 post-deploy-smoke 在 390 和 1440 像素下只读巡检主站。候选与巡检作业复用 pnpm 缓存，巡检含安装最多 8 分钟，浏览器步骤最多 2 分钟。巡检前后都核对本次运行标记。巡检失败会阻止本次 GitHub Release，后续修复仍可发布。写入、导出和故障注入只在隔离环境执行。
 
@@ -97,6 +100,7 @@ PR 和 main 的隔离演练检查 Git 基线后新增的 SQL 文件，生产预�
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 构建、上传或候选 HTTP 检查     | 核对 Production 配置、压缩清单、访问保护、字体和 API。此时尚未更新生产后端。                                                                                                                                                   |
 | 数据库                         | 暂停依赖方。远端存在未知版本时找回原迁移，对照实际语句，确认待执行项再重跑。禁止自动修复历史。                                                                                                                                 |
+| 官方模板                       | 对照正式站提交的清单、正式目录与开发库内容。图片先上传，目录在事务中切换。已提交的相同版本重跑会跳过。若正式目录与基线及待发清单均不一致，先核实上次发布进度，禁止覆盖或反向同步。                                             |
 | Edge 或业务契约                | 已更新部分会影响旧前端。修复后重跑失败作业，数据库跳过已执行迁移，按同一目录集合重新覆盖函数，不下载线上源码。若失败后又把函数恢复到上次正式提交的内容，首尾比较为空，须单独核对并补发受影响函数，不能凭空差异判断线上已还原。 |
 | 提升回执未知                   | 先查 Vercel 提升是否结束及全部域名归属。全部已切到本次候选时，重跑只补验收和记录。混用、仍在提升或归属不明时停止自动操作。                                                                                                     |
 | 浏览器巡检                     | 先看正式站是否已前移和用户是否受影响。仍是故障版时核实旧客户端读写兼容性、协作数据和未完成的保存，再由授权人员决定是否用 Vercel Instant Rollback。不能确认兼容时向前修复。不要回滚数据库。                                     |

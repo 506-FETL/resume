@@ -109,16 +109,20 @@ test('工作台直接挂载，不等简历内容和预取模块完成', async ()
   expect(app.page).toHaveBeenCalledOnce()
 })
 
-test('预置样式加载失败仍继续渲染真实工作台', async () => {
-  document.head.innerHTML = '<link id="opening-style" rel="stylesheet">'
+test.each(['load', 'error'])(
+  '预置样式已有 sheet 时仍等到 %s 事件再挂载工作台',
+  async (event) => {
+    document.head.innerHTML = '<link id="opening-style" rel="stylesheet">'
 
-  const style = document.querySelector('link')!
+    const style = document.querySelector('link')!
 
-  await import('@/main')
-  expect(app.render).not.toHaveBeenCalled()
-  style.dispatchEvent(new Event('error'))
-  await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
-  expect(style.id).toBe('')
-  expect(app.start).toHaveBeenCalledOnce()
-  expect(document.title).toBe('GResume')
-})
+    Object.defineProperty(style, 'sheet', { value: new CSSStyleSheet() })
+    await import('@/main')
+    await vi.dynamicImportSettled()
+    expect(app.render).not.toHaveBeenCalled()
+    style.dispatchEvent(new Event(event))
+    await vi.waitFor(() => expect(app.render).toHaveBeenCalledOnce())
+    expect(app.start).toHaveBeenCalledOnce()
+    expect(document.title).toBe('GResume')
+  },
+)

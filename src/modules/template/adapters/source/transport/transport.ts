@@ -10,6 +10,13 @@ export function createTemplateTransport(
   publishableKey: string,
   fetcher: typeof fetch = fetch,
 ): TemplateTransport {
+  // 模板接口回显来源但 Vary 缺少 Origin，开发和本机预览切换端口时会误用旧响应。
+  const local =
+    import.meta.env.DEV ||
+    ['localhost', '127.0.0.1', '[::1]'].includes(globalThis.location?.hostname)
+
+  const versionCache = local ? 'no-store' : 'force-cache'
+
   return async (path, params = {}) => {
     // 仅公开资源，无认证锁、用户 token 或 Edge Function 冷启动。
     try {
@@ -20,7 +27,7 @@ export function createTemplateTransport(
       const response = await fetcher(url, {
         headers: { apikey: publishableKey, Accept: 'application/json' },
         signal: AbortSignal.timeout(10000),
-        cache: path.endsWith('_versions') ? 'force-cache' : 'default',
+        cache: path.endsWith('_versions') ? versionCache : 'default',
         credentials: 'omit',
       })
 

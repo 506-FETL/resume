@@ -1,16 +1,12 @@
 ---
 name: gsap-utils
-description: Official GSAP skill for gsap.utils — clamp, mapRange, normalize, interpolate, random, snap, toArray, wrap, pipe. Use when the user asks about gsap.utils, clamp, mapRange, random, snap, toArray, wrap, or helper utilities in GSAP.
+description: 在 GSAP 动画中用 gsap.utils 处理数值映射、插值、吸附、单位和目标集合。
 license: MIT
+metadata:
+  upstream: greensock/gsap-skills
 ---
 
 # gsap.utils
-
-## When to Use This Skill
-
-Apply when writing or reviewing code that uses **gsap.utils** for math, array/collection handling, unit parsing, or value mapping in animations (e.g. mapping scroll to a value, randomizing, snapping to a grid, or normalizing inputs).
-
-**Related skills:** Use with **gsap-core**, **gsap-timeline**, and **gsap-scrolltrigger** when building animations; CustomEase and other easing utilities are in **gsap-plugins**.
 
 ## Overview
 

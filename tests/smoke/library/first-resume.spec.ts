@@ -38,6 +38,7 @@ for (const { path, title } of pages) {
     }
 
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(page.locator('#opening-style')).toHaveCount(0)
 
     const trigger = page.getByRole('button', {
       name: '导入旧简历',
@@ -126,9 +127,15 @@ test('简历库样式预载失败后，正式页面能重新加载样式并打�
   await expect(page.getByRole('button', { name: '切换导航栏' })).toBeVisible()
   await expect(page.locator('#opening-style')).toHaveCount(0)
 
-  await expect(
-    page.locator('link[rel="stylesheet"][href*="/workspace-app-"]'),
-  ).toHaveCount(1)
+  const style = page.locator('link[rel="stylesheet"][href*="/workspace-app-"]')
+
+  await expect(style).toHaveCount(1)
+
+  expect(
+    await style.evaluate(
+      (link: HTMLLinkElement) => link.sheet?.cssRules.length,
+    ),
+  ).toBeGreaterThan(0)
 
   await page.getByRole('button', { name: '导入旧简历', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(1)

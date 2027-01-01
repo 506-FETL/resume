@@ -4,6 +4,7 @@
 
 | 工作             | 未结事项                 | 依据                                                                                                                                               |
 | ---------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 官方模板发布     | 用户审查、首次发布核对   | [规格](specs/2027-01-02-template-promotion-design.md) · [记录](plans/2027-01-02-template-promotion.md)                                             |
 | 自动发布         | 核对首次切换后的发布结果 | [规格](specs/2026-12-25-automatic-production-design.md) · [记录](plans/2026-12-25-automatic-production.md)                                         |
 | 工程整理第四阶段 | 用户审查                 | [规格](specs/2026-12-24-engineering-phase-4-design.md) · [记录](plans/2026-12-24-engineering-phase-4.md)                                           |
 | PR #83 修订      | 远端耗时和前端发布       | [规格](specs/2026-12-24-pr83-review-design.md) · [记录](plans/2026-12-24-pr83-review.md)                                                           |

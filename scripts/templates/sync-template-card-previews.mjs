@@ -10,7 +10,7 @@ const { createCanvas, loadImage } = pdfRequire('@napi-rs/canvas')
 const hashOf = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const bucket = 'resume-template-previews'
 
-async function verifiedImage(base, asset, bust = false) {
+export async function verifiedImage(base, asset, bust = false) {
   if (!/^[a-f0-9]{64}$/.test(asset.hash)) throw Error('素材哈希无效')
 
   const path = `/storage/v1/object/public/${bucket}/${asset.hash}`

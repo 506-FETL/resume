@@ -1,4 +1,4 @@
-import { it, vi, expect } from 'vitest'
+import { it, vi, expect, onTestFinished } from 'vitest'
 import { createRemoteTemplateSource } from '../transport/remote'
 import { createTemplateTransport } from '../transport/transport'
 
@@ -29,32 +29,49 @@ it('模板名、单模板和目录分页独立读取，缺失的精确版本不�
   ).rejects.toThrow('指定资源')
 })
 
-it('只对精确发布版本使用浏览器强缓存，目录须能刷新', async () => {
-  const fetcher = vi.fn(async () => Response.json([]))
+it.each([
+  { dev: true, origin: 'http://localhost:5173', cache: 'no-store' },
+  { dev: true, origin: 'http://dev.test:5173', cache: 'no-store' },
+  { dev: false, origin: 'http://localhost:5174', cache: 'no-store' },
+  { dev: false, origin: 'http://127.0.0.1:4173', cache: 'no-store' },
+  { dev: false, origin: 'https://app.test', cache: 'force-cache' },
+])(
+  '在 $origin 读取精确版本使用 $cache，目录可刷新',
+  async ({ dev, origin, cache }) => {
+    vi.stubEnv('DEV', dev)
+    vi.stubGlobal('location', new URL(origin))
 
-  const transport = createTemplateTransport(
-    'https://template.test',
-    'test',
-    fetcher,
-  )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    })
 
-  await transport('official_resume_template_versions')
-  await transport('official_resume_example_versions')
-  await transport('official_resume_template_catalog')
+    const fetcher = vi.fn(async () => Response.json([]))
 
-  for (const call of [1, 2])
-    expect(fetcher).toHaveBeenNthCalledWith(
-      call,
-      expect.any(URL),
-      expect.objectContaining({ cache: 'force-cache', credentials: 'omit' }),
+    const transport = createTemplateTransport(
+      'https://template.test',
+      'test',
+      fetcher,
     )
 
-  expect(fetcher).toHaveBeenNthCalledWith(
-    3,
-    expect.any(URL),
-    expect.objectContaining({ cache: 'default' }),
-  )
-})
+    await transport('official_resume_template_versions')
+    await transport('official_resume_example_versions')
+    await transport('official_resume_template_catalog')
+
+    for (const call of [1, 2])
+      expect(fetcher).toHaveBeenNthCalledWith(
+        call,
+        expect.any(URL),
+        expect.objectContaining({ cache, credentials: 'omit' }),
+      )
+
+    expect(fetcher).toHaveBeenNthCalledWith(
+      3,
+      expect.any(URL),
+      expect.objectContaining({ cache: 'default' }),
+    )
+  },
+)
 
 it('官方定义只读正文，仍拒绝错误版本与不支持的渲染协议', async () => {
   const {
