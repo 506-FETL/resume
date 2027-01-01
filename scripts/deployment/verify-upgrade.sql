@@ -68,6 +68,7 @@ begin
       'reserve_resume_import','reserve_job_profile','claim_experience_model_file'
     )
   ), '旧写入入口仍可用';
+  assert to_regclass('public.dashboard_job_summaries') is null;
   assert to_regclass('public.resume_comment_collaboration_member_leases') is null;
   assert to_regclass('private.backend_maintenance_runs') is null;
   assert to_regprocedure('public.update_tracker_company_policy(uuid,text)') is null;

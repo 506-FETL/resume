@@ -69,6 +69,7 @@ export async function installSubmissionWorkflow(client: Client) {
     '20261231022000_tracker_history',
     '20270101090000_tracker_write_contracts',
     '20270101100000_tracker_paging',
+    '20270101140000_tracker_retry_comment_access',
   ]) {
     const file = new URL(
       `../../supabase/migrations/${name}.sql`,
@@ -264,7 +265,7 @@ export async function checkSubmissionSource(
       source: null,
     }
 
-    const create = (payload = draft) =>
+    const create = (payload: Record<string, unknown> = draft) =>
       client.query('select id,company from public.create_tracker_process($1)', [
         payload,
       ])
@@ -302,6 +303,21 @@ export async function checkSubmissionSource(
 
     assert.deepEqual(created, [{ id: linked.id, company: '青山' }])
     assert.deepEqual((await create(linked)).rows, created)
+
+    // 传入空地点与非插入字段重试同一岗位编号时，仍幂等返回原记录。
+    assert.deepEqual(
+      (
+        await create({
+          ...linked,
+          location: null,
+          archived: true,
+          activities: [{ id: 'ignored' }],
+          next_action: '忽略',
+        })
+      ).rows,
+      created,
+    )
+
     await client.query('savepoint created')
 
     await assert.rejects(create({ ...draft, position: '运营' }), {

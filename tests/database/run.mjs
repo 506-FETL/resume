@@ -145,6 +145,7 @@ async function installCollaboration(admin) {
     '20261231031500_comment_projection',
     '20270101110000_comment_access',
     '20270101120000_comment_sequence',
+    '20270101140000_tracker_retry_comment_access',
   ])
 
   const replay = await admin.query(`

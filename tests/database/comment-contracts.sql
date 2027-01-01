@@ -225,6 +225,17 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  UPDATE public.resume_comment_scopes SET archived_at = now() WHERE id = scope;
+  BEGIN
+    PERFORM public.resume_comment_context(
+      'bootstrap_scope', 'collaborator', guest_id, scope, resume, version, NULL, NULL, sid,
+      'editor', NULL, NULL, member_lease
+    );
+    RAISE EXCEPTION '已归档评论范围不应允许协作者访问';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  UPDATE public.resume_comment_scopes SET archived_at = NULL WHERE id = scope;
+
   PERFORM public.release_resume_comment_collaboration_member_v2(
     sid, resume, guest_id, member_lease
   );
