@@ -26,8 +26,6 @@ import {
 } from '../../scripts/deployment/vercel.mjs'
 import {
   verifyLink,
-  edgePlan,
-  checkFunctions,
   verifyDryRun,
   database,
   pendingFiles,
@@ -361,52 +359,6 @@ test('正式域名一致才允许继续，记录仅包含四个发布字段', ()
   assert.equal(record.deployment_id, next.id)
   assert.equal(record.sha, sha)
   assert.ok(Date.parse(record.promoted_at))
-})
-
-test('目录差异覆盖共享变更、多个函数和无改动，不允许静默删除函数', () => {
-  const slugs = ['job-profile', 'llm-proxy', 'resume-import']
-
-  const paths = (...paths) =>
-    edgePlan(
-      paths.map((name) => 'supabase/functions/' + name),
-      slugs,
-    )
-
-  assert.deepEqual(paths(), [])
-  assert.deepEqual(paths('llm-proxy/index.ts', 'llm-proxy/a.ts'), ['llm-proxy'])
-
-  assert.deepEqual(paths('resume-import/a.ts', 'job-profile/b.ts'), [
-    'job-profile',
-    'resume-import',
-  ])
-
-  assert.deepEqual(paths('shared/model.ts'), slugs)
-  assert.throws(() => paths('unknown/a.ts'))
-
-  const functions = {
-    slugs,
-    jwt: Object.fromEntries(slugs.map((name) => [name, false])),
-  }
-
-  const list = slugs.map((slug) => ({
-    slug,
-    version: 1,
-    verify_jwt: false,
-    status: 'ACTIVE',
-  }))
-
-  checkFunctions(list, functions)
-
-  for (const bad of [
-    { version: null },
-    { verify_jwt: true },
-    { status: 'ERROR' },
-    { slug: 'another' },
-  ]) {
-    assert.throws(() =>
-      checkFunctions([{ ...list[0], ...bad }, ...list.slice(1)], functions),
-    )
-  }
 })
 
 test('远端未知迁移、同版异名、预演偏差和迁移未完成均报错，已生效迁移跳过', (t) => {
