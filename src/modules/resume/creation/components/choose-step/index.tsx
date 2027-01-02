@@ -24,22 +24,18 @@ const choices = [
   {
     step: 'import',
     title: '导入旧简历',
-    description: '上传文件或粘贴文字',
   },
   {
     step: 'profile',
     title: '从示例开始',
-    description: '按求职阶段挑选范例',
   },
   {
     step: 'blank',
     title: '新建空白简历',
-    description: '选好模板，从头写起',
   },
   {
     step: 'job',
     title: '按岗位改写',
-    description: '为已有简历生成岗位版',
   },
 ] as const
 
@@ -114,14 +110,14 @@ export function CreationChoices({
         </Item>
       )}
       <div className={choiceGrid(hasResumes)}>
-        {choices.map(({ step, title, description }) =>
+        {choices.map(({ step, title }) =>
           step === 'job' && !hasResumes ? null : (
             <Button
               key={step}
               variant='outline'
               type='button'
               className={cn(
-                'group/choice relative h-auto min-h-21 min-w-0 justify-start gap-3 rounded-xl bg-muted/20 p-3 text-left whitespace-normal shadow-none hover:border-foreground/30 hover:bg-muted/50 sm:min-h-39 sm:flex-col sm:items-start sm:p-4',
+                'group/choice relative h-auto min-h-18 min-w-0 justify-start gap-3 rounded-xl bg-muted/20 p-3 text-left whitespace-normal shadow-none hover:border-foreground/30 hover:bg-muted/50 sm:min-h-32 sm:flex-col sm:items-start sm:p-4',
                 reduced && 'transition-none',
               )}
               onClick={(event) =>
@@ -131,11 +127,8 @@ export function CreationChoices({
               }
             >
               <ChoiceArt type={step} />
-              <span className='flex min-w-0 flex-1 flex-col gap-1'>
-                <span className='text-[15px] font-semibold'>{title}</span>
-                <span className='text-xs leading-5 font-normal text-muted-foreground'>
-                  {description}
-                </span>
+              <span className='min-w-0 flex-1 text-[15px] font-semibold sm:flex-none'>
+                {title}
               </span>
               <ArrowRight
                 aria-hidden

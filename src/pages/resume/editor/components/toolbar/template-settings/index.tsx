@@ -104,13 +104,9 @@ export default function TemplateSettings({
           </div>
           <DropdownMenuSeparator />
           <div className='flex flex-col gap-3 p-3 md:p-4'>
-            <div>
-              <p className='text-sm font-medium'>更换模板</p>
-              <p className='mt-1 text-xs text-muted-foreground'>
-                当前使用：
-                {current.item?.name ?? '当前模板'}
-              </p>
-            </div>
+            <p className='text-sm font-medium'>
+              {current.item?.name ?? '当前模板'}
+            </p>
             <DropdownMenuItem
               asChild
               disabled={disabled}

@@ -39,7 +39,7 @@ export function IssueDetails({
     >
       <p className='text-sm leading-relaxed text-foreground/85'>
         {issue.kind === 'example'
-          ? '请核对以下内容，确认与实际情况一致后可保留。'
+          ? '请核实这段示例是否符合你的实际经历。'
           : issue.detail}
       </p>
       {message && (

@@ -11,14 +11,9 @@ export default function NotFound() {
         <p className='text-sm font-medium tabular-nums text-muted-foreground'>
           404
         </p>
-        <div className='space-y-3'>
-          <h1 className='text-2xl leading-8 font-semibold tracking-tight'>
-            找不到这个页面
-          </h1>
-          <p className='text-sm leading-6 text-muted-foreground'>
-            链接可能有误，或页面已被移除。你可以回到首页继续处理简历和求职进度。
-          </p>
-        </div>
+        <h1 className='text-2xl leading-8 font-semibold tracking-tight'>
+          找不到这个页面
+        </h1>
         <Button asChild>
           <Link to={WORKSPACE_PATH}>
             <ArrowLeft aria-hidden />

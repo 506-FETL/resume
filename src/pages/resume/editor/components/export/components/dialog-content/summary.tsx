@@ -47,18 +47,16 @@ export function ExportSummary({
         role='status'
         className='space-y-1 text-xs leading-5 text-muted-foreground'
       >
-        {rules === 'checking' && <p>正在检查当前简历，可继续导出。</p>}
+        {rules === 'checking' && <p>正在检查当前简历…</p>}
         {rules === 'error' && <p>本地检查未完成，可继续导出。</p>}
         {source === 'error' && (
           <p>来源记录读取失败，暂时无法核对示例和 AI 内容。</p>
         )}
-        {source === 'loading' && <p>正在读取示例和 AI 来源记录。</p>}
-        {proofread === 'running' && <p>AI 正在校对文字，可继续导出。</p>}
+        {source === 'loading' && <p>正在核对内容来源…</p>}
+        {proofread === 'running' && <p>AI 正在校对文字…</p>}
         {proofread === 'error' && <p>AI 文字校对失败，可继续导出。</p>}
-        {proofread === 'stale' && <p>内容已修改，之前的 AI 校对结果已失效。</p>}
-        {ready && !pending.length && !sourcesKnown && (
-          <p>本地检查未发现待处理问题。</p>
-        )}
+        {proofread === 'stale' && <p>内容已修改，AI 校对结果已失效。</p>}
+        {ready && !pending.length && !sourcesKnown && <p>本地检查通过</p>}
       </div>
       {(['error', 'example', 'warning', 'suggestion'] as const).map((group) => {
         const examples = group === 'example'
@@ -158,14 +156,12 @@ export function ExportSummary({
                 {issue.resolved ? '（已处理）' : ''}
               </p>
             ))}
-            {ready && !sourcesKnown && <p>未记录 AI 生成内容。</p>}
             {sourcesKnown &&
               aiEvidence.map(({ section, path, quote }) => (
                 <p key={`${section}:${path}`} className='break-words'>
                   AI 来源 · {SECTION_LABELS[section]} · {quote}
                 </p>
               ))}
-            {proofread === 'idle' && <p>尚未运行 AI 文字校对。</p>}
             {proofread === 'ready' && <p>AI 文字校对已完成。</p>}
             <Button
               size='sm'

@@ -137,7 +137,6 @@ function SkillSpecialtyForm({ className }: { className?: string }) {
             <div className='flex gap-2 max-w-md'>
               <Input
                 aria-label='技能名称'
-                placeholder='输入技能名称'
                 value={customSkillInput}
                 onChange={(e) => setCustomSkillInput(e.target.value)}
                 onKeyDown={(e) => {

@@ -116,10 +116,7 @@ export function CompanyPicker({
           placeholder:
             inlineFeedback && companiesError && !companiesLoading
               ? '公司加载失败'
-              : (allLabel ??
-                (allowCreate
-                  ? '输入公司名称，选择或新建'
-                  : '搜索并选择已有公司')),
+              : (allLabel ?? (allowCreate ? '搜索或新建公司' : '搜索公司')),
           value: allowCreate ? name : (search ?? name),
           onChange: (event) => {
             const input = event.target.value
@@ -239,7 +236,9 @@ export function CompanyPicker({
         id={`${id}-status`}
         role='status'
         className={
-          allowCreate ? 'text-xs text-muted-foreground empty:hidden' : 'sr-only'
+          allowCreate && (!value || duplicates.has(query))
+            ? 'text-xs text-muted-foreground empty:hidden'
+            : 'sr-only'
         }
       >
         {companiesLoading

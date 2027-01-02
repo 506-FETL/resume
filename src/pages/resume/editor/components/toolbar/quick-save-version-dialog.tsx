@@ -125,7 +125,6 @@ export function QuickSaveVersionDialog({
               id='quick-save-version-name'
               value={versionName}
               onChange={(event) => setVersionName(event.target.value)}
-              placeholder='例如：项目优化版、字节投递版'
               maxLength={60}
               autoFocus
               disabled={saving}

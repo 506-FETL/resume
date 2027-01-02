@@ -22,16 +22,11 @@ export function StepRewriting({
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex items-start gap-3' role='status'>
+      <div className='flex items-center gap-3' role='status'>
         <span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted'>
           <Spinner />
         </span>
-        <div className='min-w-0 space-y-1'>
-          <h3 className='text-base font-semibold'>正在生成岗位版本</h3>
-          <p className='text-sm leading-relaxed text-muted-foreground'>
-            调整与岗位相关的表述，完成后保存为新简历。
-          </p>
-        </div>
+        <h3 className='min-w-0 text-base font-semibold'>正在生成岗位版本</h3>
       </div>
 
       <section className='space-y-3' aria-label='改写记录'>

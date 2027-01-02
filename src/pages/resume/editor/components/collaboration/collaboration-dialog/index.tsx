@@ -55,7 +55,7 @@ export function CollaborationDialog() {
           <DialogDescription>
             {isSharing
               ? `持有链接的人可加入编辑。当前协作人数：${participantCount}`
-              : '持有链接的人可共同编辑，修改会实时同步并自动保存。'}
+              : '持有链接的人可编辑简历，修改会自动保存。'}
           </DialogDescription>
         </ModalHeader>
         <CollaborationDialogContent />

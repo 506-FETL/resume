@@ -34,12 +34,7 @@ export function ContactFields({ form }: ContactFieldsProps) {
           <FormItem>
             <FormLabel>电话</FormLabel>
             <FormControl>
-              <Input
-                inputMode='tel'
-                autoComplete='tel'
-                placeholder='手机或固定电话'
-                {...field}
-              />
+              <Input inputMode='tel' autoComplete='tel' {...field} />
             </FormControl>
           </FormItem>
         )}
@@ -51,12 +46,7 @@ export function ContactFields({ form }: ContactFieldsProps) {
           <FormItem>
             <FormLabel>邮箱</FormLabel>
             <FormControl>
-              <Input
-                inputMode='email'
-                autoComplete='email'
-                placeholder='you@example.com'
-                {...field}
-              />
+              <Input inputMode='email' autoComplete='email' {...field} />
             </FormControl>
           </FormItem>
         )}

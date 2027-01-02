@@ -107,7 +107,7 @@ export function ExperienceResumeRelations({
       <ResponsiveDialogHeader className='px-6 pt-6'>
         <ResponsiveDialogTitle>关联到简历</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
-          从这份简历开启的新对话可使用这些资料。其他协作者不会获得你的私密资料。
+          新对话可引用关联资料，协作者不可见。
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <div className='space-y-3 px-6 py-4'>
@@ -156,9 +156,7 @@ export function ExperienceResumeRelations({
           )
         )}
         {!loading && !options.length && !optionsError && (
-          <p className='text-sm text-muted-foreground'>
-            还没有云端简历，请先在「我的简历」中创建。
-          </p>
+          <p className='text-sm text-muted-foreground'>还没有云端简历</p>
         )}
         {targetId && !references && !error && (
           <LoadingRegion
@@ -169,7 +167,7 @@ export function ExperienceResumeRelations({
           </LoadingRegion>
         )}
         {references && (
-          <p className='text-sm text-muted-foreground'>
+          <p className='sr-only' role='status'>
             {linked
               ? '这份资料已关联到所选简历。'
               : '这份资料尚未关联到所选简历。'}

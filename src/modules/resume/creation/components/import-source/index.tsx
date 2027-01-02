@@ -85,7 +85,6 @@ export default function ImportSource({
                 rows={8}
                 maxLength={MAX_RESUME_TEXT_LENGTH}
                 className='h-[clamp(8rem,30dvh,15rem)] resize-none rounded-xl p-4 pb-10 leading-6 shadow-none'
-                placeholder='在这里粘贴简历内容'
                 value={draft.sourceText}
                 onChange={(event) => {
                   onCancel()
@@ -103,10 +102,12 @@ export default function ImportSource({
                   })
                 }}
               />
-              <span className='pointer-events-none absolute right-3 bottom-2 rounded bg-background px-1 text-xs text-muted-foreground tabular-nums'>
-                {draft.sourceText.length.toLocaleString()} /{' '}
-                {MAX_RESUME_TEXT_LENGTH.toLocaleString()}
-              </span>
+              {draft.sourceText && (
+                <span className='pointer-events-none absolute right-3 bottom-2 rounded bg-background px-1 text-xs text-muted-foreground tabular-nums'>
+                  {draft.sourceText.length.toLocaleString()} /{' '}
+                  {MAX_RESUME_TEXT_LENGTH.toLocaleString()}
+                </span>
+              )}
             </div>
           ) : (
             <FileUpload
@@ -135,7 +136,6 @@ export default function ImportSource({
                   className='h-20 w-24 sm:h-20 sm:w-24 [@media(max-height:500px)]:hidden'
                 />
                 <p className='text-base font-medium'>
-                  <span className='hidden sm:inline'>拖放文件到这里，或</span>
                   <span className='underline decoration-foreground/40 underline-offset-4'>
                     {stage ? '换一个文件' : '选择文件'}
                   </span>
@@ -172,7 +172,11 @@ export default function ImportSource({
             </Label>
             <p
               id={consentId + '-note'}
-              className='pl-6 text-xs leading-5 text-muted-foreground'
+              className={
+                allowOnline
+                  ? 'pl-6 text-xs leading-5 text-muted-foreground'
+                  : 'sr-only'
+              }
             >
               不占用 AI 额度
               {allowOnline && '，仅将简历文字发送给在线模型'}

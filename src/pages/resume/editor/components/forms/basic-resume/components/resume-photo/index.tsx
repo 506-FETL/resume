@@ -190,7 +190,7 @@ export function ResumePhotoField({
         >
           <DialogHeader>
             <DialogTitle>裁切简历照片</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className='sr-only'>
               拖动选框保留需要的区域。支持 JPG、PNG 或 WebP，最大 8 MB。
             </DialogDescription>
           </DialogHeader>

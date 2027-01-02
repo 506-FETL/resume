@@ -71,7 +71,9 @@ export function DrawerConfirmation({
                 ? '确认移动到「已录用」？'
                 : '确认结束该流程？'}
           </AlertDialogTitle>
-          <AlertDialogDescription>
+          <AlertDialogDescription
+            className={confirmKind === 'delete' ? undefined : 'sr-only'}
+          >
             {confirmKind === 'delete'
               ? `「${selectedJob.company} - ${selectedJob.position}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`
               : confirmKind === 'jump-offer'

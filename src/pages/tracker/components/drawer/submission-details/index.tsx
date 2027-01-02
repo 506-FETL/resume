@@ -103,9 +103,7 @@ export default function SubmissionDetails({
       >
         <DialogHeader className='shrink-0 pr-7'>
           <DialogTitle>更正投递信息</DialogTitle>
-          <DialogDescription>
-            填写更正原因后，修改前的信息会保存在更正历史中。
-          </DialogDescription>
+          <DialogDescription>原信息会保留在更正历史中。</DialogDescription>
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
           <fieldset disabled={busy} className='space-y-4'>

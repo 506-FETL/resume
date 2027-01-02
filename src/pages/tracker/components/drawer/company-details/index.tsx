@@ -105,7 +105,7 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
       >
         <DialogHeader className='shrink-0 pr-7'>
           <DialogTitle className='pr-6 break-words'>{job.company}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className='sr-only'>
             管理公司规则，查看同公司下的岗位流程。
           </DialogDescription>
         </DialogHeader>
@@ -173,8 +173,7 @@ export function CompanyDetails({ job }: { job: JobApplication }) {
                   </SelectContent>
                 </Select>
                 <p className='text-xs text-muted-foreground'>
-                  当前 {company.active}{' '}
-                  个进行中，包含归档岗位。已保存、已录用和已结束不占名额。
+                  当前 {company.active} 个进行中（含已归档）
                 </p>
               </Field>
             )}

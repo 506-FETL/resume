@@ -33,12 +33,6 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
   const { preview, status } = pending
   const awaiting = status === 'pending'
 
-  const messages = {
-    pending: '确认后将应用以下修改。',
-    applying: '正在保存修改，请等待实际结果。',
-    result: '修改已完成。',
-  }
-
   const errorMessage =
     pending.status === 'error' &&
     pending.result &&
@@ -90,7 +84,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
           <ShieldQuestion />
         </ItemMedia>
         <ItemContent className='min-w-0'>
-          <ItemTitle className='line-clamp-none'>
+          <ItemTitle className='line-clamp-none' role='status'>
             <AnimatedContent as='span' animationKey={status}>
               {status === 'pending'
                 ? '等待确认：'
@@ -102,9 +96,9 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
               {preview.title}
             </AnimatedContent>
           </ItemTitle>
-          <ItemDescription role={status === 'error' ? 'alert' : 'status'}>
-            {status === 'error' ? errorMessage : messages[status]}
-          </ItemDescription>
+          {status === 'error' && (
+            <ItemDescription role='alert'>{errorMessage}</ItemDescription>
+          )}
           <div className='mt-2'>
             {preview.kind === 'resume-field' ? (
               <FieldDiffView
@@ -186,7 +180,7 @@ function Confirmation({ pending }: { pending: PendingConfirm }) {
                     .getState()
                     .setConfirmationFeedback(event.target.value)
                 }
-                placeholder='例如：保留技术细节，弱化团队成果，突出我负责的部分…'
+                placeholder='补充修改要求'
                 aria-label='对这次修改的补充要求'
                 onKeyDown={(event) => {
                   if (

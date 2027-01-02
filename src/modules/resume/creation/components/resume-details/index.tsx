@@ -52,7 +52,6 @@ export default function ResumeDetails({
             id={`${formId}-description`}
             name='description'
             value={description}
-            placeholder='例如：用于前端岗位投递'
             rows={4}
             maxLength={200}
             disabled={busy}

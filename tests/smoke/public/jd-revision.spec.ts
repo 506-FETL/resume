@@ -47,7 +47,10 @@ test('关闭脚本仍能对照原句、改写和判断依据，继续读项目�
   await expect(example).toContainText('手工测试')
   await expect(example.getByRole('heading', { name: '改写后' })).toBeVisible()
   await expect(example.locator('mark')).toHaveText('自动化测试')
-  await expect(page.locator('.next')).toContainText('不会 Java')
+
+  await expect(page.locator('.next')).toContainText('不会 Java', {
+    useInnerText: true,
+  })
 
   await page
     .locator('.next a[href="/resume-writing/project-experience"]')
@@ -149,6 +152,11 @@ test('定位首次命中的原句，修改后复查，换岗位或手动词后�
   await job.fill('Java, React')
   await run.click()
   await expect(report).toContainText('否定')
+
+  await expect(page.locator('.next')).not.toContainText('不会 Java', {
+    useInnerText: true,
+  })
+
   await expect(report.locator('mark')).toHaveText('Java')
 
   const locate = report.getByRole('button', { name: /定位原句.*Java/ })

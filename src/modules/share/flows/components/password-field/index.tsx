@@ -85,9 +85,7 @@ export default function PasswordField({
               aria-describedby={error ? id + '-error' : undefined}
               type={visible ? 'text' : 'password'}
               value={value}
-              placeholder={
-                hasPassword ? '输入新密码，留空保留原密码' : '输入访问密码'
-              }
+              placeholder={hasPassword ? '留空保留原密码' : '访问密码'}
               maxLength={SHARE_PASSWORD_LIMIT}
               autoComplete='new-password'
               disabled={disabled || !enabled}

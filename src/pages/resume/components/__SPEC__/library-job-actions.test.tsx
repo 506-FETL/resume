@@ -480,9 +480,8 @@ test.each([
     await click('生成岗位版本')
     await screen.findByText('岗位版本已保存')
 
-    expect(
-      screen.getByText(local ? /同步到云端/ : '新简历已保存，可继续编辑'),
-    ).toBeVisible()
+    if (local) expect(screen.getByText(/同步到云端/)).toBeVisible()
+    else expect(screen.queryByText(/同步到云端/)).toBeNull()
 
     expect(
       screen.queryByRole('button', { name: '用于此岗位并打开' }),

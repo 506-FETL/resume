@@ -86,7 +86,7 @@ export default function PreparationContent({
 
       if (!added) return
 
-      toast.success('示例已新增，请改成你自己的经历')
+      toast.success('已添加示例')
       onEdit(added)
     } catch (reason) {
       toast.error(
@@ -180,10 +180,7 @@ export default function PreparationContent({
                 <CardContent className='text-sm leading-6'>
                   {guide.example}
                 </CardContent>
-                <CardFooter className='flex-wrap justify-between gap-3'>
-                  <span className='text-xs text-muted-foreground'>
-                    添加后，请改成你的真实经历。
-                  </span>
+                <CardFooter className='justify-end'>
                   <Button
                     variant='outline'
                     size='sm'

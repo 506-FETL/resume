@@ -197,7 +197,6 @@ export default function FindingCard({
                 className='mr-auto text-sm text-muted-foreground'
               >
                 已改 {changedCount} 句
-                {multiple ? '，勾选后可一起保存' : '，其余原文保留'}
               </span>
             )}
             {open && !passages.length && edited && (

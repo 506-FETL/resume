@@ -70,6 +70,21 @@ test('在空表单和过长字段旁显示原因，输入后清除错误，不�
   expect(screen.getByRole('button', { name: '清空' })).toBeDisabled()
 })
 
+test('仅在有字面命中时说明否定句也会计入', async () => {
+  const resume = await loadEditor()
+  const keywords = screen.getByLabelText(/指定关键词/)
+  const note = screen.getByText(/否定句/)
+
+  expect(note).not.toBeVisible()
+  input(resume, '还不会 Java')
+  input(keywords, 'Java')
+  click('查找关键词')
+  expect(note).toBeVisible()
+  input(keywords, 'Rust')
+  click('查找关键词')
+  expect(note).not.toBeVisible()
+})
+
 test('同句多个命中合并高亮，定位保留原文偏移，改关键词后清掉上次对照', async () => {
   const resume = await loadEditor()
   const keywords = screen.getByLabelText(/指定关键词/)

@@ -83,15 +83,15 @@ export function ExperienceSourcePicker({
           <h2 id={titleId} className='font-semibold'>
             选择职业档案
           </h2>
-          <p id={descriptionId} className='mt-1 text-sm text-muted-foreground'>
-            选择要加入当前草稿的资料，加入后再告诉助手具体任务。
+          <p id={descriptionId} className='sr-only'>
+            将所选资料加入对话草稿。
           </p>
         </div>
       ) : (
         <ResponsiveDialogHeader className='px-5 pt-5 pb-2'>
           <ResponsiveDialogTitle>选择职业档案</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
-            选择要加入当前草稿的资料，加入后再告诉助手具体任务。
+          <ResponsiveDialogDescription className='sr-only'>
+            将所选资料加入对话草稿。
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
       )}
@@ -118,9 +118,7 @@ export function ExperienceSourcePicker({
             </div>
           ) : page?.items.length === 0 ? (
             <p className='p-5 text-center text-sm text-muted-foreground'>
-              {search
-                ? '没有找到同名资料'
-                : '还没有职业档案，可以先上传或粘贴文字。'}
+              {search ? '没有找到同名资料' : '还没有职业档案'}
             </p>
           ) : (
             page?.items.map((source) => {

@@ -1,7 +1,6 @@
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -11,12 +10,10 @@ import type { ReactNode } from 'react'
 export function ChartEmpty({
   icon,
   title,
-  description,
   children,
 }: {
   icon: ReactNode
   title: string
-  description?: string
   children?: ReactNode
 }) {
   return (
@@ -26,9 +23,6 @@ export function ChartEmpty({
           {icon}
         </EmptyMedia>
         <EmptyTitle className='text-sm'>{title}</EmptyTitle>
-        {description && (
-          <EmptyDescription className='text-xs'>{description}</EmptyDescription>
-        )}
       </EmptyHeader>
       {children && <EmptyContent>{children}</EmptyContent>}
     </Empty>

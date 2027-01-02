@@ -74,11 +74,7 @@ export function ComposerTools({
           textareaRef={textareaRef}
           queryMode={queryMode}
         />
-        {queryMode ? (
-          <div className='px-3 py-2 text-xs text-muted-foreground'>
-            选择快捷指令或技能，按 Esc 继续输入
-          </div>
-        ) : (
+        {!queryMode && (
           <CommandInput
             aria-label='搜索快捷指令或技能'
             placeholder='搜索快捷指令或技能'
@@ -101,14 +97,11 @@ export function ComposerTools({
                       if (queryMode) event.preventDefault()
                     }}
                     onSelect={() => onSelect(tool)}
-                    className='items-start py-2'
+                    className='items-center py-2.5'
                   >
                     {tool.icon}
                     <div className='min-w-0 flex-1 whitespace-normal break-words'>
                       <div>{tool.displayName ?? tool.name}</div>
-                      <div className='mt-0.5 text-xs text-muted-foreground'>
-                        {tool.description}
-                      </div>
                       {tool.sourceLabel && (
                         <div className='mt-0.5 text-xs text-muted-foreground'>
                           来源：{tool.sourceLabel}

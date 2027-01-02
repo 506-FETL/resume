@@ -277,7 +277,7 @@ function DashboardContent({ resources }: { resources: DashboardResources }) {
                   </Header>
                 )}
                 {!isOnline && recentResumes.length > 0 && (
-                  <StorageNote online={false} hasResume />
+                  <StorageNote hasResume />
                 )}
                 <ImportDraftNotice
                   onResume={(event) => openCreate(event, 'resume')}

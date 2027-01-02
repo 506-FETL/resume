@@ -93,14 +93,14 @@ export function Checks({ checks, id }: { checks: TextCheck[]; id: string }) {
                   <span
                     className={
                       passed
-                        ? 'text-xs font-normal text-muted-foreground'
+                        ? 'sr-only'
                         : 'text-xs text-amber-800 dark:text-amber-400'
                     }
                   >
                     {passed ? '已通过' : '需核对'}
                   </span>
                 </p>
-                {hint && (
+                {!passed && hint && (
                   <p className='text-xs leading-5 text-muted-foreground'>
                     {hint}
                   </p>

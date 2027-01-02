@@ -220,7 +220,7 @@ export default function ExperienceEditor({
           </ul>
           {hasTerms && !ranked[0].hits.length && (
             <p className='border-t pt-4 text-sm text-muted-foreground'>
-              没找到相同表述，可以直接编辑经历。
+              未找到相同表述
             </p>
           )}
         </>

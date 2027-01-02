@@ -58,7 +58,7 @@ export function AtsTrendCard({
               </span>
             </span>
             <span className='text-xs text-muted-foreground'>
-              {trend[0].fullLabel} · 再次检测后可查看趋势
+              {trend[0].fullLabel}
             </span>
             <Button
               variant='outline'

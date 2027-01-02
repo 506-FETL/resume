@@ -57,7 +57,6 @@ export function AddJobForm({
           </FieldLabel>
           <TrackerCombobox
             id='position'
-            placeholder='搜索或输入职位名称'
             value={formData.position}
             onChange={(value) => onChange('position', value)}
             options={COMMON_POSITIONS}
@@ -110,7 +109,6 @@ export function AddJobForm({
                 value={formData.jd_text}
                 maxLength={30000}
                 onChange={(event) => onChange('jd_text', event.target.value)}
-                placeholder='粘贴招聘信息，提取公司、职位等信息'
               />
             </Field>
 
@@ -142,7 +140,6 @@ export function AddJobForm({
               <FieldLabel htmlFor='location'>工作地点</FieldLabel>
               <TrackerCombobox
                 id='location'
-                placeholder='搜索或输入城市'
                 value={formData.location}
                 onChange={(value) => onChange('location', value)}
                 options={COMMON_CITIES}
@@ -158,7 +155,6 @@ export function AddJobForm({
                 onChange={(event) =>
                   onChange('recruitment_batch', event.target.value)
                 }
-                placeholder='例如：2027 届秋招、研发二部'
               />
             </Field>
 
@@ -166,7 +162,6 @@ export function AddJobForm({
               <FieldLabel htmlFor='job-url'>职位链接</FieldLabel>
               <Input
                 id='job-url'
-                placeholder='https://...'
                 value={formData.job_url}
                 onChange={(e) => onChange('job_url', e.target.value)}
               />
@@ -175,7 +170,6 @@ export function AddJobForm({
               <FieldLabel htmlFor='job-source'>岗位来源</FieldLabel>
               <Input
                 id='job-source'
-                placeholder='招聘网站、内推等'
                 value={formData.source}
                 onChange={(e) => onChange('source', e.target.value)}
               />

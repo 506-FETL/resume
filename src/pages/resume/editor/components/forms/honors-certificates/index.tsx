@@ -164,7 +164,6 @@ function HonorsCertificatesForm({ className }: { className?: string }) {
             <div className='flex gap-2 max-w-md'>
               <Input
                 aria-label='证书名称'
-                placeholder='输入证书名称'
                 value={customCertificateInput}
                 onChange={(e) => setCustomCertificateInput(e.target.value)}
                 onKeyDown={(e) => {

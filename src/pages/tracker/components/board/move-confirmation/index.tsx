@@ -57,7 +57,7 @@ export function MoveConfirmation({
               ? '确认移动到「已录用」？'
               : '确认移动到「已结束」？'}
           </AlertDialogTitle>
-          <AlertDialogDescription>
+          <AlertDialogDescription className='sr-only'>
             {pendingMove?.newStatus === 'offer'
               ? '将把该职位标记为已录用。'
               : '将把该职位标记为结束流程，可在「已结束」列或筛选下查看。'}

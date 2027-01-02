@@ -37,6 +37,8 @@ it('备份选项与覆盖说明同时可见，默认操作保留当前内容', a
   const { user, onConfirm } = setup()
 
   expect(screen.getByRole('alertdialog')).toHaveTextContent('覆盖')
+  expect(screen.getAllByText('备份并恢复')).toHaveLength(1)
+  expect(screen.getAllByText('直接恢复')).toHaveLength(1)
   await user.click(screen.getByRole('button', { name: '备份并恢复' }))
   expect(onConfirm).toHaveBeenCalledWith('with_backup')
 })

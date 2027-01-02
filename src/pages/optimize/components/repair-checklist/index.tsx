@@ -42,17 +42,11 @@ export default function RepairChecklist() {
         className='max-h-[min(26rem,var(--radix-popover-content-available-height))] w-[min(21rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain p-0'
         style={reduced ? { animationDuration: '0s' } : undefined}
       >
-        <div className='sticky top-0 z-10 space-y-1 border-b bg-popover p-4'>
-          <div className='flex items-center justify-between font-semibold'>
-            修复清单
-            <span className='text-xs font-normal text-muted-foreground tabular-nums'>
-              已勾选 {items.filter((item) => item.isDone).length} /{' '}
-              {items.length}
-            </span>
-          </div>
-          <p className='text-xs text-muted-foreground'>
-            勾选只记录进度，不修改简历。
-          </p>
+        <div className='sticky top-0 z-10 flex items-center justify-between border-b bg-popover p-4 font-semibold'>
+          修复清单
+          <span className='text-xs font-normal text-muted-foreground tabular-nums'>
+            已勾选 {items.filter((item) => item.isDone).length} / {items.length}
+          </span>
         </div>
         <ul className='divide-y px-4'>
           {items.map((item) => (

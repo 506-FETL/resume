@@ -151,7 +151,10 @@ test('找回密码提交期间不能重复发送，完成后可改邮箱，保�
   await page.getByRole('link', { name: '忘记密码？' }).click()
   await expect(page).toHaveURL('/forgot-password' + query)
 
-  const input = page.getByPlaceholder('输入注册邮箱')
+  const input = page
+    .locator('form')
+    .filter({ has: page.getByRole('heading', { name: '找回密码' }) })
+    .getByLabel('邮箱', { exact: true })
 
   await input.fill(email)
   await input.press('Enter')

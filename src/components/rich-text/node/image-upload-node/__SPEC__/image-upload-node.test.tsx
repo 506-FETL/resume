@@ -80,7 +80,7 @@ it('拖放图片后显示单项进度，支持逐项移除和清空', () => {
   const { input } = mount(() => new Promise(() => {}))
 
   const area = screen
-    .getByText('点击上传')
+    .getByText('上传图片')
     .closest('.tiptap-image-upload-drag-area')!
 
   fireEvent.dragEnter(area)
@@ -96,7 +96,7 @@ it('拖放图片后显示单项进度，支持逐项移除和清空', () => {
   fireEvent.click(screen.getByRole('button', { name: '移除' + other.name }))
   fireEvent.change(input, { target: { files: [file, other] } })
   fireEvent.click(screen.getByRole('button', { name: '清空列表' }))
-  expect(screen.getByText('点击上传')).toBeInTheDocument()
+  expect(screen.getByText('上传图片')).toBeInTheDocument()
 })
 
 it('超限阻止上传，部分失败仅返回成功地址，清空时释放已完成的预览', async () => {

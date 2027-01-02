@@ -12,11 +12,9 @@ import { DURATION, EASE, SPRING } from '@/lib/motion'
 function StringArrayEditor({
   value,
   onChange,
-  placeholder,
 }: {
   value: string[]
   onChange: (val: string[]) => void
-  placeholder?: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const reduceMotion = useReducedMotion()
@@ -105,7 +103,7 @@ function StringArrayEditor({
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder || '输入后按回车添加'}
+          aria-label='新增条目'
           className='flex-1 h-9'
         />
         <Button

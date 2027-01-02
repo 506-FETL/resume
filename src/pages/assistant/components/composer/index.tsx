@@ -69,11 +69,7 @@ export default function Composer() {
     <div className='mx-auto w-full max-w-4xl px-3 sm:px-6 lg:px-8'>
       {awaiting && (
         <div className='mb-2 flex items-center justify-between gap-2 text-xs text-muted-foreground'>
-          <span>
-            {replying
-              ? '补充要求，重新生成这次修改'
-              : '这条消息将作为新任务排队'}
-          </span>
+          <span>{replying ? '修改当前方案' : '新任务'}</span>
           <InputGroupButton
             size='sm'
             onClick={() =>
@@ -86,7 +82,7 @@ export default function Composer() {
       )}
       {runPhase === 'settling' && (
         <p className='mb-2 text-xs text-muted-foreground' role='status'>
-          正在完成已确认的修改，随后继续
+          正在应用修改…
         </p>
       )}
       <QueuedMessages />
@@ -176,9 +172,9 @@ export default function Composer() {
                 rows={1}
                 placeholder={
                   replying
-                    ? '希望怎样修改？可以直接补充要求…'
+                    ? '补充修改要求…'
                     : streaming
-                      ? '继续输入，发送后加入队列…'
+                      ? '发送后加入队列…'
                       : COMPOSER_PLACEHOLDER
                 }
                 aria-label='发送给 AI 助手的消息'

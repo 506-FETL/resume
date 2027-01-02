@@ -45,7 +45,7 @@ export function CommentReviewBanner({
             正在查看 {sourceLabel} 的评论
           </span>
           <span className='block truncate text-[11px] text-muted-foreground sm:text-xs'>
-            历史版本只读，返回当前版本后可继续编辑
+            历史版本只读
           </span>
         </span>
         <Button

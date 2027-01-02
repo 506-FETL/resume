@@ -15,6 +15,7 @@ it('首次进入直接选导入、示例或空白稿，并告知游客保存位�
 
   expect(screen.getByRole('heading', { name: '写第一份简历' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: '创建简历' })).toBeNull()
+  expect(screen.queryByText(/支持 PDF、DOCX/)).toBeNull()
   expect(screen.getByText('简历仅保存在此浏览器。')).toBeTruthy()
 
   for (const name of ['导入旧简历', '从示例开始', '新建空白简历'])

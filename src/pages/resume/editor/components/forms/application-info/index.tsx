@@ -47,7 +47,7 @@ function ApplicationInfoForm({ className }: { className?: string }) {
               <FormItem>
                 <FormLabel>报考院校</FormLabel>
                 <FormControl>
-                  <Input placeholder='例如：清华大学 / 北京大学' {...field} />
+                  <Input {...field} />
                 </FormControl>
               </FormItem>
             )}
@@ -60,10 +60,7 @@ function ApplicationInfoForm({ className }: { className?: string }) {
               <FormItem>
                 <FormLabel>报考专业</FormLabel>
                 <FormControl>
-                  <Input
-                    placeholder='例如：计算机科学与技术 / 软件工程'
-                    {...field}
-                  />
+                  <Input {...field} />
                 </FormControl>
               </FormItem>
             )}

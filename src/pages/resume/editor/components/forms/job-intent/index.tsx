@@ -68,7 +68,7 @@ function JobIntentForm({ className }: { className?: string }) {
               <FormItem>
                 <FormLabel>期望岗位</FormLabel>
                 <FormControl>
-                  <Input placeholder='例如：前端开发 / 全栈' {...field} />
+                  <Input {...field} />
                 </FormControl>
               </FormItem>
             )}
@@ -81,7 +81,7 @@ function JobIntentForm({ className }: { className?: string }) {
               <FormItem>
                 <FormLabel>意向城市</FormLabel>
                 <FormControl>
-                  <Input placeholder='例如：上海 / 杭州 / 远程' {...field} />
+                  <Input {...field} />
                 </FormControl>
               </FormItem>
             )}
@@ -99,7 +99,6 @@ function JobIntentForm({ className }: { className?: string }) {
                     min={0}
                     inputMode='numeric'
                     pattern={REGEXP_ONLY_DIGITS}
-                    placeholder='例如：20'
                     value={field.value ?? ''}
                     onChange={(e) => {
                       const v = e.target.value

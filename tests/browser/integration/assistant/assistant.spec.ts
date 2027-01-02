@@ -45,7 +45,10 @@ test('本地写入失败时确认卡和工具均报错，重试成功后才记�
     resumeId: id,
   })
 
-  await expect(page.getByText('修改已完成。')).toBeVisible()
+  await expect(
+    page.getByRole('status').filter({ hasText: '已应用：' }),
+  ).toBeVisible()
+
   await page.reload()
   await waitForAssistant(page)
 

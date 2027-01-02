@@ -112,11 +112,7 @@ export function AuthPanel({
             <FieldGroup className={authLayout.actions}>
               <fieldset disabled={loading} className={authLayout.fields}>
                 <AuthFocusContext value={setFocus}>
-                  <EmailField
-                    recovery={recovery}
-                    value={email}
-                    onChange={onEmail}
-                  />
+                  <EmailField value={email} onChange={onEmail} />
                   {children}
                 </AuthFocusContext>
               </fieldset>

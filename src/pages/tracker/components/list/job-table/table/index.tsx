@@ -255,13 +255,15 @@ export function JobTable({ jobs, groupByCompany = false }: JobTableProps) {
       >
         <AlertDialogContent size='sm'>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认变更流程？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将把该职位标记为「
+            <AlertDialogTitle>
+              将此职位标记为「
               {pendingStatus
                 ? APPLICATION_STATUS_CONFIG[pendingStatus.status].label
                 : ''}
-              」。
+              」？
+            </AlertDialogTitle>
+            <AlertDialogDescription className='sr-only'>
+              变更职位状态
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

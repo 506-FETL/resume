@@ -13,7 +13,6 @@ it('城市选择后回焦原字段，清除只提交一次', async () => {
     return (
       <TrackerCombobox
         id='location'
-        placeholder='城市'
         options={['上海', '北京', '南京']}
         value={value}
         onChange={(v) => {
@@ -45,7 +44,6 @@ it('输入职位只保留匹配项，允许使用新职位', async () => {
     <TrackerCombobox
       id='position'
       value='设计'
-      placeholder='职位'
       options={['设计师', '产品经理']}
       onChange={vi.fn()}
     />,
@@ -61,15 +59,12 @@ it('输入职位只保留匹配项，允许使用新职位', async () => {
     <TrackerCombobox
       id='position'
       value='会计'
-      placeholder='职位'
       options={['设计师', '产品经理']}
       onChange={vi.fn()}
     />,
   )
 
-  expect(
-    await screen.findByText('没有匹配项，可直接使用当前输入'),
-  ).toBeVisible()
+  expect(await screen.findByText('无匹配项')).toBeVisible()
 
   expect(input).toHaveValue('会计')
 })

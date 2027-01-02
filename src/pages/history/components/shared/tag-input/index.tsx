@@ -91,7 +91,6 @@ export default function VersionTagInput({
           ref={inputRef}
           value={inputValue}
           id='version-tags'
-          placeholder='输入后按回车添加'
           onChange={(event) => setInputValue(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

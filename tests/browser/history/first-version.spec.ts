@@ -19,7 +19,7 @@ test('历史版本列表失败可重试，空账户不显示无效控件', async
   await expect(page.getByText('简历列表暂时不可用')).toBeVisible()
   failing = false
   await page.getByRole('button', { name: '重新加载' }).click()
-  await expect(page.getByText('同步后即可保存版本')).toBeVisible()
+  await expect(page.getByText('历史版本需要云端简历')).toBeVisible()
 
   await expect(
     page.getByRole('link', { name: '前往我的简历' }),

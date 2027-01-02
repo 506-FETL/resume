@@ -92,7 +92,6 @@ export function UpgradeDialog() {
             )}
           </div>
         </AnimatedContent>
-        <p className='text-xs text-muted-foreground'>暂时不能购买额外额度。</p>
         <DialogFooter>
           <Button
             variant='outline'

@@ -63,7 +63,7 @@ function SharingContent({
 
   return (
     <>
-      <div className='space-y-6'>
+      <div className='space-y-2'>
         <div className='space-y-2'>
           <Label htmlFor={linkId} className='text-sm text-muted-foreground'>
             分享链接
@@ -88,16 +88,11 @@ function SharingContent({
             </Button>
           </div>
         </div>
-        <div className='rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground'>
-          <p>
-            <span className='font-medium text-foreground'>
-              {collaborationRole === 'host' ? '发起者' : '协作者'}
-            </span>
-            {collaborationRole === 'host'
-              ? ' 关闭共享后，他人无法再通过此链接加入。'
-              : ' 退出后可通过此链接重新加入。'}
+        {collaborationRole === 'host' && (
+          <p className='text-sm text-muted-foreground'>
+            停止共享后，链接立即失效。
           </p>
-        </div>
+        )}
       </div>
       <DialogFooter className='flex justify-between sm:justify-end gap-2'>
         <Button
@@ -143,9 +138,6 @@ function StartSharingContent({
 }) {
   return (
     <>
-      <p className='text-sm text-muted-foreground'>
-        停止共享后链接立即失效，可重新开启。
-      </p>
       {collaborationError && (
         <p className='text-sm text-destructive'>{collaborationError}</p>
       )}

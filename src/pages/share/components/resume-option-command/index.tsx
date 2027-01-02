@@ -89,7 +89,7 @@ export default function ResumeCommand({
               '没有匹配的简历'
             ) : creating ? (
               <div className='space-y-2'>
-                <p>先创建或同步一份云端简历，就可以分享给他人。</p>
+                <p>还没有云端简历</p>
                 <Button asChild variant='outline' size='sm'>
                   <Link to='/resume'>前往我的简历</Link>
                 </Button>

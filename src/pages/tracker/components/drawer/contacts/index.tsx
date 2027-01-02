@@ -190,7 +190,6 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         </span>
                         <Input
                           value={contact.name}
-                          placeholder='如 示例联系人'
                           className='h-8 font-medium'
                           disabled={saving}
                           onChange={(e) =>
@@ -206,7 +205,6 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         </span>
                         <Input
                           value={contact.role}
-                          placeholder='HR / 面试官 / 内推人'
                           className='h-8'
                           disabled={saving}
                           onChange={(e) =>
@@ -222,7 +220,6 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         </span>
                         <Input
                           value={contact.channel}
-                          placeholder='微信 / 邮箱 / 电话'
                           className='h-8'
                           disabled={saving}
                           onChange={(e) =>
@@ -238,7 +235,6 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         </span>
                         <Input
                           value={contact.note}
-                          placeholder='如账号、补充说明'
                           className='h-8'
                           disabled={saving}
                           onChange={(e) =>

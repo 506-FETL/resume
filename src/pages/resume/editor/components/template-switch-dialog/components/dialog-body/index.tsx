@@ -68,7 +68,6 @@ export default function TemplateSwitchDialogBody() {
     const record = useTemplateSwitchStore.getState().undoRecord
 
     toast.success(`已更换为${name}`, {
-      description: '简历内容与外观设置已保留',
       actionButtonStyle: {
         backgroundColor: 'var(--destructive)',
         color: 'var(--background)',

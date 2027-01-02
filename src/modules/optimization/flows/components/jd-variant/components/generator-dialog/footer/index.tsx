@@ -32,13 +32,8 @@ export function GeneratorFooter({
 
   function footerHint() {
     if (busy) return '这份简历正在生成其他版本，完成后可继续。'
-    if (state.phase === 'idle') return '另存为新简历，原稿不变'
-    if (state.phase === 'parsing' || state.phase === 'rewriting')
-      return '关闭此窗口后会继续生成'
-    if (state.phase === 'success')
-      return taskJobId && localResult
-        ? '同步到云端后，才能将这份简历用于岗位准备'
-        : '新简历已保存，可继续编辑'
+    if (state.phase === 'success' && taskJobId && localResult)
+      return '同步到云端后，才能将这份简历用于岗位准备'
 
     return null
   }
@@ -114,10 +109,12 @@ export function GeneratorFooter({
     )
   }
 
+  const hint = footerHint()
+
   return (
     <ResponsiveDialogFooter className='shrink-0 gap-3 border-t bg-background px-4 py-4 sm:px-6'>
       <div className='flex w-full flex-wrap items-center justify-between gap-2'>
-        <p className='text-xs text-muted-foreground'>{footerHint()}</p>
+        {hint && <p className='text-xs text-muted-foreground'>{hint}</p>}
         <div className='ml-auto flex flex-wrap justify-end gap-2'>
           {actions()}
         </div>

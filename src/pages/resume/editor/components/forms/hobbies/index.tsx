@@ -152,7 +152,6 @@ function HobbiesForm({ className }: { className?: string }) {
             <div className='flex gap-2 max-w-md'>
               <Input
                 aria-label='爱好名称'
-                placeholder='输入爱好名称'
                 value={customHobbyInput}
                 onChange={(e) => setCustomHobbyInput(e.target.value)}
                 onKeyDown={(e) => {

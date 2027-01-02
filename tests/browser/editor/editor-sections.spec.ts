@@ -121,6 +121,9 @@ async function checkImageButton(bar: Locator) {
   await expect(
     bar.page().locator('.simple-editor-wrapper input[type=file]'),
   ).toHaveCount(1)
+
+  await expect(bar.page().getByText('上传图片', { exact: true })).toBeVisible()
+  await expect(bar.page().getByText(/或拖放图片文件到此处/)).toHaveCount(0)
 }
 
 test('桌面窄侧栏保留完整工具栏，插入图片文字和图标同排', async ({

@@ -21,10 +21,10 @@ import useUserStore from '@/modules/identity/store'
 export default function Assistant() {
   const owner = useUserStore((state) => state.currentUser?.id)
 
-  return owner ? <AssistantWorkspace key={owner} owner={owner} /> : null
+  return owner ? <AssistantWorkspace key={owner} /> : null
 }
 
-function AssistantWorkspace({ owner }: { owner: string }) {
+function AssistantWorkspace() {
   const reduceMotion = useReducedMotion()
   const { active: winter } = useWinterScene()
 
@@ -56,7 +56,7 @@ function AssistantWorkspace({ owner }: { owner: string }) {
         <AnimatePresence initial={false}>
           {winter && <Snowfall key='snowfall' />}
         </AnimatePresence>
-        <ChatHeader guideAccount={ready && hasMessages ? owner : null} />
+        <ChatHeader />
         <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
           {!empty && (
             <div className='min-h-0 flex-1 overflow-hidden'>

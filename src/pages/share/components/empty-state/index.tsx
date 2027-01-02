@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import {
   Empty,
   EmptyContent,
-  EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
@@ -39,11 +38,6 @@ export default function EmptyState({ filtered }: EmptyStateProps) {
               ? '分享需要云端简历'
               : '还没有分享链接'}
         </EmptyTitle>
-        {!filtered && hasResumes === false && (
-          <EmptyDescription>
-            在“我的简历”中创建或同步一份简历。
-          </EmptyDescription>
-        )}
       </EmptyHeader>
       <EmptyContent>
         {filtered ? (

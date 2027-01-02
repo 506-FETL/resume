@@ -94,7 +94,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
           <DialogTitle>{correcting ? '更正原件' : '记录投递'}</DialogTitle>
           <DialogDescription>
             {job?.company} · {job?.position}
-            。投递原件可以不附，更正已有原件时会保留历史。
+            {correcting && ' · 原件会保留在更正历史中'}
           </DialogDescription>
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
@@ -107,9 +107,6 @@ export function SubmissionForm(props: SubmissionFormProps) {
                     value={date || null}
                     onChange={(value) => setDate(value ?? '')}
                   />
-                  <p className='text-xs text-muted-foreground'>
-                    清除日期表示投递时间未知。
-                  </p>
                 </div>
                 <div className='space-y-2'>
                   <Label htmlFor='submission-channel'>投递渠道（选填）</Label>
@@ -196,11 +193,7 @@ export function SubmissionForm(props: SubmissionFormProps) {
                     value={resumeId}
                     label={resumeName ?? undefined}
                     onChange={pickResume}
-                    emptyMessage={
-                      correcting
-                        ? '没有可用的已保存简历，可上传原件。'
-                        : '没有可用的已保存简历，可上传原件，也可取消附上原件后直接记录投递。'
-                    }
+                    emptyMessage='暂无已保存的简历'
                   />
                   <Label htmlFor='submission-version'>已保存版本</Label>
                   <ResourcePicker

@@ -124,14 +124,9 @@ export default function EditResumeDialog({
         <form onSubmit={handleSubmit}>
           <FieldGroup className='gap-4 py-4'>
             <Field>
-              <FieldLabel htmlFor='display_name'>
-                简历名称（
-                {displayName.length}
-                /50）
-              </FieldLabel>
+              <FieldLabel htmlFor='display_name'>简历名称</FieldLabel>
               <Input
                 id='display_name'
-                placeholder='例如：前端开发简历'
                 value={displayName}
                 readOnly={loading}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -139,14 +134,9 @@ export default function EditResumeDialog({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor='description'>
-                简历描述(
-                {description.length}
-                /200)
-              </FieldLabel>
+              <FieldLabel htmlFor='description'>简历描述</FieldLabel>
               <Textarea
                 id='description'
-                placeholder='例如：前端岗位投递'
                 value={description}
                 readOnly={loading}
                 onChange={(e) => setDescription(e.target.value)}

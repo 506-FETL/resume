@@ -6,13 +6,11 @@ export function TrackerCombobox({
   id,
   value,
   options,
-  placeholder,
   onChange,
 }: {
   id: 'position' | 'location'
   value: string
   options: string[]
-  placeholder: string
   onChange: (value: string) => void
 }) {
   const query = value.trim().toLocaleLowerCase()
@@ -25,12 +23,11 @@ export function TrackerCombobox({
     <Combobox
       input={{
         id,
-        placeholder,
         value,
         onChange: (event) => onChange(event.target.value),
       }}
       onClear={() => onChange('')}
-      empty='没有匹配项，可直接使用当前输入'
+      empty='无匹配项'
       items={shown.map((option) => ({
         value: option,
         label: option,

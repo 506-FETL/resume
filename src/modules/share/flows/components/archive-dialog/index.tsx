@@ -78,7 +78,7 @@ export default function ArchiveDialog({
           <AlertDialogDescription className='break-words'>
             归档「
             {renderedShare?.label || '未命名链接'}
-            」后，外部访问会立即失效；发布批次和评论仍会保留，之后可在评论来源中继续审阅。
+            」后，链接立即失效，发布记录和评论会保留。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className='shrink-0'>

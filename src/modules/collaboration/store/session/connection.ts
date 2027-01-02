@@ -193,16 +193,14 @@ export function createSessionActions(
         'start',
       )
 
-      toast.success('已开启实时协作', {
-        description: '现在可以将链接分享给他人了',
-      })
+      toast.success('已开启实时协作')
     },
     async resumeHosting(params) {
       if (get().isConnecting && !get().commentAccess) return
       if (get().commentAccess) await get().stopSharing({ silent: true })
 
       await connect(params, 'resume')
-      toast.success('已恢复实时协作', { description: '协作者可以继续编辑' })
+      toast.success('已恢复实时协作')
     },
     async joinSession(params, hydrate) {
       if (get().sessionId)

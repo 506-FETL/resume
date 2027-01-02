@@ -38,8 +38,17 @@ test.beforeEach(async ({ page, baseURL }) => {
 test('空对话直接输入，打开参考资料和关闭画布不丢草稿', async ({ page }) => {
   await page.goto('/assistant')
 
-  const input = page.getByPlaceholder('粘贴原文，或说说想改的地方…')
+  const input = page.getByRole('combobox', { name: '发送给 AI 助手的消息' })
 
+  await input.fill('/润色工作')
+
+  await expect(
+    page.getByRole('option', { name: '优化这段经历', exact: true }),
+  ).toBeVisible()
+
+  await expect(page.getByText('润色工作或项目经历')).toHaveCount(0)
+  await input.press('Escape')
+  await expect(input).toBeFocused()
   await input.fill('检查这一段')
 
   const references = page.getByRole('button', { name: /添加简历或岗位/ })
@@ -104,9 +113,7 @@ test('职业档案空库只留一组可用的上传和粘贴入口', async ({ pa
   await expect(page.getByRole('button', { name: '上传资料' })).toHaveCount(1)
   await page.getByRole('button', { name: '粘贴文字' }).click()
 
-  await expect(
-    page.getByPlaceholder('粘贴职业背景、工作经历、项目记录等内容'),
-  ).toBeVisible()
+  await expect(page.getByRole('textbox', { name: '资料内容' })).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)

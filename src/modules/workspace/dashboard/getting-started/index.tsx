@@ -26,14 +26,14 @@ export default function GettingStarted({
   onCreate?: OpenCreation
 }) {
   return (
-    <Empty className='gap-6 px-0 py-[clamp(0.5rem,8dvh,5rem)]'>
+    <Empty className='gap-6 px-0 py-[clamp(0.5rem,4dvh,3rem)]'>
       <EmptyHeader className='gap-3'>
         <EmptyMedia>
           <img src={brandIcon} alt='' className='size-16' />
         </EmptyMedia>
         <PageTitle>写第一份简历</PageTitle>
       </EmptyHeader>
-      <EmptyContent className='max-w-xs gap-2'>
+      <EmptyContent className='max-w-xs gap-4'>
         <Button
           size='lg'
           className='h-11 w-full'
@@ -42,9 +42,6 @@ export default function GettingStarted({
         >
           <Upload aria-hidden /> 导入旧简历
         </Button>
-        <p className='mb-3 text-xs leading-5 text-muted-foreground'>
-          支持 PDF、DOCX，也可以粘贴文字。
-        </p>
         <div className='w-full divide-y border-y'>
           {[
             { title: '从示例开始', icon: FileText, entry: 'profile' as const },
@@ -78,7 +75,7 @@ export default function GettingStarted({
           </Button>
         </div>
       </EmptyContent>
-      <StorageNote online={isAuthenticated} />
+      {!isAuthenticated && <StorageNote />}
     </Empty>
   )
 }

@@ -5,7 +5,7 @@ import { resumeId, serveCloudResume } from '../fixtures/cloud'
 
 for (const width of [375, 1366]) {
   test(
-    '评论和助手引用只提示一次，关闭后仍可操作原按钮 ' + width,
+    '首次打开不弹教程，可直接使用助手画布和评论 ' + width,
     async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 800 })
 
@@ -56,11 +56,14 @@ for (const width of [375, 1366]) {
 
       const guide = page.getByRole('dialog', { name: '引用到对话' })
 
-      await expect(guide).toBeInViewport({ ratio: 1 })
-      await guide.getByRole('button', { name: '知道了' }).click()
-
       const canvas = page.getByRole('button', { name: /^(打开|收起)画布$/ })
 
+      await expect(
+        page.getByText('修改我的简历', { exact: true }).first(),
+      ).toBeVisible()
+
+      await expect(guide).toHaveCount(0)
+      await canvas.focus()
       await expect(canvas).toBeFocused()
 
       const expanded = await canvas.getAttribute('aria-expanded')
@@ -87,26 +90,15 @@ for (const width of [375, 1366]) {
 
       const comments = page.getByRole('dialog', { name: '划词评论' })
 
-      await expect(comments).toBeInViewport({ ratio: 1, timeout: 15000 })
-      await page.keyboard.press('Escape')
-      await expect(comments).toHaveCount(0)
-
       const bookmark = page.getByRole('button', { name: '展开评论' })
 
+      await expect(bookmark).toBeVisible({ timeout: 15000 })
+      await expect(comments).toHaveCount(0)
       await page.reload()
       await expect(bookmark).toBeVisible({ timeout: 15000 })
       await expect(comments).toHaveCount(0)
       await bookmark.click()
       await expect(page.getByRole('dialog', { name: '简历评论' })).toBeVisible()
-
-      expect(
-        await page.evaluate(
-          (owner) =>
-            JSON.parse(localStorage.getItem('gresume-feature-guides-v1')!).state
-              .dismissed[owner],
-          ownerId,
-        ),
-      ).toEqual(['assistant-quote', 'comments'])
     },
   )
 }

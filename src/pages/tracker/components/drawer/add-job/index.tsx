@@ -75,9 +75,11 @@ export default function AddJobDrawer({
       inline={inline}
       extractAction={
         <div className='space-y-2'>
-          <p className='text-xs leading-5 text-muted-foreground'>
-            提取时会将职位描述发送到在线识别服务。
-          </p>
+          {formData.jd_text.trim() && (
+            <p className='text-xs text-muted-foreground'>
+              提取时会将职位描述发送到在线识别服务。
+            </p>
+          )}
           <Button
             type='button'
             variant='outline'
@@ -186,11 +188,12 @@ export default function AddJobDrawer({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认新增终态职位？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将以「
-              {APPLICATION_STATUS_CONFIG[formData.status].label}
-              」创建该职位。
+            <AlertDialogTitle>
+              以「{APPLICATION_STATUS_CONFIG[formData.status].label}
+              」状态创建职位？
+            </AlertDialogTitle>
+            <AlertDialogDescription className='sr-only'>
+              {formData.company} · {formData.position}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -216,7 +219,7 @@ export default function AddJobDrawer({
           <AlertDialogHeader>
             <AlertDialogTitle>已有同名岗位</AlertDialogTitle>
             <AlertDialogDescription>
-              同一公司和职位已存在。可以继续跟进已有岗位，或明确创建新的招聘批次。
+              {formData.company} · {formData.position}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

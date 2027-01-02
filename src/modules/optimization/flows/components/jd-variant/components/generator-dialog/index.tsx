@@ -105,7 +105,7 @@ export function JdVariantDialog({
 
   const handleOpenChange = (next: boolean) => {
     if (!next && (state.phase === 'parsing' || state.phase === 'rewriting'))
-      toast.info('正在后台生成，可在“派生任务”查看进度')
+      toast.info('已转入后台生成')
 
     onOpenChange(next)
   }

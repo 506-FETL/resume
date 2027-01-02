@@ -253,12 +253,13 @@ async function openSignedInImport(page: Page) {
 
   await expect(dialog.getByText('新建空白简历')).toBeVisible()
   await expect(dialog.getByText('按岗位改写')).toHaveCount(0)
-  await dialog.getByRole('button', { name: /导入旧简历/ }).click()
+  await dialog.getByRole('button', { name: '导入旧简历', exact: true }).click()
 
   const checkbox = dialog.getByRole('checkbox', { name: '使用在线辅助识别' })
 
   await expect(checkbox).not.toBeChecked()
   await expect(checkbox).toHaveAccessibleDescription('不占用 AI 额度')
+  await expect(dialog.getByText('不占用 AI 额度')).toHaveClass(/sr-only/)
   await dialog.getByRole('button', { name: '粘贴文字' }).click()
 
   return { dialog, checkbox }

@@ -67,11 +67,11 @@ export function ExportOptions({
               {value === 'pdf' ? '.pdf' : '.doc'}
             </span>
           </p>
-          <p className='mt-1 text-xs text-muted-foreground'>
-            {value === 'pdf'
-              ? '在打印窗口选择“另存为 PDF”。'
-              : 'Word 可能替换设备中缺失的字体。'}
-          </p>
+          {value === 'word' && (
+            <p className='mt-1 text-xs text-muted-foreground'>
+              Word 可能替换设备中缺失的字体。
+            </p>
+          )}
         </TabsContent>
       ))}
     </Tabs>

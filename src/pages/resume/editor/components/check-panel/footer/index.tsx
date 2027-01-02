@@ -138,7 +138,7 @@ export function CheckPanelFooter({
             {state.aiCount} 处内容使用过 AI 修改
           </CollapsibleTrigger>
           <CollapsibleContent className='overflow-hidden pt-2 empty:hidden text-xs leading-5 text-muted-foreground'>
-            核对公司、日期和成果是否准确。这项提醒不影响导出。
+            请核实公司、日期和成果。
           </CollapsibleContent>
         </Collapsible>
       )}

@@ -15,13 +15,10 @@ export function CreationChoicesSkeleton({
       {Array.from({ length: hasResumes ? 4 : 3 }, (_, i) => (
         <div
           key={i}
-          className='flex min-h-21 items-center gap-3 rounded-xl border p-3 sm:min-h-39 sm:flex-col sm:items-start sm:p-4'
+          className='flex min-h-18 items-center gap-3 rounded-xl border p-3 sm:min-h-32 sm:flex-col sm:items-start sm:p-4'
         >
           <Skeleton className='h-12 w-14 sm:h-16 sm:w-19' />
-          <div className='w-full space-y-2'>
-            <Skeleton className='h-4 w-24' />
-            <Skeleton className='h-3 w-4/5' />
-          </div>
+          <Skeleton className='h-5 w-24' />
         </div>
       ))}
     </LoadingRegion>

@@ -5,12 +5,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatedContent } from '@/components/motion/animated-content'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import {
   Field,
   FieldError,
@@ -55,11 +50,6 @@ export function ResetPasswordForm() {
             <PageTitle>
               {status === 'success' ? '密码已重置' : '设置新密码'}
             </PageTitle>
-            {status === 'success' && (
-              <CardDescription>
-                当前会话仍可使用。下次登录请使用新密码。
-              </CardDescription>
-            )}
           </CardHeader>
           <CardContent className='px-0'>
             {status === 'ready' ? (

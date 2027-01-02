@@ -141,7 +141,7 @@ export default function TemplatePreviewDialog() {
               {details ? '填写简历信息' : target?.name}
             </AnimatedContent>
           </Title>
-          <Description>
+          <Description className='sr-only'>
             {details
               ? '名称和描述都可以留空。'
               : '新简历会包含所选示例的内容。'}

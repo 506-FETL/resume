@@ -108,9 +108,7 @@ export default function SidebarEditor({
           className='px-4 pb-5 @min-[420px]/panel:px-6 pt-1'
         >
           {active.id !== 'basics' && visibilityState[active.id] && (
-            <p className='mb-4 text-sm text-muted-foreground'>
-              此栏不会显示在简历中，可在“管理栏目”中开启。
-            </p>
+            <p className='mb-4 text-sm text-muted-foreground'>此栏已隐藏</p>
           )}
           <AddEntrySlotContext value={slot}>
             <CheckFields section={active.id}>{active.content}</CheckFields>

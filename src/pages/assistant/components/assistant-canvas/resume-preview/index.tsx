@@ -8,7 +8,6 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  EmptyDescription,
 } from '@/components/ui/empty'
 import { useCanvasPreview } from '../../../hooks/canvas/use-canvas-preview'
 import { invalidateCanvasSnapshot } from '../../../hooks/canvas/canvas-resources'
@@ -83,9 +82,6 @@ export default function ResumePreview() {
                       <FileText />
                     </EmptyMedia>
                     <EmptyTitle>还没有可预览的简历</EmptyTitle>
-                    <EmptyDescription>
-                      先在编辑器打开简历，或让 AI 新建。
-                    </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
               )}

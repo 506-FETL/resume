@@ -34,16 +34,9 @@ function Editor({ job }: { job: boolean }) {
             spellCheck={false}
           />
           <label htmlFor='terms'>
-            指定关键词<span>（选填，用逗号分隔）</span>
+            仅查指定关键词<span>（选填，逗号分隔）</span>
           </label>
-          <input
-            id='terms'
-            type='text'
-            autoComplete='off'
-            spellCheck={false}
-            aria-describedby='terms-help'
-          />
-          <p id='terms-help'>填写后只查指定的词，可不填职位描述。</p>
+          <input id='terms' type='text' autoComplete='off' spellCheck={false} />
         </>
       )}
       <p id='tool-error' role='alert' />
@@ -135,7 +128,9 @@ export function Tool({ job = false }: { job?: boolean }) {
             {job && (
               <>
                 <p id='job-changes' />
-                <p>请读一遍原句。同义词可能漏掉，否定句里的词也会被算进去。</p>
+                <p id='job-match-note' hidden>
+                  否定句中的关键词也会计入。
+                </p>
               </>
             )}
             <dl />
@@ -161,7 +156,8 @@ export function Tool({ job = false }: { job?: boolean }) {
         {job ? (
           <p>
             最多查 24 个词，每个词只显示第一次出现的句子。英文不区分大小写，Java
-            和 JavaScript 分开查。同义表达可能漏掉，“不会 Java”也会匹配到 Java。
+            和 JavaScript 分开查。同义表达可能漏掉。
+            <noscript>“不会 Java”也会匹配到 Java。</noscript>
           </p>
         ) : (
           <p>

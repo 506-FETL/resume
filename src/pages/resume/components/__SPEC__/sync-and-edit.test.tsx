@@ -63,8 +63,8 @@ test('本地修改截去多余空格，空名称使用默认值', async () => {
   })
 
   render(<Edit {...props} resume={local} />)
-  edit(await screen.findByPlaceholderText('例如：前端开发简历'), '   ')
-  edit(screen.getByPlaceholderText('例如：前端岗位投递'), '  项目经历  ')
+  edit(await screen.findByRole('textbox', { name: '简历名称' }), '   ')
+  edit(screen.getByRole('textbox', { name: '简历描述' }), '  项目经历  ')
   fireEvent.click(button('保存'))
 
   await waitFor(() => expect(model.invalidateLibrary).toHaveBeenCalledOnce())
@@ -93,7 +93,7 @@ test('云端重试保留输入，成功按服务端的时间和实际值通知�
     <Edit {...props} resume={{ ...local, resume_id: 'r', isOffline: false }} />,
   )
 
-  const field = await screen.findByPlaceholderText('例如：前端开发简历')
+  const field = await screen.findByRole('textbox', { name: '简历名称' })
 
   edit(field, '  名称  ')
   fireEvent.click(button('保存'))

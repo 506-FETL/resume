@@ -100,17 +100,21 @@ function ReopenForm({
       >
         <DialogHeader className='shrink-0 pr-7'>
           <DialogTitle>恢复流程</DialogTitle>
-          <DialogDescription>
-            继续这个岗位的原流程，保留之前的结束原因和面试记录。恢复到面试中会新增一轮面试。
+          <DialogDescription
+            className={
+              target !== 'interview' && !request.expectedArchived
+                ? 'sr-only'
+                : undefined
+            }
+          >
+            {request.expectedArchived && '恢复后将取消归档。'}
+            {target === 'interview'
+              ? '将新增一轮面试。'
+              : !request.expectedArchived && '继续原岗位流程。'}
           </DialogDescription>
         </DialogHeader>
         <div className='scrollbar-thin-subtle -mx-1 min-h-0 space-y-4 overflow-y-auto px-1'>
           <fieldset disabled={busy} className='space-y-4'>
-            {request.expectedArchived && (
-              <p className='text-sm text-muted-foreground'>
-                恢复后会取消归档，并显示在当前岗位列表中。
-              </p>
-            )}
             <div className='space-y-2'>
               <Label htmlFor='reopen-stage'>恢复到</Label>
               <Select
@@ -149,7 +153,6 @@ function ReopenForm({
                 value={reason}
                 maxLength={1000}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder='例如：招聘方重新联系，安排后续面试'
               />
             </div>
           </fieldset>

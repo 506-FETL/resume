@@ -50,7 +50,6 @@ export default function VersionMetadataFields({
             id='version-name'
             autoFocus={window.matchMedia('(pointer:fine)').matches}
             value={draft.versionName}
-            placeholder='留空则使用版本号'
             maxLength={60}
             onChange={(event) => onChange({ versionName: event.target.value })}
           />
@@ -61,7 +60,6 @@ export default function VersionMetadataFields({
           <Input
             id='milestone-name'
             value={draft.milestoneName}
-            placeholder='如春招终稿'
             maxLength={40}
             onChange={(event) =>
               onChange({ milestoneName: event.target.value })
@@ -73,14 +71,15 @@ export default function VersionMetadataFields({
       <Field>
         <div className='flex items-center justify-between'>
           <FieldLabel htmlFor='version-description'>版本说明</FieldLabel>
-          <span className='text-xs text-muted-foreground tabular-nums'>
-            {draft.description.length}/240
-          </span>
+          {draft.description && (
+            <span className='text-xs text-muted-foreground tabular-nums'>
+              {draft.description.length}/240
+            </span>
+          )}
         </div>
         <Textarea
           id='version-description'
           value={draft.description}
-          placeholder='记录这次改动'
           rows={3}
           maxLength={240}
           onChange={(event) => onChange({ description: event.target.value })}

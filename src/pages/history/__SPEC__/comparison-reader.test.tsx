@@ -269,7 +269,7 @@ test('标签输入法组字期间不提交，忽略空值和去空格后的重�
 
   render(<TagInput value={['机器学习']} onChange={change} />)
 
-  const input = screen.getByPlaceholderText('输入后按回车添加')
+  const input = screen.getByRole('textbox')
 
   const enter = (value: string, isComposing = false) => {
     fireEvent.change(input, { target: { value } })

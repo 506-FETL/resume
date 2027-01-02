@@ -128,7 +128,7 @@ export function DemographicFields({ form }: DemographicFieldsProps) {
           <FormItem>
             <FormLabel>籍贯</FormLabel>
             <FormControl>
-              <Input placeholder='四川 / 江苏南京' {...field} />
+              <Input {...field} />
             </FormControl>
           </FormItem>
         )}
@@ -143,7 +143,7 @@ export function DemographicFields({ form }: DemographicFieldsProps) {
             <Select onValueChange={field.onChange} value={field.value}>
               <FormControl>
                 <SelectTrigger leadingIcon={<Flag />}>
-                  <SelectValue placeholder='共青团员' />
+                  <SelectValue placeholder='不填' />
                 </SelectTrigger>
               </FormControl>
               <SelectContent>

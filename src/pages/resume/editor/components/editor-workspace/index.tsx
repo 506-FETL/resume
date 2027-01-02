@@ -300,7 +300,6 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
             currentUserId={currentUser?.id ?? null}
             open={commentsOpen}
             bookmarkVisible={!panelOpen && !open}
-            guideReady={documentState.status === 'ready'}
             onOpenChange={setCommentsOpen}
             layoutRevision={`${commentReview.selectedKey}:${JSON.stringify(documentState.signature)}`}
           />

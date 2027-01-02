@@ -78,7 +78,8 @@ function CertificateListEditor({
       <div className='flex gap-2'>
         <Input
           ref={inputRef}
-          placeholder='输入自定义证书名称'
+          aria-label='自定义证书名称'
+          placeholder='自定义证书名称'
           value={customInput}
           onChange={(e) => setCustomInput(e.target.value)}
           onKeyDown={handleKeyDown}

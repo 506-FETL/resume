@@ -16,11 +16,7 @@ interface FieldProps {
   onChange: (value: string) => void
 }
 
-export function EmailField({
-  value,
-  onChange,
-  recovery,
-}: FieldProps & { recovery: boolean }) {
+export function EmailField({ value, onChange }: FieldProps) {
   const setFocus = use(AuthFocusContext)
 
   return (
@@ -34,7 +30,6 @@ export function EmailField({
           type='email'
           required
           autoComplete='email'
-          placeholder={recovery ? '输入注册邮箱' : 'name@example.com'}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -82,9 +77,7 @@ export function PasswordField({
           type={visible ? 'text' : 'password'}
           required
           autoComplete={create ? 'new-password' : 'current-password'}
-          placeholder={
-            repeat ? '再次输入密码' : create ? '至少 6 个字符' : '输入密码'
-          }
+          placeholder={help ? '至少 6 个字符' : undefined}
           minLength={create ? 6 : undefined}
           aria-describedby={help ? 'password-help' : undefined}
           value={value}

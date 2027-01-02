@@ -41,8 +41,8 @@ export function StepResult({ matchRate, changes }: StepResultProps) {
             <h3 className='text-base font-semibold'>岗位版本已保存</h3>
             <p className='text-sm text-muted-foreground'>
               {changes.length > 0
-                ? `共调整 ${changes.length} 处内容，可在下方核对。`
-                : '本次没有改写内容，可打开新简历继续编辑。'}
+                ? `共调整 ${changes.length} 处`
+                : '本次未改写内容'}
             </p>
           </div>
         </div>

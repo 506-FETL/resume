@@ -73,22 +73,19 @@ export default function DrawerDocument() {
 
   return (
     <section className='min-w-0 space-y-4 border-t pt-5'>
-      <header className='flex flex-wrap items-end justify-between gap-3'>
-        <div className='min-w-0 flex-1 basis-44 space-y-1.5'>
-          <h3 className='flex items-center gap-2 text-sm font-semibold'>
-            <FileText className='size-4 text-muted-foreground' />
-            准备中的简历
-          </h3>
-          <p className='truncate text-xs text-muted-foreground'>
-            {resumeId
-              ? currentPreview?.display_name || '已绑定简历'
-              : '选择简历后，可在这里预览和继续编辑'}
-          </p>
-        </div>
+      <header className='flex flex-wrap items-center justify-between gap-3'>
+        <h3 className='flex items-center gap-2 text-sm font-semibold'>
+          <FileText className='size-4 text-muted-foreground' />
+          准备中的简历
+        </h3>
         <div className='w-full min-w-0 space-y-1.5 sm:w-60'>
           <Label
             htmlFor='tracker-resume-select'
-            className='flex items-center gap-1.5 text-xs text-muted-foreground'
+            className={
+              binding
+                ? 'flex items-center gap-1.5 text-xs text-muted-foreground'
+                : 'sr-only'
+            }
           >
             {binding && <Spinner aria-hidden />}
             <span aria-live='polite'>

@@ -181,7 +181,6 @@ export default function DrawerEditForm({
             value={formData.position}
             onChange={(value) => handleChange('position', value)}
             options={COMMON_POSITIONS}
-            placeholder='搜索或输入职位名称'
           />
         </Field>
 
@@ -192,7 +191,6 @@ export default function DrawerEditForm({
             value={formData.location}
             onChange={(value) => handleChange('location', value)}
             options={COMMON_CITIES}
-            placeholder='搜索或输入地点'
           />
         </Field>
 
@@ -225,7 +223,6 @@ export default function DrawerEditForm({
           <FieldLabel htmlFor='job-url'>JD 链接</FieldLabel>
           <Input
             id='job-url'
-            placeholder='https://...'
             value={formData.job_url}
             onChange={(e) => handleChange('job_url', e.target.value)}
           />

@@ -108,7 +108,7 @@ export default function MaterialPreview({
           <DialogTitle>
             {revisionId ? '更正前的投递信息' : '投递原件'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className='sr-only'>
             查看本次保存的投递原件与 JD 副本。
           </DialogDescription>
         </DialogHeader>

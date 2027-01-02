@@ -187,7 +187,6 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
               id={inputId}
               aria-label='跟进事项'
               value={action}
-              placeholder='例如：问问面试结果'
               disabled={saving}
               onChange={(event) =>
                 setDraft({ action: event.target.value, date })

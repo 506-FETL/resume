@@ -163,7 +163,7 @@ export default function ConversationList({
         role='status'
         className='px-3 py-8 text-center text-sm text-muted-foreground'
       >
-        近期对话中没有找到，可以搜索全部历史。
+        近期对话中无匹配结果
       </p>
     )
 

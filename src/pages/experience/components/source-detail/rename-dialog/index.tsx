@@ -53,7 +53,7 @@ export function RenameSourceDialog({
     >
       <ResponsiveDialogHeader className='px-6 pt-6'>
         <ResponsiveDialogTitle>重命名资料</ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>
+        <ResponsiveDialogDescription className='sr-only'>
           更改资料库名称，保留原文与历史版本。
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>

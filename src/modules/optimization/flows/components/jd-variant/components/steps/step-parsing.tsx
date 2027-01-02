@@ -16,20 +16,13 @@ export function StepParsing({ reasoning, keywords }: StepParsingProps) {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex items-start gap-3' role='status'>
+      <div className='flex items-center gap-3' role='status'>
         <span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted'>
           <Spinner />
         </span>
-        <div className='min-w-0 space-y-1'>
-          <h3 className='text-base font-semibold'>
-            {hasKeywords ? '岗位解析完成，正在准备简历' : '正在解析职位描述'}
-          </h3>
-          <p className='text-sm leading-relaxed text-muted-foreground'>
-            {hasKeywords
-              ? '接下来会根据这些关键词调整简历表述。'
-              : '正在识别岗位要求、技能和经验关键词。'}
-          </p>
-        </div>
+        <h3 className='min-w-0 text-base font-semibold'>
+          {hasKeywords ? '岗位解析完成，正在准备简历' : '正在解析职位描述'}
+        </h3>
       </div>
 
       <AnimatePresence initial={false}>

@@ -120,13 +120,12 @@ export function UploadPanel({
           <>
             <FolderArtwork reduced={reduced} />
             <p className='text-base font-medium'>
-              <span className='hidden md:inline'>拖放文件到这里，或</span>
               <span className='underline decoration-foreground/40 underline-offset-4'>
                 选择文件
               </span>
             </p>
             <p className='text-sm text-muted-foreground'>
-              {single ? '每次一份，最大 10 MB' : '可多选，每份限 10 MB'}
+              {single ? '限 1 份 · 最大 10 MB' : '每份限 10 MB'}
             </p>
           </>
         )}

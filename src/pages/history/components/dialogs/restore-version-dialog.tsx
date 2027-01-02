@@ -93,9 +93,7 @@ export default function RestoreVersionDialog({
             {versionTitle ? `恢复到「${versionTitle}」？` : '恢复此版本？'}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {versionTitle
-              ? `当前正在编辑的内容会被「${versionTitle}」覆盖，并生成一条新的恢复记录。`
-              : '恢复后，当前内容会被此版本覆盖，并生成一条新的恢复记录。'}
+            恢复将覆盖当前内容，并新增一条恢复记录。
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -113,33 +111,10 @@ export default function RestoreVersionDialog({
             transition={dialogMotion.enterTransition}
             className='flex min-w-0 flex-col gap-6'
           >
-            {confirmingDirect ? (
-              <div className='text-sm'>
-                <div className='flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-foreground'>
-                  <AlertTriangle className='mt-0.5 size-4 shrink-0 text-destructive' />
-                  <p className='leading-6'>
-                    直接恢复
-                    <span className='font-medium text-destructive'>
-                      不会保存当前内容
-                    </span>
-                    ，未保存的修改将被覆盖，无法恢复。
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className='grid gap-3 text-sm text-muted-foreground'>
-                <div className='rounded-xl border border-border/70 bg-muted/20 px-4 py-3'>
-                  <div className='font-medium text-foreground'>备份并恢复</div>
-                  <p className='mt-1 leading-6'>
-                    先将当前内容保存为“恢复前备份”，再恢复所选版本。
-                  </p>
-                </div>
-                <div className='rounded-xl border border-border/70 bg-muted/20 px-4 py-3'>
-                  <div className='font-medium text-foreground'>直接恢复</div>
-                  <p className='mt-1 leading-6'>
-                    不备份当前内容，直接恢复所选版本。
-                  </p>
-                </div>
+            {confirmingDirect && (
+              <div className='flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-foreground'>
+                <AlertTriangle className='mt-0.5 size-4 shrink-0 text-destructive' />
+                <p>直接恢复不留备份，未保存的修改将无法恢复。</p>
               </div>
             )}
 

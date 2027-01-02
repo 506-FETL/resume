@@ -105,7 +105,6 @@ export function StepInput({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             rows={8}
-            placeholder='粘贴岗位职责和任职要求'
             className='h-[clamp(8rem,24dvh,12rem)] flex-none resize-none px-4 pt-3 leading-6'
             aria-describedby='jd-count'
           />

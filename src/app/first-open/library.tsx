@@ -40,7 +40,7 @@ export function LibraryStart({
       </div>
       {!isAuthenticated && (
         <div className='mx-auto mt-2 w-fit @xl:mx-0'>
-          <StorageNote online={false} />
+          <StorageNote />
         </div>
       )}
     </WorkspaceIntro>

@@ -254,7 +254,7 @@ export function useResumeLoader() {
 
         loadedOwnerIdRef.current = null
 
-        toast.info('已加入实时协作', { description: '正在与发起者同步内容' })
+        toast.info('已加入实时协作')
       } catch (error) {
         if (!isCurrentLoad()) return
 

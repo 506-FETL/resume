@@ -20,6 +20,7 @@ const title = document.getElementById('report-title')!
 const findings = report.querySelector('dl')!
 const submit = document.getElementById('run')!
 const delta = document.getElementById('job-changes')
+const matchNote = document.getElementById('job-match-note')
 const revision = document.getElementById('sample-revision')!
 
 const sampleText = job
@@ -132,6 +133,7 @@ function run() {
   const current = new Set(hits.map((hit) => hit.title))
 
   if (delta) delta.textContent = changes(previous, current)
+  if (matchNote) matchNote.hidden = !hits.length
 
   previous = current
   updateAction()

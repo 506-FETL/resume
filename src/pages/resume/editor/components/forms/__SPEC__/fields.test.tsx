@@ -139,7 +139,7 @@ test.each([
 test('求职意向校验薪资下界并允许用户清空', () => {
   render(<Intent />)
 
-  const field = screen.getByPlaceholderText('例如：20')
+  const field = screen.getByRole('spinbutton', { name: /期望薪资/ })
 
   change(field, '-1')
   expect(toast.error).toHaveBeenCalledWith('期望薪资不能小于 0')
@@ -152,8 +152,8 @@ test('求职意向校验薪资下界并允许用户清空', () => {
 test('申请信息可独立编辑学校和专业', () => {
   render(<Application />)
 
-  const school = screen.getByPlaceholderText(/清华大学/)
-  const major = screen.getByPlaceholderText(/计算机科学/)
+  const school = screen.getByRole('textbox', { name: '报考院校' })
+  const major = screen.getByRole('textbox', { name: '报考专业' })
 
   change(school, '示例大学')
   change(major, '信息工程')

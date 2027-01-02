@@ -56,7 +56,6 @@ export default function TemplateCreationForm({
             id={`${formId}-description`}
             name='description'
             value={ready ? draft.description : ''}
-            placeholder='例如：用于前端岗位投递'
             rows={4}
             maxLength={200}
             disabled={disabled}

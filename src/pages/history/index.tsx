@@ -117,13 +117,9 @@ function HistoryPage({ owner, resumeId }: { owner: string; resumeId: string }) {
                       ? '简历列表暂时不可用'
                       : hasOptions
                         ? '请选择一份简历'
-                        : '同步后即可保存版本'}
+                        : '历史版本需要云端简历'}
                   </EmptyTitle>
-                  {(error || !hasOptions) && (
-                    <EmptyDescription>
-                      {error || '先把本地简历同步到云端，或新建一份云端简历。'}
-                    </EmptyDescription>
-                  )}
+                  {error && <EmptyDescription>{error}</EmptyDescription>}
                 </EmptyHeader>
                 {(error || !hasOptions) && (
                   <EmptyContent>

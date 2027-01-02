@@ -233,13 +233,15 @@ export default function BatchActions({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认批量变更流程？</AlertDialogTitle>
-            <AlertDialogDescription>
-              将把选中的 {confirmationCount} 个职位标记为「
+            <AlertDialogTitle>
+              将选中的 {confirmationCount} 个职位标记为「
               {pendingBatchStatus
                 ? APPLICATION_STATUS_CONFIG[pendingBatchStatus].label
                 : ''}
-              」。
+              」？
+            </AlertDialogTitle>
+            <AlertDialogDescription className='sr-only'>
+              批量变更职位状态
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

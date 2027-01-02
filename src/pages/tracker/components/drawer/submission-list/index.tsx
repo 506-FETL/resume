@@ -257,9 +257,7 @@ export default function SubmissionList({
             </div>
           </div>
         ) : (
-          <p className='text-sm text-muted-foreground'>
-            尚未记录投递，实际投递后可在这里记录日期和渠道。
-          </p>
+          <p className='text-sm text-muted-foreground'>尚未记录投递</p>
         )}
       </AnimatedContent>
       <Preview open={Boolean(viewing)} onClose={() => setViewing(null)}>

@@ -12,12 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '@/components/ui/field'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import useHistory from '../../store'
@@ -92,7 +87,6 @@ export default function SaveVersionDialog({
               <Input
                 id='version-name'
                 value={draft.versionName}
-                placeholder='留空则使用版本号'
                 maxLength={60}
                 onChange={(event) =>
                   onChange({ versionName: event.target.value })
@@ -105,7 +99,6 @@ export default function SaveVersionDialog({
               <Input
                 id='milestone-name'
                 value={draft.milestoneName}
-                placeholder='如春招终稿'
                 maxLength={40}
                 onChange={(event) =>
                   onChange({ milestoneName: event.target.value })
@@ -114,21 +107,23 @@ export default function SaveVersionDialog({
             </Field>
 
             <Field>
-              <FieldLabel htmlFor='version-description'>版本说明</FieldLabel>
+              <div className='flex items-center justify-between'>
+                <FieldLabel htmlFor='version-description'>版本说明</FieldLabel>
+                {draft.description && (
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {draft.description.length}/240
+                  </span>
+                )}
+              </div>
               <Textarea
                 id='version-description'
                 value={draft.description}
-                placeholder='记录这次改动'
                 rows={4}
                 maxLength={240}
                 onChange={(event) =>
                   onChange({ description: event.target.value })
                 }
               />
-              <FieldDescription>
-                {draft.description.length}
-                /240
-              </FieldDescription>
             </Field>
 
             <Field>

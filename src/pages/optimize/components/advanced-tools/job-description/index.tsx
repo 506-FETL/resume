@@ -174,9 +174,6 @@ function JobDescriptionTool({
                     jobDescriptionEdited: true,
                   })
                 }}
-                placeholder={
-                  fillingDescription ? undefined : '粘贴招聘信息，找出相关经历'
-                }
                 className={cn(
                   'peer h-24 min-h-20 max-h-80 resize-y bg-background p-3 leading-6 placeholder:text-muted-foreground',
                   !analysisDone && 'md:h-[clamp(10rem,28dvh,16rem)]',

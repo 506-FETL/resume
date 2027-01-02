@@ -115,9 +115,7 @@ export default function DetailHeader({ state }: DetailHeaderProps) {
           ) : (
             <Skeleton className='mt-4 h-5 w-40' />
           )
-        ) : versionTotal === 0 ? (
-          <p className='history-description'>保存后可以对比改动或恢复</p>
-        ) : !latestVersionNo ? (
+        ) : versionTotal === 0 ? null : !latestVersionNo ? (
           <p className='history-description'>版本状态暂不可用</p>
         ) : latestVersion?.content_hash && !synced ? (
           <p className='history-description'>当前有未存档的修改</p>
