@@ -10,7 +10,7 @@ export interface CheckRect {
 
 export interface CheckGeometry {
   rects: CheckRect[]
-  text: { range: Range; color: string }[]
+  text: Range[]
 }
 
 export function fieldKey(target: CheckTarget) {
@@ -149,10 +149,7 @@ export function locateCheckGeometry(
 
       visible.push(...rects)
 
-      result.text.push({
-        range,
-        color: getComputedStyle(range.startContainer.parentElement!).color,
-      })
+      result.text.push(range)
     }
 
     if (visible.length === 0) continue

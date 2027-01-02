@@ -1,5 +1,5 @@
 const ALLOW_HEADERS =
-  'authorization, x-client-info, x-request-id, x-region, apikey, content-type'
+  'authorization, x-client-info, x-request-id, x-ai-connection, x-region, apikey, content-type'
 
 const EXPOSE_HEADERS = [
   'Server-Timing',

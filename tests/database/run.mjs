@@ -307,6 +307,33 @@ test('PostgreSQL 简历保存与分享事务', async (t) => {
     await admin.query('COMMIT')
     await checkSave(t, admin, options)
 
+    await t.test(
+      '个人 AI 连接只读自己的摘要，改密钥与清理在同一事务内',
+      async () => {
+        await admin.query('BEGIN')
+
+        try {
+          await admin.query(
+            await readFile(
+              new URL('./ai-connections.sql', import.meta.url),
+              'utf8',
+            ),
+          )
+
+          await applyInTransaction(admin, ['20270102065604_ai_connections'])
+
+          await admin.query(
+            await readFile(
+              new URL('./ai-connections-check.sql', import.meta.url),
+              'utf8',
+            ),
+          )
+        } finally {
+          await admin.query('ROLLBACK')
+        }
+      },
+    )
+
     await t.test('旧派生任务标为失败，父稿删除保留副本且不可转挂', async () => {
       await admin.query('begin')
 

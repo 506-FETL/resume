@@ -150,7 +150,7 @@ export default function SyncResumesDialog({
                 role='alert'
                 className='flex items-center justify-between gap-3 text-sm'
               >
-                <p>本地简历读取失败，请重试。</p>
+                <p>本地简历读取失败</p>
                 <Button variant='outline' size='sm' onClick={() => refetch()}>
                   重试
                 </Button>

@@ -39,6 +39,7 @@ export function DeleteRoundDialog({
   return (
     <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
       <AlertDialogContent
+        size='sm'
         className='max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto break-words'
         style={{
           animationDuration: `${reduce ? 0 : deleteOpen ? DURATION.base : DURATION.fast}s`,
@@ -67,9 +68,9 @@ export function DeleteRoundDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>保留</AlertDialogCancel>
+          <AlertDialogCancel>取消</AlertDialogCancel>
           <AlertDialogAction
-            className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
+            variant='destructive'
             onClick={() => {
               const deleting = deletedRound?.id
 

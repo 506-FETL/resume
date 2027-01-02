@@ -83,6 +83,19 @@
     animation-iteration-count: 1 !important;
   }
 
+  /* 退出首帧切换偏好时，0s 可能丢掉 Radix 卸载所需的 animationend。 */
+  :is(
+    [data-slot='dialog-overlay'],
+    [data-slot='dialog-content'],
+    [data-slot='alert-dialog-overlay'],
+    [data-slot='alert-dialog-content'],
+    [data-slot='drawer-overlay'],
+    [data-slot='drawer-popup'],
+    [data-slot='popover-content']
+  )[data-state='closed'] {
+    animation-duration: 1ms !important;
+  }
+
   *,
   *::before,
   *::after {

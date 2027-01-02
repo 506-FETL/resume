@@ -43,7 +43,7 @@ export function CheckModeToggle() {
           {count > 0 && (
             <span
               className={cn(
-                'inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-[11px] font-semibold tabular-nums',
+                'inline-flex min-w-4 h-4 items-center justify-center rounded-full bg-foreground/10 px-1 text-xs font-semibold tabular-nums',
                 severity && CHECK_LEVELS[severity].badge,
               )}
             >
@@ -62,7 +62,6 @@ export function CheckModeToggle() {
             <Button
               variant='ghost'
               aria-label='管理栏目'
-              title='管理栏目'
               className='ml-auto shrink-0 gap-1.5 px-2 font-medium text-foreground/80 hover:text-foreground'
             >
               <ListTree />

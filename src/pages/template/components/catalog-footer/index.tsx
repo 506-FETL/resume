@@ -46,7 +46,7 @@ export default function CatalogFooter({
           <div className='flex flex-col items-center gap-2'>
             {loadMoreError && (
               <p role='alert' className='text-sm text-destructive'>
-                后续模板加载失败，请重试
+                后续模板加载失败
               </p>
             )}
             <Button

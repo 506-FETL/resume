@@ -417,3 +417,32 @@ test('分享管理收起时可直接复制另一条链接，不应切换展开�
     .poll(() => calls.reads)
     .toEqual([{ token: first.token, refresh: true }])
 })
+
+test('分享抽屉退出途中启用减少动效会释放遮罩和点击区域', async ({
+  page,
+  baseURL,
+}) => {
+  await serveLinks(page, baseURL, [makeLink(1, '审阅')])
+  await page.goto('/share')
+
+  const trigger = page.getByRole('button', { name: '新建分享' })
+  const drawer = page.locator('[data-slot="drawer-popup"]')
+
+  await trigger.click()
+  await expect(drawer).toHaveAttribute('data-state', 'open')
+
+  await drawer.evaluate(async (node) => {
+    await Promise.all(
+      node.getAnimations().map((animation) => animation.finished),
+    )
+  })
+
+  await page.keyboard.press('Escape')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  await expect(drawer).toHaveCount(0)
+  await expect(page.locator('[data-slot="drawer-overlay"]')).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await expect(drawer).toBeVisible()
+})

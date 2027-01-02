@@ -541,3 +541,85 @@ test('看板快捷定位保留卡片和选择，列表仍按条件筛选', async
     'true',
   )
 })
+
+for (const width of [390, 1440]) {
+  test('职位确认框退出时保留职位和目标阶段 · ' + width, async ({ page }) => {
+    await visit(page, width)
+
+    if (width > 500) await page.getByLabel('切换到列表视图').click()
+
+    const dialog = page.getByRole('alertdialog')
+
+    const trigger = page.getByRole('button', { name: /更多操作/ }).first()
+
+    for (const action of ['结束流程', '删除职位']) {
+      await trigger.click()
+
+      await page
+        .getByRole('menuitem', { name: action, exact: true })
+        .click({ timeout: 5000 })
+
+      await expect(dialog.getByRole('button', { name: action })).toBeVisible()
+      await expect(dialog).toContainText('山谷笔记')
+
+      const before = await dialog.textContent()
+
+      const exiting = await dialog.evaluateHandle((element) => {
+        const record = { text: '' }
+
+        const observer = new MutationObserver(() => {
+          if (element.dataset.state === 'closed') {
+            record.text = element.textContent ?? ''
+            observer.disconnect()
+          }
+        })
+
+        observer.observe(element, {
+          attributes: true,
+          attributeFilter: ['data-state'],
+        })
+
+        return record
+      })
+
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      expect(await exiting.evaluate((record) => record.text)).toBe(before)
+      await exiting.dispose()
+      await expect(trigger).toBeFocused()
+    }
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await trigger.press('Enter')
+    await page.getByRole('menuitem', { name: '删除职位' }).click()
+
+    const cancel = dialog.getByRole('button', { name: '取消' })
+
+    await expect(cancel).toBeFocused()
+    await cancel.click()
+    await expect(trigger).toBeFocused()
+  })
+}
+
+test('填写职位描述后标明个人连接的接收方和费用', async ({ page }) => {
+  await page.route('**/rest/v1/ai_connections*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          active: true,
+          base_url: 'https://jobs.example.org/v1',
+          name: '个人服务',
+        },
+      ],
+    }),
+  )
+
+  await visit(page)
+  await page.getByRole('button', { name: '新增职位' }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  await dialog.locator('textarea').first().fill('汽车制造行业招聘数据分析师')
+  await expect(dialog).toContainText('jobs.example.org')
+  await expect(dialog).toContainText('由服务商计费')
+})

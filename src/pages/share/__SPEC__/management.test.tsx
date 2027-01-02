@@ -421,7 +421,7 @@ test.each(['归档分享', '永久删除', '更换分享版本', '编辑设置']
     await click(name, 'menuitem')
 
     if (name === '更换分享版本') {
-      await screen.findByRole('button', { name: '发布所选版本' })
+      await screen.findByRole('button', { name: '更新此链接' })
       expect(state().versionShareId).toBe(row.id)
     } else if (name === '编辑设置') {
       await screen.findByRole('button', { name: '保存设置' })

@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
 import type { CommentThreadGeometry } from '../../hooks/use-highlight-geometry'
 import { AnimatePresence, motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
@@ -66,6 +66,70 @@ export function HighlightOverlay({
 }) {
   const reduceMotion = useReducedMotion()
   const root = rootRef.current
+
+  useEffect(() => {
+    if (!root || hidden) return
+
+    // 适宽显示时一行只有几像素。仅在轻点结束后就近命中，不用透明按钮覆盖相邻文字。
+    function handleTap(event: PointerEvent) {
+      // WebKit 会将触屏合成的 click 标为 mouse。
+      if (
+        event.defaultPrevented ||
+        (event.pointerType !== 'touch' &&
+          !window.matchMedia?.('(pointer: coarse)').matches)
+      )
+        return
+
+      const target = event.target
+
+      if (
+        !(target instanceof Element) ||
+        target.closest(
+          'a,button,input,textarea,select,[contenteditable=true]',
+        ) ||
+        !window.getSelection()?.isCollapsed
+      )
+        return
+
+      const page = target.closest('[data-resume-page-index]')
+
+      if (!page) return
+
+      let closest: HTMLButtonElement | undefined
+      let distance = 16
+
+      for (const hit of page.querySelectorAll<HTMLButtonElement>(
+        '[data-comment-hit]',
+      )) {
+        const rect = hit.getBoundingClientRect()
+
+        const dx = Math.max(
+          rect.left - event.clientX,
+          0,
+          event.clientX - rect.right,
+        )
+
+        const dy = Math.max(
+          rect.top - event.clientY,
+          0,
+          event.clientY - rect.bottom,
+        )
+
+        const gap = Math.hypot(dx, dy)
+
+        if (gap < distance) {
+          closest = hit
+          distance = gap
+        }
+      }
+
+      closest?.click()
+    }
+
+    root.addEventListener('click', handleTap)
+
+    return () => root.removeEventListener('click', handleTap)
+  }, [root, hidden])
 
   if (!root) return null
 
@@ -149,6 +213,7 @@ export function HighlightOverlay({
             key={rect.key}
             type='button'
             aria-label='查看此处评论'
+            data-comment-hit
             className='pointer-events-auto absolute cursor-pointer rounded-[2px] bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-amber-500'
             style={{
               left: rect.x,
@@ -165,7 +230,18 @@ export function HighlightOverlay({
                 ),
               )
 
-              onPick(ids, { x: event.clientX, y: event.clientY })
+              const button = event.currentTarget
+
+              button.focus({ preventScroll: true })
+
+              const bounds = button.getBoundingClientRect()
+
+              onPick(
+                ids,
+                event.detail === 0
+                  ? { x: bounds.left, y: bounds.bottom }
+                  : { x: event.clientX, y: event.clientY },
+              )
             }}
             onPointerEnter={() => onHover(rect.threadId)}
             onPointerLeave={() => onHover(null)}

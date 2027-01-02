@@ -1,17 +1,14 @@
-import { backgroundFailure } from '@/lib/diagnostics'
 import { shallow } from 'zustand/shallow'
 import { useShallow } from 'zustand/react/shallow'
 import type { RefObject } from 'react'
 import type { CheckGeometry } from '../../utils/check-geometry'
 import { AnimatePresence } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useResumeReviewStore } from '../../review-store'
 import { useResumeCheckStore } from '../../store/checks'
 import { locateCheckGeometry } from '../../utils/check-geometry'
-
-const loadOutline = () => import('./outline')
-const CheckOutline = lazy(loadOutline)
+import CheckOutline from './outline'
 
 export default function CheckHighlight({
   enabled,
@@ -131,23 +128,16 @@ export default function CheckHighlight({
     }
   }, [target, locationKey, reduced, rootRef, scrollRef])
 
-  useEffect(() => {
-    if (enabled) loadOutline().catch(backgroundFailure.script)
-  }, [enabled])
-
   return (
-    <Suspense fallback={null}>
-      <AnimatePresence mode='wait'>
-        {target && issue && measurement?.key === locationKey && (
-          <CheckOutline
-            key={locationKey}
-            geometry={measurement}
-            severity={issue.severity}
-            scrollRef={scrollRef}
-          />
-        )}
-      </AnimatePresence>
-    </Suspense>
+    <AnimatePresence mode='wait'>
+      {target && issue && measurement?.key === locationKey && (
+        <CheckOutline
+          key={locationKey}
+          geometry={measurement}
+          severity={issue.severity}
+        />
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -156,15 +146,14 @@ function sameGeometry(previous: CheckGeometry, next: CheckGeometry) {
     previous.rects.length === next.rects.length &&
     previous.rects.every((rect, index) => shallow(rect, next.rects[index])) &&
     previous.text.length === next.text.length &&
-    previous.text.every(({ range, color }, index) => {
+    previous.text.every((range, index) => {
       const other = next.text[index]
 
       return (
-        color === other.color &&
-        range.startContainer === other.range.startContainer &&
-        range.startOffset === other.range.startOffset &&
-        range.endContainer === other.range.endContainer &&
-        range.endOffset === other.range.endOffset
+        range.startContainer === other.startContainer &&
+        range.startOffset === other.startOffset &&
+        range.endContainer === other.endContainer &&
+        range.endOffset === other.endOffset
       )
     })
   )

@@ -4,6 +4,8 @@ description: 评审或精修 GResume 已有页面的视觉层级、文案、组�
 metadata:
   version: 4.8.0
   upstream: pbakaus/impeccable
+  reviewed-upstream: "4.13.24 (critique, polish)"
+  source: https://github.com/pbakaus/impeccable/tree/a4c486206b5f17c7aab885bc314046352c62877a/.agents/skills/impeccable/reference
 ---
 
 # GResume 界面评审与精修

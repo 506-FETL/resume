@@ -46,3 +46,21 @@ export function modelProfile(
 }
 
 export type ModelProfile = ReturnType<typeof modelProfile>
+
+// GPT 的推理预算与输出共用上限。Luna 在 Chat Completions 调用工具时须关闭推理。
+export function completionParameters(
+  model: string,
+  maxTokens?: unknown,
+  temperature?: number,
+) {
+  if (/^gpt-(?:6[.-]|5\.6(?:-|$))/.test(model))
+    return {
+      reasoning_effort: model.startsWith('gpt-6.') ? 'low' : 'none',
+      ...(maxTokens !== undefined && { max_completion_tokens: maxTokens }),
+    }
+
+  return {
+    ...(maxTokens !== undefined && { max_tokens: maxTokens }),
+    ...(temperature !== undefined && { temperature }),
+  }
+}

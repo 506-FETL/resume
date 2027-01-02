@@ -92,7 +92,7 @@ export function TemplateGuide() {
         ))}
         <div className='catalog-index'>
           <h1>
-            简历<Scribble>模板</Scribble>
+            精选<Scribble>模板</Scribble>
           </h1>
           <nav className='filters' aria-label='按版式筛选'>
             {views.map(({ label, id, sketch, count }) => (
@@ -117,7 +117,7 @@ export function TemplateGuide() {
             比较版式 <ArrowDown />
           </a>
           <a className='primary' href='/template'>
-            打开模板库 <ArrowUpRight />
+            全部模板 <ArrowUpRight />
           </a>
         </div>
         <TemplateList />

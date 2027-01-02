@@ -135,7 +135,7 @@ export default function NextActionSection({ job }: NextActionSectionProps) {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reduce ? 0 : DURATION.fast }}
                   className={cn(
-                    'shrink-0 rounded px-1.5 py-0.5 text-[10px]',
+                    'shrink-0 rounded px-1.5 py-0.5 text-xs',
                     saving || isDirty
                       ? 'bg-muted text-muted-foreground'
                       : badge && NEXT_ACTION_TONE_CLASSES[badge.tone],

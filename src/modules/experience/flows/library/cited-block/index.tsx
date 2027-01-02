@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import type { ExperienceSourceReadResult } from '@/modules/experience/contracts/types'
 import { readExperienceContent } from '@/modules/experience/flows/read-content'
 import { experienceError } from '../utils'
@@ -24,7 +21,6 @@ export default function ExperienceCitedBlock({
   const [attempt, setAttempt] = useState(0)
   const [highlighted, setHighlighted] = useState(false)
   const targetRef = useRef<HTMLElement>(null)
-  const reduced = useReducedMotion()
   const block = result?.blocks.find((item) => item.id === blockId)
 
   useEffect(() => {
@@ -70,12 +66,10 @@ export default function ExperienceCitedBlock({
       data-experience-cited-block={blockId}
       className='relative scroll-mt-5 space-y-2 rounded-md p-3'
     >
-      <motion.div
+      <div
         aria-hidden
-        className='pointer-events-none absolute inset-0 rounded-md bg-primary/5 ring-1 ring-primary/40'
-        initial={false}
-        animate={{ opacity: highlighted ? 1 : 0 }}
-        transition={{ duration: reduced ? 0 : DURATION.base, ease: EASE.out }}
+        className='pointer-events-none absolute inset-0 rounded-md bg-primary/5 ring-1 ring-primary/40 motion-safe:transition-opacity duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)'
+        style={{ opacity: highlighted ? 1 : 0 }}
       />
       <h3 className='relative text-sm font-medium'>
         引用段落{block?.page ? ` · 第 ${block.page} 页` : ''}

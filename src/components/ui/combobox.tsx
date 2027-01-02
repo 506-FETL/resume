@@ -16,14 +16,14 @@ import {
 interface ComboboxProps {
   input: React.ComponentProps<'input'> & { value: string }
   className?: string
-  children: React.ReactNode
+  children?: React.ReactNode
   items: {
     value: string
     label: React.ReactNode
     selected: boolean
     onSelect: () => void
   }[]
-  empty: React.ReactNode
+  empty?: React.ReactNode
   onClear?: () => void
   onOpenChange?: (open: boolean) => void
   onHighlight?: (value: string) => void
@@ -113,8 +113,8 @@ export function Combobox({
               }}
               onChange={(event) => {
                 setHighlight('none')
-                input.onChange?.(event)
                 toggle(true)
+                input.onChange?.(event)
               }}
               onClick={() => toggle(true)}
             />
@@ -158,7 +158,7 @@ export function Combobox({
           data-slot='combobox-content'
           portalContainer={container}
           align='start'
-          className='pointer-events-auto w-(--radix-popover-trigger-width) max-w-(--radix-popover-content-available-width) gap-0 overflow-hidden p-0'
+          className='pointer-events-auto data-[state=closed]:pointer-events-none w-(--radix-popover-trigger-width) max-w-(--radix-popover-content-available-width) gap-0 overflow-hidden p-0'
           style={contentStyle}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}

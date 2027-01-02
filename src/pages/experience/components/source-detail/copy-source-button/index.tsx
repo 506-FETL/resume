@@ -78,7 +78,6 @@ function CopyButton({ sourceId, versionId }: CopySourceButtonProps) {
   return (
     <Button
       type='button'
-      title='复制全文'
       className='@max-[620px]/workspace:size-9'
       variant='outline'
       disabled={busy || !present}

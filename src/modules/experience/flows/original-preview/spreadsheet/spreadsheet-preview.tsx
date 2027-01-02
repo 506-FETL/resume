@@ -1,7 +1,6 @@
 import { Table2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import DOMPurify from 'dompurify'
-import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -15,7 +14,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { createSpreadsheetSession } from '@/modules/experience/adapters/files/spreadsheet-session'
 import type { SpreadsheetPage } from '@/modules/experience/adapters/files/spreadsheet-types'
-import { DURATION, EASE } from '@/lib/motion'
 import { PreviewError } from '../preview-error'
 import './spreadsheet-preview.css'
 
@@ -175,14 +173,13 @@ function SheetRows({
     >
       {rows.map((row) =>
         row.html ? (
-          <motion.div
+          <div
             key={row.page}
-            initial={{ opacity: reduced ? 1 : 0 }}
-            animate={{ opacity: 1 }}
-            transition={{
-              duration: reduced ? 0 : DURATION.fast,
-              ease: EASE.out,
-            }}
+            className={
+              reduced
+                ? undefined
+                : 'animate-in fade-in-0 duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease)'
+            }
             aria-label={row.range}
             // 工作簿在 worker 中转成表格，仅保留白名单内的单元格和合并信息。
             // eslint-disable-next-line @eslint-react/dom/no-dangerously-set-innerhtml

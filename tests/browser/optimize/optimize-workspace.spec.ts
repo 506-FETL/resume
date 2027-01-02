@@ -392,3 +392,43 @@ test('从岗位进入优化只读关联简历，不额外查询账户最新报�
   await expect(page.getByRole('button', { name: /修改建议/ })).toBeVisible()
   expect(reads).toEqual(['eq.' + report.resume_id])
 })
+
+test('个人连接在检测和改写时标明接收方和计费，平台点数不混用', async ({
+  page,
+  baseURL,
+}) => {
+  await openTools(page, baseURL, async () => {
+    await page.route('**/rest/v1/ai_connections*', (route) =>
+      route.fulfill({
+        json: [
+          {
+            active: true,
+            base_url: 'https://model.example.org/v1',
+            name: '个人服务',
+          },
+        ],
+      }),
+    )
+  })
+
+  await expect(
+    page.getByText(/model\.example\.org.*由服务商计费/),
+  ).toBeVisible()
+
+  await expect(
+    page.getByRole('button', { name: '重新检测' }),
+  ).not.toContainText('点')
+
+  await page.getByRole('button', { name: /按岗位改写/ }).click()
+
+  const dialog = page.getByRole('dialog')
+
+  await dialog
+    .getByLabel('职位描述', { exact: true })
+    .fill(
+      '交互设计师，要求有协作平台开发和客户研究经验，并能熟练使用设计工具。',
+    )
+
+  await expect(dialog).toContainText(/model\.example\.org.*由服务商计费/)
+  await expect(dialog).not.toContainText('消耗额度')
+})

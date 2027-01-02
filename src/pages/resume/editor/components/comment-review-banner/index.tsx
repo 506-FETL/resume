@@ -44,7 +44,7 @@ export function CommentReviewBanner({
           <span className='block truncate text-xs font-medium sm:text-sm'>
             正在查看 {sourceLabel} 的评论
           </span>
-          <span className='block truncate text-[11px] text-muted-foreground sm:text-xs'>
+          <span className='block truncate text-xs text-muted-foreground sm:text-xs'>
             历史版本只读
           </span>
         </span>

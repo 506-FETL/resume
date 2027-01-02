@@ -225,7 +225,7 @@ export default function CompareDialog({
               ) : failed ? (
                 <div className='flex min-h-48 flex-col items-center justify-center gap-3 text-center'>
                   <p className='text-sm text-muted-foreground'>
-                    暂时无法读取版本内容，请重试。
+                    暂时无法读取版本内容
                   </p>
                   <Button
                     variant='outline'

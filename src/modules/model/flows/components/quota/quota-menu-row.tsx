@@ -3,11 +3,15 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { QuotaScale } from './quota-scale'
 import { QuotaMenuSkeleton } from '@/modules/model/flows/components/quota/skeleton'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
+import { ConnectionLabel } from './connection-label'
 import { cn } from '@/lib/utils'
 import { getPlanBadge, getQuotaTone } from './utils'
 
 export function QuotaMenuRow() {
-  const { quota, loading, refetch, refreshing, error } = useAiQuota()
+  const { connection, quota, loading, refetch, refreshing, error } =
+    useAiQuota()
+
+  if (connection) return <ConnectionLabel connection={connection} />
 
   if (loading) {
     return <QuotaMenuSkeleton />
@@ -39,7 +43,7 @@ export function QuotaMenuRow() {
           今日 AI 额度
           <span
             className={cn(
-              'inline-flex items-center rounded px-1.5 py-0 text-[10px] font-medium leading-4',
+              'inline-flex items-center rounded px-1.5 py-0 text-xs font-medium leading-4',
               badge.className,
             )}
           >

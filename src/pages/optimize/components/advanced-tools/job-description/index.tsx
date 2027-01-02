@@ -1,3 +1,4 @@
+import { personalServiceNotice } from '@/modules/model/flows/personal-service-notice'
 import { jobContextUrl } from '@/routes/tracker/job-context-url'
 import { useQuery } from '@tanstack/react-query'
 import { workspaceQueryClient as client } from '@/lib/data/query-client'
@@ -64,7 +65,7 @@ function JobDescriptionTool({
   resume,
   loadFailed,
 }: JobDescriptionToolProps) {
-  const unlimited = useAiQuota().quota?.unlimited
+  const { connection, quota } = useAiQuota()
   const owner = useUserStore((state) => state.currentUser?.id ?? 'guest')
 
   const jobContext = useJobContextStore((state) =>
@@ -250,12 +251,20 @@ function JobDescriptionTool({
                 id={noticeId}
                 className='text-xs leading-5 text-muted-foreground'
               >
-                AI 读取职位描述和已保存的简历正文。
-                {unlimited
-                  ? canGenerate && '岗位版另存为新简历。'
-                  : canGenerate
-                    ? '比对消耗额度 1 点，生成副本 2 点。'
-                    : '比对消耗额度 1 点。'}
+                {connection ? (
+                  personalServiceNotice(
+                    connection,
+                    '职位描述和已保存的简历正文',
+                  )
+                ) : (
+                  <>
+                    AI 读取职位描述和已保存的简历正文。
+                    {!quota?.unlimited &&
+                      (canGenerate
+                        ? '比对消耗额度 1 点，生成副本 2 点。'
+                        : '比对消耗额度 1 点。')}
+                  </>
+                )}
               </p>
             </div>
           )}

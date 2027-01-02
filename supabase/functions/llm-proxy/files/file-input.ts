@@ -48,6 +48,7 @@ export async function prepareFileMessages(options: {
   files: ExperienceFiles
   apiKey: string
   uploadUrl?: string
+  personal?: boolean
   messages: Record<string, unknown>[]
   lastUser: number
   signal: AbortSignal
@@ -79,7 +80,23 @@ export async function prepareFileMessages(options: {
 
     const results = await Promise.allSettled(
       batch.map(({ file, purpose }) =>
-        preparedFile(admin, file, purpose, apiKey, signal, options.uploadUrl),
+        options.personal
+          ? uploadOriginal(
+              admin,
+              file,
+              purpose,
+              apiKey,
+              signal,
+              options.uploadUrl,
+            ).then((file) => file.file_id)
+          : preparedFile(
+              admin,
+              file,
+              purpose,
+              apiKey,
+              signal,
+              options.uploadUrl,
+            ),
       ),
     )
 

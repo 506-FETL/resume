@@ -13,7 +13,7 @@ metadata:
 - 时长、缓动和弹簧用 [公共预设](../../../src/lib/motion.ts)。示例里的 CSS 变量、类名、HTML 和脚本仅用于说明效果，不导入 `_root.css` 或整体复制演示代码。
 - 弹层用现有 Radix 开关状态、焦点和退出生命周期。折叠用 [Collapsible](../../../src/components/ui/collapsible.tsx)。加载沿用 Skeleton 和 Spinner。
 - 遵循 [项目验收约定](../../../AGENTS.md#动效与弹层) 和 [减少动效偏好](../../../src/hooks/rendering/use-reduced-motion.ts)。视觉提示可以延后，请求、禁用与读屏状态立即生效。
-- 需要编排多段时间轴或滚动时，按需查 [GSAP 时间轴](../gsap-timeline/SKILL.md) 或 [ScrollTrigger](../gsap-scrolltrigger/SKILL.md)。
+- 需要编排多段时间轴或滚动时，按需查 [GSAP 时间轴](../gsap-core/references/timeline.md) 或 [ScrollTrigger](../gsap-core/references/scrolltrigger.md)。
 
 ## 示例索引
 

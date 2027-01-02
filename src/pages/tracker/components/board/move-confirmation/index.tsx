@@ -1,87 +1,50 @@
 import type { RefCallback } from 'react'
-import type { ApplicationStatus } from '@/modules/tracker/contracts/jobs'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
+import { JobConfirmation } from '../../job-confirmation'
 import { TRACKER_SEARCH_INPUT_ID } from '../../../const'
 
+export interface PendingMove {
+  job: Pick<JobApplication, 'id' | 'company' | 'position'>
+  newStatus: 'offer' | 'rejected'
+}
+
 interface MoveConfirmationProps {
-  pendingMove: {
-    jobId: string
-    newStatus: ApplicationStatus
-  } | null
-  setPendingMove: (value: null) => void
+  pendingMove: PendingMove
+  open: boolean
+  onOpenChange: (open: boolean) => void
   scrollContainerRef: React.RefObject<HTMLDivElement | null>
-  pendingMoveJobIdRef: React.RefObject<string | null>
   focusCancel: RefCallback<HTMLButtonElement>
-  commitMove: (jobId: string, status: ApplicationStatus) => void
+  commitMove: (jobId: string, status: PendingMove['newStatus']) => void
 }
 
 export function MoveConfirmation({
-  pendingMove,
-  setPendingMove,
+  pendingMove: { job, newStatus },
+  open,
+  onOpenChange,
   scrollContainerRef,
-  pendingMoveJobIdRef,
   focusCancel,
   commitMove,
 }: MoveConfirmationProps) {
   return (
-    <AlertDialog
-      open={pendingMove !== null}
-      onOpenChange={(open) => !open && setPendingMove(null)}
-    >
-      <AlertDialogContent
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
+    <JobConfirmation
+      job={job}
+      action={newStatus}
+      open={open}
+      onOpenChange={onOpenChange}
+      onConfirm={() => commitMove(job.id, newStatus)}
+      cancelRef={focusCancel}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
 
-          const card = scrollContainerRef.current?.querySelector<HTMLElement>(
-            `[data-motion-drag-item="${CSS.escape(pendingMoveJobIdRef.current ?? '')}"]`,
-          )
+        const card = scrollContainerRef.current?.querySelector<HTMLElement>(
+          `[data-motion-drag-item="${CSS.escape(job.id)}"]`,
+        )
 
-          const fallback = document.getElementById(TRACKER_SEARCH_INPUT_ID)
-          const target = card ?? fallback
+        const fallback = document.getElementById(TRACKER_SEARCH_INPUT_ID)
+        const target = card ?? fallback
 
-          target?.focus({ preventScroll: true })
-        }}
-      >
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {pendingMove?.newStatus === 'offer'
-              ? '确认移动到「已录用」？'
-              : '确认移动到「已结束」？'}
-          </AlertDialogTitle>
-          <AlertDialogDescription className='sr-only'>
-            {pendingMove?.newStatus === 'offer'
-              ? '将把该职位标记为已录用。'
-              : '将把该职位标记为结束流程，可在「已结束」列或筛选下查看。'}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel
-            ref={focusCancel}
-            onClick={() => setPendingMove(null)}
-          >
-            取消
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (pendingMove)
-                commitMove(pendingMove.jobId, pendingMove.newStatus)
-
-              setPendingMove(null)
-            }}
-          >
-            确认
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        target?.focus({ preventScroll: true })
+      }}
+    />
   )
 }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { prepareFileMessages } from '../file-input.ts'
 
-function request(conversation?: string, original?: Blob) {
+function request(conversation?: string, original?: Blob, personal = false) {
   const controller = new AbortController()
   const tables: string[] = []
 
@@ -56,6 +56,7 @@ function request(conversation?: string, original?: Blob) {
       messages: [{ role: 'user', content: '问题' }],
       lastUser: 0,
       apiKey: 'unused',
+      personal,
       signal: controller.signal,
       uploadUrl: 'https://model.invalid/files',
     })
@@ -134,6 +135,30 @@ Deno.test('模型拒绝原件时不根据上游文案断定文件损坏或已加
   try {
     await assert.rejects(prepare, { code: 'file_unreadable', status: 400 })
     assert.equal(canceled, true)
+  } finally {
+    globalThis.fetch = previous
+  }
+})
+
+Deno.test('个人连接的原件不读取或更新平台文件 ID', async () => {
+  const { prepare, tables } = request(undefined, new Blob(['sample']), true)
+  const previous = globalThis.fetch
+
+  globalThis.fetch = async () =>
+    Response.json({
+      id: 'personal',
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    })
+
+  try {
+    const messages = await prepare()
+
+    assert.deepEqual((messages[0].content as unknown[]).at(-1), {
+      type: 'file',
+      file_id: 'personal',
+    })
+
+    assert.ok(!tables.includes('experience_model_files'))
   } finally {
     globalThis.fetch = previous
   }

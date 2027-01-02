@@ -209,7 +209,7 @@ function SkillListEditor({
                       {/* 选项行 */}
                       <div className='grid grid-cols-2 gap-2'>
                         <div className='flex flex-col gap-1'>
-                          <label className='text-[10px] text-muted-foreground'>
+                          <label className='text-xs text-muted-foreground'>
                             熟练程度
                           </label>
                           <Select
@@ -243,7 +243,7 @@ function SkillListEditor({
                           </Select>
                         </div>
                         <div className='flex flex-col gap-1'>
-                          <label className='text-[10px] text-muted-foreground'>
+                          <label className='text-xs text-muted-foreground'>
                             展示方式
                           </label>
                           <Select

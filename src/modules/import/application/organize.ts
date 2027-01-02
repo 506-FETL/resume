@@ -97,9 +97,12 @@ export function createResumeOrganizer(
       }
 
       const warning =
-        payload.error === 'rate_limited'
-          ? '免费智能识别暂时达到使用上限，已保留本机填充结果。'
-          : '智能识别暂时不可用，已保留本机填充结果。'
+        payload.error === 'connection_error' &&
+        typeof payload.message === 'string'
+          ? payload.message + '已保留本机填充结果。'
+          : payload.error === 'rate_limited'
+            ? '免费智能识别暂时达到使用上限，已保留本机填充结果。'
+            : '智能识别暂时不可用，已保留本机填充结果。'
 
       return { ...local, warnings: [warning] }
     } catch {

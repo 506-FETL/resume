@@ -1,3 +1,4 @@
+import { personalServiceNotice } from '@/modules/model/flows/personal-service-notice'
 import { RefreshCcw, Search } from 'lucide-react'
 import { Spinner } from '@/components/ui/spinner'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
@@ -24,9 +25,12 @@ export function AnalysisActions({
 }: AnalysisActionsProps) {
   const selectedResumeId = useAtsStore((s) => s.selectedResumeId)
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
-  const unlimited = useAiQuota().quota?.unlimited
+  const { connection, quota } = useAiQuota()
+  const showNotice = !isProcessing && !retrySave && (local || connection)
   const analyzingSelection = isProcessing && hasAnalysis
-  const showCost = !unlimited && !analyzingSelection && !retrySave
+
+  const showCost =
+    !connection && !quota?.unlimited && !analyzingSelection && !retrySave
 
   const label = analyzingSelection
     ? '检测中'
@@ -41,6 +45,7 @@ export function AnalysisActions({
       {hasAnalysis && (
         <Button
           id='optimize-view-analysis'
+          className='max-sm:ml-auto'
           variant='secondary'
           size='sm'
           onClick={onViewAnalysis}
@@ -50,19 +55,28 @@ export function AnalysisActions({
         </Button>
       )}
 
-      {local && !isProcessing && (
-        <span className='text-xs text-muted-foreground'>
-          本地简历将上传云端
+      {showNotice && (
+        <span
+          id='analysis-notice'
+          className='min-w-0 text-xs text-muted-foreground wrap-anywhere max-sm:order-2 max-sm:w-full max-sm:text-right'
+        >
+          {local && '本地简历将上传云端。'}
+          {connection && personalServiceNotice(connection, '简历正文')}
         </span>
       )}
       <Button
         id='optimize-start-analysis'
+        className={hasAnalysis ? undefined : 'max-sm:ml-auto'}
         variant='default'
         size='sm'
         onClick={onStartAnalysis}
         disabled={isProcessing || !selectedResumeId}
         aria-label={label}
-        aria-describedby={showCost ? 'analysis-cost' : undefined}
+        aria-describedby={
+          [showNotice && 'analysis-notice', showCost && 'analysis-cost']
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         aria-busy={analyzingSelection}
       >
         {analyzingSelection ? <Spinner aria-hidden /> : <RefreshCcw />}

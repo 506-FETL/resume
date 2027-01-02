@@ -220,6 +220,7 @@ export default function BatchActions({
       </AnimatePresence>
       <AlertDialog open={batchStatusOpen} onOpenChange={setBatchStatusOpen}>
         <AlertDialogContent
+          size='sm'
           className='max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto'
           onCloseAutoFocus={(event) => {
             const target = useTrackerStore.getState().isSelectMode
@@ -249,7 +250,6 @@ export default function BatchActions({
               取消
             </AlertDialogCancel>
             <AlertDialogAction
-              className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
               onClick={() => {
                 setBatchStatusOpen(false)
 
@@ -257,7 +257,7 @@ export default function BatchActions({
                   apply(pendingBatchStatus, pendingSelection)
               }}
             >
-              确认
+              {pendingBatchStatus === 'offer' ? '标记为已录用' : '结束流程'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -268,6 +268,7 @@ export default function BatchActions({
         onOpenChange={(open) => !open && setPendingBatchDelete(false)}
       >
         <AlertDialogContent
+          size='sm'
           className='max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto'
           onCloseAutoFocus={(event) => {
             const target = useTrackerStore.getState().isSelectMode
@@ -281,7 +282,7 @@ export default function BatchActions({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除选中的职位？</AlertDialogTitle>
+            <AlertDialogTitle>删除选中的职位？</AlertDialogTitle>
             <AlertDialogDescription>
               将永久删除所选的 {confirmationCount}{' '}
               个职位及其投递记录、原件和历次更正文件，无法恢复。
@@ -292,14 +293,14 @@ export default function BatchActions({
               取消
             </AlertDialogCancel>
             <AlertDialogAction
-              className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
+              variant='destructive'
               onClick={() => {
                 setPendingBatchDelete(false)
 
                 if (pendingSelection) apply('delete', pendingSelection)
               }}
             >
-              确认删除
+              删除职位
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

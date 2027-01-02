@@ -34,17 +34,14 @@ export function createTemplateTransport(
       if (!response.ok)
         throw new TemplateResolutionError(
           'LOAD_FAILED',
-          '线上模板资源暂时不可用，请重试',
+          '线上模板资源暂时不可用',
         )
 
       return await response.json()
     } catch (error) {
       if (error instanceof TemplateResolutionError) throw error
 
-      throw new TemplateResolutionError(
-        'LOAD_FAILED',
-        '无法连接模板服务，请检查网络后重试',
-      )
+      throw new TemplateResolutionError('LOAD_FAILED', '无法连接模板服务')
     }
   }
 }

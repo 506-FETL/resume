@@ -28,7 +28,7 @@ export function resolveResumeTemplateBinding(
       (key) => !['source', 'templateId', 'templateVersion'].includes(key),
     )
   ) {
-    throw new Error('简历模板引用无效，请从模板库新建简历')
+    throw new Error('简历模板引用无效')
   }
 
   return {

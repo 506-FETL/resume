@@ -56,7 +56,10 @@ export function SiteHeader() {
   return (
     <div className={isResumeEditor ? editorHeaderLayout : headerRow}>
       <SidebarTrigger
-        className={cn('shrink-0', !isResumeEditor && '-ml-1')}
+        className={cn(
+          'shrink-0 max-md:size-10 max-md:-my-0.5',
+          isResumeEditor ? 'max-md:-ml-2' : '-ml-1',
+        )}
         aria-label='切换导航栏'
         onPointerEnter={preloadNavUser}
         onFocus={preloadNavUser}
@@ -153,17 +156,15 @@ function GithubRepositoryLink({ stars }: { stars: number }) {
         aria-label={`在 GitHub 查看 GResume 仓库，${stars} 颗星`}
       >
         {isMobile ? (
-          <motion.span
-            className='flex items-center gap-1.5'
-            initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{
-              duration: reduced ? 0 : DURATION.fast,
-              ease: EASE.out,
-            }}
+          <span
+            className={cn(
+              'flex items-center gap-1.5',
+              !reduced &&
+                'animate-in fade-in-0 duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease)',
+            )}
           >
             <PlainStarCount stars={stars} />
-          </motion.span>
+          </span>
         ) : (
           <Suspense fallback={null}>
             <StarCount stars={stars} />

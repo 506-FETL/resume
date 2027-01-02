@@ -53,7 +53,7 @@ export function UpgradeDialog() {
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            使用 AI 会消耗额度，编辑和导出简历不受影响。
+            仅平台 AI 服务消耗额度，个人连接由服务商计费。
           </DialogDescription>
         </DialogHeader>
 
@@ -71,7 +71,7 @@ export function UpgradeDialog() {
               </LoadingRegion>
             ) : !quota ? (
               <p role='status' className='text-muted-foreground'>
-                没能加载额度，请重试。
+                额度加载失败
               </p>
             ) : quota.unlimited ? (
               <p>你的账户不限每日额度。</p>

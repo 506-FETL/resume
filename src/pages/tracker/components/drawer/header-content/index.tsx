@@ -59,7 +59,7 @@ export function DrawerHeaderContent({
         <div className='flex items-center gap-2 text-xs'>
           <Badge
             className={cn(
-              'rounded-full border-0 px-2 py-0.5 text-[11px] font-medium',
+              'rounded-full border-0 px-2 py-0.5 text-xs font-medium',
               statusConfig.bgColor,
               statusConfig.color,
             )}

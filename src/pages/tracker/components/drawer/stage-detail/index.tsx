@@ -79,7 +79,7 @@ export default function DrawerStageDetail({
             <h3 className='text-base font-semibold'>{label}</h3>
             <Badge
               variant='outline'
-              className='rounded-full text-[11px] font-normal'
+              className='rounded-full text-xs font-normal'
             >
               {displayStage === 'offer' && job.status === 'offer'
                 ? '已录用'

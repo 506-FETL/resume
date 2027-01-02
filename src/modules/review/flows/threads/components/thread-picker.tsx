@@ -1,65 +1,66 @@
 import type { ResumeCommentThread } from '@/modules/review/contracts/threads'
+import { useRef } from 'react'
 import { X } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Button } from '@/components/ui/button'
-import { COMMENT_MOTION } from '@/modules/review/ui/anchors/const'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 
 export function ThreadPicker({
+  open,
   threads,
   point,
   onSelect,
   onClose,
+  onClosed,
 }: {
+  open: boolean
   threads: ResumeCommentThread[]
   point: { x: number; y: number }
   onSelect: (threadId: string) => void
   onClose: () => void
+  onClosed: () => void
 }) {
-  const reduceMotion = useReducedMotion()
-
-  const left = Math.min(
-    Math.max(point.x + 8, 12),
-    Math.max(12, window.innerWidth - 332),
-  )
-
-  const top = Math.min(Math.max(point.y + 8, 12), window.innerHeight - 260)
+  const openerRef = useRef<HTMLElement | null>(null)
 
   return (
-    <motion.div
-      data-resume-comment-ui
-      role='presentation'
-      className='fixed inset-0 z-60'
-      initial={reduceMotion ? false : { opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{
-        duration: reduceMotion ? 0 : COMMENT_MOTION.highlightDuration,
+    <Popover
+      modal
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
       }}
-      onPointerDown={onClose}
     >
-      <motion.div
+      <PopoverAnchor
+        className='pointer-events-none fixed'
+        style={{ left: point.x, top: point.y }}
+      />
+      <PopoverContent
         data-resume-comment-ui
-        role='dialog'
         aria-label='选择评论线程'
-        className='absolute w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl'
-        style={{ left, top }}
-        initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
-        transition={{
-          duration: reduceMotion ? 0 : COMMENT_MOTION.itemDuration,
-          ease: COMMENT_MOTION.ease,
+        align='start'
+        sideOffset={8}
+        collisionPadding={12}
+        className='z-60 w-[min(20rem,calc(100vw-1.5rem))] gap-0 overflow-hidden rounded-xl p-0 shadow-2xl'
+        onOpenAutoFocus={() => {
+          const target = document.activeElement
+
+          if (target instanceof HTMLElement) openerRef.current = target
         }}
-        onPointerDown={(event) => event.stopPropagation()}
+        onCloseAutoFocus={(event) => {
+          // 选择评论后由详情面板接管焦点，仅取消时回到原文。
+          if (!open) {
+            restoreDialogFocus(event, openerRef.current)
+            onClosed()
+          }
+        }}
+        // 由评论面板统一处理 Escape，优先清除已有选区。
+        onEscapeKeyDown={(event) => event.preventDefault()}
       >
         <div className='flex items-center justify-between border-b px-3 py-2'>
-          <p className='text-sm font-medium'>
-            此处有
-            {threads.length} 条评论
-          </p>
+          <p className='text-sm font-medium'>{threads.length} 条评论</p>
           <Button
-            size='icon-xs'
+            size='icon-sm'
+            className='max-md:size-10'
             variant='ghost'
             aria-label='关闭'
             onClick={onClose}
@@ -67,7 +68,7 @@ export function ThreadPicker({
             <X />
           </Button>
         </div>
-        <div className='max-h-52 space-y-1 overflow-y-auto p-2'>
+        <div className='max-h-[min(20rem,calc(var(--radix-popover-content-available-height)-3rem))] space-y-1 overflow-y-auto p-2'>
           {threads.map((thread) => {
             const root = thread.comments.find(
               (comment) => comment.parentId === null,
@@ -95,7 +96,7 @@ export function ThreadPicker({
             )
           })}
         </div>
-      </motion.div>
-    </motion.div>
+      </PopoverContent>
+    </Popover>
   )
 }

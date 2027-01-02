@@ -16,6 +16,8 @@ import useResumeConfigStore from '@/modules/resume/store/config'
 import useResumeStore from '@/modules/resume/store/form'
 import useResumeExportStore from '@/modules/resume/store/export'
 import CheckHighlight from '../check-highlight'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { PaperFocus } from './paper-focus'
 
 interface ResumePreviewProps {
@@ -135,6 +137,13 @@ export default function ResumePreview({
       className='relative min-h-0 flex-1 overflow-auto p-3 md:p-8'
     >
       <ScaledReadonlyPreview
+        invalidBindingAction={
+          !snapshotOverride && (
+            <Button asChild size='sm' variant='outline'>
+              <Link to='/resume'>返回我的简历</Link>
+            </Button>
+          )
+        }
         data={previewData}
         appearance={editorAppearance}
         documentRef={resumeRef}

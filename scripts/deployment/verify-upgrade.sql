@@ -20,6 +20,8 @@ begin
     'public.delete_tracker_jobs(uuid,uuid[])'::regprocedure,
     'public.save_job_submission_material(uuid,uuid,uuid,jsonb,jsonb,boolean,text)'::regprocedure,
     'public.update_job_submission_details(uuid,uuid,jsonb,text)'::regprocedure,
+    'public.read_ai_connection(uuid,uuid)'::regprocedure,
+    'public.write_ai_connection(uuid,text,uuid,uuid,jsonb,text)'::regprocedure,
     'public.reserve_recognition(text,uuid,text,smallint,integer,integer)'::regprocedure,
     'public.tracker_submission_date(jsonb,date,text)'::regprocedure
   ] loop
@@ -108,6 +110,27 @@ end
 $contracts$;
 
 -- 正文、光标和在线成员使用同一私有频道，未加入或已撤权就无法连接。
+-- 在隔离的 Supabase 库中核对真实 Vault 密文、读权和密钥清理。
+do $ai$
+declare
+  own uuid := auth.uid();
+  item uuid := gen_random_uuid();
+  secret_ref uuid;
+  sample text := gen_random_uuid()::text;
+  rev uuid;
+begin
+  perform public.write_ai_connection(own,'save',item,null,
+    '{"name":"test","base_url":"https://model.invalid","model":"test","fast_model":""}',sample);
+  select secret_id, revision into strict secret_ref, rev from public.ai_connections where id=item;
+  assert exists(select from vault.secrets where id=secret_ref and secret<>sample), 'Vault 未保存密文';
+  assert public.read_ai_connection(own,item)->>'api_key'=sample, '服务端读回失败';
+  assert not has_column_privilege('authenticated','public.ai_connections','secret_id','select');
+  assert not has_table_privilege('authenticated','vault.decrypted_secrets','select');
+  perform public.write_ai_connection(own,'delete',item,rev);
+  assert not exists(select from vault.secrets where id=secret_ref), '密钥未同步清理';
+end
+$ai$;
+
 do $sync$
 declare
   own uuid := auth.uid();

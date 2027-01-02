@@ -3,6 +3,7 @@ name: review-animations
 description: 修改或审查 GResume 交互动效后，检查状态切换、打断、回焦和减少动效。仅在出现性能症状时深入分析帧耗时。
 metadata:
   upstream: emilkowalski/skills
+  reviewed-upstream: skills/improve-animations@f5ea3bc7340940483154e298c5c30905bad43b94
 ---
 
 # 动效审查

@@ -83,7 +83,7 @@ for (const width of [1440, 390, 320]) {
     })
 
     const sections = page.locator(
-      'section[aria-label="个人资料"], section[aria-label="登录与安全"], section[aria-label="AI 每日额度"], fieldset:has(legend:text("外观偏好"))',
+      'section[aria-label="个人资料"], section[aria-label="登录与安全"], section[aria-label="AI 每日额度"], section[aria-label="AI 服务"], fieldset:has(legend:text("外观偏好"))',
     )
 
     const measure = () =>
@@ -97,7 +97,7 @@ for (const width of [1440, 390, 320]) {
 
     await page.goto('/profile', { waitUntil: 'domcontentloaded' })
     await expect(page.getByLabel('正在加载个人信息')).toBeVisible()
-    await expect(sections).toHaveCount(4)
+    await expect(sections).toHaveCount(5)
 
     const systemTheme = page.getByRole('radio', { name: '跟随系统' })
 
@@ -403,3 +403,262 @@ test('无限额度的光带在资料页和菜单内向右流动，减少动效�
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect(section.locator('.quota-energy')).toBeVisible()
 })
+
+for (const width of [1440, 390, 320]) {
+  test(
+    '个人 AI 连接测试失败可订正、切换、编辑和清理 · ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 820 })
+
+      if (width === 320) await page.emulateMedia({ reducedMotion: 'reduce' })
+
+      type Row = {
+        id: string
+        revision: string
+        name: string
+        base_url: string
+        model: string
+        fast_model: string
+        active: boolean
+      }
+
+      let saved: Row | undefined
+      let saves = 0
+
+      await page.route('**/rest/v1/ai_connections*', (r) =>
+        r.fulfill({ json: saved ? [saved] : [] }),
+      )
+
+      await page.route('**/functions/v1/llm-proxy/connections', (r) => {
+        const { action, apiKey, id, name, model, base_url, fast_model } = r
+          .request()
+          .postDataJSON()
+
+        if (action === 'save') {
+          saves++
+
+          if (saves === 1)
+            return r.fulfill({
+              status: 400,
+              json: { error: 'connection_error', message: 'API Key 无效' },
+            })
+
+          expect(apiKey).toBe(saves === 2 ? 'synthetic-key' : '')
+          expect(fast_model).toBe('fast-test')
+          expect(model).toBe(saves === 3 ? 'my-model' : 'gpt-6-luna')
+
+          saved = {
+            id,
+            name,
+            base_url,
+            model,
+            fast_model,
+            active: !!saved?.active,
+            revision: crypto.randomUUID(),
+          }
+        } else if (action === 'delete') saved = undefined
+        else if (saved) saved.active = action === 'activate'
+
+        return r.fulfill({ json: { ok: true } })
+      })
+
+      await page.goto('/profile')
+
+      const panel = page.getByRole('region', { name: 'AI 服务' })
+      const add = panel.getByRole('button', { name: '添加连接' })
+      const dialog = page.locator('[data-slot=dialog-content]')
+
+      for (let i = 0; i < 2; i++) {
+        await add.click()
+        await expect(dialog).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await expect(add).toBeFocused()
+      }
+
+      await add.click()
+      await page.keyboard.press('Escape')
+      await add.click()
+      await expect(dialog).toBeVisible()
+
+      const provider = dialog.getByRole('combobox', { name: '服务商' })
+
+      const model = dialog.getByRole('combobox', {
+        name: '模型 ID',
+        exact: true,
+      })
+
+      const advanced = dialog.getByRole('button', {
+        name: '连接名称和快速模型',
+      })
+
+      const link = dialog.getByRole('link', { name: '获取密钥' })
+
+      await expect(link).toHaveAttribute(
+        'href',
+        'https://platform.deepseek.com/api_keys',
+      )
+
+      await expect(dialog).toContainText('测试可能产生费用')
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(30)
+
+      await expect(dialog.getByLabel('连接名称', { exact: true })).toHaveCount(
+        0,
+      )
+
+      await expect(provider.locator('img')).toBeVisible()
+      await expect(model).toHaveValue('deepseek-v4-pro')
+      await dialog.getByLabel('API Key').fill('preserved-key')
+
+      const toggle = dialog.getByRole('button', { name: '切换选项' })
+
+      // 同一轮任务内点遮罩，覆盖弹层已展开、外部监听尚未注册的时机。
+      const expanded = await toggle.evaluate(
+        async (button: HTMLButtonElement) => {
+          button.click()
+          await Promise.resolve()
+
+          const state = document
+            .getElementById('ai-model')
+            ?.getAttribute('aria-expanded')
+
+          document.querySelector('[data-slot="dialog-overlay"]')!.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              pointerType: 'mouse',
+            }),
+          )
+
+          return state
+        },
+      )
+
+      expect(expanded).toBe('true')
+      await expect(model).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog).toBeVisible()
+      await toggle.click()
+      await expect(model).toHaveAttribute('aria-expanded', 'true')
+      await page.mouse.click(4, 12)
+      await expect(model).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog.getByLabel('API Key')).toHaveValue('preserved-key')
+      await model.click()
+      await dialog.getByRole('heading').click()
+      await expect(model).toHaveAttribute('aria-expanded', 'false')
+      await model.click()
+      await dialog.getByLabel('API Key').click()
+      await expect(model).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog.getByLabel('API Key')).toBeFocused()
+      await model.click()
+
+      await page
+        .getByRole('option', { name: 'deepseek-flash', exact: true })
+        .click()
+
+      await expect(model).toHaveValue('deepseek-flash')
+      await model.fill('pro')
+
+      await expect(
+        page.getByRole('option', { name: 'deepseek-flash' }),
+      ).toHaveCount(0)
+
+      await model.press('ArrowDown')
+      await model.press('Enter')
+      await expect(model).toHaveValue('deepseek-v4-pro')
+      await dialog.getByLabel('API Key').fill('previous-key')
+      await provider.click()
+      await page.getByRole('option', { name: 'OpenAI', exact: true }).click()
+      await expect(dialog.getByLabel('API Key')).toHaveValue('')
+
+      await expect(link).toHaveAttribute(
+        'href',
+        'https://platform.openai.com/api-keys',
+      )
+
+      await advanced.focus()
+      await advanced.press('Enter')
+
+      const fast = dialog.getByLabel('快速模型 ID（可选）')
+
+      await fast.click()
+
+      await expect(
+        page.getByRole('option', { name: 'deepseek-flash' }),
+      ).toHaveCount(0)
+
+      await page
+        .getByRole('option', { name: 'gpt-6.3-astra', exact: true })
+        .click()
+
+      await expect(fast).toHaveValue('gpt-6.3-astra')
+      await fast.fill('fast-test')
+      await fast.press('Escape')
+      await expect(dialog).toBeVisible()
+      await advanced.click()
+      await advanced.click()
+      await expect(fast).toHaveValue('fast-test')
+      await advanced.click()
+      await expect(fast).toBeHidden()
+
+      await expect(dialog.getByLabel('模型 ID', { exact: true })).toHaveValue(
+        'gpt-6-luna',
+      )
+
+      const key = dialog.getByLabel('API Key')
+
+      await key.fill('invalid')
+
+      const submit = dialog.getByRole('button', { name: '测试并保存' })
+
+      await submit.click()
+      await expect(dialog.getByRole('alert')).toHaveText('API Key 无效')
+      await key.fill('synthetic-key')
+
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true)
+
+      await submit.click()
+      await expect(dialog).toHaveCount(0)
+      await expect(panel.getByText('OpenAI', { exact: true })).toBeVisible()
+      await panel.getByRole('button', { name: '启用' }).click()
+      await expect(dialog).toContainText('https://api.openai.com/v1')
+      await dialog.getByRole('button', { name: '启用连接' }).click()
+      await expect(panel.getByText('切回平台')).toBeVisible()
+
+      await expect(
+        panel.getByRole('button', { name: '删除 OpenAI' }),
+      ).toHaveCount(0)
+
+      await panel.getByRole('button', { name: '编辑 OpenAI' }).click()
+      await expect(key).toHaveValue('')
+      await advanced.click()
+      await expect(fast).toHaveValue('fast-test')
+      await advanced.click()
+      await dialog.getByLabel('模型 ID', { exact: true }).fill('my-model')
+      await submit.click()
+      await expect(panel).toContainText('my-model')
+      await expect(dialog).toHaveCount(0)
+
+      expect(
+        await page.evaluate(() =>
+          [JSON.stringify(localStorage), JSON.stringify(sessionStorage)].join(
+            '',
+          ),
+        ),
+      ).not.toContain('synthetic-key')
+
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width)
+
+      await panel.getByRole('button', { name: '切回平台' }).click()
+      await dialog.getByRole('button', { name: '切回平台' }).click()
+      await panel.getByRole('button', { name: '删除 OpenAI' }).click()
+      await dialog.getByRole('button', { name: '删除连接' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(panel).toBeVisible()
+      await expect(panel.getByText('OpenAI')).toHaveCount(0)
+      expect(saves).toBe(3)
+    },
+  )
+}

@@ -67,7 +67,6 @@ export function LibraryHeader({
         variant='outline'
         disabled={disabled}
         className='@max-[440px]/workspace:size-9'
-        title='粘贴文字'
         onPointerEnter={onPreload}
         onFocus={onPreload}
         onClick={(event) => open(event.currentTarget, 'paste')}

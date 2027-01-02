@@ -13,7 +13,7 @@ GResume 是在线简历协作平台，不要按银行系统的标准设计日常
 ## 开工与授权
 
 - 用简体中文回复。页面文案、文档和回复都要具体、自然。我的当前指令优先于 Skill，技能和示例不扩大操作权限。
-- 按任务选用技能。涉及产品和界面时，以 [PRODUCT.md](PRODUCT.md)、[DESIGN.md](DESIGN.md) 和现有组件为准。全局写作模板和视觉风格只在明确指定时使用。README 按读者需求组织，用仓库事实核对功能、命令和许可证。
+- 从 [项目技能](.agents/skills/) 中按当前问题选用，只读相关参考文件。技能提供方法，仓库约定决定操作边界，测试与发布检查以 [现有工作流](.github/workflows/) 为准。涉及产品和界面时，以 [PRODUCT.md](PRODUCT.md)、[DESIGN.md](DESIGN.md) 和现有组件为准。全局写作模板和视觉风格只在明确指定时使用。README 按读者需求组织，用仓库事实核对功能、命令和许可证。
 - 只做已授权期次，已有授权无需重复确认。保护凭证、个人信息和已有修改。删除、付款、对外发送或发布、不可逆操作前，核对具体操作、对象和范围是否已明确授权。
 - 默认在当前分支工作。提交和部署分别核对授权。只有用户明确要求时，才创建分支、切换分支或执行 `git push`，各项授权相互独立。
 - 按改动查阅[产品开发防回归清单](docs/product-development-guardrails.md)。目标和验收条件明确的轻量改动直接完成并验证。需求、交互或架构有重要取舍时，先说明选项、影响和建议。
@@ -62,7 +62,7 @@ GResume 是在线简历协作平台，不要按银行系统的标准设计日常
 ### 动效与弹层
 
 - 桌面和手机都保留过渡，复用[公共动效预设](src/lib/motion.ts)，所有动效接入 `useReducedMotion()`。折叠沿用现有 collapsible 动画与 `overflow-hidden`。
-- 微交互可查 `transitions-dev` 的对应示例，不引入第二套动效变量。复杂时间轴或滚动动效按需查对应的 GSAP 技能。
+- 设计交互反馈时可查 `emil-design-eng`，微交互示例查 `transitions-dev`，不引入第二套动效变量。GSAP 统一从 `gsap-core` 选读专题，掉帧或卡顿时用 `animation-performance` 定位。
 - 改动效后用 `review-animations` 核对实际交互。视觉评审或精修时，按范围使用 Impeccable 的 `critique` 或 `polish`。普通改动不自动触发整页重设计或全站扫描。
 - 弹层统一使用 Radix 的 `data-[state=open]` / `data-[state=closed]`。每个 `DialogContent` 关联 `DialogDescription`，无可见说明时用 `sr-only`。
 - 实测键盘、回焦和减少动效。弹窗连续开关两轮，再在退出中重开。改共享 Dialog 时，在创建简历、创建分享和简历优化三个入口检查遮罩与内容的进出。

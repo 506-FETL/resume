@@ -40,6 +40,7 @@ function useDrawerMotion(forwardedRef: React.Ref<HTMLDivElement> | undefined) {
       ),
     ]
 
+    // 退场中保留 drawer-presence 的动画名，让 Radix 收到结束事件。
     // 修改 transition-duration 不会终止浏览器已经启动的 CSS 过渡。
     for (const motionElement of motionElements) {
       motionElement
@@ -111,7 +112,7 @@ function DrawerOverlay({
       ref={ref}
       style={{
         ...style,
-        ...(reduceMotion && { transitionDuration: '0s', animation: 'none' }),
+        ...(reduceMotion && { transitionDuration: '0s' }),
       }}
       className={cn(
         'fixed inset-0 z-50 min-h-dvh bg-black/30 transition-opacity select-none supports-backdrop-filter:backdrop-blur-sm',
@@ -279,7 +280,7 @@ function DrawerContent({
         }}
         style={{
           ...style,
-          ...(reduceMotion && { transitionDuration: '0s', animation: 'none' }),
+          ...(reduceMotion && { transitionDuration: '0s' }),
           ...(inset && {
             bottom: inset,
             maxHeight: 'calc(100% - ' + inset + 'px - 2 * var(--drawer-inset))',

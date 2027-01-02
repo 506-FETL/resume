@@ -66,7 +66,7 @@ export default function BoardSnapshot({ model }: { model: CanvasModel }) {
   if (error) {
     return (
       <AnimatedContent animationKey='error' className='space-y-3 p-3'>
-        <p className='text-sm text-muted-foreground'>看板加载失败，请重试。</p>
+        <p className='text-sm text-muted-foreground'>看板加载失败</p>
         <Button variant='outline' size='sm' onClick={() => refetch()}>
           重新加载
         </Button>

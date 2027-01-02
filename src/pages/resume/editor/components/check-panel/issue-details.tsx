@@ -37,11 +37,11 @@ export function IssueDetails({
         animationDuration: `${reduced ? 0 : DURATION.fast}s`,
       }}
     >
-      <p className='text-sm leading-relaxed text-foreground/85'>
-        {issue.kind === 'example'
-          ? '请核实这段示例是否符合你的实际经历。'
-          : issue.detail}
-      </p>
+      {issue.kind !== 'example' && (
+        <p className='text-sm leading-relaxed text-foreground/85'>
+          {issue.detail}
+        </p>
+      )}
       {message && (
         <p className='text-xs text-muted-foreground' role='status'>
           {message}

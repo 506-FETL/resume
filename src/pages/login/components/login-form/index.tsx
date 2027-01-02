@@ -43,7 +43,7 @@ export function LoginForm({ redirect }: { redirect: string }) {
       <PasswordField value={password} onChange={setPassword}>
         <Link
           to={'/forgot-password' + query}
-          className='text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
+          className='-my-1.5 inline-flex min-h-8 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
         >
           忘记密码？
         </Link>

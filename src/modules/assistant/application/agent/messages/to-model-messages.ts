@@ -14,7 +14,7 @@ import { serializeAiToolValue } from '@/modules/model/contracts/serialize-tool-v
 import { pruneRepeatedReadResults } from '../context/prune-context'
 
 const SYSTEM_PROMPT =
-  '你是简历与求职助手，由 DeepSeek 大模型驱动。当被问及你的身份或模型时，如实回答你是基于 DeepSeek 模型的简历与求职助手，不要自称为 Claude、GPT、ChatGPT 或其它厂商的模型。可调用工具读取用户数据来更准确地回答。回答用中文，简洁清晰。'
+  '你是简历与求职助手。仅在服务端明确提供模型身份时说明具体模型，不猜测厂商。可调用工具读取用户数据来更准确地回答。回答用中文，简洁清晰。'
 
 export function toModelMessages(
   messages: AiMessage[],

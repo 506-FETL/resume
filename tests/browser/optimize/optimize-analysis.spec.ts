@@ -21,7 +21,27 @@ for (const width of [1440, 320]) {
         reducedMotion: width === 320 ? 'reduce' : 'no-preference',
       })
 
-      const { report } = await openTools(page, baseURL)
+      const revision = crypto.randomUUID()
+
+      const { report } = await openTools(page, baseURL, async () => {
+        if (width === 320)
+          await page.route('**/rest/v1/ai_connections?*', (route) =>
+            route.fulfill({
+              json: [
+                {
+                  id: crypto.randomUUID(),
+                  revision,
+                  name: '个人连接',
+                  model: 'chat',
+                  fast_model: '',
+                  base_url: 'https://api.openai.com/v1',
+                  active: true,
+                },
+              ],
+            }),
+          )
+      })
+
       const analysis = gate()
       const saving = gate()
       const newReportId = report.id + 1
@@ -33,6 +53,10 @@ for (const width of [1440, 320]) {
       await page.route(
         'https://p0.invalid/functions/v1/llm-proxy',
         async (route) => {
+          expect(route.request().headers()['x-ai-connection']).toBe(
+            width === 320 ? revision : undefined,
+          )
+
           calls++
           await analysis.wait
 

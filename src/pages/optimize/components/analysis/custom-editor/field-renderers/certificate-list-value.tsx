@@ -18,7 +18,7 @@ export function CertificateListValue({
           key={`cert-${cert.name}`}
           variant='outline'
           className={cn(
-            'text-[10px] px-1.5 py-0.5 gap-1',
+            'text-xs px-1.5 py-0.5 gap-1',
             variant === 'before' && 'border-border/50 text-muted-foreground',
             variant === 'after' &&
               'border-amber-500/30 bg-amber-500/5 text-amber-600 dark:text-amber-400',

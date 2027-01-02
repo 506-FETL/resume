@@ -63,9 +63,7 @@ export default function ResumePreview() {
               {status === 'loading' && <AssistantCanvasPreviewSkeleton />}
               {status === 'error' && (
                 <div className='space-y-3 py-10 text-center'>
-                  <p className='text-sm text-muted-foreground'>
-                    简历加载失败，请重试。
-                  </p>
+                  <p className='text-sm text-muted-foreground'>简历加载失败</p>
                   <Button
                     variant='outline'
                     size='sm'

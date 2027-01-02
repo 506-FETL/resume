@@ -162,7 +162,7 @@ export function ResumeManager() {
                     {(page.error || page.hasMore) && (
                       <div className='flex items-center justify-between gap-3 text-xs text-muted-foreground'>
                         {page.error && (
-                          <span role='alert'>{label}加载失败，请重试。</span>
+                          <span role='alert'>{label}加载失败</span>
                         )}
                         <Button
                           variant='outline'
@@ -190,10 +190,11 @@ export function ResumeManager() {
                       role='alert'
                       className='flex items-center justify-between gap-3 text-sm text-muted-foreground'
                     >
-                      <p>检测记录暂时不可用，仍可选择简历。</p>
+                      <p>检测记录加载失败</p>
                       <Button
                         size='sm'
                         variant='outline'
+                        aria-label='重试检测记录'
                         disabled={scoresLoading}
                         onClick={() =>
                           retryOptionScores(userId).catch(
@@ -201,7 +202,7 @@ export function ResumeManager() {
                           )
                         }
                       >
-                        重试检测记录
+                        重试
                       </Button>
                     </div>
                   )}

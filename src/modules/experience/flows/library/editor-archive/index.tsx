@@ -148,7 +148,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
       <DialogContent className='flex max-h-[85dvh] flex-col gap-5 sm:max-w-lg'>
         <DialogHeader className='pr-6'>
           <DialogTitle>存入职业档案</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className='sr-only'>
             保存“{draft?.fieldLabel ?? fieldLabel}”的全部文字。
           </DialogDescription>
         </DialogHeader>
@@ -179,7 +179,7 @@ export function EditorArchive({ editor, fieldLabel }: EditorArchiveProps) {
             </div>
             <section aria-label='本次保存内容' className='space-y-2'>
               <div className='flex items-center justify-between gap-3 text-xs text-muted-foreground'>
-                <span>本次保存内容</span>
+                <span>{draft?.fieldLabel ?? fieldLabel} · 全文</span>
                 <span>{draft?.text.length ?? 0} 字符</span>
               </div>
               <p className='max-h-48 overflow-y-auto rounded-md bg-muted/40 p-3 text-sm leading-relaxed wrap-break-word whitespace-pre-wrap'>

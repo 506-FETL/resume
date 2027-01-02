@@ -12,10 +12,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { loadComponent } from '@/lib/loading/load-component'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
-import { DURATION, EASE } from '@/lib/motion'
 import useResumeStore from '@/modules/resume/store/form'
 import {
   ExportFooter,
@@ -83,8 +81,6 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
     issueId?: string
   } | null>(null)
 
-  const reducedMotion = useReducedMotion()
-
   useEffect(() => {
     if (searchParams.get('check') !== '1' || !initialized) return
 
@@ -113,12 +109,7 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
       </DialogTrigger>
       <DialogContent
         onOpenAutoFocus={() => setContentMounted(true)}
-        style={{
-          animationDuration: `${reducedMotion ? 0 : open ? DURATION.base : DURATION.fast}s`,
-          animationTimingFunction: `cubic-bezier(${(open ? EASE.out : EASE.in).join(',')})`,
-        }}
         className='flex max-h-[calc(100dvh-2rem)] flex-col gap-4 p-4 sm:max-w-lg sm:p-6'
-        overlayClassName='resume-export-overlay'
         onCloseAutoFocus={(event) => {
           // 保留退出中的正文，实际卸载后再处理检查跳转。
           setContentMounted(false)
@@ -143,7 +134,6 @@ export default function ExportDialog({ trigger }: ExportDialogProps) {
           })
         }}
       >
-        <style>{`.resume-export-overlay[data-state="open"]{animation-duration:${reducedMotion ? 0 : DURATION.base}s;animation-timing-function:cubic-bezier(${EASE.out.join(',')})}.resume-export-overlay[data-state="closed"]{animation-duration:${reducedMotion ? 0 : DURATION.fast}s;animation-timing-function:cubic-bezier(${EASE.in.join(',')})}`}</style>
         <DialogHeader className='shrink-0'>
           <DialogTitle>导出简历</DialogTitle>
           <DialogDescription className='sr-only'>

@@ -75,12 +75,7 @@ export function InterviewSubStages({
         {!selectedRound && saveStatus}
       </header>
       {!selectedRound ? (
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: reduce ? 0 : DURATION.base, ease: EASE.out }}
-          className='flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/20 px-5 py-8 text-center'
-        >
+        <div className='motion-safe:animate-in fade-in-0 slide-in-from-bottom-2 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/20 px-5 py-8 text-center'>
           <span className='flex size-10 items-center justify-center rounded-full bg-muted'>
             <MessageSquare className='size-5 text-muted-foreground' />
           </span>
@@ -96,7 +91,7 @@ export function InterviewSubStages({
               添加首轮面试
             </Button>
           )}
-        </motion.div>
+        </div>
       ) : (
         <Tabs
           value={selectedRound.id}
@@ -190,7 +185,7 @@ export function InterviewSubStages({
                               {label}
                             </span>
                           </span>
-                          <span className='flex w-full items-center justify-between gap-2 text-[11px] text-muted-foreground'>
+                          <span className='flex w-full items-center justify-between gap-2 text-xs text-muted-foreground'>
                             <span className='inline-flex items-center gap-1'>
                               <CalendarIcon className='size-3' />
                               {round.start_date
@@ -249,14 +244,7 @@ export function InterviewSubStages({
             asChild
             className='min-w-0 space-y-4 rounded-xl border bg-card p-3 sm:p-4'
           >
-            <motion.div
-              initial={reduce ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: reduce ? 0 : DURATION.base,
-                ease: EASE.out,
-              }}
-            >
+            <div className='motion-safe:animate-in fade-in-0 slide-in-from-bottom-2 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)'>
               <div className='flex flex-wrap items-center justify-between gap-2 border-b pb-3'>
                 <div className='flex min-w-0 items-center gap-2'>
                   <span className='truncate text-sm font-medium'>
@@ -264,7 +252,7 @@ export function InterviewSubStages({
                   </span>
                   <Badge
                     variant='outline'
-                    className='shrink-0 rounded-full text-[11px] font-normal'
+                    className='shrink-0 rounded-full text-xs font-normal'
                   >
                     {roundStatusLabel(selectedRound)}
                   </Badge>
@@ -336,7 +324,7 @@ export function InterviewSubStages({
                   targetId={selectedRound.id}
                 />
               </div>
-            </motion.div>
+            </div>
           </TabsContent>
         </Tabs>
       )}

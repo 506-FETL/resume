@@ -68,7 +68,7 @@ test('高亮只取真实页面与可见区域的交集，重复词跨节点仍�
 
   const view = locateCheckGeometry(root, root, { ...target, occurrence: 1 })
 
-  expect(view.text.map((t) => t.range.toString())).toEqual(['正', '文'])
+  expect(view.text.map(String)).toEqual(['正', '文'])
 
   expect(view.rects).toEqual([
     { id: 'work_experience/a/content:0', x: 28, y: 70, width: 92, height: 15 },

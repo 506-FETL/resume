@@ -1,0 +1,30 @@
+[data-resume-check-highlight][data-state='open'] {
+  animation: check-fade var(--ui-motion-slow) var(--ui-motion-enter-ease);
+}
+
+[data-resume-check-highlight][data-state='open'] rect {
+  animation: check-draw var(--ui-motion-slow) var(--ui-motion-enter-ease);
+}
+
+[data-resume-check-highlight][data-state='closed'] {
+  animation: check-exit var(--ui-motion-fast) var(--ui-motion-exit-ease)
+    forwards;
+}
+
+@keyframes check-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes check-exit {
+  to {
+    opacity: 0;
+  }
+}

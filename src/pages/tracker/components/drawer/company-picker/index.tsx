@@ -180,7 +180,7 @@ export function CompanyPicker({
           companiesLoading ? (
             <OptionRowsSkeleton label='正在加载公司' />
           ) : companiesError ? (
-            '公司加载失败，请重试'
+            '公司加载失败'
           ) : allowCreate && !query ? (
             '输入名称可新建公司'
           ) : (
@@ -244,7 +244,7 @@ export function CompanyPicker({
         {companiesLoading
           ? '正在搜索公司…'
           : companiesError && !allowCreate
-            ? `公司加载失败：${companiesError}，请重试`
+            ? `公司加载失败：${companiesError}`
             : allowCreate && query
               ? value
                 ? `已选中公司${duplicates.has(query) ? ` · ${hints[value] ?? '公司编号'} · ${value.slice(0, 6)}` : ''}`

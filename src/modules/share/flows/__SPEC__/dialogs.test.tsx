@@ -434,7 +434,7 @@ test.each([new ShareChangeUnconfirmed(), new SharePublishTimeout()])(
       wrapper: DialogRows,
     })
 
-    await click('发布所选版本')
+    await click('更新此链接')
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(error.message))
     expect(state.closeVersionDialog).toHaveBeenCalledOnce()
     expect(toast.success).not.toHaveBeenCalled()
@@ -454,10 +454,10 @@ test('老链接标记原版本已删除时禁用发布，重新选择其他版�
   })
 
   await screen.findByText(/原历史版本已删除/)
-  expect(screen.getByRole('button', { name: '发布所选版本' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '更新此链接' })).toBeDisabled()
   await click(/分享版本/, 'combobox')
   await click(/新投递版/, 'option')
-  await click('发布所选版本')
+  await click('更新此链接')
 
   await waitFor(() =>
     expect(state.publishRelease).toHaveBeenCalledWith(
@@ -481,13 +481,13 @@ test('打开版本弹窗直接使用现有版本，发布失败不会额外探�
     wrapper: DialogRows,
   })
 
-  await click('发布所选版本')
+  await click('更新此链接')
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('网络失败'))
 
   expect(state.closeVersionDialog).not.toHaveBeenCalled()
   expect(list).not.toHaveBeenCalled()
   expect(resolve).toHaveBeenCalledOnce()
-  expect(screen.getByRole('button', { name: '发布所选版本' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: '更新此链接' })).toBeEnabled()
 })
 
 test('快速分享超时后重试会准备最新快照，沿用操作号避免重复创建', async () => {
@@ -525,4 +525,22 @@ test('快速分享超时后重试会准备最新快照，沿用操作号避免�
   expect(ports.insert.mock.calls[1][2].operationId).toBe(
     ports.insert.mock.calls[0][2].operationId,
   )
+})
+
+test('更新版本前显示链接名称及原链接访客的访问后果', async () => {
+  state.versionDialogOpen = true
+
+  render(<VersionDialog getCurrentSnapshot={vi.fn()} />, {
+    wrapper: DialogRows,
+  })
+
+  const dialog = await screen.findByRole('dialog')
+
+  const notice = screen.getByText(/原链接的访客/)
+
+  expect(dialog).toContainElement(notice)
+  expect(notice).toHaveTextContent('评审')
+  expect(notice).toBeVisible()
+  expect(notice).not.toHaveClass('sr-only')
+  expect(screen.getByRole('button', { name: '更新此链接' })).toBeEnabled()
 })

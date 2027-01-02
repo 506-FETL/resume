@@ -77,11 +77,11 @@ export default function ConversationSearchResult({
               query={query}
             />
           </p>
-          <span className='shrink-0 text-[10px] text-muted-foreground'>
+          <span className='shrink-0 text-xs text-muted-foreground'>
             {formatRelativeTime(result.matchedAt)}
           </span>
         </div>
-        <p className='mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground'>
+        <p className='mt-0.5 text-xs font-medium text-muted-foreground'>
           {result.matchType === 'title' ? '会话标题' : roleLabel}
         </p>
         {result.matchType === 'message' && (

@@ -22,7 +22,7 @@ export function SkillItemValue({
       <Badge
         variant='secondary'
         className={cn(
-          'shrink-0 text-[10px] px-1.5',
+          'shrink-0 text-xs px-1.5',
           variant === 'after' && 'bg-primary/10 text-primary',
         )}
       >
@@ -32,7 +32,7 @@ export function SkillItemValue({
         {value.displayType === 'percentage' ? (
           <div className='flex items-center gap-2'>
             <Progress value={percentage} className='h-1.5 flex-1' />
-            <span className='text-[10px] text-muted-foreground shrink-0'>
+            <span className='text-xs text-muted-foreground shrink-0'>
               {value.proficiencyLevel}
             </span>
           </div>

@@ -132,7 +132,7 @@ for (const width of [390, 1240]) {
     await expect(page.getByText(/将新建/)).toBeVisible()
     await page.getByRole('button', { name: '粘贴职位描述' }).click()
 
-    const disclosure = page.getByText(/发送到在线识别服务/)
+    const disclosure = page.getByText(/职位描述将发往平台 AI 服务/)
 
     await expect(disclosure).toHaveCount(0)
     await page.getByLabel('职位描述（选填）').fill('项目统筹')

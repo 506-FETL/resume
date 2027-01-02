@@ -10,7 +10,11 @@ import {
   IMPORT_TEXT_SECTIONS,
 } from '../shared/resume-import-contract.ts'
 
-import { modelProfile, type ModelProfile } from '../shared/model-profile.ts'
+import {
+  modelProfile,
+  completionParameters,
+  type ModelProfile,
+} from '../shared/model-profile.ts'
 
 export const IMPORT_MAX_OUTPUT_TOKENS = 2_200
 
@@ -34,8 +38,7 @@ export function buildImportModelRequest(
     model: profile.importModel,
     ...(profile.deepseek && { thinking: { type: 'disabled' } }),
     stream: false,
-    temperature: 0,
-    max_tokens: IMPORT_MAX_OUTPUT_TOKENS,
+    ...completionParameters(profile.importModel, IMPORT_MAX_OUTPUT_TOKENS, 0),
     response_format: { type: 'json_object' },
     messages: [
       { role: 'system', content: SYSTEM_PROMPT },

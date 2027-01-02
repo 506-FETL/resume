@@ -176,7 +176,7 @@ function SuggestionEditCard({
             {isModified && !suggestion.fixed && (
               <Badge
                 variant='secondary'
-                className='text-[10px] px-1.5 py-0 h-4 bg-primary/10 text-primary'
+                className='text-xs px-1.5 py-0 h-4 bg-primary/10 text-primary'
               >
                 已修改
               </Badge>

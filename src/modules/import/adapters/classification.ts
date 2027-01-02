@@ -1,3 +1,4 @@
+import { connectionHeaders } from '@/modules/model/adapters/connections'
 import supabase from '@/lib/transport/supabase/client'
 
 export async function classifyResumeText(
@@ -17,6 +18,7 @@ export async function classifyResumeText(
     {
       method: 'POST',
       headers: {
+        ...(await connectionHeaders(ownerId)),
         'Content-Type': 'application/json',
         Authorization: `Bearer ${data.session.access_token}`,
         apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,

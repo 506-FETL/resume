@@ -64,7 +64,6 @@ const REFERENCE_PURPOSES = {
   'legacy-job': '岗位引用',
   experience: '资料引用',
   command: '快捷指令',
-  skill: '技能调用',
 }
 
 const COMMAND_PURPOSES: Record<string, string> = {
@@ -75,10 +74,6 @@ const COMMAND_PURPOSES: Record<string, string> = {
   'extract-skills': '技能提炼',
   'write-summary': '自我评价',
   'polish-objective': '意向润色',
-}
-
-const SKILL_PURPOSES: Record<string, string> = {
-  'great-resume': '简历提升',
 }
 
 export default function ReferenceTags({
@@ -142,7 +137,7 @@ export default function ReferenceTags({
 
           const purpose =
             reference.type === 'skill-reference'
-              ? (SKILL_PURPOSES[reference.skillId] ?? REFERENCE_PURPOSES.skill)
+              ? reference.displayName
               : reference.kind === 'command'
                 ? (COMMAND_PURPOSES[reference.id] ?? REFERENCE_PURPOSES.command)
                 : REFERENCE_PURPOSES[reference.kind]
@@ -203,21 +198,27 @@ export default function ReferenceTags({
                       {purpose}
                     </AttachmentTitle>
                   </AttachmentContent>
-                  <PopoverTrigger asChild>
-                    <AttachmentTrigger
-                      className='rounded-md'
-                      data-reference-key={key}
-                      aria-label={`查看${purpose}：${label}`}
-                      disabled={disabled}
-                    />
-                  </PopoverTrigger>
+                  {reference.type !== 'skill-reference' && (
+                    <PopoverTrigger asChild>
+                      <AttachmentTrigger
+                        className='rounded-md'
+                        data-reference-key={key}
+                        aria-label={`查看${purpose}：${label}`}
+                        disabled={disabled}
+                      />
+                    </PopoverTrigger>
+                  )}
                   {onRemove && (
                     <AttachmentActions>
                       <AttachmentAction
                         type='button'
                         className='rounded-sm hover:bg-black/5 hover:text-current dark:hover:bg-white/10'
                         disabled={disabled}
-                        aria-label={`移除${purpose}：${label}`}
+                        aria-label={
+                          reference.type === 'skill-reference'
+                            ? `移除${label}`
+                            : `移除${purpose}：${label}`
+                        }
                         onClick={(event) => {
                           event.preventDefault()
                           event.stopPropagation()
@@ -243,11 +244,6 @@ export default function ReferenceTags({
                   style={reduced ? { animationDuration: '0s' } : undefined}
                 >
                   <p className='font-medium break-words'>{label}</p>
-                  {reference.type === 'skill-reference' && (
-                    <p className='text-muted-foreground'>
-                      本次使用 {reference.displayName} 技能。
-                    </p>
-                  )}
                   {reference.type === 'reference' &&
                     reference.kind === 'command' && (
                       <p className='whitespace-pre-wrap text-muted-foreground'>

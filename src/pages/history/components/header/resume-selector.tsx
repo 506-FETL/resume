@@ -64,7 +64,7 @@ export default function HistoryResumeSelector({
             <Badge
               asChild
               variant='outline'
-              className='max-w-[50%] shrink-0 text-[10px]'
+              className='max-w-[50%] shrink-0 text-xs'
             >
               <div>
                 <TemplateLabel binding={row.templateBinding} />

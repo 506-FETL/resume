@@ -104,7 +104,7 @@ function Header() {
             <div className={optimizeLayout.picker}>
               <ResumeManager />
             </div>
-            <div className='ml-auto flex flex-wrap items-center justify-end gap-2'>
+            <div className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:contents'>
               <AnalysisActions
                 hasAnalysis={hasAnalysis}
                 retrySave={retrySave}
@@ -158,7 +158,7 @@ function Header() {
             className='mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm'
           >
             <p>
-              {loadError ? '报告加载失败，请重试。' : analysisError}
+              {loadError ? '报告加载失败。' : analysisError}
               {hasReport && '已有报告仍可查看。'}
             </p>
             {loadError && (

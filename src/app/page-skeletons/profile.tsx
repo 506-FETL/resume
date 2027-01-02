@@ -55,6 +55,16 @@ export function ProfilePageSkeleton() {
         </div>
         <QuotaCardSkeleton />
       </section>
+      <section
+        className='min-w-0 @min-[780px]/profile:row-span-2'
+        aria-label='AI 服务'
+      >
+        <div className='flex items-center justify-between gap-2 @min-[780px]/profile:-mt-1'>
+          <h2 className='text-base font-semibold sm:text-[17px]'>AI 服务</h2>
+          <Skeleton className='h-8 w-24' />
+        </div>
+        <Skeleton className='mt-2 h-16 w-full' />
+      </section>
       <PreferencesLayout>
         {[0, 1, 2].map((id) => (
           <div key={id} className='min-w-0'>

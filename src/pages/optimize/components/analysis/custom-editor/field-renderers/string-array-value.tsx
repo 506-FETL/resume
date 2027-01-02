@@ -17,7 +17,7 @@ export function StringArrayValue({
           key={`tag-${item}`}
           variant='secondary'
           className={cn(
-            'text-[10px] px-1.5 py-0.5',
+            'text-xs px-1.5 py-0.5',
             variant === 'before' && 'bg-muted/50 text-muted-foreground',
             variant === 'after' && 'bg-primary/10 text-primary',
           )}

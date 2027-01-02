@@ -105,7 +105,7 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
   const stageActionLabel = isCurrentStage
     ? '当前阶段'
     : displayStage === 'rejected'
-      ? '结束该流程'
+      ? '结束流程'
       : displayStage === 'offer'
         ? '标记为已录用'
         : selectedJob.status === 'rejected' && displayStage !== 'saved'
@@ -397,7 +397,6 @@ function JobDrawer({ opener }: { opener?: HTMLElement | null }) {
       </Drawer>
       <DrawerConfirmation
         selectedJob={deleteTarget ?? selectedJob}
-        reduce={reduce}
         confirmKind={confirmKind}
         confirmOpen={confirmOpen}
         setConfirmOpen={setConfirmOpen}

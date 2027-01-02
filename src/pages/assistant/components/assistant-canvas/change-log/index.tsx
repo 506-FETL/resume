@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Undo2,
 } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,7 @@ import {
 } from '@/components/ui/collapsible'
 import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { DURATION, EASE, staggerDelay } from '@/lib/motion'
+import { staggerDelay } from '@/lib/motion'
 import useAssistantStore from '@/modules/assistant/store'
 import { DiffStat, FieldDiffView } from '../../diff'
 
@@ -292,18 +291,15 @@ export default function ChangeLog({ model }: { model: CanvasModel }) {
           )
 
           return (
-            <motion.div
+            <div
               key={change.id}
-              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: reduceMotion ? 0 : DURATION.base,
-                ease: EASE.out,
-                delay: reduceMotion ? 0 : staggerDelay(Math.min(itemIndex, 5)),
+              className='motion-safe:animate-in fill-mode-backwards fade-in-0 slide-in-from-bottom-2 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease)'
+              style={{
+                animationDelay: `${staggerDelay(Math.min(itemIndex, 5))}s`,
               }}
             >
               {itemNode}
-            </motion.div>
+            </div>
           )
         })}
       </div>

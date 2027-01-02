@@ -87,7 +87,7 @@ export function DrawerActionMenu({
           className='text-destructive focus:text-destructive'
         >
           <XCircle className='size-4' />
-          结束该流程
+          结束流程
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleArchive}>
@@ -99,7 +99,7 @@ export function DrawerActionMenu({
           className='text-destructive focus:text-destructive'
         >
           <Trash2 className='size-4' />
-          删除该记录
+          删除职位
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

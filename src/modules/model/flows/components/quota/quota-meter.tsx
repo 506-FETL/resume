@@ -3,11 +3,16 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { QuotaMeterSkeleton } from '@/modules/model/flows/components/quota/skeleton'
 import { useAiQuota } from '@/modules/model/flows/components/quota/use-ai-quota'
+import { ConnectionLabel } from './connection-label'
 import { cn } from '@/lib/utils'
 import { formatResetTime, getQuotaTone, getUsedPercent } from './utils'
 
 export function QuotaMeter({ className }: { className?: string }) {
-  const { quota, loading, error, refetch, refreshing } = useAiQuota()
+  const { connection, quota, loading, error, refetch, refreshing } =
+    useAiQuota()
+
+  if (connection)
+    return <ConnectionLabel connection={connection} className={className} />
 
   if (loading) {
     return <QuotaMeterSkeleton className={className} />

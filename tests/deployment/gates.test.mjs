@@ -613,13 +613,19 @@ test('维护授权覆盖协作、精简迁移以及岗位和投递写入升级',
 
   const plan = inspectPending(files)
 
-  assert.equal(files.length, 69)
+  assert.equal(files.length, 70)
   assert.equal(files[0], '20261229010000_resume_yjs_states.sql')
-  assert.equal(files.at(-1), '20270101140000_tracker_retry_comment_access.sql')
+  assert.equal(files.at(-1), '20270102065604_ai_connections.sql')
 
   assert.deepEqual(
     plan.maintenance,
-    files.filter((file) => file !== '20261230070000_yjs_peer_priority.sql'),
+    files.filter(
+      (file) =>
+        ![
+          '20261230070000_yjs_peer_priority.sql',
+          '20270102065604_ai_connections.sql',
+        ].includes(file),
+    ),
   )
 
   assert.throws(() => checkPending(files), /维护窗口/)

@@ -50,7 +50,6 @@ export default function HeadBars({
             variant='ghost'
             onClick={() => setDerivedJobsOpen(true)}
             className='max-lg:size-9 max-[360px]:size-8!'
-            title='岗位版本任务'
             aria-label='岗位版本任务'
           >
             <GitBranch />
@@ -67,7 +66,6 @@ export default function HeadBars({
               event.currentTarget.focus({ preventScroll: true })
               setShowSyncDialog(true)
             }}
-            title={`同步本地简历 (${offlineCount})`}
           >
             <CloudUpload />
             <span className='max-lg:sr-only'>
@@ -81,7 +79,7 @@ export default function HeadBars({
             variant='outline'
             className='max-sm:size-9 max-[360px]:size-8! sm:px-3'
           >
-            <Link to='/template' aria-label='浏览简历模板' title='浏览简历模板'>
+            <Link to='/template' aria-label='浏览简历模板'>
               <LayoutTemplate />
               <span className='max-sm:sr-only'>浏览模板</span>
             </Link>

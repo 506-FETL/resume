@@ -190,22 +190,13 @@ export default function PreviewWorkspace({
                   }}
                 >
                   {thumbnail.url ? (
-                    <motion.div
-                      initial={reduceMotion ? false : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{
-                        duration: reduceMotion ? 0 : DURATION.base,
-                        ease: EASE.out,
-                      }}
-                    >
-                      <img
-                        src={thumbnail.url}
-                        alt={`${item.name}排版预览`}
-                        width={preview?.asset.width}
-                        height={preview?.asset.height}
-                        className='h-auto w-full dark:opacity-60'
-                      />
-                    </motion.div>
+                    <img
+                      src={thumbnail.url}
+                      alt={`${item.name}排版预览`}
+                      width={preview?.asset.width}
+                      height={preview?.asset.height}
+                      className='motion-safe:animate-in fade-in-0 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) h-auto w-full dark:opacity-60'
+                    />
                   ) : thumbnail.status === 'loading' ? (
                     <PaperSkeleton label='正在加载模板预览' />
                   ) : (

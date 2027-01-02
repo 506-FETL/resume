@@ -184,3 +184,76 @@ test.describe('手机 PDF 导出', () => {
     }
   })
 })
+
+test('没有简历的编辑器入口提供返回路径，不显示无效编辑操作', async ({
+  page,
+}) => {
+  await page.goto('/resume/editor')
+
+  await expect(
+    page.getByRole('link', { name: '返回我的简历' }),
+  ).toHaveAttribute('href', '/resume')
+
+  await expect(page.getByRole('link', { name: '浏览模板' })).toHaveAttribute(
+    'href',
+    '/template',
+  )
+
+  await expect(page.getByRole('group', { name: '简历工具栏' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '编辑简历' })).toHaveCount(0)
+})
+
+test('检查高亮可切换和清除，减少动效时直接定位，编辑器不加载 GSAP', async ({
+  page,
+  baseURL,
+}) => {
+  const requests: string[] = []
+
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+
+    if (/\/(@gsap_|gsap[._/])/.test(path)) requests.push(path)
+  })
+
+  await page.setViewportSize({ width: 1440, height: 880 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await createExample(page, baseURL)
+  await page.getByRole('tab', { name: /检查/ }).click()
+
+  const items = page
+    .locator('[data-resume-check-workspace]:visible button')
+    .filter({ hasText: /与示例相同/ })
+
+  const outline = page.locator('[data-resume-check-highlight]')
+  const count = () => page.evaluate(() => CSS.highlights.size)
+
+  await items.first().click()
+  await expect(outline).toBeVisible()
+
+  await expect(outline.locator('rect').first()).toHaveCSS(
+    'animation-name',
+    'check-draw',
+  )
+
+  await expect.poll(count).toBe(1)
+
+  const first = await outline.evaluateHandle((element) => element)
+
+  await items.nth(1).click()
+  await expect.poll(() => first.evaluate((el) => el.isConnected)).toBe(false)
+  await first.dispose()
+  await expect(outline).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await items.last().click()
+
+  await expect(outline.locator('rect').first()).toHaveCSS(
+    'animation-name',
+    'none',
+  )
+
+  await expect.poll(count).toBe(1)
+  await page.getByRole('tab', { name: '编辑' }).click()
+  await expect(outline).toHaveCount(0)
+  await expect.poll(count).toBe(0)
+  expect(requests).toEqual([])
+})

@@ -233,7 +233,8 @@ it('复制全文重用已读文字，剪贴板失败可重试，切换资料时�
     <CopySourceButton sourceId='source' versionId='v1' />,
   )
 
-  const copy = () => fireEvent.click(screen.getByTitle('复制全文'))
+  const copy = () =>
+    fireEvent.click(screen.getByRole('button', { name: '复制全文' }))
 
   await act(async () => {
     copy()
@@ -260,7 +261,7 @@ it('复制全文重用已读文字，剪贴板失败可重试，切换资料时�
   )
 
   copy()
-  expect(screen.getByTitle('复制全文')).toBeDisabled()
+  expect(screen.getByRole('button', { name: '复制全文' })).toBeDisabled()
   rerender(<CopySourceButton sourceId='other' versionId='v1' />)
   expect(api.text.mock.calls[1][0].signal.aborted).toBe(true)
   await act(async () => finish({ text: '迟到内容' }))
@@ -388,7 +389,7 @@ it.each([true, false])(
 it('下载使用选定版本原文件名，延后释放临时地址', async () => {
   mount()
 
-  const download = await screen.findByTitle('下载原件')
+  const download = await screen.findByRole('button', { name: '下载原件' })
   const revoke = vi.fn()
 
   vi.stubGlobal(

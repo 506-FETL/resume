@@ -119,18 +119,12 @@ function TemplateCard({
         >
           <div className='max-[560px]:h-[72px] min-[560px]:aspect-[210/297] overflow-hidden rounded-sm bg-white text-neutral-600 shadow-sm ring-1 ring-black/5'>
             {url ? (
-              <motion.img
-                initial={reduceMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{
-                  duration: reduceMotion ? 0 : DURATION.base,
-                  ease: EASE.out,
-                }}
+              <img
                 src={url}
                 alt={`${name}示例缩略图`}
                 width={preview?.asset.width}
                 height={preview?.asset.height}
-                className='h-full w-full object-cover object-top'
+                className='motion-safe:animate-in fade-in-0 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) h-full w-full object-cover object-top'
               />
             ) : status === 'loading' || status === 'idle' ? (
               <PaperSkeleton label='正在加载模板缩略图' compact />
@@ -151,10 +145,10 @@ function TemplateCard({
           )}
         </div>
         <div className='px-1.5 py-1 max-[560px]:text-center md:px-2.5 md:py-2'>
-          <p className='truncate text-[11px] font-medium leading-5 md:text-[13px] md:font-semibold'>
+          <p className='truncate text-xs font-medium leading-5 md:text-[13px] md:font-semibold'>
             {name}
           </p>
-          <p className='mt-0.5 truncate max-[560px]:hidden text-[11px] leading-4 text-muted-foreground'>
+          <p className='mt-0.5 truncate max-[560px]:hidden text-xs leading-4 text-muted-foreground'>
             {current ? '当前使用' : newer ? '新版' : item?.category.style}
             {item && ` · ${item.category.layout}`}
             {current && item && item.currentVersion !== binding.templateVersion
@@ -308,7 +302,7 @@ export default function TemplateSwitchGallery(selection: Selection) {
         {!state.ready && !state.error && <TemplateGridSkeleton />}
         {state.error && (
           <div role='alert' className='shrink-0 text-sm md:mb-3'>
-            <p>模板列表加载失败，请重试。</p>
+            <p>模板列表加载失败</p>
             <Button
               variant='outline'
               size='sm'

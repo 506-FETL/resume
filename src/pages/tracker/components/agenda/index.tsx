@@ -34,7 +34,7 @@ function DateLeaf({ today }: { today: string }) {
     >
       <span className='absolute -top-1.5 left-2 h-2.5 w-1 rounded-full border-[1.5px] border-[#292821] bg-white' />
       <span className='absolute -top-1.5 right-2 h-2.5 w-1 rounded-full border-[1.5px] border-[#292821] bg-white' />
-      <span className='w-full rounded-t-[5px] border-b-[1.5px] border-[#292821] bg-[#fac14c] pt-0.5 text-center text-[10px] leading-4 font-semibold'>
+      <span className='w-full rounded-t-[5px] border-b-[1.5px] border-[#292821] bg-[#fac14c] pt-0.5 text-center text-xs leading-4 font-semibold'>
         {Number(month)}月
       </span>
       <span className='text-[21px] leading-6 font-bold tracking-tight'>

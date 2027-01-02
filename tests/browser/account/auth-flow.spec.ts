@@ -49,6 +49,11 @@ test('登录可切换密码显示，键盘提交失败保留输入，重试成�
   })
 
   await page.goto('/login' + query)
+
+  const recovery = page.getByRole('link', { name: '忘记密码？' })
+
+  await expect(recovery).toBeVisible()
+  expect((await recovery.boundingBox())?.height).toBeGreaterThanOrEqual(30)
   await page.getByLabel('邮箱', { exact: true }).fill(email)
 
   const input = page.getByLabel('密码', { exact: true })

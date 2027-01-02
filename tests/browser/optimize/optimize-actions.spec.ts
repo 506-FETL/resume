@@ -316,7 +316,9 @@ test('简历选择器支持分页、错误恢复、补读分数与零分报告',
 
   await dialog.getByText('加载更多云端简历').click()
   await expect(dialog.getByText('云端版本 11')).toBeVisible()
-  await dialog.getByText('重试检测记录').click()
+  await expect(dialog.getByText('检测记录加载失败')).toHaveCount(1)
+  await expect(dialog.getByText(/检测状态待确认|未知/)).toHaveCount(0)
+  await dialog.getByRole('button', { name: '重试检测记录' }).click()
   await expect(dialog.getByText('0 分', { exact: true })).toBeVisible()
   await dialog.getByText('云端版本 1', { exact: true }).click()
   await expect(dialog).toHaveCount(0)

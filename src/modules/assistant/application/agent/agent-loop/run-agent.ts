@@ -125,7 +125,7 @@ export async function runAgent(
             ...skillRuntime.tools,
           ]
 
-      const request = dependencies.request ?? ports.request
+      const request = dependencies.request ?? ports.createTurnRequest()
 
       return {
         tools,

@@ -7,7 +7,7 @@ import { runAgent } from '@/modules/assistant/application/agent/agent-loop/run-a
 import type { AgentPorts } from '@/modules/assistant/application/agent/agent-loop/types'
 
 export function bindAssistantAgent(
-  host: Pick<AgentPorts, 'fileTurn' | 'evidenceTools' | 'request'>,
+  host: Pick<AgentPorts, 'fileTurn' | 'evidenceTools' | 'createTurnRequest'>,
 ) {
   return runAgent.bind(null, {
     ...host,

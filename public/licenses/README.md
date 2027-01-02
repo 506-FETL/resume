@@ -1,6 +1,6 @@
 # 随应用分发的字体与图标许可
 
-本目录随 Vite 的 `public` 资源一起复制到生产构建的 `/licenses/`，用于保留项目自托管字体和 Devicon 图标字体的版权及许可证文本。
+本目录随 Vite 的 `public` 资源一起复制到生产构建的 `/licenses/`，用于保留项目自托管字体和图标的版权及许可证文本。
 
 | 资源             | 锁定包版本                                 | 许可证      | 随附文本                       |
 | ---------------- | ------------------------------------------ | ----------- | ------------------------------ |
@@ -11,8 +11,9 @@
 | Arimo            | `@fontsource-variable/arimo@5.2.8`         | Apache 2.0  | `arimo-Apache-2.0.txt`         |
 | ZCOOL XiaoWei    | `@fontsource/zcool-xiaowei@5.2.8`          | SIL OFL 1.1 | `zcool-xiaowei-OFL-1.1.txt`    |
 | Devicon          | `devicon@2.17.0`                           | MIT         | `devicon-MIT.txt`              |
+| Lobe Icons       | `@lobehub/icons-static-svg@1.107.0`        | MIT         | `lobe-icons-MIT.txt`           |
 
-以上许可文本来自对应的依赖包，字体和图标的上游地址见各包的 `package.json`。
+个人中心的 DeepSeek、OpenAI 和 OpenRouter 标识取自 [Lobe Icons](https://github.com/lobehub/lobe-icons) 的静态 SVG 包，随附[上游许可](./lobe-icons-MIT.txt)。其他资源的许可文本来自对应依赖包。
 
 宣传页另有两份自托管的手写字体子集。英文字母和数字使用 Excalifont，中文等其余字形使用小赖 v3.126。修改首页、公开导航或指南手绘插图的文字后，用 Python、fonttools 4.58.2 和 brotli 1.0.9 运行以下命令。两个参数分别是 [README 图示字体说明](../../docs/assets/readme/fonts/README.md) 列出的原始文件。
 

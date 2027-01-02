@@ -10,6 +10,7 @@ import type {
 } from 'react-hook-form'
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { use, useEffect, useRef } from 'react'
+import { useEntryLabels, type EntryListProps } from './use-entry-labels'
 import { EntrySelection } from './entry-selection'
 import { EntryPicker } from './entry-picker'
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
@@ -49,6 +50,19 @@ interface ResumeFieldFormSectionProps<TFieldValues extends FieldValues> {
     index: number,
     field: FieldArrayWithId<TFieldValues>,
   ) => ReactNode
+}
+
+function EntryDeleteTitle({
+  index,
+  ...props
+}: EntryListProps & { index: number }) {
+  const entry = useEntryLabels(props)[index]
+
+  return (
+    <AlertDialogTitle className='wrap-anywhere'>
+      删除「{entry.label}」？
+    </AlertDialogTitle>
+  )
 }
 
 export function ResumeFieldFormSection<T extends FieldValues>({
@@ -191,7 +205,6 @@ export function ResumeFieldFormSection<T extends FieldValues>({
                 variant='ghost'
                 size='sm'
                 aria-label={(hidden ? '显示' : '隐藏') + title}
-                title={hidden ? '显示' : '隐藏'}
                 onClick={() =>
                   form.setValue(
                     hiddenPath,
@@ -214,7 +227,6 @@ export function ResumeFieldFormSection<T extends FieldValues>({
                       size='sm'
                       data-resume-field-remove
                       aria-label={'删除' + title + '#' + (index + 1)}
-                      title='删除'
                       className='hover:text-destructive'
                     >
                       <Trash2 />
@@ -223,9 +235,14 @@ export function ResumeFieldFormSection<T extends FieldValues>({
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>删除这条{title}？</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        删除后，这条记录的内容将从简历中移除。
+                      <EntryDeleteTitle
+                        ids={ids}
+                        nameFields={nameFields}
+                        index={index}
+                        title={title}
+                      />
+                      <AlertDialogDescription className='sr-only'>
+                        将从简历中移除这条{title}。
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

@@ -1,3 +1,5 @@
+import { personalServiceNotice } from '@/modules/model/flows/personal-service-notice'
+import { useCurrentConnection } from '@/modules/model/flows/use-connections'
 import type { RefObject } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Spinner } from '@/components/ui/spinner'
@@ -38,6 +40,7 @@ export function CheckPanelFooter({
   )
 
   const review = useResumeReviewStore((s) => s.active)
+  const connection = useCurrentConnection()
   const loggedIn = useUserStore((s) => !!s.currentUser)
   const { pathname, search, hash } = useLocation()
   const running = state.status === 'running'
@@ -78,7 +81,11 @@ export function CheckPanelFooter({
             </p>
           )}
           {!running && loggedIn && (
-            <p>将简历文字发送给 AI，使用现有 AI 额度。</p>
+            <p className='wrap-anywhere'>
+              {connection
+                ? personalServiceNotice(connection, '简历文字')
+                : '将简历文字发送给 AI，使用现有 AI 额度。'}
+            </p>
           )}
         </div>
         {running ? (

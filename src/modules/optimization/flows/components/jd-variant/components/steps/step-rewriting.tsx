@@ -1,9 +1,6 @@
 import type { VariantChange } from '@/modules/resume/contracts/schema/variant/types'
-import { motion } from 'motion/react'
 import { Badge } from '@/components/ui/badge'
 import { Spinner } from '@/components/ui/spinner'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import { getSectionLabel } from '@/modules/resume/contracts/fields'
 import { GenerationDetails } from '../generation-details'
 
@@ -18,8 +15,6 @@ export function StepRewriting({
   changes,
   reasoning,
 }: StepRewritingProps) {
-  const reduceMotion = useReducedMotion()
-
   return (
     <div className='flex flex-col gap-6'>
       <div className='flex items-center gap-3' role='status'>
@@ -44,18 +39,9 @@ export function StepRewriting({
         {changes.length > 0 && (
           <ul className='divide-y border-y'>
             {changes.map((change) => (
-              <motion.li
+              <li
                 key={`${change.section}-${change.itemId}-${change.fieldPath}`}
-                initial={{
-                  opacity: 0,
-                  transform: reduceMotion ? 'none' : 'translateY(8px)',
-                }}
-                animate={{ opacity: 1, transform: 'translateY(0px)' }}
-                transition={{
-                  duration: reduceMotion ? 0 : DURATION.base,
-                  ease: EASE.out,
-                }}
-                className='space-y-2 py-4'
+                className='motion-safe:animate-in fade-in-0 slide-in-from-bottom-2 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) space-y-2 py-4'
               >
                 <p className='text-sm font-medium'>
                   {getSectionLabel(change.section)}
@@ -76,7 +62,7 @@ export function StepRewriting({
                     ))}
                   </div>
                 )}
-              </motion.li>
+              </li>
             ))}
           </ul>
         )}

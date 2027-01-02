@@ -1,3 +1,4 @@
+import { useCurrentConnection } from '@/modules/model/flows/use-connections'
 import { ClipboardPaste, FileUp } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -36,6 +37,7 @@ export default function ImportSource({
   const reduced = useReducedMotion()
   const [allowOnline, setAllowOnline] = useState(false)
   const [invalidFile, setInvalidFile] = useState(false)
+  const connection = useCurrentConnection()
   const consentId = useId()
   const draft = useCreationDraftStore((state) => state.draft)
   const patch = useCreationDraftStore((state) => state.patch)
@@ -178,8 +180,15 @@ export default function ImportSource({
                   : 'sr-only'
               }
             >
-              不占用 AI 额度
-              {allowOnline && '，仅将简历文字发送给在线模型'}
+              {connection ? (
+                '仅将简历文字发往 ' +
+                new URL(connection.base_url).host +
+                '，由服务商计费。'
+              ) : (
+                <>
+                  不占用 AI 额度{allowOnline && '，仅将简历文字发送给在线模型'}
+                </>
+              )}
             </p>
           </div>
         )}

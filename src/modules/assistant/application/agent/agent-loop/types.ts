@@ -50,5 +50,5 @@ export interface AgentPorts {
     sources: ExperienceSourceReference[],
     files: ExperienceFileTurn,
   ) => AgentTool[]
-  request: NonNullable<AgentDependencies['request']>
+  createTurnRequest: () => NonNullable<AgentDependencies['request']>
 }

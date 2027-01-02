@@ -1,3 +1,5 @@
+import { personalServiceNotice } from '@/modules/model/flows/personal-service-notice'
+import { useCurrentConnection } from '@/modules/model/flows/use-connections'
 import { FirstEntry } from '../../first-entry'
 import { restoreDialogFocus } from '@/lib/a11y/dialog-focus'
 import { useAddJob } from './use-add-job'
@@ -66,6 +68,8 @@ export default function AddJobDrawer({
     handleOpenChange,
   } = useAddJob(inline)
 
+  const connection = useCurrentConnection()
+
   const fields = (
     <AddJobForm
       submitting={submitting}
@@ -77,7 +81,9 @@ export default function AddJobDrawer({
         <div className='space-y-2'>
           {formData.jd_text.trim() && (
             <p className='text-xs text-muted-foreground'>
-              提取时会将职位描述发送到在线识别服务。
+              {connection
+                ? personalServiceNotice(connection, '职位描述')
+                : '职位描述将发往平台 AI 服务。'}
             </p>
           )}
           <Button

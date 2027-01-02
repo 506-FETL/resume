@@ -8,5 +8,9 @@ export async function setupNetwork(page: Page, baseURL?: string) {
       : route.abort(),
   )
 
+  await page.route('https://p0.invalid/rest/v1/ai_connections?*', (route) =>
+    route.fulfill({ json: [] }),
+  )
+
   await serveTemplate(page)
 }

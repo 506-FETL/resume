@@ -191,7 +191,7 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
           onCloseAutoFocus={restoreDeleteFocus}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除记录？</AlertDialogTitle>
+            <AlertDialogTitle>删除笔记？</AlertDialogTitle>
             <AlertDialogDescription>
               {`「${pendingDeleteActivity?.label ?? '该记录'}」将永久删除，无法恢复。`}
             </AlertDialogDescription>
@@ -203,7 +203,11 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
             >
               取消
             </AlertDialogCancel>
-            <AlertDialogAction disabled={saving} onClick={handleDelete}>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={saving}
+              onClick={handleDelete}
+            >
               删除
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -224,9 +228,9 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
           onCloseAutoFocus={restoreDeleteFocus}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认批量删除？</AlertDialogTitle>
+            <AlertDialogTitle>批量删除笔记？</AlertDialogTitle>
             <AlertDialogDescription>
-              {`选中的 ${batchDeleteCount} 条记录将永久删除，无法恢复。`}
+              {`选中的 ${batchDeleteCount} 条笔记将永久删除，无法恢复。`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -236,7 +240,11 @@ export default function ActivityTimeline({ job }: ActivityTimelineProps) {
             >
               取消
             </AlertDialogCancel>
-            <AlertDialogAction disabled={saving} onClick={handleBatchDelete}>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={saving}
+              onClick={handleBatchDelete}
+            >
               删除
             </AlertDialogAction>
           </AlertDialogFooter>

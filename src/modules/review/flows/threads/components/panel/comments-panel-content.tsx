@@ -167,7 +167,7 @@ export default function CommentsPanelContent({
         {accessState !== 'active' ? (
           <p className='mt-3 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground'>
             {accessState === 'read_only'
-              ? '评论只读，无法新增或回复。'
+              ? '评论只读'
               : '此版本评论已不可用，请刷新页面。'}
           </p>
         ) : null}

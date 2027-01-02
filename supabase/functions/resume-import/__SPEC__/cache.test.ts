@@ -53,7 +53,7 @@ Deno.test(
           body: JSON.stringify({ text: '陈小明' }),
         }),
         {
-          apiKey: 'local',
+          connection: async () => ({ apiKey: 'local', personal: false }),
           authenticate: async () => 'user',
           reserve: async () => ({ state: 'reserved' }),
           cache: async () => {
@@ -105,7 +105,7 @@ Deno.test('先检查原文长度和行数，空白与超限内容不占免费额
         body: JSON.stringify({ text }),
       }),
       {
-        apiKey: 'local',
+        connection: async () => ({ apiKey: 'local', personal: false }),
         authenticate: async () => 'user',
         reserve: async () => {
           calls++
@@ -124,4 +124,51 @@ Deno.test('先检查原文长度和行数，空白与超限内容不占免费额
   assert.equal((await send(Array(400).fill('甲').join('\n'))).status, 429)
   assert.equal((await send('甲'.repeat(18000))).status, 429)
   assert.equal(calls, 2)
+})
+
+Deno.test('自配识别不读写平台缓存，不计免费次数', async () => {
+  let platformCalls = 0
+
+  const result = await handleImportRequest(
+    new Request('http://localhost', {
+      method: 'POST',
+      body: JSON.stringify({ text: '陈小明' }),
+    }),
+    {
+      authenticate: async () => 'owner',
+      connection: async () => ({ personal: true, apiKey: 'synthetic-key' }),
+      reserve: async () => {
+        platformCalls++
+
+        return { state: 'rate_limited' }
+      },
+      cache: async () => {
+        platformCalls++
+      },
+      fetcher: async (_url, init) => {
+        assert.equal(
+          new Headers(init?.headers).get('authorization'),
+          'Bearer synthetic-key',
+        )
+
+        return Response.json({
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: {
+                content: JSON.stringify({
+                  basics: { name: { line: 0, text: '陈小明' } },
+                  entries: [],
+                  sections: [],
+                }),
+              },
+            },
+          ],
+        })
+      },
+    },
+  )
+
+  assert.equal(result.status, 200)
+  assert.equal(platformCalls, 0)
 })

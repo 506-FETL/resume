@@ -1,4 +1,5 @@
-import { modelProfile } from '../shared/model-profile.ts'
+import { ConnectionError, resolveConnection } from '../shared/ai-connection.ts'
+import { changeConnection } from './connections.ts'
 import { UPSTREAM_TIMEOUT_MS } from '../shared/model-contract.ts'
 import { FileInputError, MAX_IMAGE_DATA_BYTES } from './files/file-request.ts'
 import { prepareFileMessages } from './files/file-input.ts'
@@ -38,9 +39,8 @@ export async function handleLLMRequest(request: Request) {
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  const apiKey = Deno.env.get('OPENAI_API_KEY')
 
-  if (!supabaseUrl || !serviceRoleKey || !apiKey) {
+  if (!supabaseUrl || !serviceRoleKey) {
     context.log({
       level: 'error',
       event: 'request_failed',
@@ -67,9 +67,11 @@ export async function handleLLMRequest(request: Request) {
     })
 
     userId = identity.userId
-    ledger.userId = userId
 
     if (!userId) throw new SupabaseAuthenticationError()
+
+    if (new URL(request.url).pathname.endsWith('/connections'))
+      return await changeConnection(admin, userId, request, context)
 
     const rawBody = await request.text()
 
@@ -93,54 +95,70 @@ export async function handleLLMRequest(request: Request) {
     if (bytes - validated.imageBytes > MAX_BODY_BYTES)
       return context.json({ error: 'payload_too_large' }, 413)
 
-    const profile = modelProfile((name) => Deno.env.get(name))
+    const { personal, apiKey, profile } = await resolveConnection(
+      admin,
+      userId,
+      request,
+    )
 
     if (validated.files && !profile.deepseek)
-      return context.json({ error: 'unsupported_file_protocol' }, 400)
-
-    const { cost, action } = computeCost(validated.messages)
-
-    const reserveResult = await admin.rpc('reserve_ai_credits', {
-      p_user_id: userId,
-      p_request_id: context.requestId,
-      p_weight: cost,
-      p_action: action,
-    })
-
-    if (reserveResult.error) {
-      const sqlState = readSqlState(reserveResult.error)
-
-      context.log({
-        level: 'error',
-        event: 'quota_reservation_failed',
-        operation: OPERATION,
-        status: 503,
-        errorCode: 'quota_reservation_failed',
-        sqlState,
-        authMode: identity.authMode,
-      })
-
-      return context.json({ error: 'quota_reservation_failed' }, 503)
-    }
-
-    reservation = (reserveResult.data ?? {}) as ReservationResult
-
-    const reservationHeaders = quotaHeaders(reservation)
-
-    if (!reservation.ok) {
-      const errorCode = reservation.error ?? 'quota_reservation_failed'
-      const status = errorCode === 'quota_exceeded' ? 403 : 409
-
       return context.json(
         {
-          error: errorCode,
-          remaining: reservation.remaining ?? 0,
-          daily_limit: reservation.daily_limit ?? 0,
-          reset_at: reservation.reset_at ?? null,
+          error: 'unsupported_file_protocol',
+          message: '当前服务不支持原件，请改用文本。',
         },
-        status,
-        reservationHeaders,
+        400,
       )
+
+    let reservationHeaders = new Headers()
+
+    if (!personal) {
+      ledger.userId = userId
+
+      const { cost, action } = computeCost(validated.messages)
+
+      const reserveResult = await admin.rpc('reserve_ai_credits', {
+        p_user_id: userId,
+        p_request_id: context.requestId,
+        p_weight: cost,
+        p_action: action,
+      })
+
+      if (reserveResult.error) {
+        const sqlState = readSqlState(reserveResult.error)
+
+        context.log({
+          level: 'error',
+          event: 'quota_reservation_failed',
+          operation: OPERATION,
+          status: 503,
+          errorCode: 'quota_reservation_failed',
+          sqlState,
+          authMode: identity.authMode,
+        })
+
+        return context.json({ error: 'quota_reservation_failed' }, 503)
+      }
+
+      reservation = (reserveResult.data ?? {}) as ReservationResult
+
+      reservationHeaders = quotaHeaders(reservation)
+
+      if (!reservation.ok) {
+        const errorCode = reservation.error ?? 'quota_reservation_failed'
+        const status = errorCode === 'quota_exceeded' ? 403 : 409
+
+        return context.json(
+          {
+            error: errorCode,
+            remaining: reservation.remaining ?? 0,
+            daily_limit: reservation.daily_limit ?? 0,
+            reset_at: reservation.reset_at ?? null,
+          },
+          status,
+          reservationHeaders,
+        )
+      }
     }
 
     let messages = validated.messages
@@ -158,6 +176,7 @@ export async function handleLLMRequest(request: Request) {
           files: validated.files,
           apiKey,
           uploadUrl: profile.files,
+          personal,
           messages,
           lastUser: validated.lastUser,
           signal,
@@ -294,6 +313,11 @@ export async function handleLLMRequest(request: Request) {
 
     return createStreamingResponse({ ...delivery, body: upstream.body, signal })
   } catch (error) {
+    if (error instanceof ConnectionError)
+      return context.json(
+        { error: 'connection_error', message: error.message },
+        error.status,
+      )
     if (error instanceof SupabaseAuthenticationError) {
       context.log({
         level: 'warn',

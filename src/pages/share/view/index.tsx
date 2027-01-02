@@ -68,10 +68,7 @@ export default function ResumeSharePage() {
 
     if (state.phase === 'error') {
       return (
-        <CenteredMessage
-          title='暂时无法加载简历'
-          text='连接失败，请检查网络后重试。'
-        >
+        <CenteredMessage title='暂时无法加载简历' text='网络连接失败'>
           <Button
             variant='outline'
             onClick={() => load().catch(backgroundFailure.request)}

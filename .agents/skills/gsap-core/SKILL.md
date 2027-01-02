@@ -1,6 +1,6 @@
 ---
 name: gsap-core
-description: 处理 GResume 已使用 GSAP 的 tween、缓动、响应式分支和播放控制。普通 UI 过渡沿用项目预设。
+description: 在 GResume 实现或调试 GSAP 动画时使用，涵盖 tween、时间轴、ScrollTrigger、useGSAP、插件、工具函数和性能。普通 UI 过渡沿用项目预设。
 license: MIT
 metadata:
   upstream: greensock/gsap-skills
@@ -8,7 +8,14 @@ metadata:
 
 # GSAP Core
 
-已有交互沿用 [公共动效](../../../src/lib/motion.ts)。多段编排查 [时间轴](../gsap-timeline/SKILL.md)，滚动联动查 [ScrollTrigger](../gsap-scrolltrigger/SKILL.md)，组件生命周期查 [React](../gsap-react/SKILL.md)。示例中的时长和曲线仅演示 API，按实际场景取值。
+已有交互沿用 [公共动效](../../../src/lib/motion.ts)。下文说明基础 tween、缓动与播放控制。示例时长和曲线仅演示 API。按当前问题选读专题。
+
+- [React](references/react.md) 处理 useGSAP 作用域、事件回调、依赖变化和卸载清理。
+- [时间轴](references/timeline.md) 编排多段动画，核对标签、相对位置、嵌套与播放顺序。
+- [ScrollTrigger](references/scrolltrigger.md) 处理滚动联动、固定、刷新、反向滚动和清理。
+- [插件](references/plugins.md) 查 MotionPathPlugin、CustomEase、Flip、SplitText 等的注册和用法。
+- [工具函数](references/utils.md) 查数值映射、插值、吸附、单位与目标集合。
+- [性能](references/performance.md) 排查时间轴掉帧、布局抖动、重复刷新与资源释放。
 
 ## Core Tween Methods
 
@@ -67,8 +74,8 @@ gsap.to(svgEl, { rotation: 90, svgOrigin: "100 100" });
 
 ## Stagger
 
-Offset the animation of each item by 0.1 second like this: 
-```javascript 
+Offset the animation of each item by 0.1 second like this:
+```javascript
 gsap.to(".item", {
   y: -20,
   stagger: 0.1
@@ -111,7 +118,7 @@ base (out)        .in                .out               .inOut
 
 ### Custom: use CustomEase (plugin)
 
-Simple cubic-bezier values (as used in CSS `cubic-bezier()`): 
+Simple cubic-bezier values (as used in CSS `cubic-bezier()`):
 
 ```javascript
 const myEase = CustomEase.create("my-ease", ".17,.67,.83,.67");
@@ -119,7 +126,7 @@ const myEase = CustomEase.create("my-ease", ".17,.67,.83,.67");
 gsap.to(".item", {x: 100, ease: myEase, duration: 1});
 ```
 
-Complex curve with any number of control points, described as normalized SVG path data: 
+Complex curve with any number of control points, described as normalized SVG path data:
 
 ```javascript
 const myEase = CustomEase.create("hop", "M0,0 C0,0 0.056,0.442 0.175,0.442 0.294,0.442 0.332,0 0.332,0 0.332,0 0.414,1 0.671,1 0.991,1 1,0 1,0");

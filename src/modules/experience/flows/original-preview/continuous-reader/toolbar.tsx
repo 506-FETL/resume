@@ -88,7 +88,6 @@ export function ReaderToolbar({
         <Button
           variant='ghost'
           size='sm'
-          title='适应宽度'
           aria-label='适应宽度'
           className='px-2'
           disabled={!count || zoom === fit}

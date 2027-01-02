@@ -374,12 +374,12 @@ test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区�
   const picker = () => screen.queryByRole('dialog', { name: '选择评论线程' })
 
   select()
-  fireEvent.click(screen.getByRole('button', { name: '评论' }))
+  fireEvent.click(await screen.findByRole('button', { name: '评论' }))
   expect(picker()).not.toBeNull()
   await click('关闭')
   await waitFor(() => expect(picker()).toBeNull())
   select()
-  fireEvent.click(screen.getByRole('button', { name: '评论' }))
+  fireEvent.click(await screen.findByRole('button', { name: '评论' }))
   escape()
   expect(state().selection).toBeNull()
 
@@ -389,6 +389,11 @@ test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区�
   await waitFor(() => expect(picker()).toBeNull())
 
   const hits = await screen.findAllByRole('button', { name: '查看此处评论' })
+
+  fireEvent.click(hits[0])
+  expect(picker()?.contains(document.activeElement)).toBe(true)
+  escape()
+  await waitFor(() => expect(document.activeElement).toBe(hits[0]))
 
   fireEvent.click(hits[0])
 
@@ -401,6 +406,46 @@ test('划词同时命中两条线程时可关闭浮层，Esc 逐层清除选区�
   expect(state().activeThreadId).toBeNull()
   escape()
   expect(onOpenChange).toHaveBeenLastCalledWith(false)
+})
+
+test('窄屏适宽时轻点高亮旁边可选评论，鼠标点击或选中文字时不抢操作', async () => {
+  setup(undefined, addOverlappingThread)
+
+  const hits = await screen.findAllByRole('button', { name: '查看此处评论' })
+
+  for (const hit of hits)
+    vi.spyOn(hit, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(20, 20, 40, 8),
+    )
+
+  const text = root.querySelector('p')!
+
+  const tap = (pointerType: string, clientY = 36) =>
+    fireEvent(
+      text,
+      new PointerEvent('click', {
+        bubbles: true,
+        pointerType,
+        clientX: 40,
+        clientY,
+      }),
+    )
+
+  const picker = () => screen.queryByRole('dialog', { name: '选择评论线程' })
+
+  tap('mouse')
+  tap('touch', 65)
+  expect(picker()).toBeNull()
+
+  const range = document.createRange()
+
+  range.selectNodeContents(text)
+  window.getSelection()!.addRange(range)
+  tap('touch')
+  expect(picker()).toBeNull()
+  window.getSelection()!.removeAllRanges()
+  tap('touch')
+  expect(picker()).not.toBeNull()
 })
 
 test('评论权限降为只读，列表和详情同步收回写入口', async () => {

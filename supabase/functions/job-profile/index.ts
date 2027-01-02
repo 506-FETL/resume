@@ -5,7 +5,8 @@ import { corsPreflightResponse } from '../shared/http/cors.ts'
 import { authenticateSupabaseUser } from '../shared/auth/supabase-auth.ts'
 import { cacheRecognition } from '../shared/recognition-cache.ts'
 import { createRequestContext } from '../shared/http/request-context.ts'
-import { modelProfile } from '../shared/model-profile.ts'
+import { ConnectionError, resolveConnection } from '../shared/ai-connection.ts'
+import { completionParameters } from '../shared/model-profile.ts'
 import { validateJobProfile } from './core.ts'
 
 Deno.serve(async (request: Request) => {
@@ -63,9 +64,11 @@ Deno.serve(async (request: Request) => {
 
     const text = body.text
 
-    const apiKey = Deno.env.get('OPENAI_API_KEY') ?? ''
-
-    if (!apiKey) throw new Error('模型服务未配置')
+    const {
+      apiKey,
+      profile: modelConfig,
+      personal,
+    } = await resolveConnection(admin, userId, request)
 
     const hash = Array.from(
       new Uint8Array(
@@ -74,29 +77,29 @@ Deno.serve(async (request: Request) => {
       (byte) => byte.toString(16).padStart(2, '0'),
     ).join('')
 
-    const { data: admission, error: admissionError } = await admin.rpc(
-      'reserve_recognition',
-      {
-        p_kind: 'job',
-        p_user_id: userId,
-        p_content_hash: hash,
-        p_version: 1,
-        p_user_daily_limit: 10,
-        p_global_daily_limit: 1000,
-      },
-    )
+    if (!personal) {
+      const { data: admission, error: admissionError } = await admin.rpc(
+        'reserve_recognition',
+        {
+          p_kind: 'job',
+          p_user_id: userId,
+          p_content_hash: hash,
+          p_version: 1,
+          p_user_daily_limit: 10,
+          p_global_daily_limit: 1000,
+        },
+      )
 
-    if (admissionError) throw admissionError
-    if (admission.state === 'cached')
-      return respond({
-        profile: admission.mapping,
-        cached: true,
-      })
-    if (admission.state === 'rate_limited')
-      return respond({ error: '今日免费识别次数已用完，可继续手动填写' }, 429)
-    if (admission.state !== 'reserved') throw new Error('识别请求未获确认')
-
-    const modelConfig = modelProfile((name) => Deno.env.get(name))
+      if (admissionError) throw admissionError
+      if (admission.state === 'cached')
+        return respond({
+          profile: admission.mapping,
+          cached: true,
+        })
+      if (admission.state === 'rate_limited')
+        return respond({ error: '今日免费识别次数已用完，可继续手动填写' }, 429)
+      if (admission.state !== 'reserved') throw new Error('识别请求未获确认')
+    }
 
     const upstream = await fetch(modelConfig.completions, {
       redirect: 'error',
@@ -110,8 +113,7 @@ Deno.serve(async (request: Request) => {
         model: modelConfig.jobModel,
         ...(modelConfig.deepseek && { thinking: { type: 'disabled' } }),
         stream: false,
-        temperature: 0,
-        max_tokens: 1200,
+        ...completionParameters(modelConfig.jobModel, 1200, 0),
         response_format: { type: 'json_object' },
         messages: [
           {
@@ -142,12 +144,15 @@ Deno.serve(async (request: Request) => {
       text,
     )
 
-    await cacheRecognition(admin, 'job', userId, hash, 1, profile).catch(() =>
-      console.warn('职位识别结果未缓存'),
-    )
+    if (!personal)
+      await cacheRecognition(admin, 'job', userId, hash, 1, profile).catch(() =>
+        console.warn('职位识别结果未缓存'),
+      )
 
     return respond({ profile, cached: false })
   } catch (error) {
+    if (error instanceof ConnectionError)
+      return respond({ error: error.message }, error.status)
     if (error instanceof ImportError)
       return respond(
         {

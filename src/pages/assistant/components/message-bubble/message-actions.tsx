@@ -64,7 +64,7 @@ export function MessageActions({
         isUser && 'justify-end',
       )}
     >
-      <span className='ml-0.5 text-[11px] tabular-nums'>
+      <span className='ml-0.5 text-xs tabular-nums'>
         {dayjs(message.createdAt).format('YYYY-MM-DD HH:mm:ss')}
       </span>
       <Button

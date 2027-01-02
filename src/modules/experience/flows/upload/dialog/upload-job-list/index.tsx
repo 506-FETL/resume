@@ -1,11 +1,8 @@
 import { Button } from '@/components/ui/button'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import { formatBytes } from '@/components/ui/file-upload/utils'
 import SourceIcon from '@/modules/experience/ui/source-icon'
 import { fileMark } from '@/modules/experience/ui/source-icon/file-mark'
 import { Check, X } from 'lucide-react'
-import { motion } from 'motion/react'
 import type { UploadJob } from '../../queue'
 
 export function UploadJobList({
@@ -17,24 +14,16 @@ export function UploadJobList({
   saving: boolean
   remove: (id: string) => void
 }) {
-  const reduced = useReducedMotion()
-
   return (
     <div
       className='divide-y divide-border/60 not-empty:mt-1'
       aria-live='polite'
     >
       {jobs.map((job, index) => (
-        <motion.div
+        <div
           key={job.id}
-          initial={{ opacity: 0, y: reduced ? 0 : 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{
-            duration: reduced ? 0 : DURATION.base,
-            ease: EASE.out,
-            delay: reduced ? 0 : Math.min(index, 5) * 0.03,
-          }}
-          className='flex items-center gap-2 py-2'
+          className='motion-safe:animate-in fill-mode-backwards fade-in-0 slide-in-from-bottom-2 duration-(--ui-motion-base) ease-(--ui-motion-enter-ease) flex items-center gap-2 py-2'
+          style={{ animationDelay: `${Math.min(index, 5) * 0.03}s` }}
         >
           <div className='flex w-10 shrink-0 justify-center'>
             {job.status === 'done' ? (
@@ -77,7 +66,7 @@ export function UploadJobList({
               <X />
             </Button>
           )}
-        </motion.div>
+        </div>
       ))}
     </div>
   )

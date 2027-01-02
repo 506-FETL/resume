@@ -157,7 +157,7 @@ function CheckPanel() {
             className='mt-3 text-sm text-amber-700 dark:text-amber-300'
             role='alert'
           >
-            来源记录未能读取，可重新检查。正文检查与导出仍可使用。
+            来源记录未能读取。正文检查与导出仍可使用。
           </p>
         )}
       </div>
@@ -182,7 +182,7 @@ function CheckPanel() {
               role='alert'
             >
               <CircleAlert className='size-5 shrink-0' />
-              {state.ruleError || '暂时无法完成本地检查，请重试'}
+              {state.ruleError || '暂时无法完成本地检查'}
             </div>
           ) : empty ? (
             <EmptyResult

@@ -1,5 +1,5 @@
 import { resumeReferenceDate } from '@/modules/resume/contracts/history'
-import type { Ref } from 'react'
+import type { Ref, ReactNode } from 'react'
 import type { ResumeDocumentStateChange } from '@/modules/template/ui/pagination/types'
 import type { TemplateResumeData } from '@/modules/template/ui/runtime/context/resume-data-context'
 import type { TemplateDefinition } from '@/modules/template/domain/definition-schema'
@@ -18,6 +18,7 @@ interface ScaledReadonlyPreviewProps {
   data: TemplateResumeData
   appearance: Partial<ResumeAppearanceConfig>
   definition?: TemplateDefinition | null
+  invalidBindingAction?: ReactNode
   className?: string
   documentRef?: Ref<HTMLDivElement>
   sourceRef?: Ref<HTMLDivElement>
@@ -30,6 +31,7 @@ function ScaledReadonlyPreview({
   appearance,
   definition,
   className,
+  invalidBindingAction,
   documentRef,
   sourceRef,
   onDocumentStateChange,
@@ -75,7 +77,11 @@ function ScaledReadonlyPreview({
   if (!content)
     return (
       <div className='mx-auto w-full max-w-[794px]'>
-        <TemplateResourceStatus error={error ?? undefined} onRetry={retry} />
+        <TemplateResourceStatus error={error ?? undefined} onRetry={retry}>
+          {resource.status === 'error' &&
+            resource.error.code === 'INVALID_BINDING' &&
+            invalidBindingAction}
+        </TemplateResourceStatus>
       </div>
     )
 

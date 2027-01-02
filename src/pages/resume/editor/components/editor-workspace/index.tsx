@@ -6,10 +6,12 @@ import { useEditorWorkspace } from './use-editor-workspace'
 import { WorkingResumeComments } from './working-resume-comments'
 import { JobContextBar } from '@/app/job-context'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { Edit, Eye } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Edit, Eye, FileText } from 'lucide-react'
 import { AnimatePresence } from 'motion/react'
 import { RouteSkeleton } from '@/app/route-skeleton'
 import { PresenceDiv } from '@/components/motion/presence-item'
+import { Empty, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 import { Button } from '@/components/ui/button'
 import {
   Drawer,
@@ -81,6 +83,27 @@ function EditorWorkspace({ currentUser, loading }: EditorWorkspaceProps) {
 
   if (loading) {
     return <RouteSkeleton pathname='/resume/editor' />
+  }
+
+  if (!currentResumeId && !collaboratorMode) {
+    return (
+      <Empty className='h-full p-6'>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <FileText aria-hidden />
+          </EmptyMedia>
+          <h1 className='font-medium'>未选择简历</h1>
+        </EmptyHeader>
+        <div className='flex flex-wrap justify-center gap-2'>
+          <Button asChild>
+            <Link to='/resume'>返回我的简历</Link>
+          </Button>
+          <Button asChild variant='outline'>
+            <Link to='/template'>浏览模板</Link>
+          </Button>
+        </div>
+      </Empty>
+    )
   }
 
   return (

@@ -1,3 +1,4 @@
+import { personalServiceNotice } from '@/modules/model/flows/personal-service-notice'
 import { ArrowRight, FileText, RefreshCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,7 +28,8 @@ export function AnalysisDialog({
 }: AnalysisDialogProps) {
   const progress = useAtsStore((s) => s.analysisState)
   const { error } = progress
-  const unlimited = useAiQuota().quota?.unlimited
+  const { connection, quota } = useAiQuota()
+  const showCost = !connection && !quota?.unlimited
   const local = useAtsStore((s) => s.selectedResumeType === 'offline')
   const { option, report: current } = useAtsReport()
   const name = option?.display_name
@@ -76,14 +78,15 @@ export function AnalysisDialog({
           </Button>
         ) : error ? (
           <>
-            {local && (
-              <span className='mr-auto text-xs text-muted-foreground'>
-                本地简历将上传云端
+            {(local || connection) && (
+              <span className='mr-auto min-w-0 text-xs text-muted-foreground wrap-anywhere'>
+                {local && '本地简历将上传云端。'}
+                {connection && personalServiceNotice(connection, '简历正文')}
               </span>
             )}
             <Button onClick={onRetry}>
               <RefreshCcw /> 重新检测
-              {!unlimited && (
+              {showCost && (
                 <span className='border-l border-current/30 pl-2 text-xs'>
                   {ANALYSIS_COST} 点
                 </span>

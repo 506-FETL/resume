@@ -1,4 +1,8 @@
-import { modelProfile, acceptedModel } from '../../shared/model-profile.ts'
+import {
+  modelProfile,
+  acceptedModel,
+  completionParameters,
+} from '../../shared/model-profile.ts'
 import { isExperienceFiles, validateContent } from '../files/file-request.ts'
 import { isRecord } from './values.ts'
 import type { LLMProxyRequest } from './types.ts'
@@ -109,17 +113,37 @@ export function buildUpstreamBody(
 ) {
   const request = validated.request
 
+  const model = validated.files ? profile.fileModel : profile.assistant
+  const system = messages[0]
+
+  if (
+    request.tools &&
+    system?.role === 'system' &&
+    typeof system.content === 'string'
+  ) {
+    messages = [
+      {
+        ...system,
+        content:
+          system.content +
+          '\n当前配置的模型 ID 为 ' +
+          JSON.stringify(model) +
+          '。',
+      },
+      ...messages.slice(1),
+    ]
+  }
+
   const body: Record<string, unknown> = {
-    model: validated.files ? profile.fileModel : profile.assistant,
+    model,
     messages,
-    temperature: validated.temperature,
+    ...completionParameters(model, request.max_tokens, validated.temperature),
     stream: validated.stream,
   }
 
   if (validated.stream) body.stream_options = { include_usage: true }
   if (request.response_format !== undefined)
     body.response_format = request.response_format
-  if (request.max_tokens !== undefined) body.max_tokens = request.max_tokens
   if (request.tools !== undefined) body.tools = request.tools
   if (request.tool_choice !== undefined) body.tool_choice = request.tool_choice
   if (!profile.deepseek) return body

@@ -45,9 +45,14 @@ export function CommentSurface({
     useState<PendingCommentCreationSnapshot | null>(null)
 
   const [picker, setPicker] = useState<{
+    closing?: boolean
     threadIds: string[]
     point: { x: number; y: number }
   } | null>(null)
+
+  const closePicker = useCallback(() => {
+    setPicker((current) => current && { ...current, closing: true })
+  }, [])
 
   const open = controlledOpen ?? internalOpen
   const scope = useResumeCommentStore((state) => state.scope)
@@ -244,7 +249,7 @@ export function CommentSurface({
         return
       }
       if (picker) {
-        setPicker(null)
+        closePicker()
 
         return
       }
@@ -265,6 +270,7 @@ export function CommentSurface({
     clearSelection,
     open,
     picker,
+    closePicker,
     relinkThreadId,
     selection,
     setActiveThread,
@@ -327,17 +333,16 @@ export function CommentSurface({
           />
         ) : null}
       </AnimatePresence>
-      <AnimatePresence initial={false}>
-        {picker ? (
-          <ThreadPicker
-            key='resume-comment-thread-picker'
-            threads={pickedThreads}
-            point={picker.point}
-            onSelect={openThread}
-            onClose={() => setPicker(null)}
-          />
-        ) : null}
-      </AnimatePresence>
+      {picker && (
+        <ThreadPicker
+          open={!picker.closing}
+          threads={pickedThreads}
+          point={picker.point}
+          onSelect={openThread}
+          onClose={closePicker}
+          onClosed={() => setPicker(null)}
+        />
+      )}
       <CommentsPanel
         open={open}
         onOpenChange={setOpen}

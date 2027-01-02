@@ -12,10 +12,7 @@ export function resolveTemplateReference(binding: unknown): TemplateRef {
 
     return { templateId, templateVersion }
   } catch {
-    throw new TemplateResolutionError(
-      'INVALID_BINDING',
-      '简历模板引用无效，请从模板库新建简历',
-    )
+    throw new TemplateResolutionError('INVALID_BINDING', '简历模板引用无效')
   }
 }
 

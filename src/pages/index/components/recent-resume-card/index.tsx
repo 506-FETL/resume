@@ -89,7 +89,7 @@ export default function RecentResumeCard({
           variant='outline'
           className={
             RESUME_BADGE_COLORS[resume.isOffline ? 'local' : 'cloud'] +
-            ' h-4.5 rounded-md px-1.5 text-[11px]'
+            ' h-4.5 rounded-md px-1.5 text-xs'
           }
         >
           <Storage aria-hidden />
@@ -143,7 +143,6 @@ export default function RecentResumeCard({
       </Button>
       <Button
         size='sm'
-        title='检查并导出'
         className={
           mobile
             ? 'size-9 px-0 text-[13px] text-muted-foreground @md/recent:w-auto @md/recent:px-2'

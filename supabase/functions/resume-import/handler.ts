@@ -18,6 +18,7 @@ import {
 } from './core.ts'
 
 import type { ModelProfile } from '../shared/model-profile.ts'
+import { ConnectionError } from '../shared/ai-connection.ts'
 
 export type ImportReservation =
   | { state: 'cached'; mapping: unknown }
@@ -25,8 +26,9 @@ export type ImportReservation =
   | { state: 'rate_limited' }
 
 export interface ImportDependencies {
-  apiKey: string
-  profile?: ModelProfile
+  connection: (
+    userId: string,
+  ) => Promise<{ apiKey: string; profile?: ModelProfile; personal: boolean }>
   authenticate: (
     request: Request,
     signal: AbortSignal,
@@ -85,7 +87,6 @@ export async function handleImportRequest(
     const userId = await dependencies.authenticate(request, signal)
 
     if (!userId) return fail('unauthorized')
-    if (!dependencies.apiKey) return fail('unavailable')
 
     const declaredSize = Number(request.headers.get('Content-Length'))
 
@@ -112,44 +113,54 @@ export async function handleImportRequest(
     )
       return fail('too_large')
 
+    const { apiKey, profile, personal } = await dependencies.connection(userId)
     const contentHash = await hashImportLines(lines)
 
-    const reservation = await dependencies.reserve({
-      userId,
-      contentHash,
-      signal,
-    })
+    if (!personal) {
+      const reservation = await dependencies.reserve({
+        userId,
+        contentHash,
+        signal,
+      })
 
-    if (reservation.state === 'cached') {
-      return respond(
-        {
-          version: IMPORT_MAPPING_VERSION,
-          mapping: reservation.mapping,
-          cached: true,
-        },
-        200,
-      )
+      if (reservation.state === 'cached') {
+        return respond(
+          {
+            version: IMPORT_MAPPING_VERSION,
+            mapping: reservation.mapping,
+            cached: true,
+          },
+          200,
+        )
+      }
+      if (reservation.state !== 'reserved') return fail(reservation.state)
     }
-    if (reservation.state !== 'reserved') return fail(reservation.state)
 
     const mapping = await requestImportMapping({
       lines,
-      apiKey: dependencies.apiKey,
-      profile: dependencies.profile,
+      apiKey,
+      profile,
       signal,
       fetcher: dependencies.fetcher,
       timeoutMs: dependencies.upstreamTimeoutMs,
     })
 
-    await dependencies
-      .cache({ userId, contentHash, mapping, signal })
-      .catch(() => console.warn('简历识别结果未缓存'))
+    if (!personal)
+      await dependencies
+        .cache({ userId, contentHash, mapping, signal })
+        .catch(() => console.warn('简历识别结果未缓存'))
 
     return respond(
       { version: IMPORT_MAPPING_VERSION, mapping, cached: false },
       200,
     )
   } catch (error) {
+    if (error instanceof ConnectionError)
+      return respond(
+        { error: 'connection_error', message: error.message },
+        error.status,
+      )
+
     return fail(error instanceof ImportError ? error.code : 'unavailable')
   }
 }

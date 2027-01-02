@@ -327,6 +327,11 @@ test('手机同名和长项目保留直接切换，增删排序后选中条目�
   await expect(items.last()).toHaveText('项目三')
   await expect(items.last()).toBeInViewport({ ratio: 0.99 })
   await page.getByRole('button', { name: /删除项目经验/ }).click()
+
+  await expect(page.getByRole('alertdialog')).toHaveAccessibleName(
+    '删除「项目三」？',
+  )
+
   await page.getByRole('button', { name: '删除', exact: true }).click()
   await expect(items).toHaveCount(3)
   await expect(name).toHaveValue(long)

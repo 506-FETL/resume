@@ -149,9 +149,7 @@ export function ThreadDetail({
           </p>
           {relinkThreadId === thread.id ? (
             <div className='mt-3 rounded-md bg-background p-2'>
-              <p className='text-xs text-foreground'>
-                请回到简历正文选择新文字，再点击“关联到此处”。
-              </p>
+              <p className='text-xs text-foreground'>在正文中选择新文字</p>
               {relinkError ? (
                 <p role='alert' className='mt-1 text-xs text-destructive'>
                   {relinkError}

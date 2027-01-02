@@ -16,7 +16,7 @@ const runAgent = bindAssistantAgent({
       render: vi.fn(),
     }),
   evidenceTools: () => [],
-  request: vi.fn(),
+  createTurnRequest: vi.fn(),
 })
 
 const history = [message('q', [{ type: 'text', text: '检查简历' }], 'user')]

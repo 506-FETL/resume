@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { memo, type Ref } from 'react'
+import { memo, type Ref, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { PresenceTableRow } from '@/components/motion/presence-item'
 import { Button } from '@/components/ui/button'
@@ -45,9 +45,10 @@ interface JobTableRowProps {
   onStatusChange: (
     job: JobApplication,
     status: JobApplication['status'],
+    trigger: HTMLButtonElement | null,
   ) => void
   onArchive: (job: JobApplication) => void
-  onDelete: (job: JobApplication) => void
+  onDelete: (job: JobApplication, trigger: HTMLButtonElement | null) => void
 }
 
 export const JobTableRow = memo(
@@ -60,6 +61,8 @@ export const JobTableRow = memo(
     onArchive,
     onDelete,
   }: JobTableRowProps) => {
+    const menuTriggerRef = useRef<HTMLButtonElement>(null)
+
     const { isSelectMode, isSelected, toggleSelect, openJobDrawer } =
       useTrackerStore(
         useShallow((state) => ({
@@ -213,8 +216,13 @@ export const JobTableRow = memo(
                 variant='ghost'
                 size='sm'
                 className='hidden h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground @min-[745px]/jobs:inline-flex'
-                onClick={() =>
-                  isPresent && onStatusChange(job, nextAction.targetStatus!)
+                onClick={(event) =>
+                  isPresent &&
+                  onStatusChange(
+                    job,
+                    nextAction.targetStatus!,
+                    event.currentTarget,
+                  )
                 }
               >
                 {nextAction.label}
@@ -223,7 +231,12 @@ export const JobTableRow = memo(
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant='ghost' size='icon-sm' aria-label='更多操作'>
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  ref={menuTriggerRef}
+                  aria-label='更多操作'
+                >
                   <MoreHorizontal />
                 </Button>
               </DropdownMenuTrigger>
@@ -259,7 +272,10 @@ export const JobTableRow = memo(
                   ).map((status) => (
                     <DropdownMenuItem
                       key={status}
-                      onClick={() => isPresent && onStatusChange(job, status)}
+                      onClick={() =>
+                        isPresent &&
+                        onStatusChange(job, status, menuTriggerRef.current)
+                      }
                     >
                       标记为
                       {APPLICATION_STATUS_CONFIG[status].label}
@@ -268,10 +284,11 @@ export const JobTableRow = memo(
                   {job.status !== 'rejected' && (
                     <DropdownMenuItem
                       onClick={() =>
-                        isPresent && onStatusChange(job, 'rejected')
+                        isPresent &&
+                        onStatusChange(job, 'rejected', menuTriggerRef.current)
                       }
                     >
-                      终止流程
+                      结束流程
                     </DropdownMenuItem>
                   )}
                 </DropdownMenuGroup>
@@ -282,10 +299,12 @@ export const JobTableRow = memo(
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant='destructive'
-                  onClick={() => isPresent && onDelete(job)}
+                  onClick={() =>
+                    isPresent && onDelete(job, menuTriggerRef.current)
+                  }
                 >
                   <Trash2 data-icon='inline-start' />
-                  删除
+                  删除职位
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

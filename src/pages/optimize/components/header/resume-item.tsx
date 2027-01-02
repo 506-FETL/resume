@@ -19,6 +19,10 @@ export interface ResumeItemProps {
 }
 
 export function ResumeItem({ resume, isSelected, onSelect }: ResumeItemProps) {
+  const createdAt = Number.isFinite(Date.parse(resume.created_at))
+    ? formatFromNow(resume.created_at)
+    : null
+
   const getIconAndColor = () => {
     if (resume.isOffline) {
       if (resume.isScored) {
@@ -74,27 +78,27 @@ export function ResumeItem({ resume, isSelected, onSelect }: ResumeItemProps) {
             <p className='text-xs sm:text-sm font-medium truncate'>
               {resume.display_name}
             </p>
-            {resume.isScored ? (
+            {resume.isScored === null ? null : resume.isScored ? (
               <Badge
                 variant='outline'
-                className='text-green-700 dark:text-green-300 border-green-600/30 bg-green-50 dark:bg-green-950/30 shrink-0 text-[10px] px-1.5 py-0'
+                className='text-green-700 dark:text-green-300 border-green-600/30 bg-green-50 dark:bg-green-950/30 shrink-0 text-xs px-1.5 py-0'
               >
-                已打分
+                已检测
               </Badge>
             ) : (
               <Badge
                 variant='outline'
-                className='text-muted-foreground shrink-0 text-[10px] px-1.5 py-0'
+                className='text-muted-foreground shrink-0 text-xs px-1.5 py-0'
               >
-                {resume.isScored === null ? '检测状态待确认' : '待分析'}
+                待检测
               </Badge>
             )}
           </div>
-          <div className='flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs text-muted-foreground mt-0.5'>
-            <span>{formatFromNow(resume.created_at)}</span>
+          <div className='flex items-center gap-1.5 sm:gap-2 text-xs empty:hidden text-muted-foreground mt-0.5'>
+            {createdAt && <span>{createdAt}</span>}
             {resume.isScored && resume.overall_score != null && (
               <>
-                <span>•</span>
+                {createdAt && <span aria-hidden>•</span>}
                 <span
                   className={cn(
                     'font-medium',

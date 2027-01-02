@@ -1,9 +1,15 @@
+import { connectionHeaders } from './connections'
 import { backgroundFailure } from '@/lib/diagnostics'
 import type { ModelDelta, StructuredModelRequest } from '../contracts/stream'
 import { QuotaExceededError, type AiQuotaReservation } from '../contracts/quota'
 
 export interface CallLLMExtras {
   requestId?: string
+}
+
+interface TurnConnection {
+  owner: string
+  headers: Record<string, string>
 }
 
 interface ModelPorts {
@@ -32,9 +38,24 @@ export function createModelClient(ports: ModelPorts) {
     return readDeltas(response, ports.refetchQuota)
   }
 
+  function createTurnRequest() {
+    // 工具调用后的追问与本轮首个请求必须送往同一连接。
+    let target: TurnConnection | undefined
+
+    return (req: Record<string, unknown>, signal?: AbortSignal) =>
+      requestLLM(req, signal, async (owner) => {
+        if (!target) target = { owner, headers: await connectionHeaders(owner) }
+        if (target.owner !== owner)
+          throw new Error('登录账号已变更，请重新开始。')
+
+        return target.headers
+      })
+  }
+
   async function requestLLM(
     req: CallLLMExtras & Record<string, unknown>,
     signal?: AbortSignal,
+    headers = connectionHeaders,
   ): Promise<Response> {
     const {
       model,
@@ -62,6 +83,7 @@ export function createModelClient(ports: ModelPorts) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
           'X-Request-Id': requestId,
+          ...(await headers(session.user.id)),
         },
         body: JSON.stringify({
           model,
@@ -117,6 +139,19 @@ export function createModelClient(ports: ModelPorts) {
           dailyLimit: failure.daily_limit,
           resetAt: failure.reset_at,
         })
+      if (
+        failure?.error === 'connection_error' &&
+        typeof failure.message === 'string'
+      )
+        throw new Error(failure.message)
+      if (failure?.error === 'service_not_configured')
+        throw new Error('平台 AI 服务尚未配置。')
+      if (failure?.error === 'upstream_auth')
+        throw new Error('AI 服务鉴权失败，请检查 API Key。')
+      if (failure?.error === 'upstream_balance')
+        throw new Error('AI 服务商余额不足。')
+      if (failure?.error === 'upstream_rate_limited')
+        throw new Error('AI 服务请求过于频繁，请稍后重试。')
       if (req.experienceFiles && typeof failure?.message === 'string')
         throw new Error(failure.message)
       if (failure?.error === 'upstream_timeout')
@@ -128,7 +163,7 @@ export function createModelClient(ports: ModelPorts) {
     return response
   }
 
-  return { callLLM, requestLLM }
+  return { callLLM, requestLLM, createTurnRequest }
 }
 
 async function* readDeltas(

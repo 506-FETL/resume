@@ -102,7 +102,6 @@ export function SourceActions({
         {versionReady &&
           (detail.version.fileName || detail.version.blockCount > 0) && (
             <Button
-              title='用于 AI 助手'
               className='@max-[620px]/workspace:size-9'
               disabled={source.status !== 'ready'}
               onClick={() => {
@@ -120,7 +119,6 @@ export function SourceActions({
         {versionReady && detail.version.fileName && (
           <Button
             variant='outline'
-            title='下载原件'
             className='@max-[620px]/workspace:size-9 @max-[620px]/workspace:border-transparent @max-[620px]/workspace:shadow-none'
             disabled={busy}
             onClick={() => perform(download)}

@@ -10,14 +10,16 @@ import { QuotaCardSkeleton } from './skeleton'
 import { formatResetTime, getPlanBadge, getQuotaTone } from './utils'
 
 export function QuotaCard() {
-  const { quota, loading, error, refetch, refreshing } = useAiQuota()
+  const { connection, quota, loading, error, refetch, refreshing } =
+    useAiQuota()
+
   const openDialog = useUpgradeDialogStore((state) => state.openDialog)
 
   return (
     <section className='min-w-0' aria-label='AI 每日额度'>
       <div className='mb-3 flex items-center'>
         <h2 className='text-base leading-6 font-semibold sm:text-[17px]'>
-          AI 每日额度
+          {connection ? '平台 AI 每日额度' : 'AI 每日额度'}
         </h2>
         <Button
           variant='ghost'

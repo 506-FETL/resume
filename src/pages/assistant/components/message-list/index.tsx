@@ -80,7 +80,7 @@ export default function MessageList() {
         ) : viewState === 'error' ? (
           <div className='flex h-full flex-col items-center justify-center gap-3 p-6 text-center'>
             <p role='alert' className='text-sm text-muted-foreground'>
-              对话暂时未能加载，请重试。
+              对话加载失败
             </p>
             <Button variant='outline' onClick={loadAssistantHistory}>
               重新加载

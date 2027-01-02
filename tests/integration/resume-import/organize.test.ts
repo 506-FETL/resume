@@ -9,6 +9,10 @@ const { getSession } = vi.hoisted(() => ({
   })),
 }))
 
+vi.mock('@/modules/model/adapters/connections', () => ({
+  connectionHeaders: async () => ({}),
+}))
+
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession } },
 }))
@@ -84,6 +88,13 @@ test.each([
     message: '暂时不可用',
   },
   { payload: { error: 'unknown' }, message: '暂时不可用' },
+  {
+    payload: {
+      error: 'connection_error',
+      message: 'AI 服务已变更，请刷新后重试。',
+    },
+    message: 'AI 服务已变更，请刷新后重试。已保留本机填充结果。',
+  },
 ])(
   '无效的模型结果保留本机数据并提示 $message',
   async ({ payload, message }) => {

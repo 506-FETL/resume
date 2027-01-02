@@ -195,7 +195,7 @@ export function TimelineEntries({
                             )}
                           </div>
                         )}
-                      <p className='mt-0.5 text-[11px] text-muted-foreground'>
+                      <p className='mt-0.5 text-xs text-muted-foreground'>
                         {dayjs(activity.at).format('YYYY-MM-DD HH:mm')}
                       </p>
                     </div>
@@ -219,7 +219,7 @@ export function TimelineEntries({
                         <Button
                           variant='ghost'
                           size='icon-sm'
-                          aria-label='删除记录'
+                          aria-label='删除笔记'
                           disabled={saving}
                           onClick={(event) => {
                             deleteTriggerRef.current = event.currentTarget

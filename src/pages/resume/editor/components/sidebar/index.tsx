@@ -1,9 +1,6 @@
 import type { ORDERType } from '@/modules/resume/contracts/fields'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { motion } from 'motion/react'
-import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { DURATION, EASE } from '@/lib/motion'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -28,7 +25,6 @@ export default function SidebarEditor({
   visibilityState,
   onUpdateActiveTabId,
 }: SidebarEditorProps) {
-  const reduced = useReducedMotion()
   const [slot, setSlot] = useState<HTMLDivElement | null>(null)
   const selectorRef = useRef<HTMLButtonElement>(null)
 
@@ -99,21 +95,14 @@ export default function SidebarEditor({
         key={active.id}
         className='min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-16'
       >
-        <motion.div
-          initial={
-            reduced ? false : { opacity: 0, transform: 'translateY(5px)' }
-          }
-          animate={{ opacity: 1, transform: 'none' }}
-          transition={{ duration: reduced ? 0 : DURATION.fast, ease: EASE.out }}
-          className='px-4 pb-5 @min-[420px]/panel:px-6 pt-1'
-        >
+        <div className='motion-safe:animate-in fade-in-0 slide-in-from-bottom-[5px] duration-(--ui-motion-fast) ease-(--ui-motion-enter-ease) px-4 pb-5 @min-[420px]/panel:px-6 pt-1'>
           {active.id !== 'basics' && visibilityState[active.id] && (
             <p className='mb-4 text-sm text-muted-foreground'>此栏已隐藏</p>
           )}
           <AddEntrySlotContext value={slot}>
             <CheckFields section={active.id}>{active.content}</CheckFields>
           </AddEntrySlotContext>
-        </motion.div>
+        </div>
       </div>
 
       <div className='flex shrink-0 justify-between border-t px-3 py-2 [@container_editor-drawer_(max-height:360px)]:hidden'>

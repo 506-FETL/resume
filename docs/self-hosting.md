@@ -158,6 +158,16 @@ supabase functions deploy experience-sources
 
 用 `supabase functions list` 核对七个业务函数。模型代理、简历导入和职位描述解析统一读取 `OPENAI_API_KEY`。默认使用 DeepSeek。若使用其他兼容 Chat Completions 的服务，同时设置 `MODEL_PROTOCOL=openai`、`MODEL_BASE_URL`（含所需的 /v1 前缀，不含 /chat/completions）、`MODEL_CHAT` 和 `MODEL_FAST`。简历导入和岗位解析可分别用 `MODEL_IMPORT` 和 `MODEL_JOB` 覆盖快速模型。远端只接受 HTTPS。本地容器访问宿主机可用 http://host.docker.internal。兼容模式只发送通用参数，不支持原件上传。默认协议下 `MODEL_FILES` 可单独指定原件模型。供应商需支持实际使用的工具、结构化输出、流式用量和上下文预算。先用合成材料验证再开放账号。线上导入日限额可用 `RESUME_IMPORT_USER_DAILY_LIMIT`、`RESUME_IMPORT_GLOBAL_DAILY_LIMIT` 调整。本机读取不依赖在线识别。
 
+### 个人 AI 服务
+
+应用迁移后，先部署 `llm-proxy`、`resume-import` 和 `job-profile`，再部署前端。个人连接使用 Supabase Vault。不要给浏览器授予 Vault 或密钥读写函数的访问权限。
+
+登录后在「个人信息 → AI 服务」中添加连接，填写 API Key，下拉选择或直接输入模型 ID，测试通过后点击「启用」。测试只向每个不同的模型发送一条简短请求，服务商可能计费。快速模型用于在线导入、岗位提取和原件处理。留空时使用主模型。个人连接不需要配置平台的 `OPENAI_API_KEY`，也不消耗平台额度或免费识别次数。切回平台后可以删除连接。
+
+默认支持 DeepSeek、OpenAI 和 OpenRouter。其他兼容 Chat Completions 的服务需要管理员在 Edge Secrets 的 `MODEL_ALLOWED_BASE_URLS` 中列出完整的 HTTPS 地址，多项用英文逗号分隔，例如 `https://models.example.com/v1`。只添加可信地址，不含 `/chat/completions`、认证参数或密钥。客户端无法覆盖服务端允许的地址。助手要求流式回复和工具调用，识别要求 JSON 输出。原件仅支持 DeepSeek，其他服务请改用文字。测试成功只代表模型可以回复短消息。
+
+平台请求返回 `service_not_configured` 时，检查当前项目的 Edge Secrets 是否配置了 `OPENAI_API_KEY`。不要把密钥放进 Vite 环境变量。
+
 ### 4. 配置认证回调并验收
 
 在 Supabase Dashboard 的 **Authentication → URL Configuration** 中设置生产 Site URL，并将实际使用的完整路径加入 Redirect URLs：

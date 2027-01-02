@@ -1,25 +1,13 @@
-import { isTerminalStatus } from '@/modules/tracker/domain/process/status'
 import { FocusButton } from '../focus-button'
-import type {
-  JobApplication,
-  ApplicationStatus,
-} from '@/modules/tracker/contracts/jobs'
+import type { JobApplication } from '@/modules/tracker/contracts/jobs'
 import { Archive, Building2, MoreVertical, Trash2 } from 'lucide-react'
 import { useIsPresent } from 'motion/react'
 import { useReducedMotion } from '@/hooks/rendering/use-reduced-motion'
-import { memo, useState } from 'react'
+import { memo, useRef } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { useJobActions } from './use-job-actions'
+import { JobConfirmation } from '../job-confirmation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -36,8 +24,7 @@ import {
   APPLICATION_STATUS_CONFIG,
   APPLICATION_STATUS_ORDER,
 } from '../../const'
-import useTrackerStore, { getTrackerConflictAction } from '../../store'
-import type { JobDeletionTarget } from '@/modules/tracker/contracts/commands'
+import useTrackerStore from '../../store'
 import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { CompanyLogo } from '../company-logo'
 import { StageMark } from '../stage-mark'
@@ -56,28 +43,19 @@ function JobCardComponent({ job }: JobCardProps) {
     isSelected,
     toggleSelect,
     openJobDrawer,
-    changeJobStatus,
     saveJobFields,
-    deleteJobs,
   } = useTrackerStore(
     useShallow((state) => ({
       isSelectMode: state.isSelectMode,
       isSelected: state.selectedIds.has(job.id),
       toggleSelect: state.toggleSelect,
       openJobDrawer: state.openJobDrawer,
-      changeJobStatus: state.changeJobStatus,
       saveJobFields: state.saveJobFields,
-      deleteJobs: state.deleteJobs,
     })),
   )
 
-  const [pendingDelete, setPendingDelete] = useState<JobDeletionTarget | null>(
-    null,
-  )
-
-  const [pendingStatus, setPendingStatus] = useState<ApplicationStatus | null>(
-    null,
-  )
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const { changeStatus, requestDelete, confirmation } = useJobActions(isPresent)
 
   const statusConfig = APPLICATION_STATUS_CONFIG[job.status]
 
@@ -85,19 +63,6 @@ function JobCardComponent({ job }: JobCardProps) {
     if (!isPresent) return
     if (isSelectMode) toggleSelect(job.id)
     else openJobDrawer(job)
-  }
-
-  const handleDelete = async () => {
-    if (!isPresent || !pendingDelete) return
-
-    try {
-      await deleteJobs([pendingDelete])
-      toast.success('已删除')
-    } catch (error) {
-      toast.error(
-        getTrackerErrorMessage(error, '无法确认删除结果，请刷新后核对。'),
-      )
-    }
   }
 
   const handleArchive = async () => {
@@ -108,28 +73,6 @@ function JobCardComponent({ job }: JobCardProps) {
     } catch (error) {
       toast.error('操作失败', { description: getTrackerErrorMessage(error) })
     }
-  }
-
-  const commitStatus = async (newStatus: JobApplication['status']) => {
-    try {
-      await changeJobStatus(job.id, newStatus)
-    } catch (error) {
-      toast.error('更新状态失败', {
-        description: getTrackerErrorMessage(error),
-        action: getTrackerConflictAction(error),
-      })
-    }
-  }
-
-  const handleStatusChange = async (newStatus: JobApplication['status']) => {
-    if (job.status === newStatus || !isPresent) return
-    if (isTerminalStatus(newStatus)) {
-      setPendingStatus(newStatus)
-
-      return
-    }
-
-    await commitStatus(newStatus)
   }
 
   return (
@@ -213,6 +156,7 @@ function JobCardComponent({ job }: JobCardProps) {
                       variant='ghost'
                       size='icon-xs'
                       className='size-9 text-muted-foreground'
+                      ref={menuTriggerRef}
                       aria-label={`更多操作：${job.company} ${job.position}`}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -236,7 +180,9 @@ function JobCardComponent({ job }: JobCardProps) {
                       ).map((status) => (
                         <DropdownMenuItem
                           key={status}
-                          onClick={() => handleStatusChange(status)}
+                          onClick={() =>
+                            changeStatus(job, status, menuTriggerRef.current)
+                          }
                         >
                           标记为
                           {APPLICATION_STATUS_CONFIG[status].label}
@@ -244,9 +190,15 @@ function JobCardComponent({ job }: JobCardProps) {
                       ))}
                       {job.status !== 'rejected' && (
                         <DropdownMenuItem
-                          onClick={() => handleStatusChange('rejected')}
+                          onClick={() =>
+                            changeStatus(
+                              job,
+                              'rejected',
+                              menuTriggerRef.current,
+                            )
+                          }
                         >
-                          终止流程
+                          结束流程
                         </DropdownMenuItem>
                       )}
                     </DropdownMenuGroup>
@@ -257,10 +209,10 @@ function JobCardComponent({ job }: JobCardProps) {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant='destructive'
-                      onClick={() => isPresent && setPendingDelete(job)}
+                      onClick={() => requestDelete(job, menuTriggerRef.current)}
                     >
                       <Trash2 data-icon='inline-start' />
-                      删除
+                      删除职位
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -274,65 +226,7 @@ function JobCardComponent({ job }: JobCardProps) {
         </div>
         <JobFollowUp job={job} />
       </div>
-      <AlertDialog
-        open={pendingStatus !== null}
-        onOpenChange={(open) => !open && setPendingStatus(null)}
-      >
-        <AlertDialogContent size='sm'>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              将此职位标记为「
-              {pendingStatus
-                ? APPLICATION_STATUS_CONFIG[pendingStatus].label
-                : ''}
-              」？
-            </AlertDialogTitle>
-            <AlertDialogDescription className='sr-only'>
-              变更职位状态
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!pendingStatus) return
-
-                commitStatus(pendingStatus)
-                setPendingStatus(null)
-              }}
-            >
-              确认
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog
-        open={isPresent && pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-      >
-        <AlertDialogContent size='sm'>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除职位？</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`「${pendingDelete?.company ?? ''} - ${pendingDelete?.position ?? ''}」及其投递记录、原件和历次更正文件将永久删除，无法恢复。`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingDelete(null)}>
-              取消
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className='bg-destructive text-destructive-foreground hover:bg-destructive/90'
-              onClick={() => {
-                setPendingDelete(null)
-                handleDelete()
-              }}
-            >
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmation && <JobConfirmation {...confirmation} />}
     </>
   )
 }

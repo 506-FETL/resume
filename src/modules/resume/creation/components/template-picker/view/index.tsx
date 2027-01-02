@@ -55,8 +55,7 @@ export function TemplatePicker({
   const { nextOffset } = catalog
   const loading = (!catalog.ready && !catalog.error) || catalog.loadingMore
 
-  const error =
-    catalog.error || catalog.loadMoreError ? '模板加载失败，请重试' : null
+  const error = catalog.error || catalog.loadMoreError ? '模板加载失败' : null
 
   const match = catalog.items.find(
     (item) =>

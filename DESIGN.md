@@ -1,6 +1,6 @@
 ---
 name: GResume
-description: 专注编辑：让简历、岗位和待处理问题成为界面重点。
+description: 一站式简历平台，沿用现有纸张预览、清晰层级与克制的交互反馈。
 colors:
   primary: oklch(0.205 0 0)
   primary-foreground: oklch(0.985 0 0)
@@ -22,6 +22,8 @@ colors:
   ring: oklch(0.708 0 0)
   sidebar: oklch(0.985 0 0)
   sidebar-foreground: oklch(0.145 0 0)
+  sidebar-primary: oklch(0.205 0 0)
+  sidebar-primary-foreground: oklch(0.985 0 0)
   sidebar-accent: oklch(0.97 0 0)
   sidebar-accent-foreground: oklch(0.205 0 0)
   sidebar-border: oklch(0.922 0 0)
@@ -46,13 +48,25 @@ colors:
   ring-dark: oklch(0.556 0 0)
   sidebar-dark: oklch(0.205 0 0)
   sidebar-foreground-dark: oklch(0.985 0 0)
+  sidebar-primary-dark: oklch(0.488 0.243 264.376)
+  sidebar-primary-foreground-dark: oklch(0.985 0 0)
   sidebar-accent-dark: oklch(0.269 0 0)
   sidebar-accent-foreground-dark: oklch(0.985 0 0)
   sidebar-border-dark: oklch(1 0 0 / 10%)
   sidebar-ring-dark: oklch(0.556 0 0)
+  chart-1: oklch(0.87 0 0)
+  chart-1-dark: oklch(0.87 0 0)
+  chart-2: oklch(0.556 0 0)
+  chart-2-dark: oklch(0.556 0 0)
+  chart-3: oklch(0.439 0 0)
+  chart-3-dark: oklch(0.439 0 0)
+  chart-4: oklch(0.371 0 0)
+  chart-4-dark: oklch(0.371 0 0)
+  chart-5: oklch(0.269 0 0)
+  chart-5-dark: oklch(0.269 0 0)
   reminder-interview: oklch(60.6% 0.25 292.717)
   reminder-interview-dark: oklch(70.2% 0.183 293.541)
-  reminder-follow-up: oklch(76.9% 0.188 70.08)
+  reminder-follow-up: oklch(66.6% 0.179 58.318)
   reminder-follow-up-dark: oklch(82.8% 0.189 84.429)
   reminder-focus: oklch(63.7% 0.237 25.331)
   reminder-focus-dark: oklch(70.4% 0.191 22.216)
@@ -114,23 +128,29 @@ typography:
     fontSize: 1rem
     fontWeight: 400
     lineHeight: 1.5rem
-  score-watermark:
-    fontFamily: '"Racing Sans One", sans-serif'
-    fontSize: 9rem
-    fontWeight: 400
-    lineHeight: 1
-    letterSpacing: '-0.05em'
-  score-watermark-sm:
-    fontFamily: '"Racing Sans One", sans-serif'
-    fontSize: 10rem
-    fontWeight: 400
-    lineHeight: 1
-    letterSpacing: '-0.05em'
+  resume-name:
+    fontFamily: '"Inter Variable", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif'
+    fontSize: 0.875rem
+    fontWeight: 600
+    lineHeight: 1.5rem
+    letterSpacing: '-0.025em'
+  score:
+    fontFamily: '"Inter Variable", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif'
+    fontSize: 1.625rem
+    fontWeight: 600
+    letterSpacing: '-0.045em'
+  score-sm:
+    fontFamily: '"Inter Variable", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif'
+    fontSize: 2.125rem
+    fontWeight: 600
+    letterSpacing: '-0.045em'
 rounded:
   sm: calc(0.625rem - 4px)
   md: calc(0.625rem - 2px)
   lg: 0.625rem
   xl: calc(0.625rem + 4px)
+  2xl: calc(0.625rem * 1.8)
+  3xl: calc(0.625rem * 2.2)
   4xl: calc(0.625rem * 2.6)
 spacing:
   '1': 0.25rem
@@ -212,10 +232,18 @@ components:
     rounded: '{rounded.xl}'
     padding: 1.5rem 0
   resume-object:
-    backgroundColor: '{colors.card}'
-    textColor: '{colors.card-foreground}'
-    rounded: '{rounded.lg}'
-    padding: '{spacing.5}'
+    textColor: '{colors.foreground}'
+    typography: '{typography.resume-name}'
+  resume-cover:
+    backgroundColor: '#eceef1'
+    rounded: 0.85rem
+    width: 100%
+  resume-cover-local:
+    backgroundColor: '#f1eee8'
+  resume-cover-variant:
+    backgroundColor: '#edebf4'
+  resume-cover-dark:
+    backgroundColor: '#252527'
 ---
 
 # Design System: GResume
@@ -224,180 +252,147 @@ components:
 
 **Creative North Star: "专注编辑"**
 
-「专注编辑」是用户已经批准的方向。界面以黑白中性表面、连贯侧栏和明确的文字层级承载日常编辑；简历名称、岗位名称和当前问题先被看见，操作紧邻对象，统计与元信息退到辅助位置。
+GResume 把制作简历、协作评论、版本管理、导出分享和岗位跟进放在同一个应用里。沿用现有产品的视觉语言。用户从编辑器进入历史版本、从投递记录回看简历时，都能认出手上的文件、正在看的版本和下一步操作。
 
-普通内容用留白与细分隔线组织，独立对象保留轻量容器，浮层保持现有组件的层级反馈。工作台用真实纸张、顶边标尺、分段周图和平均分表盘建立辨识度。彩色只用于来源、提醒和评分等有含义的位置。详见[工作台首页规格](docs/archive/2026-Q4/specs/2026-12-15-workspace-desk-design.md)。
-
-2026-10-31 按用户要求保留首页。用户认为第一轮只是把卡片改成列表，视觉审查未通过；第二轮进一步建立主次：简历库按用户后续反馈统一为左侧真实纸张、右侧标题与操作的纵向文档行，取消最近与其他的区分，每页最多 10 份；分享按简历形成章节，名称与链接数量构成紧凑组标题，下方用途链接连续排列；优化以评估结论和首个待处理问题组织阅读。编辑与设置继续按章节组织。最新范围见[层级与辨识度规格](docs/archive/2026-Q4/specs/2026-10-31-personal-app-character-design.md)，用户对本轮视觉效果的审查仍待完成。
-
-本文件在上一轮实现及独立 finish review 后提取；2026-10-29 依据八项反馈更新相关布局与组件规则，不重新定义视觉方向。前置 token 以源码为准：`src/index.css`、`src/components/ui/`、`src/components/layout/`、`src/lib/motion.ts` 和已安装 Tailwind 主题。范围仅为应用界面；保留 GResume 名称与既有 SVG 图标，不新增生产位图。页面构图详见[方向合同](.impeccable/surfaces/src-app-tsx.md)与[已批准规格](docs/archive/2026-Q4/specs/2026-10-29-visual-redesign-design.md)。
+公开首页用纸张、插画与示例人物展示使用过程。工作区用真实的简历预览、连续导航、明确的标题和紧邻对象的操作组织页面。公开阅读页把空间留给简历和获准使用的评论功能。各页保留适合内容的布局，控件、文字层级、焦点与动效保持一致。
 
 **Key Characteristics:**
 
-- 连续的侧栏与正文区域，选中态清楚，外壳不悬浮。
-- 对象名称优先，正文与操作可读，辅助信息简短。
-- 普通信息行保持平整，独立对象沿用现有 shadcn 容器。
-- 深浅主题共享结构；过渡轻量，并动态响应减少动效偏好。
+- 文档和岗位优先，主操作紧邻当前对象。
+- 用真实纸张、版本时间线和岗位阶段表达内容关系。
+- 默认不加说明小字。标题说对象，按钮说动作，状态说结果。
+- 深浅主题与桌面、手机沿用同一套控件和动效规则。
+
+更新于 2027-01-02。产品边界见[产品上下文](PRODUCT.md)，页面构图见[应用界面说明](.impeccable/surfaces/src-app-tsx.md)。前置样式值来自[主题](src/index.css)、[基础组件](src/components/ui/)、[页面布局](src/components/layout/page-layout.tsx)和[公共动效](src/lib/motion.ts)。[设计面板数据](.impeccable/design.json)随本文同步维护。
 
 ## Colors
 
-整体是无彩色的黑、白与灰；语义色只在需要辨认任务与状态的位置出现。前置颜色未转换成近似十六进制值，保留源码 OKLCH。无后缀是浅色主题，`-dark` 是同名 CSS 变量在深色主题的值，不代表新品牌色。
+保留源码的 OKLCH 值。无后缀的颜色对应浅色主题，`-dark` 对应同名变量在深色主题中的取值。简历封面的局部底色保留组件使用的十六进制值。
 
 ### Primary
 
-- **墨色主动作 / 浅色主动作**：`primary` 与 `primary-foreground` 用于主要按钮；深色主题交换明暗关系，让主动作继续清楚。
-- **岗位提醒** 使用紫色、琥珀色、红色图标分别表示面试、到期跟进、重点关注。深色主题用较亮的色阶，数量以正文色显示。
-- **危险操作与评分**：`destructive` 用于危险或错误状态；`score-*` 记录现有评分颜色。ATS 从高到低按 90 / 80 / 60 / 40 分分档，可读性按 9 / 7 / 5 / 3 分分档。评分函数目前不额外切换深色专用色值，不在文档里虚构另一套映射。
+- 主按钮使用 `primary` 与 `primary-foreground`。日常工作区以中性色为主，危险操作和错误用 `destructive`。
+- [工作台提醒](src/pages/index/components/job-priorities/)用紫色表示下一场面试、琥珀色表示到期跟进、红色表示重点关注。保留对应的名称、图标与数值。深色主题使用较亮的色阶。
+- [ATS 评分](src/modules/optimization/domain/ats/rating.ts)按 90、80、60、40 分划分绿、翠绿、黄、橙、红五档。可读性另按十分制标注。无有效分数时保留空刻度或缺失状态，不填零。
+- 工作台与简历库可用颜色区分来源，服务商保留各自图标。颜色始终配合名称、形状或可读标签。
 
 ### Neutral
 
-- **页面与对象表面**：`background`、`card`、`popover` 分别用于页面、独立对象与浮层。浅色主题三者同为白色；深色主题将对象/浮层与页面拉开一档。
-- **文字**：`foreground` 承载正文；`muted-foreground` 承载时间、辅助说明与元信息。`card-foreground`、`popover-foreground` 保持对应表面对比。
-- **弱反馈表面**：`secondary`、`muted`、`accent` 是中性浅层，不是第二品牌色；它们承担次按钮、悬停与选中反馈。
-- **边界与焦点**：`border`、`input` 和 `ring` 区分静态分隔、表单边界与键盘焦点。深色边界保留源码透明度，不替换成不透明灰。
-- **连续侧栏**：`sidebar`、`sidebar-foreground`、`sidebar-accent`、`sidebar-border`、`sidebar-ring` 随主题映射。普通导航选中用中性 accent；AI 入口保留中性表面，以小面积紫色图标和细边界增强辨识，不使用全幅渐变。
+- `background` 承载页面，`card` 和 `popover` 承载独立对象与浮层。浅色主题三者均为白色，深色主题用明度差区分。
+- `foreground` 用于正文与核心数字，`muted-foreground` 用于日期、来源等次级信息。`secondary`、`muted`、`accent` 提供弱表面和交互反馈。
+- `border`、`input` 与 `ring` 分别表达分隔、输入边界和焦点。侧栏使用 `sidebar-*`，普通当前项使用 `sidebar-accent`，保留主题中的透明度。
 
-**The 语义色有依据 Rule.** 颜色说明状态、提醒类别或真实评分，同时保留文字或图标；不把分数包装成录用概率。
+**The 语义色有依据 Rule.** 颜色帮助识别来源、状态和分数，文字或图标保留同等信息。
 
 ## Typography
 
-**Body Font:** 应用页面内容使用前置 `typography` 中的 Inter Variable 与中文系统回退。全局 `--font-sans` 仍为 Inter Variable、sans-serif；DashboardShell 只对明确的页面布局与工作区内容设置中文回退，不借此覆盖文档区域。
-
-**Display Font:** Racing Sans One 仅用于 ATS 装饰性真实分数，保持本地字体依赖。普通标题继续使用应用无衬线字体。
-
-**Character:** 层级由字号、字重、行距和对齐形成。没有为全站建立等比放大的展示字阶，也没有用模板中的衬线或手写字体装饰界面。
+应用使用 Inter Variable，工作区内容依次回退到 PingFang SC、Microsoft YaHei 和系统无衬线字体。小于 48rem 的简历画廊和导入入口优先使用系统字体。预览与放大阅读使用简历本身的字体。公开首页的大标题随版面缩放，独立于管理页字阶。
 
 ### Hierarchy
 
-| 角色         | 前置 token                  | 实际用途                                                           |
-| ------------ | --------------------------- | ------------------------------------------------------------------ |
-| 页面标题     | headline / headline-compact | PageHeader：sm 起使用前者，窄屏使用后者；字重与紧凑字距一致。      |
-| 对象标题     | title                       | 首页最近简历名称等主要对象。                                       |
-| 区块标题     | section                     | 首页最近简历、求职提醒与概况分区。                                 |
-| 基础卡片标题 | card-title                  | CardTitle 默认值；页面可明确提升至 section。                       |
-| 正文与说明   | body / body-description     | 正文默认较紧，PageHeader 说明使用较舒展行距。                      |
-| 标签与元信息 | label                       | Badge、短状态与辅助数字；普通日期也可使用同字号常规字重。          |
-| 操作文字     | button                      | 标准按钮与导航选中项的文字等级。                                   |
-| 移动输入     | field-mobile                | Input 默认字号，md 起回到正文尺寸；不把移动输入一律压成小字。      |
-| ATS 平均分   | section / title             | 表盘中心使用等宽数字，桌面 28px，窄屏 17px。读屏可获取分数和量程。 |
+| 用途       | 字阶                        | 实际显示                                                                                               |
+| ---------- | --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 页面标题   | headline-compact / headline | 默认 24px，sm 起 28px，半粗体、紧字距                                                                  |
+| 对象与分区 | title / section             | 18px 与 16px，业务组件按容器可用宽度调整                                                               |
+| 简历库名称 | resume-name                 | 默认 14px，卡片达到 `@xs` 时 16px，最多两行                                                            |
+| 常规文本   | body / button               | 14px，正文常规字重，操作文字中等字重                                                                   |
+| 必要说明   | body-description            | 仅在严重风险或不可逆操作旁使用，默认不渲染                                                             |
+| 元信息     | label                       | 12px，用于日期、数量和简短状态                                                                         |
+| 输入框     | field-mobile / body         | 默认 16px，md 起 14px                                                                                  |
+| 优化页总分 | score / score-sm            | [分数表盘](src/pages/optimize/components/dashboard/overview-summary-card.tsx)中心默认 26px，sm 起 34px |
 
-具体值由前置 token 给出。正文行宽随页面用途变化，不强加一条未经实现的全站字符数限制。页面标题与对象标题不能因长名称挤掉操作；已有容器允许收缩、换行或按具体场景截断。
+**The 应用与纸张分离 Rule.** 应用的字号、容器和主题不覆盖简历模板、测量页和打印副本。
 
-**The 应用与纸张分离 Rule.** 这里的字号、字体、容器和主题仅约束应用 UI，不覆盖简历纸张、模板正文、字体、测量、分页或打印副本。
+### 文案与说明
 
-### 辅助文案
+页面、卡片、表单、空状态、下拉框和弹窗默认省略可见的 `description`，不预留对应间距。不要把删掉的句子换成占位文案、提示气泡、角标或常驻横幅。
 
-先让控件本身说清用途。入口用名称，按钮用动作，选择框展示当前值。避免给每个标题配副标题、给每个输入框配教程，或用占位文案重复标签。
+| 场景                                     | 直接呈现                                                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| 新建、编辑、筛选                         | “创建简历”“模型 ID”“全部简历”。名称和当前值足够时到此为止                       |
+| 无结果或失败                             | “没有符合筛选条件的模板”或“加载失败”与“重试”。保留已输入的内容                  |
+| 不可逆删除、归档                         | 在确认动作旁说明无法恢复的具体内容，例如“保存的 API Key 将一并删除，无法恢复。” |
+| 外发个人资料、实际计费、未保存内容会丢失 | 只在作决定的地方说明接收方、费用或损失。后果明确后不在其他区块重复              |
 
-只在信息会影响下一步时显示提示。草稿有内容后再提醒刷新会丢失，发送材料或消耗额度要在确认前说明，失败时就地给出原因和恢复操作。检查通过时，状态图标和读屏文本已足够。交付前在桌面和手机分别通读，删去不影响理解或操作的说明，连同多余的留白一起移除。
+日期、选中值、权限、额度、进度和错误是当前操作所需的信息。读屏名称、表单标签与弹窗关联说明照常保留。没有可见说明的弹窗用 `sr-only` 的 `DialogDescription`。交付前通读实际页面，删去不影响判断和操作的解释。
 
 ## Layout
 
-- **连续外壳**：DashboardShell 的展开侧栏为 14rem，图标折叠为 3rem；移动侧栏使用 18rem。组件基础默认的 16rem 已被当前外壳覆盖，不能误记成在用宽度。主导航在小于 768px 时改用抽屉；正文头部最小高度为 3.5rem，编辑工具栏保留可换行高度。
-- **管理页**：PageLayout 默认最大 80rem，宽版最大 1600px，窄版最大 56rem。默认区块间距为 spacing.8；手机横边距 spacing.4、纵边距 spacing.6，sm 起横边距 spacing.6、纵边距 spacing.8，lg 起横边距 spacing.8。
-- **工作区**：workspace 布局使用可用宽高，最小高度 30rem；区块间距与手机内边距为 spacing.4，sm 起内边距为 spacing.6。编辑、历史与助手各自保留面板滚动和原操作结构。
-- **窄表单**：AuthLayout 最大宽度 24rem；手机横边距 spacing.4，sm 起 spacing.6。上下留白按认证布局源码设置，不让认证表单套用管理页宽度。
-- **间距节奏**：前置 spacing 来自现有 0.25rem 基础单位。相关元素多用 8–16px，独立区块使用 24–32px；字段、按钮和密集工具栏仍按既有组件密度组合。
-- **页面结构**：简历库所有条目使用相同的真实纸张预览与 28px 桌面标题，信息在右上、主操作在右下，条目之间用细分隔；按更新时间排序，每页最多 10 份，不再分出焦点和次级集合。分享按简历分组，名称与链接数量作为整组顶部标题，标题与链接同宽并共用对齐线；各屏幕均上下连续排列，访问记录为辅助。优化引言使用 22–24px 结论，首个待处理问题默认展开，其他问题保持次级折叠；桌面 18rem 辅助列承载清单，评分依据与工具居后。手机按 DOM 顺序排列。
-- **响应式** 工作台按可用内容宽度布局。48rem 起，最近简历与今日待办并列，求职概况横跨整行，趋势和动态并排。窄屏依次排列，两份简历保持并排，只有一份时名称和操作在纸张右边。
+- [应用外壳](src/app/layout/workspace/dashboard-layout.tsx)展开侧栏宽 14rem，折叠为 3rem。视口小于 768px 时使用宽 18rem 的移动抽屉。正文与侧栏连续排列。编辑工具栏可换行。
+- [PageLayout](src/components/layout/page-layout.tsx)默认最大宽度 80rem，区块间隔 2rem。手机横向留 1rem、纵向留 1.5rem，sm 起分别为 1.5rem、2rem，lg 起横向留 2rem。高度不超过 500px 时缩小纵向留白与区块间距。
+- `workspace` 让页面占满可用高度，允许内部区域收缩。名单、时间线和编辑面板分别管理滚动。短视口仍要能触达标题、筛选、分页和当前操作。[认证表单](src/app/layout/auth-layout.tsx)最大宽度 24rem。
+- 页面是否分栏取决于所在容器。侧栏展开或收起后按剩余宽度重新布局。看板与时间线可在自己的区域内横向浏览，不能撑宽整个页面。
 
-页面整体避免非预期横滚；看板继续保留内部横向滚动、最小列宽与三页签详情抽屉。普通区块不用重复的外框制造层级。
+| 区域                                                        | 宽度变化时的行为                                                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [工作台](src/modules/workspace/dashboard/layout/)           | 内容宽 48rem 起，最近简历与待办并排，概况横跨整行，图表与动态并排。手机的最近简历改用紧凑行 |
+| [简历画廊](src/app/first-open/library-skeleton/gallery.css) | 结果容器不足 330px 一列，330px 起两列，840px 起三列。骨架和真实卡片同列同宽                 |
+| [分享管理](src/modules/share/flows/const.ts)                | 可用宽度达到 860px 且有列表或正在读取时，右侧详情约占 46%。窄屏在选中链接下展开             |
+| [历史版本](src/modules/resume/ui/history/layout.css)        | 说明和操作靠近预览，时间线在下。容器宽度不超过 700px 时，说明移到纸张上方                   |
+| [模板目录](src/pages/template/components/gallery/)          | 宽屏选版与预览并列，窄屏点选后查看完整预览。筛选留在目录页头                                |
 
 ## Elevation & Depth
 
-界面主要依靠明度差、留白和细线表达层级。Card、Input 和描边按钮保留基础轻阴影。工作台只给简历纸张投影，待办和动态之间使用细分隔线。下拉菜单、抽屉等浮层保留浮起感。
+**The 信息先于容器 Rule.** 普通区块用留白和细线分隔。需要独立辨认的对象、纸张和浮层才增加表面层次。
 
-### Shadow Vocabulary
-
-- **基础细影**：Tailwind shadow-xs，用于现有 Card、Input、SelectTrigger 与描边按钮。它不是给每个业务区块追加阴影的理由。
-- **菜单浮层**：SelectContent 使用 shadow-md，并配一层前景色低透明度 ring。
-- **抽屉浮层**：DrawerPopup 使用 shadow-xl；嵌套抽屉保留源码已有的向上投影。
-- **轮廓与焦点**：Card 和 Dialog 的前景色 10% 轮廓用于分隔表面；表单/按钮的 3px、ring 色 50% 焦点环用于键盘反馈，导航为 2px 侧栏焦点环。它们不是装饰阴影。
-
-阴影的完整 CSS 值放在 sidecar，不将阴影塞入 frontmatter 不支持的字段。
-
-**The 信息先于容器 Rule.** 普通内容优先用留白和分隔线，独立对象才使用容器；不要为每个区块重复叠加圆角、描边和阴影。
+- `shadow-xs` 保留给 Card、Input、SelectTrigger、描边按钮等组件。Card 和 Dialog 的低透明度轮廓单独控制，移除阴影后仍需检查边界。
+- 菜单用 `shadow-md`，抽屉用 `shadow-xl`。嵌套抽屉沿用现有投影方向。焦点环独立于阴影，键盘操作时保持可见。
+- 简历库封面使用带点阵的衬底与轻量纸张投影。历史版本用叠放表现先后关系。工作台待办与版本动态按行组织。
 
 ## Shapes
 
-控件沿用 shadcn 的柔和圆角：Input、SelectTrigger 与普通 Button 使用 md；工作台最近简历共用 xl 圆角底板，待办和概况直接排版。共享 Card 默认与 Dialog 使用 xl。简历行仅在悬停和聚焦时出现轻背景，分享行、编辑章节和设置分区使用细分隔，不增加整圈外框。前置圆角保留基于现有根值的计算式；按默认 16px 根字号，md 为 8px、lg 为 10px、xl 为 14px。共享 Card primitive 的默认值仍为 xl，不能为去除业务卡片而全局改小半径。
-
-普通内容用留白/分隔线，独立对象组合现有 shadcn Card，并按本轮普通容器约束显式选择 lg 半径。Badge 使用 4xl 圆角，短高度形成胶囊。抽屉沿用自身受上限约束的圆角，不强行统一成卡片。边框通常为 1px，按语义色 token 和透明度区分，焦点边框保留。
+默认根圆角为 0.625rem。按钮与输入框使用 md，Card 与常规对话框使用 xl，Badge 通过 4xl 和短高度呈胶囊形。简历画廊封面随容器改变比例和圆角。纸张保持稿件自身边缘，浮层与抽屉沿用各自组件的轮廓。
 
 ## Components
 
-### Buttons
+### 按钮、输入与标签
 
-紧凑、动作明确，优先复用 Button 的既有 variants。
+[Button](src/components/ui/button.tsx)默认高 36px，左右内边距 10px。xs、sm、lg 分别高 24px、32px、40px，图标按钮对应同档尺寸。主操作优先，描边按钮承载次要动作，轻按钮用于行内操作。危险按钮与具体后果相连。
 
-- 标准尺寸高 2.25rem，左右内边距 0.625rem，图标通常为 1rem；小号高 2rem，超小号高 1.5rem，大号高 2.5rem，图标按钮对应同档尺寸。
-- primary 使用主动作与反色文字，hover 降低背景不透明度；outline 使用细边界与基础细影；secondary 使用弱表面并混入少量前景色反馈；ghost 用于行内与次级动作；destructive 使用危险色透明底；link 用于文字链接。
-- 键盘焦点使用边框加焦点环；禁用透明度为 50% 并停止指针动作。非弹层触发按钮按下时下移 1px，减少动效时不增加运动过程。
-- 按钮颜色、轮廓与按压过渡优先使用公共 fast 时长及进入缓动；导航业务层显式使用 base 时长。
+[Input](src/components/ui/input.tsx)和 [Select](src/components/ui/select.tsx)标准高度 36px。错误状态使用 `aria-invalid` 与对应边界反馈。选择器保留方向键、Escape、滚动和焦点管理。静态 Badge 表达短状态，避免给不可点击标签增加悬停动作。
 
-### Chips
+[AI 服务](src/pages/profile/components/ai-connections/)用服务商图标、连接名、模型和使用状态区分连接。模型 ID 可从候选中选择，也可手动输入。点击外部或按 Escape 收起菜单，保留已输入的值。连接名称和快速模型按需展开。测试、启用和删除各自呈现实际结果。
 
-Badge 承载简短的状态、数量和版本信息，默认高度 1.25rem。优先选 secondary / outline 等弱样式，语义信息保留文字。只有链接型 Badge 承担对应悬停与键盘焦点，不把静态标签伪装成按钮。
+### 导航与工作台
 
-### Cards / Containers
+[主导航](src/app/layout/workspace/navigation/)当前项用中性背景和中等字重，标准行高 36px。AI 助手独立入口高 40px，使用对话图标和方向箭头。折叠后保留可读名称与 Tooltip。手机导航完成后关闭侧栏。
 
-Card 是可复用基础组件：默认上下间距与内容左右内边距为 spacing.6，sm 规格为 spacing.4，默认有细影和低透明度 ring。需要信息行时明确取消这些默认值；只删外层边框不足以去掉基础 ring。
+第一次进入工作台时，用文件夹插画和“写第一份简历”引出导入、示例、新建和模板。已有简历时，最近文件提供继续编辑和检查入口。下一场面试、到期跟进和重点关注各自连接到岗位。概况、周图、ATS 分数趋势、岗位分布与版本动态按真实数据呈现，统计失败保留可用的简历与操作。
 
-工作台最近两份简历共用带有刻线的中性背景，纸张下方的标题、来源、编辑时间和操作分别对齐。简历列表中的本地 / 云端 / 岗位版本以灰 / 蓝 / 紫的图标区与文字 Badge 区分；岗位版本优先显示其角色，另标真实保存位置，保留来源、模板和生成状态。普通设置区按分组标题与信息行组织。
+### 文档、版本和链接
 
-简历行不加完整外框，真实纸张保留自身阴影。仅可见项生成预览，同时最多一个排版实例；成品按账户、内容版本和模板引用缓存，切换返回直接复用，编辑后只重建对应项。分享文档身份不单独包灰底卡，左侧 40px 文档标识配合两层文字，简历名称为桌面 24px / 手机 20px 主标题，链接数量为下方 12px 说明；组标题下接整组宽度的链接，组内细分隔、组间留白。文档名最多两行，完整名称保留 title 与读屏文本。骨架匹配各自构图，空数据与失败区分。优化首要问题展示真实原因、原文和修复建议，其余保持可展开，工具内部仅保留输入、告警和前后对比的必要边界。历史详情连续排布，编辑器只在拖动章节时浮起；求职表格、模板画廊和看板保留原用途。
+[简历卡片](src/pages/resume/components/resume-card/)把预览放在名称上方。封面和名称进入编辑，放大预览是独立操作。云端、本地、岗位版本的浅色衬底依次为冷灰、暖灰、淡紫，深色统一深灰。两种主题都保留来源标记。批量选择时整张卡片用于选择，避免误触编辑。
 
-### Inputs / Fields
+历史页只保留一个主预览，选择时间线上的条目更新纸张和操作。修改版本信息在弹窗完成。分享管理逐条展示链接，搜索、状态筛选与简历筛选共用当前结果。详情跟随选中的链接。公开查看页区分“随编辑更新”和“固定版本”。
 
-Input 与 SelectTrigger 采用细边框、md 圆角、标准 2.25rem 高度；深色输入背景来自 input 色的透明混合。Input 在 md 前保留 field-mobile 字号，md 起使用正文大小。错误通过 aria-invalid 的危险边框与焦点环表达，禁用状态保留光标与透明度反馈。
+### 优化与反馈
 
-Select 使用 Radix 的选择、方向键、Escape、滚动和焦点行为。浮层与触发器沿用现有组件，不能用原生下拉框或另写弹层替代。模板页的风格和布局筛选放在目录页头，选项多或名称较长时用限高的滚动浮层。桌面左侧选版，右侧常驻首页预览。窄屏点选模板直接看完整预览。Input/SelectTrigger 现有色彩与阴影过渡仍继承 Tailwind 默认 150ms；这不等于仓库公共 DURATION.base，文档不把二者混写。
+优化页从选择简历、检测和概览进入。总分、维度、依据与问题处理进度各有用途。宽屏把原文和建议并排，选中建议定位相应证据。手机在待处理、已处理与简历原文间切换。上次检测结果、当前稿与手动清单保持可区分。
 
-### Navigation
+首次读取用与目标页面同构的骨架。刷新失败保留已有内容，并在受影响处重试。短操作可稍后显示加载图形，但立即响应输入、禁用与读屏状态。提交或生成未完成时保留真实进度。
 
-AppSidebar 是连贯侧栏，主导航行高 2.25rem、水平内边距 spacing.3、图标 1rem；项间距 spacing.1。普通文字降低透明度，当前项恢复完整侧栏文字色并用中性 accent 底标记。图标折叠保留 Tooltip 与可读名称，手机在导航后关闭抽屉。选中态用当前路由驱动，不能用动画替代状态。
+工作台的周图按周一至周日排列，保留五格底纹，点击日期查看明细。平均 ATS 表盘同时给出计入统计的简历数。读屏可获取有效分数和量程。无结果、无权限和暂时无法读取分别处理。
 
-AI 助手入口沿用真实 SidebarMenuButton 与 Link，使用 40px 高度、中性 background、细边框与小紫色图标；这项本轮用户修订取代全幅高饱和渐变方案。悬停 / 键盘聚焦给图标 6° 轻转与箭头透明度反馈，减少动效取消运动过程。保留当前页、返回路径、折叠 Tooltip 和手机关闭侧栏行为。
+### 动效与弹层
 
-### Reminders & ATS
-
-工作台待办旁显示日期。三类提醒均为空时合并成一行，可展开查看各类入口。有事项时直接显示岗位、时间和操作。周图按周一到周日逐列显示，五格底纹始终保留，编辑和投递使用不同明度。选择任一天可查看明细。
-
-工作台平均 ATS 分沿用简历优化的评分颜色。表盘首次进入视口时顺时针点亮至真实均分，同时显示计入评分的简历数。减少动效时直接到位，缺少有效分数时只留灰色刻度。
-
-简历优化页把选择简历和检测放在页头。概览只显示一次分数，与结论、各维度得分和问题处理进度并排，评分依据和雷达图按需展开。修改后标明分数来自上次检测，手动勾选清单与问题处理进度分开计算。窄屏在评分详情中查看各维度。
-
-四个简历工具使用一组单色图标，直接并入对照修改工具栏。桌面左侧按栏目连续展示原文，右侧按优先级展示建议。点选后用字段和证据定位，保留前后文。手机在待处理、已处理、简历原文之间切换，回到建议时保留选择。未检测的简历显示原文与检测入口。
-
-工作台的图表和动态从同一高度开始。快捷入口跟随动态列表，图表根据该列高度伸缩。简历库改用统一的纵向文档行后，旧的 24rem 卡片列宽约束不再适用；纸张预览桌面 132px 宽、手机 88px 宽，避免放大成海报。求职跟进的准备简历区直接展示，内部绑定继续使用原 Select。
-
-### Motion & Overlays
-
-动效数值的唯一源码是 `src/lib/motion.ts`；sidecar 记录快照以供工具展示。进入通常用 fadeInUp 或 fadeScale，退出更短；列表使用已有 staggerDelay。频繁内容切换使用 CONTENT_SWITCH 的先退后进，常驻编辑面板保留 DOM、输入与滚动，不为切换动画重建状态。
-
-创建向导的标题、正文与页脚作为一个步骤切换；外框测量布局尺寸、正文保持目标宽度，关闭重开时回到入口尺寸。星标图标等待所有数字位的真实 spring 完成再做一次缩放回落与填色，不用估算 timer；减少动效直接到目标值，关闭后不从 0 重播。
-
-手机端不因窄屏或触摸输入取消过渡。历史列表与详情使用公共 CONTENT_SWITCH 先退后进，左右位移不超过 8px，保留常驻 DOM 和滚动位置；退出先交接焦点，再隔离交互。手机简历工具栏与编辑操作采用 36px 图标按钮，模式切换内部为 32px，不以粗指针为由统一放大。390px 工具栏应保持单排，320px 允许自然换行但不得溢出。
-
-MotionProvider 将 DURATION 与 EASE 映射到 `--ui-motion-*`，`src/styles/motion.css` 管理浮层、抽屉及常见控件。Radix 用 data-state，Base UI 按各自真实属性处理；不可跨 primitive 照搬选择器。退出内容先交接焦点，再隔离交互；Dialog 关联说明。
-
-减少动效必须从 `@/hooks/rendering/use-reduced-motion` 动态订阅，运行中变化立即生效；不能改回 Motion 12 只读挂载值的同名 hook。CSS 媒体规则同步归零时长/延迟，JS 动画仍需按组件取消或落到终态。仅已批准的简历检查原文荧光笔高亮保留一次划过动画，例外不扩展到其他界面。
+- 复用[公共预设](src/lib/motion.ts)与[组件动效](src/styles/motion.css)。简单显隐、位移、描边和控件反馈优先用 CSS。只有多元素时间轴或复杂滚动联动才用 GSAP。需要管理挂载、退出或布局的 Motion 组件沿用 `TRANSITION.enter` 和 `TRANSITION.exit`。短内容切换可用 `CONTENT_SWITCH`，切换时保护输入、焦点和滚动位置。
+- [创建向导](src/modules/resume/creation/)让标题、正文与页脚作为同一步骤切换，外框随内容调整，重开时回到入口。[星标计数](src/app/layout/workspace/header/star-count.tsx)到达实际数值后才强调图标。减少动效时直接显示结果。
+- [历史换稿](src/pages/history/components/detail-panel/departing-paper/)让旧稿正面朝上滑开，再移到稳定的纸叠后方。快速连续选版后，时间线、操作与预览必须对应同一版本。
+- Radix 使用 `data-state`，Base UI 按对应组件的开关状态处理。折叠复用 Collapsible 并裁切溢出。Dialog 关联说明，退出时交接焦点。连续开关两轮，再在退出中重开，确认遮罩、焦点和点击区域都能恢复。
+- 桌面与手机都保留过渡。通过 [useReducedMotion](src/hooks/rendering/use-reduced-motion.ts) 响应偏好变化，取消位移和等待，保留可读终态。[原文定位](src/pages/optimize/components/analysis/source-document/annotation.css)在减少动效时保留选中标记，不依赖划线动画完成。
 
 ## Do's and Don'ts
 
 ### Do:
 
-- Do 先确认已有 shadcn/ui、Magic UI 与业务封装，再组合页面；保留原有键盘、焦点和禁用行为。
-- Do 让标题、对象名称、必要状态和直接动作按顺序可见，并分别检查深色、浅色与窄屏。
-- Do 用各模块真实依赖呈现加载、失败、未知与空数据；重取失败时保留已有内容并提供重试。
-- Do 复用 EASE、DURATION、CONTENT_SWITCH 和动态 useReducedMotion；检查进入、退出、连续两轮开关和快速反向。
-- Do 核对首页真实纸页、周图底纹和平均分表盘。空日、未知、加载和失败各有对应状态。
-- Do 逐行检查整页自然高度，评分依据同时验证折叠与展开，手机筛选用长选项验证浮层与焦点。
+- Do 让用户一眼认出当前简历、版本、岗位或分享链接，操作紧邻对象。
+- Do 默认省略说明小字，只在不可逆操作或严重风险发生前讲清后果。
+- Do 用真实数据核对长名称、空态、错误、窄屏与深浅主题，保留键盘和读屏路径。
+- Do 用同一份内容核对编辑、预览和导出，区分当前稿、历史版本与投递稿。
 
 ### Don't:
 
-- Don't 把普通设置区重新包成等权大卡，或为独立对象增加追随光晕、常驻粒子与无意义旋转；AI 入口不使用全幅高饱和渐变。
-- Don't 把应用字体与容器 token 用到简历正文、测量页或打印副本，也不改写用户内容与历史对话。
-- Don't 用颜色代替文字状态，用空态掩盖加载失败，或保留没有后续结果的交互入口。
-- Don't 将 Radix 的 data-state 和 Base UI 的 data-open / data-closed 状态选择器混用；Dialog 必须关联说明。
-- Don't 把截图检查说成完整交互或导出验收，也不把设计方向批准写成用户已审查最终结果。
+- Don't 给每个标题配副标题，或把按钮已经表达的动作再解释一遍。
+- Don't 把不同用途的页面统一套进等权大卡，或将首页装饰搬到日常编辑区。
+- Don't 用颜色代替权限和状态，或用零值掩盖未知、加载和失败。
+- Don't 为了过渡重建表单、丢失焦点，或让退出中的内容拦截后续操作。

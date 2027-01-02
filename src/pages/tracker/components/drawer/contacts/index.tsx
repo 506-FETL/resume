@@ -185,7 +185,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                   >
                     <div className='grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2'>
                       <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
+                        <span className='text-xs font-medium text-muted-foreground'>
                           姓名
                         </span>
                         <Input
@@ -200,7 +200,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         />
                       </label>
                       <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
+                        <span className='text-xs font-medium text-muted-foreground'>
                           角色
                         </span>
                         <Input
@@ -215,7 +215,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         />
                       </label>
                       <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
+                        <span className='text-xs font-medium text-muted-foreground'>
                           联系方式
                         </span>
                         <Input
@@ -230,7 +230,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
                         />
                       </label>
                       <label className='flex flex-col gap-1'>
-                        <span className='text-[11px] font-medium text-muted-foreground'>
+                        <span className='text-xs font-medium text-muted-foreground'>
                           备注
                         </span>
                         <Input
@@ -307,7 +307,7 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除联系人？</AlertDialogTitle>
+            <AlertDialogTitle>删除联系人？</AlertDialogTitle>
             <AlertDialogDescription>
               {`「${pendingDelete?.name.trim() || '该联系人'}」将永久删除，无法恢复。`}
             </AlertDialogDescription>
@@ -319,7 +319,11 @@ export default function Contacts({ jobId, storedContacts }: ContactsProps) {
             >
               取消
             </AlertDialogCancel>
-            <AlertDialogAction disabled={saving} onClick={handleDelete}>
+            <AlertDialogAction
+              variant='destructive'
+              disabled={saving}
+              onClick={handleDelete}
+            >
               删除
             </AlertDialogAction>
           </AlertDialogFooter>

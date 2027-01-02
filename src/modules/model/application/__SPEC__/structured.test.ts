@@ -14,6 +14,10 @@ const { quota, refetch, getSession } = vi.hoisted(() => ({
   getSession: vi.fn(),
 }))
 
+vi.mock('@/modules/model/adapters/connections', () => ({
+  connectionHeaders: async () => ({}),
+}))
+
 vi.mock('@/lib/transport/supabase/client', () => ({
   default: { auth: { getSession } },
 }))

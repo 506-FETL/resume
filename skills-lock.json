@@ -5,7 +5,13 @@
       "source": "./.agents/skills/animation-performance",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "fb91af840ab7ba92c45310c9f8b08da9b60c035f4728cb6fbd64c496ede65542"
+      "computedHash": "d3cc14eeda7f4d6ef60f7e2844c5d81389e7f9b77db132cad1515d64bd02c9cd"
+    },
+    "api-and-interface-design": {
+      "source": "./.agents/skills/api-and-interface-design",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "0017306a46f4f32c7d5e262537fbaed48b385e16e4f4dfdce9a24dd6a2ae14df"
     },
     "break-ui": {
       "source": "./.agents/skills/break-ui",
@@ -13,59 +19,59 @@
       "skillPath": "SKILL.md",
       "computedHash": "3ffbb44dba6a295e7e32fd53ea8fdf345bc394d71aed03d0a6aea30fa33795d6"
     },
+    "ci-cd-and-automation": {
+      "source": "./.agents/skills/ci-cd-and-automation",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "b037089be482a3dfa8ff2cebc0d2ddb59cc761770e4160f8b65092a76995c91d"
+    },
     "code-review-skill": {
       "source": "./.agents/skills/code-review-skill",
       "sourceType": "local",
       "skillPath": "SKILL.md",
       "computedHash": "53220c973136be9084a66cca06b9b4fb126eaebbef024bfe4b6ede231b9a3c18"
     },
+    "codebase-design": {
+      "source": "./.agents/skills/codebase-design",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "0d572d0a6bf2624969380539c9c82b4c91fbe86795762e64d6829bc132e2a1b9"
+    },
+    "crafting-effective-readmes": {
+      "source": "./.agents/skills/crafting-effective-readmes",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "835c206e7e6f089e2e546ff1b3a2ee98fbc71ef276eeb924fcf27116fabb638c"
+    },
+    "deprecation-and-migration": {
+      "source": "./.agents/skills/deprecation-and-migration",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "37d86291717e4b389bd10cd96021929555a1786a33a11cbae0a8c49402055285"
+    },
+    "diagnosing-bugs": {
+      "source": "./.agents/skills/diagnosing-bugs",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "cdb5b7c80886ae211157b0824cd701998c52508b82d138ffea4c6162bde5d3cc"
+    },
+    "emil-design-eng": {
+      "source": "./.agents/skills/emil-design-eng",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "949a5577177020c7755cc795e85107f2440c520d836306f7ef1ac91b77b1acc5"
+    },
     "gsap-core": {
       "source": "./.agents/skills/gsap-core",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "c95a99b705f8b06a03ae000ad29b6b287a728e3b3d24333458e1ea98442f0099"
-    },
-    "gsap-performance": {
-      "source": "./.agents/skills/gsap-performance",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "bba920c8687f95466ea0d72cd1d0fd8d296bbd0c5a269ace7430487c7a2b68c5"
-    },
-    "gsap-plugins": {
-      "source": "./.agents/skills/gsap-plugins",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "9af42626c296c47b695c46df088f728be5e996a2dde480ca5827a506eb92f839"
-    },
-    "gsap-react": {
-      "source": "./.agents/skills/gsap-react",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "71d7fd064a4e7cec305817e8661987c13232a9d88121fe7b20b7f0ba160d7d96"
-    },
-    "gsap-scrolltrigger": {
-      "source": "./.agents/skills/gsap-scrolltrigger",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "6e2fa9a5cfb0ee4f21b1a52c10d07e3f08398cdac39eb546cdcf23d194111e97"
-    },
-    "gsap-timeline": {
-      "source": "./.agents/skills/gsap-timeline",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "e57dd82ba63ccc16908c547a7a728cc8021a5efe1bb8d0b475d20900758269ea"
-    },
-    "gsap-utils": {
-      "source": "./.agents/skills/gsap-utils",
-      "sourceType": "local",
-      "skillPath": "SKILL.md",
-      "computedHash": "0657626025d9fc6e0a67e7bfcef64ea20b8003fbf16928e6ec64d0b7fe44104b"
+      "computedHash": "81e065661648bfc3f19836bb7923aba0c9108ecd5224761a52fe3dc2973c3c67"
     },
     "impeccable": {
       "source": "./.agents/skills/impeccable",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "fb86a0afafd00f7e9218071c58984349cc75b6f816d92458e7f73a99cb5b336a"
+      "computedHash": "147f55ee6fb6d59c8d71fa8eff7f14b5c200986996b6e19b240d7701111460fe"
     },
     "mobile-native": {
       "source": "./.agents/skills/mobile-native",
@@ -77,13 +83,37 @@
       "source": "./.agents/skills/review-animations",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "dcc24ca64eb9d5a55cf52a007f51bd7b69cd418a3580fb74fd5f4c97f9fb88ae"
+      "computedHash": "2fb6a68559bf39783aa07551ec5c6f1cdd1172cbd8d7ac1bef2968564d74103a"
+    },
+    "supabase": {
+      "source": "./.agents/skills/supabase",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "5a0a9a750a1968e82d107e111e510e75fa24b57faba0db55881f1cb4b4d3a209"
+    },
+    "supabase-postgres-best-practices": {
+      "source": "./.agents/skills/supabase-postgres-best-practices",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "0d446dfe2e946a487b33c0aba0df92a3b62b6180a03fe0635f5ae6868bb91e46"
     },
     "transitions-dev": {
       "source": "./.agents/skills/transitions-dev",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "98b14640d3043977058d69f73b2acd14ee148f7d04a53a2ab41abd9c0e7325b9"
+      "computedHash": "e8f50dc71d75e15f88cd1d4f4ed1fa49664ec3dfbcdb50dfe83a3a26fa19762c"
+    },
+    "vercel-composition-patterns": {
+      "source": "./.agents/skills/vercel-composition-patterns",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "09f6a7c7b37f78c7e9af62640bb5831fdfb9ce082bc977693093bb97c4a80aa4"
+    },
+    "vercel-react-best-practices": {
+      "source": "./.agents/skills/vercel-react-best-practices",
+      "sourceType": "local",
+      "skillPath": "SKILL.md",
+      "computedHash": "54dfab246072aedc597547d7d755101d3448170f50c45291226b837ebce42be9"
     }
   }
 }

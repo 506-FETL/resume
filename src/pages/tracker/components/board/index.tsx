@@ -25,7 +25,7 @@ import { getTrackerErrorMessage } from '@/modules/tracker/contracts/errors'
 import { resolveTrackerMetricStatus } from '../../utils'
 import { BoardColumnDropArea } from './column-drop-area'
 import { JobOverlay } from './job-overlay'
-import { MoveConfirmation } from './move-confirmation'
+import { MoveConfirmation, type PendingMove } from './move-confirmation'
 
 function BoardView({
   jobs,
@@ -73,7 +73,6 @@ function BoardView({
     new Map(),
   )
 
-  const pendingMoveJobIdRef = useRef<string | null>(null)
   const restoreColumnFocusRef = useRef(false)
 
   const setColumnToggleRef = useCallback(
@@ -99,10 +98,9 @@ function BoardView({
     element?.focus({ preventScroll: true })
   }, [])
 
-  const [pendingMove, setPendingMove] = useState<{
-    jobId: string
-    newStatus: ApplicationStatus
-  } | null>(null)
+  const [moveOpen, setMoveOpen] = useState(false)
+
+  const [pendingMove, setPendingMove] = useState<PendingMove | null>(null)
 
   const groupedJobs = useMemo(() => {
     const groups = Object.fromEntries(
@@ -213,10 +211,10 @@ function BoardView({
     if (!currentJob || currentJob.status === newStatus) return
 
     if (isTerminalStatus(newStatus)) {
-      pendingMoveJobIdRef.current = itemId
+      setMoveOpen(true)
 
       setPendingMove({
-        jobId: itemId,
+        job: currentJob,
         newStatus,
       })
 
@@ -350,14 +348,16 @@ function BoardView({
         </div>
       </CrossListDragProvider>
 
-      <MoveConfirmation
-        pendingMove={pendingMove}
-        setPendingMove={setPendingMove}
-        scrollContainerRef={scrollContainerRef}
-        pendingMoveJobIdRef={pendingMoveJobIdRef}
-        focusCancel={focusCancel}
-        commitMove={commitMove}
-      />
+      {pendingMove && (
+        <MoveConfirmation
+          pendingMove={pendingMove}
+          open={moveOpen}
+          onOpenChange={setMoveOpen}
+          scrollContainerRef={scrollContainerRef}
+          focusCancel={focusCancel}
+          commitMove={commitMove}
+        />
+      )}
     </>
   )
 }

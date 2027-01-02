@@ -16,7 +16,7 @@ export function useEntryLabels({ ids, nameFields, title }: EntryListProps) {
     ),
   })
 
-  const names = ids.map((_, i) => values[i * 4] || '未命名' + title)
+  const names = ids.map((_, i) => values[i * 4]?.trim() || '未命名' + title)
 
   return ids.map((id, i) => {
     const name = names[i]
@@ -31,7 +31,7 @@ export function useEntryLabels({ ids, nameFields, title }: EntryListProps) {
       hidden && '已隐藏',
       name,
       duplicate && detail,
-      duplicate && '#' + (i + 1),
+      (duplicate || !values[i * 4]?.trim()) && '#' + (i + 1),
     ]
       .filter(Boolean)
       .join(' · ')

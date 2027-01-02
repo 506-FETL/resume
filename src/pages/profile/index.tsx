@@ -1,3 +1,4 @@
+import { AiConnections } from './components/ai-connections'
 import { Navigate } from 'react-router-dom'
 import { ProfilePageSkeleton } from '@/app/page-skeletons/profile'
 import { QuotaCard } from '@/modules/model/flows/components/quota/quota-card'
@@ -18,6 +19,7 @@ export default function ProfilePage() {
       <ProfileInfoCard user={user} />
       <AccountSettingsCard user={user} />
       <QuotaCard />
+      <AiConnections userId={user.id} />
       <PreferencesCard />
     </ProfileLayout>
   )

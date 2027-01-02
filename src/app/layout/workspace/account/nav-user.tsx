@@ -37,9 +37,11 @@ export function NavUser() {
               <span className='truncate font-medium'>
                 {user ? user.user_metadata.full_name : '未登录'}
               </span>
-              <span className='truncate text-xs text-muted-foreground'>
-                {user ? user.email : 'resume'}
-              </span>
+              {user?.email && (
+                <span className='truncate text-xs text-muted-foreground'>
+                  {user.email}
+                </span>
+              )}
             </div>
             <EllipsisVertical className='ml-auto size-4' />
           </SidebarMenuButton>

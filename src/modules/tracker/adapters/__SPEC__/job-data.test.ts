@@ -30,6 +30,10 @@ import * as records from '../submissions/queries'
 import * as commands from '../submissions/commands'
 import { extractJobProfile } from '../job-profile'
 
+vi.mock('@/modules/model/adapters/connections', () => ({
+  connectionHeaders: async () => ({}),
+}))
+
 vi.mock('@/modules/template/domain/share', () => ({
   parseSharedTemplateDefinition: (value: unknown) => value,
 }))

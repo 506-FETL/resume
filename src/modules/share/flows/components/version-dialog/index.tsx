@@ -125,8 +125,12 @@ export default function VersionDialog({
       >
         <DialogHeader className='shrink-0 pr-6'>
           <DialogTitle>更换分享版本</DialogTitle>
-          <DialogDescription className='sr-only'>
-            发布后原链接保持不变，访问者刷新即可看到所选版本。
+          <DialogDescription className='wrap-anywhere'>
+            原链接的访客将看到「
+            {renderedShare?.label ||
+              renderedShare?.display_name ||
+              '未命名链接'}
+            」的新版本。
           </DialogDescription>
         </DialogHeader>
 
@@ -164,7 +168,7 @@ export default function VersionDialog({
             onClick={handlePublish}
           >
             {busy && <Spinner data-icon='inline-start' />}
-            {busy ? '正在发布…' : '发布所选版本'}
+            {busy ? '正在更新…' : '更新此链接'}
           </Button>
         </DialogFooter>
       </DialogContent>
