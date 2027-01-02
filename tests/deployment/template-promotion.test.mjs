@@ -287,7 +287,7 @@ test('发布流程只在数据库升级后、Edge 前使用模板来源配置', 
 
   assert.deepEqual(
     steps.map((s) => s.run.split(' ').at(-1)),
-    ['database', 'templates', 'edge'],
+    ['database', 'templates', 'edge', 'verify'],
   )
 
   assert.equal(steps[1].if, steps[0].if)

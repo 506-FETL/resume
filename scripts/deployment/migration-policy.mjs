@@ -211,18 +211,45 @@ export function inspectPending(files) {
   return { maintenance, digest: hash.digest('hex') }
 }
 
-export function checkPending(files, sha, approval) {
+export function releaseApproval(
+  files,
+  edge = { retired: [], authChanges: [] },
+) {
   const { maintenance, digest } = inspectPending(files)
+  const edgeMaintenance = edge.retired.length > 0 || edge.authChanges.length > 0
 
-  if (!maintenance.length) return
+  return {
+    maintenance,
+    required: maintenance.length > 0 || edgeMaintenance,
+    digest: edgeMaintenance
+      ? createHash('sha256')
+          .update(
+            JSON.stringify({
+              migrationDigest: digest,
+              retired: edge.retired,
+              authChanges: edge.authChanges,
+              observed: edge.observed,
+            }),
+          )
+          .digest('hex')
+      : digest,
+  }
+}
+
+export function checkPending(files, sha, approval, edge) {
+  const { required, digest } = releaseApproval(files, edge)
+
+  if (!required) return
 
   // 授权只对应本次 main 提交和实际待执行清单。中途失败、账本变化后重新审核。
   assert(
     /^[a-f0-9]{40}$/.test(sha) &&
       sha !== '0'.repeat(40) &&
       approval === sha + ':' + digest,
-    '须在独立维护窗口核准当前提交和迁移清单。待执行 ' +
+    '须在独立维护窗口核准当前提交和升级清单。待执行 ' +
       files.join(', ') +
+      '。退役及鉴权变更 ' +
+      JSON.stringify(edge ?? {}) +
       '。清单摘要 ' +
       digest,
   )

@@ -117,10 +117,19 @@ test('候选、生产写入、巡检和版本发布依序执行，只有写入�
 
   assert.match(
     steps,
-    /preflight.*database.*edge.*--backend.*before-promote.*vercel promote.*confirmed/s,
+    /preflight.*database.*edge.*supabase\.mjs verify.*--backend.*before-promote.*vercel promote.*confirmed/s,
   )
 
   assert.doesNotMatch(steps, /--force|--prune|rollback/)
+
+  assert.ok(
+    publish.steps.some(
+      (step) =>
+        step.if === 'always()' &&
+        step.with?.path?.includes('backend-release-plan.json') &&
+        step.with?.path?.includes('backend-release-result.json'),
+    ),
+  )
 })
 
 test('数据库作业检出完整历史，CI 只传入 Git 基线', () => {

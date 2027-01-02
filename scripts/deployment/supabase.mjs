@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import {
-  readFileSync,
-  readdirSync,
-  existsSync,
-  mkdtempSync,
-  writeFileSync,
-  rmSync,
-} from 'node:fs'
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { posix } from 'node:path'
 import { syncTemplateAssets } from '../templates/sync-template-assets.mjs'
@@ -17,9 +10,17 @@ import {
   readCatalog,
   readImage,
 } from '../templates/public-catalog.mjs'
-import { checkPending } from './migration-policy.mjs'
+import { checkPending, releaseApproval } from './migration-policy.mjs'
 import { migrationFiles } from './migrations.mjs'
 import { checkMain, git } from './git.mjs'
+import {
+  inventory,
+  backendChanged,
+  edgePlan,
+  applyEdge,
+  checkFunctions,
+  observedFunctions,
+} from './edge-release.mjs'
 
 export function verifyDryRun(plan, pending) {
   assert(
@@ -118,59 +119,7 @@ export function pendingFiles(files, rows) {
   return files.slice(rows.length)
 }
 
-export function edgePlan(paths, slugs) {
-  const changed = new Set(paths.map((path) => path.split('/')[2]))
-
-  for (const name of changed)
-    assert(name === 'shared' || slugs.includes(name), '函数增删须单独审核')
-
-  return slugs.filter((name) => changed.has('shared') || changed.has(name))
-}
-
-function inventory() {
-  const config = readFileSync('supabase/config.toml', 'utf8')
-
-  const jwt = Object.fromEntries(
-    [
-      ...config.matchAll(
-        /^\[functions\.([a-z0-9-]+)\]\s*\nverify_jwt\s*=\s*(true|false)\s*$/gm,
-      ),
-    ].map(([, slug, value]) => [slug, value === 'true']),
-  )
-
-  const slugs = readdirSync('supabase/functions').filter((slug) =>
-    existsSync('supabase/functions/' + slug + '/index.ts'),
-  )
-
-  assert(
-    slugs.length &&
-      slugs.length === Object.keys(jwt).length &&
-      slugs.every((slug) => slug in jwt),
-    '函数入口与鉴权配置不符',
-  )
-
-  return { slugs, jwt }
-}
-
-export function checkFunctions(list, { slugs, jwt }) {
-  assert(Array.isArray(list) && list.length === slugs.length, '函数清单不符')
-
-  for (const slug of slugs) {
-    const fn = list.find((item) => item.slug === slug)
-
-    assert(
-      fn?.status === 'ACTIVE' &&
-        fn.verify_jwt === jwt[slug] &&
-        Number.isSafeInteger(fn.version) &&
-        fn.version > 0,
-      '函数版本、状态或鉴权不符 ' + slug,
-    )
-
-    process.stdout.write(slug + ' v' + fn.version + '\n')
-  }
-}
-
-export function database(call = remote, guard = checkMain) {
+export function database(call = remote, guard = checkMain, edge, writePlan) {
   const files = migrationFiles()
 
   const applied = () =>
@@ -185,7 +134,9 @@ export function database(call = remote, guard = checkMain) {
 
   verifyDryRun(call('db', 'push', '--dry-run', '--skip-vault'), pending)
 
-  checkPending(pending, env.GITHUB_SHA, env.SUPABASE_MAINTENANCE_APPROVAL)
+  if (writePlan) writePlan(pending, releaseApproval(pending, edge))
+
+  checkPending(pending, env.GITHUB_SHA, env.SUPABASE_MAINTENANCE_APPROVAL, edge)
 
   process.stdout.write('待执行迁移 ' + pending.length + '\n')
 
@@ -277,45 +228,107 @@ async function templates() {
 
 if (import.meta.main) {
   const step = process.argv[2]
-  const functions = inventory()
-
-  const inspect = () =>
-    checkFunctions(remote('functions', 'list').functions, functions)
+  const target = inventory()
 
   checkMain()
 
-  if (step === 'database') {
+  if (step === 'verify') {
     verifyLink(
       cli('link', '--project-ref', ref, '--yes'),
       ref,
       remote('branches', 'list'),
     )
 
-    inspect()
-    database()
+    const live = remote('functions', 'list').functions
 
-    await syncTemplateAssets({
-      api: 'https://' + ref + '.supabase.co',
-      query: (sql) => remote('db', 'query', '--read-only', sql),
-      upload,
-    })
+    checkFunctions(live, target)
+
+    const rows = remote(
+      'db',
+      'query',
+      '--read-only',
+      'select version,name from supabase_migrations.schema_migrations order by version',
+    )
+
+    assert(!pendingFiles(migrationFiles(), rows).length, '生产迁移未完成')
+
+    writeFileSync(
+      'backend-release-result.json',
+      JSON.stringify(
+        {
+          sha: env.GITHUB_SHA,
+          migration: rows.at(-1),
+          functions: observedFunctions(live),
+        },
+        null,
+        2,
+      ),
+    )
   } else if (step === 'templates') {
     await templates()
   } else {
-    assert(
-      step === 'edge' && /^[a-f0-9]{40}$/.test(env.BASE_SHA),
-      '缺少正式提交基线',
-    )
+    const base = env.BASE_SHA
 
-    const args = ['--no-renames', '--name-only', '-z', env.BASE_SHA, 'HEAD']
-    const diff = git('diff', ...args, '--', 'supabase/functions/')
-    const names = edgePlan(diff.split('\0').filter(Boolean), functions.slugs)
+    assert(/^[a-f0-9]{40}$/.test(base), '缺少正式提交基线')
+    git('merge-base', '--is-ancestor', base, 'HEAD')
 
-    process.stdout.write('待部署函数 ' + names.length + '\n')
+    const previous = inventory(base)
+    const read = () => remote('functions', 'list').functions
+    const plan = () => edgePlan(read(), previous, target, backendChanged(base))
 
-    if (names.length) {
-      remote('functions', 'deploy', ...names, '--use-api', '--yes')
-      inspect()
+    if (step === 'database') {
+      verifyLink(
+        cli('link', '--project-ref', ref, '--yes'),
+        ref,
+        remote('branches', 'list'),
+      )
+
+      const edge = plan()
+
+      database(remote, checkMain, edge, (pending, approval) => {
+        const release = { sha: env.GITHUB_SHA, base, pending, edge, approval }
+
+        writeFileSync(
+          'backend-release-plan.json',
+          JSON.stringify(release, null, 2),
+        )
+
+        process.stdout.write(JSON.stringify(release, null, 2) + '\n')
+      })
+
+      await syncTemplateAssets({
+        api: 'https://' + ref + '.supabase.co',
+        query: (sql) => remote('db', 'query', '--read-only', sql),
+        upload,
+      })
+    } else {
+      assert(step === 'edge', '未知发布操作')
+
+      const release = JSON.parse(
+        readFileSync('backend-release-plan.json', 'utf8'),
+      )
+
+      assert(
+        release.sha === env.GITHUB_SHA && release.base === base,
+        '升级计划已过期',
+      )
+
+      assert.deepEqual(plan(), release.edge, '函数清单已变化，重新生成升级计划')
+
+      assert(
+        JSON.stringify(releaseApproval(release.pending, release.edge)) ===
+          JSON.stringify(release.approval),
+        '升级计划被更改',
+      )
+
+      checkPending(
+        release.pending,
+        env.GITHUB_SHA,
+        env.SUPABASE_MAINTENANCE_APPROVAL,
+        release.edge,
+      )
+
+      applyEdge(release.edge, target, remote, checkMain)
     }
   }
 }

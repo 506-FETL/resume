@@ -133,7 +133,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           SUPABASE_AUTO_DEPLOY_DISABLED: ${{ vars.SUPABASE_AUTO_DEPLOY_DISABLED }}
         run: node scripts/deployment/vercel.mjs preflight
-      - name: 核对生产项目与迁移预演，按需升级数据库
+      - name: 生成生产升级计划并按审批升级数据库
         if: &pending steps.preflight.outputs.already_live != 'true'
         timeout-minutes: 4
         env: &supabase
@@ -151,11 +151,15 @@ jobs:
           SUPABASE_PREVIEW_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PREVIEW_PUBLISHABLE_KEY }}
           BASE_SHA: ${{ steps.preflight.outputs.base_sha }}
         run: node scripts/deployment/supabase.mjs templates
-      - name: 按目录差异部署函数并核对版本与鉴权
+      - name: 收敛目标函数并按批准计划退役旧函数
         if: *pending
         timeout-minutes: 3
         env: *supabase
         run: node scripts/deployment/supabase.mjs edge
+      - name: 最终核对生产迁移账本、函数与鉴权
+        timeout-minutes: 1
+        env: *supabase
+        run: node scripts/deployment/supabase.mjs verify
       - name: 用专用账户验收实际业务字段
         timeout-minutes: 1
         env:
@@ -182,6 +186,16 @@ jobs:
           name: production-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-manifest.json
           if-no-files-found: error
+          retention-days: 90
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: backend-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            backend-release-plan.json
+            backend-release-result.json
+          if-no-files-found: ignore
           retention-days: 90
 
   post-deploy-smoke:
