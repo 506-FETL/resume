@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { inspectPending } from './migration-policy.mjs'
 import { migrationFiles, upgradeBase } from './migrations.mjs'
-import { businessProjections } from './verify-http.mjs'
+import { businessProjections, verifyResume } from './verify-http.mjs'
 
 async function rehearse(files, count) {
   const root = mkdtempSync(join(tmpdir(), 'gresume-migrations-'))
@@ -134,6 +134,17 @@ async function rehearse(files, count) {
       user,
     ])
 
+    await client.query(
+      `insert into public.resume_config_versions
+        (user_id,resume_id,version_name,snapshot,status,projection_reference_date)
+       values ($1,$2,'发布验收','{}','frozen',current_date)`,
+      [user, resume],
+    )
+
+    await client.query(
+      readFileSync(new URL('./seed-smoke-share.sql', import.meta.url), 'utf8'),
+    )
+
     await client.query('set local role authenticated')
 
     const sample = await client.query(
@@ -146,8 +157,8 @@ async function rehearse(files, count) {
       '升级后旧数据不可读',
     )
 
-    await client.query(
-      "select * from public.get_share_management_cards('',array[$1::uuid],'all',1)",
+    const cards = await client.query(
+      "select card from public.get_share_management_cards('',array[$1::uuid],'all',1) card",
       [resume],
     )
 
@@ -168,10 +179,10 @@ async function rehearse(files, count) {
       [resume],
     )
 
-    assert(
-      Array.isArray(history.rows[0].page.items) &&
-        !('pending' in history.rows[0].page),
-      '历史时间线返回结构不符',
+    verifyResume(
+      resume,
+      cards.rows.map(({ card }) => card),
+      history.rows[0].page,
     )
 
     await client.query(

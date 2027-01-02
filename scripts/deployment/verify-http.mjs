@@ -146,15 +146,14 @@ export async function business(env) {
       '职业档案读取接口异常',
     )
 
-    verifyBusiness({ cards, history, conversations, messages })
+    verifyBusiness({ resumeId: id, cards, history, conversations, messages })
 
     assert(
-      cards.some((card) => card.resume_id === id) &&
-        uuid.test(jobs[0]?.id) &&
-        Number.isFinite(Date.parse(jobs[0].created_at)) &&
-        reports[0]?.resume_id,
-      '测试分享、岗位或 ATS 样本不完整',
+      uuid.test(jobs[0]?.id) && Number.isFinite(Date.parse(jobs[0].created_at)),
+      '专用验收账户缺少有效岗位',
     )
+
+    assert(reports[0]?.resume_id === id, '未读到验收简历的 ATS 记录')
   } finally {
     await request(
       base + '/auth/v1/logout?scope=local',
@@ -164,18 +163,39 @@ export async function business(env) {
   }
 }
 
-export function verifyBusiness({ cards, history, conversations, messages }) {
-  const one = (items, field) =>
-    Array.isArray(items) &&
-    items.length > 0 &&
-    items.every((item) => Number.isSafeInteger(item[field]))
+export function verifyResume(resumeId, cards, history) {
+  assert(Array.isArray(cards), '分享列表返回值异常')
+  assert(cards.length, '未读到测试分享，请核对验收账户的停用分享及读取权限')
 
-  assert(one(cards, 'settings_revision'), '需要带设置修订号的测试分享')
+  for (const card of cards) {
+    assert(card?.resume_id === resumeId, '测试分享与验收简历不匹配')
+
+    assert(
+      Number.isSafeInteger(card.settings_revision) &&
+        card.settings_revision >= 0,
+      '测试分享缺少有效的设置修订号',
+    )
+
+    assert(card.is_active === false, '测试分享必须保持停用')
+  }
 
   assert(
-    one(history?.items, 'version_no') && !('pending' in history),
+    Array.isArray(history?.items) &&
+      history.items.length > 0 &&
+      history.items.every((item) => Number.isSafeInteger(item?.version_no)) &&
+      !('pending' in history),
     '历史版本列表返回值异常',
   )
+}
+
+export function verifyBusiness({
+  resumeId,
+  cards,
+  history,
+  conversations,
+  messages,
+}) {
+  verifyResume(resumeId, cards, history)
 
   assert(
     Array.isArray(conversations) &&
@@ -188,7 +208,9 @@ export function verifyBusiness({ cards, history, conversations, messages }) {
           Number.isFinite(Date.parse(row.created_at)) &&
           Number.isFinite(Date.parse(row.updated_at)),
       ) &&
-      one(messages, 'revision'),
+      Array.isArray(messages) &&
+      messages.length > 0 &&
+      messages.every((message) => Number.isSafeInteger(message?.revision)),
     '助手会话或消息无法验证',
   )
 }

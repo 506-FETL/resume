@@ -7,6 +7,7 @@ import { git, checkMain } from '../../scripts/deployment/git.mjs'
 import {
   businessProjections,
   verifyBusiness,
+  verifyResume,
   verifySite,
 } from '../../scripts/deployment/verify-http.mjs'
 import {
@@ -33,6 +34,13 @@ import {
 } from '../../scripts/deployment/supabase.mjs'
 
 const sha = 'd'.repeat(40)
+const resumeId = '22222222-2222-4222-8222-222222222222'
+
+const sampleCard = {
+  resume_id: resumeId,
+  settings_revision: 0,
+  is_active: false,
+}
 
 const sampleConversation = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -75,9 +83,33 @@ test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
   )
 })
 
-test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async () => {
+test('分享卡片为空、简历不匹配、修订号异常和未停用分别报错', () => {
+  const check = (cards) =>
+    verifyResume(resumeId, cards, { items: [{ version_no: 1 }] })
+
+  check([sampleCard])
+  assert.throws(() => check(null), /分享列表返回值异常/)
+  assert.throws(() => check([]), /未读到测试分享/)
+
+  assert.throws(
+    () => check([{ ...sampleCard, resume_id: sampleConversation.id }]),
+    /分享与验收简历不匹配/,
+  )
+
+  for (const settings_revision of [undefined, '0', -1, 0.5])
+    assert.throws(
+      () => check([{ ...sampleCard, settings_revision }]),
+      /设置修订号/,
+    )
+
+  for (const is_active of [true, undefined])
+    assert.throws(() => check([{ ...sampleCard, is_active }]), /停用/)
+})
+
+test('HTTP 200 缺字段、空样本与业务验证失败不能放行', () => {
   const good = {
-    cards: [{ settings_revision: 1 }],
+    resumeId,
+    cards: [sampleCard],
     history: { items: [{ version_no: 1 }] },
     conversations: [sampleConversation],
     messages: [{ revision: 1 }],
@@ -89,9 +121,8 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
     verifyBusiness({ ...good, history: { ...good.history, pending: [] } }),
   )
 
-  for (const key of Object.keys(good))
+  for (const key of ['cards', 'history', 'conversations', 'messages'])
     assert.throws(() => verifyBusiness({ ...good, [key]: [{}] }))
-  assert.throws(() => verifyBusiness({ ...good, cards: [] }))
 
   assert.throws(() =>
     verifyBusiness({
@@ -118,10 +149,10 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
     SMOKE_PASSWORD: 'fixture',
   }
 
-  const resume_id = '11111111-1111-4111-8111-111111111111'
-
   let logout = 0,
-    badArchive = false
+    badArchive = false,
+    reportResumeId = resumeId,
+    cards = [sampleCard]
 
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const parsed = new URL(url)
@@ -149,7 +180,12 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
     assert.equal(init.headers.authorization, 'Bearer fixture')
 
     if (name === 'get_share_management_cards')
-      assert.equal(JSON.parse(init.body).p_page, 1)
+      assert.deepEqual(JSON.parse(init.body), {
+        p_keyword: '',
+        p_resume_ids: [resumeId],
+        p_status: 'all',
+        p_page: 1,
+      })
     if (name === 'list_history_version_page')
       assert.equal(JSON.parse(init.body).p_page, 0)
     if (name === 'list_experience_sources') {
@@ -172,23 +208,29 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
 
     return Response.json(
       {
-        resume_config: [{ resume_id }],
+        resume_config: [{ resume_id: resumeId }],
         ai_conversations: [sampleConversation],
-        get_share_management_cards: [{ resume_id, settings_revision: 0 }],
+        get_share_management_cards: cards,
         list_history_version_page: { items: [{ version_no: 1 }] },
         ai_messages: [{ revision: 0 }],
         get_tracker_job_page: [
-          { id: resume_id, created_at: '2026-12-31T00:00:00Z' },
+          { id: resumeId, created_at: '2026-12-31T00:00:00Z' },
         ],
-        ats: [{ resume_id }],
+        ats: [{ resume_id: reportResumeId }],
       }[name],
     )
   })
 
   await business(env)
+  cards = []
+  await assert.rejects(business(env), /未读到测试分享/)
+  cards = [sampleCard]
+  reportResumeId = sampleConversation.id
+  await assert.rejects(business(env), /ATS/)
+  reportResumeId = resumeId
   badArchive = true
   await assert.rejects(business(env), /职业档案/)
-  assert.equal(logout, 2)
+  assert.equal(logout, 4)
 })
 
 test('全新 runner 首次关联后须独立读回生产项目和默认分支', () => {
