@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git, checkMain } from '../../scripts/deployment/git.mjs'
 import {
+  businessProjections,
   verifyBusiness,
   verifySite,
 } from '../../scripts/deployment/verify-http.mjs'
@@ -32,6 +33,14 @@ import {
 } from '../../scripts/deployment/supabase.mjs'
 
 const sha = 'd'.repeat(40)
+
+const sampleConversation = {
+  id: '11111111-1111-4111-8111-111111111111',
+  title: '验收会话',
+  resume_id: null,
+  created_at: '2026-12-31T00:00:00Z',
+  updated_at: '2026-12-31T00:00:00Z',
+}
 
 test('项目错误、自动别名开启或部署 SHA 错配均拒绝', () => {
   const config = {
@@ -70,7 +79,7 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
   const good = {
     cards: [{ settings_revision: 1 }],
     history: { items: [{ version_no: 1 }] },
-    conversations: [{ metadata_revision: 1 }],
+    conversations: [sampleConversation],
     messages: [{ revision: 1 }],
   }
 
@@ -83,6 +92,20 @@ test('HTTP 200 缺字段、空样本与业务验证失败不能放行', async ()
   for (const key of Object.keys(good))
     assert.throws(() => verifyBusiness({ ...good, [key]: [{}] }))
   assert.throws(() => verifyBusiness({ ...good, cards: [] }))
+
+  assert.throws(() =>
+    verifyBusiness({
+      ...good,
+      conversations: [{ ...sampleConversation, resume_id: undefined }],
+    }),
+  )
+
+  assert.throws(() =>
+    verifyBusiness({
+      ...good,
+      conversations: [{ ...sampleConversation, updated_at: 'invalid' }],
+    }),
+  )
 })
 
 test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放测试会话', async (t) => {
@@ -101,7 +124,16 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
     badArchive = false
 
   t.mock.method(globalThis, 'fetch', async (url, init) => {
-    const name = new URL(url).pathname.split('/').at(-1)
+    const parsed = new URL(url)
+    const name = parsed.pathname.split('/').at(-1)
+
+    if (name in businessProjections)
+      assert.equal(parsed.searchParams.get('select'), businessProjections[name])
+    if (name === 'ai_conversations')
+      assert.equal(
+        parsed.searchParams.get('select'),
+        'id,title,resume_id,created_at,updated_at',
+      )
 
     if (name === 'token')
       return Response.json({
@@ -141,7 +173,7 @@ test('专用账号验证实际 RPC 参数和 Edge 读取，接口异常也释放
     return Response.json(
       {
         resume_config: [{ resume_id }],
-        ai_conversations: [{ id: resume_id, metadata_revision: 1 }],
+        ai_conversations: [sampleConversation],
         get_share_management_cards: [{ resume_id, settings_revision: 0 }],
         list_history_version_page: { items: [{ version_no: 1 }] },
         ai_messages: [{ revision: 0 }],
