@@ -2,6 +2,19 @@ import assert from 'node:assert/strict'
 
 export const primary = 'https://www.506resume.cc'
 
+// 隔离迁移预演也读取同一组真实字段，避免生产才发现字段已被删除。
+export const businessProjections = {
+  resume_config: 'resume_id,created_at',
+  ai_conversations: 'id,title,resume_id,created_at,updated_at',
+  ai_messages: 'revision,conversation_id',
+  ats: 'id,resume_id',
+}
+
+const uuid = /^[0-9a-f-]{36}$/i
+
+const projection = (table, query = '') =>
+  table + '?select=' + businessProjections[table] + query
+
 export async function request(url, init = {}, allowed = [200]) {
   const response = await fetch(url, {
     ...init,
@@ -55,10 +68,8 @@ export async function business(env) {
   }
 
   try {
-    const uuid = /^[0-9a-f-]{36}$/i
-
     const [resume] = await read(
-      'resume_config?select=resume_id&order=created_at.asc&limit=1',
+      projection('resume_config', '&order=created_at.asc&limit=1'),
     )
 
     assert(uuid.test(resume?.resume_id), '专用验收账户需要合成简历')
@@ -66,7 +77,7 @@ export async function business(env) {
     const id = resume.resume_id
 
     const conversations = await read(
-      'ai_conversations?select=id,metadata_revision&order=created_at.asc&limit=1',
+      projection('ai_conversations', '&order=created_at.asc&limit=1'),
     )
 
     const conversation = conversations[0]?.id
@@ -90,16 +101,17 @@ export async function business(env) {
           p_page: 0,
         }),
         read(
-          'ai_messages?select=revision&conversation_id=eq.' +
-            conversation +
-            '&limit=1',
+          projection(
+            'ai_messages',
+            '&conversation_id=eq.' + conversation + '&limit=1',
+          ),
         ),
         read('rpc/get_tracker_job_page', {
           p_archived: false,
           p_board: true,
           p_limit: 1,
         }),
-        read('ats?select=id,resume_id&limit=1'),
+        read(projection('ats', '&limit=1')),
         read('rpc/list_experience_sources', {
           p_query: '',
           p_kind: null,
@@ -166,7 +178,17 @@ export function verifyBusiness({ cards, history, conversations, messages }) {
   )
 
   assert(
-    one(conversations, 'metadata_revision') && one(messages, 'revision'),
+    Array.isArray(conversations) &&
+      conversations.length > 0 &&
+      conversations.every(
+        (row) =>
+          uuid.test(row.id) &&
+          typeof row.title === 'string' &&
+          (row.resume_id === null || uuid.test(row.resume_id)) &&
+          Number.isFinite(Date.parse(row.created_at)) &&
+          Number.isFinite(Date.parse(row.updated_at)),
+      ) &&
+      one(messages, 'revision'),
     '助手会话或消息无法验证',
   )
 }

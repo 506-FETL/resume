@@ -213,10 +213,18 @@ export function inspectPending(files) {
 
 export function releaseApproval(
   files,
-  edge = { retired: [], authChanges: [] },
+  edge = { retired: [], remove: [], authChanges: [], observed: [] },
 ) {
   const { maintenance, digest } = inspectPending(files)
-  const edgeMaintenance = edge.retired.length > 0 || edge.authChanges.length > 0
+
+  // 已由上次发布完成的退役或鉴权切换不再构成新的破坏性操作。
+  // 仍存在的旧函数和实际鉴权差异必须继续获得精确审批。
+  const edgeMaintenance =
+    edge.remove.length > 0 ||
+    edge.authChanges.some(
+      ({ slug, to }) =>
+        edge.observed.find((fn) => fn.slug === slug)?.verify_jwt !== to,
+    )
 
   return {
     maintenance,

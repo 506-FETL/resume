@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { inspectPending } from './migration-policy.mjs'
 import { migrationFiles, upgradeBase } from './migrations.mjs'
+import { businessProjections } from './verify-http.mjs'
 
 async function rehearse(files, count) {
   const root = mkdtempSync(join(tmpdir(), 'gresume-migrations-'))
@@ -182,7 +183,10 @@ async function rehearse(files, count) {
       "select * from public.list_experience_sources('',null,0)",
     )
 
-    await client.query('select revision from public.ai_messages limit 1')
+    for (const [table, fields] of Object.entries(businessProjections))
+      await client.query(
+        'select ' + fields + ' from public.' + table + ' limit 0',
+      )
 
     await client.query(
       'select id, created_at from public.get_tracker_job_page(false,true,1)',

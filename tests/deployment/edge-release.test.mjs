@@ -140,6 +140,27 @@ test('鉴权变更、函数退役即便没有待执行迁移也必须批准清�
     () => checkPending([], 'b'.repeat(40), sha + ':' + approval.digest, edge),
     /维护窗口/,
   )
+
+  // 退役已完成但鉴权未切换，以及鉴权已切换但旧函数仍在，均不可放行。
+  for (const live of [
+    [fn('kept')],
+    [fn('old'), fn('kept', { verify_jwt: true })],
+  ]) {
+    const pending = edgePlan(live, base, target, true)
+
+    assert.equal(releaseApproval([], pending).required, true)
+    assert.throws(() => checkPending([], sha, '', pending), /维护窗口/)
+  }
+
+  const completed = edgePlan(
+    [fn('kept', { verify_jwt: true })],
+    base,
+    target,
+    true,
+  )
+
+  assert.equal(releaseApproval([], completed).required, false)
+  checkPending([], sha, '', completed)
 })
 
 test('定时任务仍启用时不部署或删除，删除失败后只重试剩余目标', () => {
